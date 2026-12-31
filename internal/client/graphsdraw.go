@@ -106,7 +106,7 @@ func (a *App) drawGraphs() {
 	for i := range graphs {
 		a.drawGraph(&graphs[i], wells[i], first, last, at)
 	}
-	hint := "Hold the mouse over a graph to read a moment.   G or " + keyName(a.keys.Key(ActMenu)) + ": back"
+	hint := ""
 	if at >= 0 {
 		t := uint64(first) + uint64(at*float64(last-first))
 		hint = "At " + clockText(t) + " of " + clockText(uint64(last))

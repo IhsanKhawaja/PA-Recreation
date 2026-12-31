@@ -2,12 +2,10 @@ package client
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
-	"github.com/IhsanKhawaja/PA-Recreation/internal/connect"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/meet"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -109,9 +107,9 @@ func (u *onlineUI) update(in wInput, busy bool) menuAction {
 // layout places the Multiplayer screen's widgets.
 func (u *onlineUI) layout(sw, sh int32) (panel wRect) {
 	cx := float32(sw / 2)
-	panel = wRect{cx - 460, float32(sh/5) + 104, 920, 330}
+	panel = wRect{cx - 460, float32(sh/5) + 104, 920, 260}
 	u.nameR = wRect{cx - 180, panel.Y + 24, 360, setupRowH}
-	top := panel.Y + 146
+	top := panel.Y + 120
 	u.create.R = wRect{panel.X + 24, top, 412, setupRowH}
 	u.whereR = wRect{cx + 24, top, 292, setupRowH}
 	u.join.R = wRect{cx + 326, top, 110, setupRowH}
@@ -138,35 +136,28 @@ func (a *App) drawOnlineScreen(sw, sh int32) {
 
 	drawMenuPanel(panel)
 	text := func(s string, x, y float32, col rl.Color) { drawText(s, int32(x), int32(y), wFontPx, col) }
-	small := func(s string, x, y float32) { drawText(s, int32(x), int32(y), 18, lightDim) }
 	text("Your name", u.nameR.X-130, u.nameR.Y+13, lightDim)
 	drawField(u.nameR, a.settings.Online.Name, "", u.focus.Cur == ouName, a.frameNo)
 	if u.given.fresh && u.focus.Cur == ouName {
 		drawPicked(u.nameR, a.settings.Online.Name)
 	}
 	softLine([]rl.Vector2{{X: panel.X + 24, Y: panel.Y + 92}, {X: panel.X + panel.W - 24, Y: panel.Y + 92}}, 1.2, rl.Fade(lightCol, 0.35), nil)
-	drawHead("Create a match", u.create.R.X, u.create.R.Y-34)
-	drawHead("Join a match", u.whereR.X, u.whereR.Y-34)
 	drawButtonW(&u.create, u.focus.Cur == ouCreate)
-	drawField(u.whereR, u.where, "Join code or address", u.focus.Cur == ouWhere, a.frameNo)
-	drawButtonW(&u.join, u.focus.Cur == ouJoin)
-	under := u.create.R.Y + setupRowH + 10
-	if o := a.onlineOptions(); !o.Codes() {
-		small("Up to 8 players. Join codes are switched off.", u.create.R.X, under)
-		small("The host's address, like 192.168.1.5", u.whereR.X, under)
-	} else {
-		small("Up to 8 players. You get a join code for them.", u.create.R.X, under)
-		small("The host has the code.", u.whereR.X, under)
+	where := "Join code or address"
+	if o := a.onlineOptions(); !o.Codes() { // they are switched off
+		where = "Address, like 192.168.1.5"
 	}
+	drawField(u.whereR, u.where, where, u.focus.Cur == ouWhere, a.frameNo)
+	drawButtonW(&u.join, u.focus.Cur == ouJoin)
 	drawButtonW(&u.back, u.focus.Cur == ouBack)
 	if busy {
 		note := "Connecting to " + prettyWhere(a.net.where)
 		if a.net.back {
-			note = "Looking for your match"
+			note = "Reconnecting"
 		}
 		if a.net.replay != nil {
 			n, _ := a.net.percent()
-			note = fmt.Sprintf("Playing up to where the others are: %d%%", n)
+			note = fmt.Sprintf("Catching up: %d%%", n)
 		}
 		a.drawNotice(panel, note+strings.Repeat(".", a.frameNo/30%4), lightText, note+"...")
 	} else if a.menu.notice != "" {
@@ -500,12 +491,9 @@ func (a *App) drawLobby(sw, sh int32) {
 	at, o := lu.address, a.onlineOptions()
 	switch {
 	case !host:
-		way := map[connect.Way]string{connect.Direct: "Connected directly", connect.Relayed: "Connected through the meeting point", connect.Address: "Connected by address"}[s.way]
 		text(fmt.Sprintf("%s's match", l.Slots[0].Name), strip.X+24, strip.Y+14, lightText)
-		w := measureText(way, wFontPx)
-		text(way, strip.X+strip.W-24-float32(w), strip.Y+14, lightDim)
 	case !o.Codes():
-		text("Join codes are switched off. In your network others join by address:", strip.X+24, strip.Y+14, lightDim)
+		text("Join by address", strip.X+24, strip.Y+14, lightDim)
 	case problem != nil && code == "":
 		text(problem.Error(), strip.X+24, strip.Y+14, rl.NewColor(255, 214, 120, 255))
 	case code == "":
@@ -523,7 +511,7 @@ func (a *App) drawLobby(sw, sh int32) {
 	}
 	if host && at != "" && s.listen != nil && s.listen.Listening() {
 		if o.Codes() {
-			at = "In your network: " + at
+			at = "Local address  " + at
 		}
 		text(at, strip.X+strip.W-24-float32(measureText(at, wFontPx)), strip.Y+14, lightDim)
 	}
@@ -549,7 +537,7 @@ func (a *App) drawLobby(sw, sh int32) {
 	} else if s.note != "" {
 		a.drawNotice(lay.panel, s.note, lightText, "")
 	} else if who := a.net.otherVersion(); who != "" && players(l) < 2 {
-		a.drawNotice(lay.panel, who+" can't join with another version of the game. You both need the newest one.", designBad, "")
+		a.drawNotice(lay.panel, who+" has another version of the game. You both need the newest.", designBad, "")
 	} else if u.says != "" && host {
 		a.drawNotice(lay.panel, u.says, lightDim, "")
 	} else if hint := u.teamHint(st); hint != "" && host {
@@ -575,7 +563,7 @@ func (s *session) otherVersion() string {
 	return s.host.OtherVersion()
 }
 
-// lobbyHint is what this player can wait for or do.
+// lobbyHint is who this player waits for, "" for nobody.
 func lobbyHint(l netplay.Lobby, host bool) string {
 	var not []string
 	for i, s := range l.Slots {
@@ -585,25 +573,16 @@ func lobbyHint(l netplay.Lobby, host bool) string {
 	}
 	_, watches := l.Me()
 	switch {
-	case watches && slices.ContainsFunc(l.Slots[:], func(s netplay.Slot) bool { return s.Kind == netplay.SlotOpen }):
-		return "You are watching this match. Take an open place if you would rather play."
-	case watches:
-		return "You are watching this match. It begins when " + l.Slots[0].Name + " starts it."
-	case !host && l.Slots[l.You].Ready:
-		return "The match begins when " + l.Slots[0].Name + " starts it."
-	case !host:
-		return "Press Ready when you are. When the host changes something, you are asked again."
+	case !host && !watches && !l.Slots[l.You].Ready:
+		return "" // the Ready button says it
 	case players(l) < 2:
-		return "Waiting for another player. You can also add a computer with + AI."
+		return "Waiting for another player"
 	case len(not) > 0:
-		return "Waiting for " + listed(not) + " to be ready."
+		return "Waiting for " + listed(not)
+	case !host:
+		return "Waiting for " + l.Slots[0].Name
 	}
-	for _, s := range l.Slots {
-		if s.Kind == netplay.SlotOpen {
-			return "Ready to start. A place that nobody has taken by then stays empty."
-		}
-	}
-	return "Everybody is ready."
+	return ""
 }
 
 // ---------------------------------------------------------------- drawing
@@ -638,6 +617,9 @@ func drawPicked(r wRect, s string) {
 // drawNotice draws a line under a panel. as, if not empty, is what to center
 // it by, for a text that changes.
 func (a *App) drawNotice(panel wRect, s string, col rl.Color, as string) {
+	if s == "" {
+		return
+	}
 	if as == "" {
 		as = s
 	}

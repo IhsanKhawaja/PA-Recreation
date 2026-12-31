@@ -262,10 +262,10 @@ func spotDoubt(fog *fogMask, blips []protocol.BlipState, body protocol.BodyID, p
 	}
 	for _, b := range blips {
 		if b.Body == body && b.Pos.Dist(pos) < 12 {
-			return "the radar sees something there already"
+			return "the radar sees something there"
 		}
 	}
-	return "out of sight, the enemy may have it"
+	return "the enemy may have it"
 }
 
 // coversMetal reports whether a structure at pos leaves no room for an extractor on
@@ -305,10 +305,14 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 	}
 	sw := float64(rl.GetScreenWidth())
 	if in.build.on && in.build.moved && len(in.sites) > 0 {
-		title, note, bad := buildDragText(info.Name, in.sites, shiftDown() || in.build.shift, info.NeedsMetalSpot)
+		title, note, bad := buildDragText(info.Name, in.sites)
 		const tall, small = 27, 20
 		w := float64(max(faceWidth(faceBold, title, visorSize(tall)), faceWidth(faceBody, note, visorSize(small)))) + px(40)
-		r := boxAt(min(mouse.X+px(30), sw-w-px(12)), min(mouse.Y+px(26), hudBottom()-px(86)), w, px(74))
+		high := px(48)
+		if note != "" {
+			high = px(74)
+		}
+		r := boxAt(min(mouse.X+px(30), sw-w-px(12)), min(mouse.Y+px(26), hudBottom()-px(12)-high), w, high)
 		visorPane(r, rl.White)
 		lamp, col := visorGood, visorDim
 		if bad {
@@ -322,27 +326,24 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 	if a.mini.over || in.onButton(mouse) { // it would lie on the map or on the tiles
 		return
 	}
-	msg, col := info.Name+": click to build, drag to turn it or to build a line", visorText
-	if info.NeedsMetalSpot {
-		msg = info.Name + ": click to build, drag for all metal in a circle"
-	}
-	if t := a.sandboxHint(info); t != "" {
-		msg = t
-	}
+	msg, col := a.sandboxHint(info), visorText // else the model at the cursor says it all
 	if in.placeShown && in.place.Assist {
-		msg = "assist: click to help build this " + info.Name
+		msg = "Help build it"
 	}
 	if in.placeShown && !in.place.OK {
-		msg, col = "can't build here: "+in.place.Reason, warnCol
+		msg, col = in.place.Reason, warnCol
 	} else if in.placeShown && info.NeedsMetalSpot && !in.place.Assist {
 		if t := a.spotDoubt(in.placeBody, in.place.Pos); t != "" {
-			msg, col = info.Name+": "+t, ghostDoubt
+			msg, col = t, ghostDoubt
 		}
 	} else if in.placeShown && !in.place.Assist && info.Speed == 0 {
 		if pm := a.meshOf(in.placeBody); pm != nil && info.Layer != protocol.LayerOrbital &&
 			coversMetal(&pm.terrain, in.place.Pos, info.Radius+extractorRadius(a.catalog)) {
-			msg, col = info.Name+": covers a metal spot, no extractor will fit there", ghostDoubt
+			msg, col = "covers a metal spot", ghostDoubt
 		}
+	}
+	if msg == "" {
+		return
 	}
 	size := lineSize(16)
 	x := min(int32(mouse.X)+18, int32(sw)-measureText(msg, size)-8)

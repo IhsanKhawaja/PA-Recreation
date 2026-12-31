@@ -116,7 +116,7 @@ func TestCannonHeader(t *testing.T) {
 		aboard          int
 		waiting, firing bool
 		want            string
-	}{{4, false, false, "right-click the ground to fire"}, {16, false, false, "full: 16 of 16"}, {2, false, true, "firing them one by one"}, {0, true, false, "waiting for construction"}} {
+	}{{4, false, false, "4 of 16 aboard"}, {16, false, false, "full: 16 of 16"}, {2, false, true, "firing them"}, {0, true, false, "waiting for construction"}} {
 		if h := strings.Join(cannonHeader("Unit Cannon", 1, 3, c.aboard, 16, c.waiting, c.firing), "\n"); !strings.Contains(h, c.want) {
 			t.Errorf("%+v: %q", c, h)
 		}
@@ -151,7 +151,7 @@ func TestSpotDoubt(t *testing.T) {
 	e := octaPlanet()
 	fog := newFogMask(*e.td, e.loc)
 	x := mathx.V3(500, 0, 0)
-	if s := spotDoubt(fog, nil, 1, x); !strings.Contains(s, "out of sight") {
+	if s := spotDoubt(fog, nil, 1, x); !strings.Contains(s, "enemy") {
 		t.Errorf("in the fog: %q", s)
 	}
 	if s := spotDoubt(fog, []protocol.BlipState{{Body: 1, Pos: x}}, 1, x); !strings.Contains(s, "radar") {

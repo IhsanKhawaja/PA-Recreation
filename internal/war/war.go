@@ -127,9 +127,9 @@ type Level struct {
 
 // Levels are the choices. Usual is the one a war starts with.
 var Levels = []Level{
-	{"Calm", "Enemies make a third less, and wait longer before they attack", 0.65, 1.5, true},
+	{"Calm", "Enemies make a third less, attack later", 0.65, 1.5, true},
 	{"Normal", "", 1, 1, false},
-	{"Hard", "Enemies make half as much again, and attack sooner", 1.5, 0.6, false},
+	{"Hard", "Enemies make half as much again, attack sooner", 1.5, 0.6, false},
 }
 
 const Usual = 1

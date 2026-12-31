@@ -101,9 +101,9 @@ func unloadCommands(player protocol.PlayerID, sel selection, units []protocol.Un
 func transportHint(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, h *protocol.UnitState, body protocol.BodyID) string {
 	switch {
 	case h != nil && len(loadCommands(localPlayer, sel, units, catalog, h, false)) > 0:
-		return "right-click: pick it up"
+		return "Pick it up"
 	case h == nil && len(transports(sel, units, catalog, body, true, false)) > 0:
-		return "right-click: set it down here"
+		return "Set it down here"
 	}
 	return ""
 }

@@ -110,11 +110,11 @@ func fightOn(s protocol.Snapshot, me protocol.PlayerID) string {
 	case 0:
 		return ""
 	case 1:
-		return who[0] + " fights on: if they win, so do you"
+		return who[0] + " fights on"
 	case 2:
-		return who[0] + " and " + who[1] + " fight on: if they win, so do you"
+		return who[0] + " and " + who[1] + " fight on"
 	}
-	return fmt.Sprintf("%d allies fight on: if they win, so do you", len(who))
+	return fmt.Sprintf("%d allies fight on", len(who))
 }
 
 // winner is a player's name inside a sentence.
@@ -127,7 +127,7 @@ func winner(id protocol.PlayerID) string {
 
 // gameOverBandH is the height of the game-over band, centered on the screen.
 // The "Return to menu" button (drawReturnToMenu) sits just below it.
-const gameOverBandH = 200
+const gameOverBandH = 172
 
 // killEntry is one player's part of the game-over kill tally (T15).
 type killEntry struct {
@@ -183,18 +183,6 @@ func spectatorKey(acts []Action, canRestart bool) spectatorAction {
 		return specRestart
 	}
 	return specNone
-}
-
-// gameOverHint is the key help line under the game-over banner.
-func gameOverHint(canRestart, graphs bool, keys ActionMap) string {
-	menu, look := keyName(keys.Key(ActMenu))+": menu", "   arrows / middle-drag / scroll: look around"
-	if graphs && graphsKeyFree(keys) {
-		look = "   " + keyName(graphsKeyIs) + ": graphs" + look
-	}
-	if canRestart {
-		return keyName(keys.Key(ActConfirm)) + " to restart   " + menu + " (restart / quit)" + look
-	}
-	return menu + look
 }
 
 // enterSpectator drops everything that could still issue orders: the
@@ -310,7 +298,6 @@ func (a *App) drawVerdict(b gameOverBanner, sw, sh int) {
 			drawKillTally(kills[i*len(kills)/rows:(i+1)*len(kills)/rows], int32(mid), bandY+130+int32(i)*18, 15)
 		}
 	}
-	center(faceBody, gameOverHint(a.canRestart() && !a.tut.on, a.historyShown(), a.keys), bandY+166, 18, visorDim)
 }
 
 // killRows is how many lines the kills of players take: up to four fit on one.

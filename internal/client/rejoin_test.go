@@ -21,11 +21,11 @@ func TestAwayLines(t *testing.T) {
 		playOn bool
 	}{
 		{netplay.Status{}, "", false},
-		{netplay.Status{Away: []netplay.Away{bo}}, "Waiting for Bo to come back. The match goes on in 2:05.", true},
+		{netplay.Status{Away: []netplay.Away{bo}}, "Waiting for Bo  2:05", true},
 		{netplay.Status{Away: []netplay.Away{{Name: "Bo", Keep: 300}}}, "", false}, // it goes on without him
-		{netplay.Status{Away: []netplay.Away{{Name: "Bo", Wait: 100, Back: true, Done: 40}}}, "Bo is back and catches up: 40%.", true},
-		{netplay.Status{Alone: true, Away: []netplay.Away{{Name: "Bo", Wait: 1}}}, "Waiting for Bo to come back.", true},
-		{netplay.Status{Away: []netplay.Away{bo, bo, bo, bo, bo}}, "Waiting for Bo to come back. The match goes on in 2:05. Waiting for Bo to come back. The match goes on in 2:05. And 3 others.", true},
+		{netplay.Status{Away: []netplay.Away{{Name: "Bo", Wait: 100, Back: true, Done: 40}}}, "Bo is catching up: 40%", true},
+		{netplay.Status{Alone: true, Away: []netplay.Away{{Name: "Bo", Wait: 1}}}, "Waiting for Bo", true},
+		{netplay.Status{Away: []netplay.Away{bo, bo, bo, bo, bo}}, "Waiting for Bo  2:05 Waiting for Bo  2:05 And 3 others", true},
 	} {
 		lines, playOn := awayLines(c.st, false)
 		if got := strings.Join(lines, " "); got != c.want || playOn != c.playOn {
@@ -35,13 +35,13 @@ func TestAwayLines(t *testing.T) {
 			t.Error("a watcher can play on")
 		}
 	}
-	if s := leftLine(netplay.Left{Name: "Bo", Why: "lost the connection", Away: true}); s != "Bo lost the connection. Their place is kept for 10 minutes." {
+	if s := leftLine(netplay.Left{Name: "Bo", Why: "lost the connection", Away: true}); s != "Bo lost the connection. They have 10 minutes to come back." {
 		t.Error(s)
 	}
 	if s := leftLine(netplay.Left{Name: "Bo", Why: "is back", Back: true}); s != "Bo is back." {
 		t.Error(s)
 	}
-	if s := searchLine(netplay.Search{Left: 9*time.Minute + 5*time.Second}); !strings.HasSuffix(s, "kept for 9:05.") {
+	if s := searchLine(netplay.Search{Left: 9*time.Minute + 5*time.Second}); !strings.HasSuffix(s, "9:05") {
 		t.Error(s)
 	}
 }
@@ -248,7 +248,7 @@ func TestWatchRow(t *testing.T) {
 		if w.update(l, clickAt(w.watch.R), false); w.wants {
 			t.Error("whoever watches asks for it again")
 		}
-		if h := lobbyHint(*l, false); !strings.Contains(h, "You are watching") {
+		if h := lobbyHint(*l, false); !strings.HasPrefix(h, "Waiting for") {
 			t.Error(h)
 		}
 	}

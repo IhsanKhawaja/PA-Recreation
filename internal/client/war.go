@@ -85,7 +85,7 @@ func (a *App) readWar() {
 		var err error
 		if w.progress, err = war.Load(p); err != nil {
 			fmt.Println("war:", err)
-			w.note = "Your war couldn't be read, so this is a new one. The old file is kept beside it."
+			w.note = "Your war couldn't be read. This is a new one, and the old file is kept."
 		}
 	}
 }
@@ -228,7 +228,7 @@ func (a *App) warMatchOff(file string) {
 	if n := len(a.menu.stack); n > 1 && a.menu.stack[n-2] == mmWar {
 		a.menu.pop()
 		a.openWar()
-		w.note = "The match you left is from another version of the game and can't go on. Start it again, or watch it under Saved matches."
+		w.note = "That match is from another version of the game. Start it again."
 	}
 }
 

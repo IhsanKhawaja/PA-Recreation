@@ -84,18 +84,18 @@ var (
 )
 
 var effectInfos = [numEffects]effectInfo{
-	effLegs:      {"legs", "Walking legs", "Full: each foot stands on the ground under it", tabAnimation, []string{"Swing only", "Feet stay put", "Full"}, 2, 2, QualityLow},
+	effLegs:      {"legs", "Walking legs", "Full: each foot on its own ground", tabAnimation, []string{"Swing only", "Feet stay put", "Full"}, 2, 2, QualityLow},
 	effTilt:      {"tilt", "Vehicles follow the ground", "Full: under each corner", tabAnimation, offToAll, 2, 2, QualityClassic},
-	effSprings:   {"suspension", "Suspension", "hulls dip and lean as they drive", tabAnimation, offOn, 1, 1, QualityClassic},
+	effSprings:   {"suspension", "Suspension", "Hulls dip and lean", tabAnimation, offOn, 1, 1, QualityClassic},
 	effKick:      {"recoil", "Recoil rocks the hull", "", tabAnimation, offOn, 1, 1, QualityClassic},
 	effTracks:    {"tracks", "Moving tracks and wheels", "", tabAnimation, offOn, 1, 1, QualityLow},
-	effMachines:  {"machines", "Moving parts on buildings", "radars, arms and cranes", tabAnimation, offOn, 1, 1, QualityClassic},
-	effFalling:   {"falling_trees", "Falling trees", "Off: they are gone at once", tabAnimation, offOn, 1, 1, QualityLow},
-	effLeaving:   {"leaving", "Units leave their factory", "Off: they appear outside", tabAnimation, offOn, 1, 1, QualityClassic},
-	effFarMotion: {"far_motion", "Animate far units", "feet and suspension of small ones too", tabAnimation, []string{"Near only", "Medium", "All"}, 1, 2, QualityClassic},
+	effMachines:  {"machines", "Moving parts on buildings", "Radars, arms and cranes", tabAnimation, offOn, 1, 1, QualityClassic},
+	effFalling:   {"falling_trees", "Falling trees", "", tabAnimation, offOn, 1, 1, QualityLow},
+	effLeaving:   {"leaving", "Units leave their factory", "", tabAnimation, offOn, 1, 1, QualityClassic},
+	effFarMotion: {"far_motion", "Animate far units", "", tabAnimation, []string{"Near only", "Medium", "All"}, 1, 2, QualityClassic},
 
-	effParticles: {"particles", "Particles", "smoke, fire, sparks, dust", tabEffects, []string{"Few", "Some", "Many", "Extra"}, 1, 2, QualityLow},
-	effSmoke:     {"smoke", "Smoke close by", "thick smoke costs the most", tabEffects, []string{"Thin", "Medium", "Thick"}, 2, 2, QualityLow},
+	effParticles: {"particles", "Particles", "Smoke, fire, sparks, dust", tabEffects, []string{"Few", "Some", "Many", "Extra"}, 1, 2, QualityLow},
+	effSmoke:     {"smoke", "Smoke close by", "Thick is slow", tabEffects, []string{"Thin", "Medium", "Thick"}, 2, 2, QualityLow},
 	effSparks:    {"sparks", "Sparks", "", tabEffects, offOn, 1, 1, QualityLow},
 	effLights:    {"lights", "Light from explosions", "", tabEffects, []string{"Off", "4 at a time", "8 at a time"}, 2, 2, QualityLow},
 	effFlashes:   {"muzzle_flashes", "Muzzle flashes", "", tabEffects, offOn, 1, 1, QualityLow},
@@ -106,8 +106,8 @@ var effectInfos = [numEffects]effectInfo{
 	effBurning:   {"burning", "Damaged units smoke", "", tabEffects, offOn, 1, 1, QualityLow},
 	effDebris:    {"debris", "Flying debris", "", tabEffects, offOn, 1, 1, QualityLow},
 	effMarks:     {"scorch", "Burn marks", "", tabEffects, offOn, 1, 1, QualityLow},
-	effRings:     {"rings", "Dust rings", "shockwaves that do damage always show", tabEffects, offOn, 1, 1, QualityLow},
-	effHolograms: {"holograms", "Holograms in factories", "the unit in the works", tabEffects, offOn, 1, 1, QualityClassic},
+	effRings:     {"rings", "Dust rings", "", tabEffects, offOn, 1, 1, QualityLow},
+	effHolograms: {"holograms", "Holograms in factories", "", tabEffects, offOn, 1, 1, QualityClassic},
 
 	effShadows:    {"shadows", "Shadows", "Basic: only near the middle", tabGraphics, offToAll, 1, 2, QualityLow},
 	effShadowSize: {"shadow_size", "Shadow sharpness", "", tabGraphics, []string{"Soft", "Normal", "Sharp"}, 1, 1, QualityHigh},
@@ -116,10 +116,10 @@ var effectInfos = [numEffects]effectInfo{
 	effClouds:     {"clouds", "Clouds", "", tabGraphics, offOn, 1, 1, QualityHigh},
 	effGrass:      {"grass", "Grass", "", tabGraphics, []string{"Off", "Some", "Full"}, 2, 2, QualityHigh},
 	effPebbles:    {"pebbles", "Pebbles", "", tabGraphics, offOn, 1, 1, QualityLow},
-	effPlants:     {"plants", "Trees and rocks", "how far away they show", tabGraphics, []string{"Near", "Normal", "Far"}, 1, 1, QualityLow},
+	effPlants:     {"plants", "Trees and rocks", "How far away they show", tabGraphics, []string{"Near", "Normal", "Far"}, 1, 1, QualityLow},
 	effWrecks:     {"wrecks", "Wrecks", "", tabGraphics, []string{"Near", "Normal", "All"}, 1, 1, QualityClassic},
 	effDetail:     {"unit_detail", "Unit detail", "", tabGraphics, []string{"Low", "Normal", "High"}, 1, 1, QualityLow},
-	effSmoothing:  {"smoothing", "Extra smoothing", "Auto: as far as the speed allows", tabGraphics, []string{"Auto", "Off", "1.5x", "2x"}, 0, 0, QualityHigh},
+	effSmoothing:  {"smoothing", "Extra smoothing", "Auto: as the speed allows", tabGraphics, []string{"Auto", "Off", "1.5x", "2x"}, 0, 0, QualityHigh},
 }
 
 // effectLevels is how each effect is.
@@ -207,9 +207,9 @@ func effectItems(tab settingsTab, q Quality) []settingItem {
 			continue
 		}
 		if q < i.from {
-			where := "only on High"
+			where := "High only"
 			if i.from == QualityLow {
-				where = "only on Low and High"
+				where = "Low and High only"
 			}
 			out = append(out, settingItem{label: i.label, kind: kindInfo, text: where})
 			continue
@@ -243,11 +243,11 @@ func presetItem(label string) settingItem {
 	it.noteOf = func(s *Settings) string {
 		switch n := len(s.Effects); n {
 		case 0:
-			return "Low suits slower computers"
+			return "Low is faster"
 		case 1:
-			return "1 change of yours"
+			return "1 change"
 		default:
-			return fmt.Sprintf("%d changes of yours", n)
+			return fmt.Sprintf("%d changes", n)
 		}
 	}
 	return it

@@ -1,8 +1,6 @@
 package client
 
 import (
-	"fmt"
-
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
@@ -78,9 +76,7 @@ func (u *watchUI) draw(l *netplay.Lobby, host bool) {
 	}
 	member, _ := l.Me()
 	y := int32(u.watch.R.Y+u.watch.R.H/2) - 9
-	if len(l.Watchers) == 0 {
-		drawText(fmt.Sprintf("%d more can watch.", l.Seats), int32(u.from), y, cardPx, lightDim)
-	} else {
+	if len(l.Watchers) > 0 {
 		drawText("Watching:", int32(u.from), y, cardPx, lightDim)
 	}
 	for i, w := range l.Watchers {

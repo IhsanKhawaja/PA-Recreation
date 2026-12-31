@@ -24,11 +24,11 @@ type matchRule struct {
 }
 
 var matchRules = []matchRule{
-	{"Normal", "A player is out when their commander dies.", false, false, false},
-	{"Bounty", "Whoever destroys an enemy commander makes 25% more metal and energy from then on.", true, false, false},
-	{"Sudden death", "When one commander of a team dies, the whole team is out.", false, true, false},
-	{"Both", "A team is out with its first commander, and whoever destroys one makes 25% more.", true, true, false},
-	{"Sandbox", "A match for trying things out: put any unit on any planet, for any side, at no cost.", false, false, true},
+	{"Normal", "", false, false, false},
+	{"Bounty", "Destroy a commander: 25% more income", true, false, false},
+	{"Sudden death", "One commander dies, the whole team is out", false, true, false},
+	{"Both", "Bounty and sudden death", true, true, false},
+	{"Sandbox", "Place any unit, for any side, for free", false, false, true},
 }
 
 // bountyShare is what a commander is worth: what Titans' lobby begins with.
@@ -54,10 +54,7 @@ func (st *GameSetup) rulesHint(r int) string {
 		}
 	}
 	if m := matchRules[r]; m.sudden && !shared {
-		if m.bounty {
-			return matchRules[1].says + " Sudden death needs teams of two or more."
-		}
-		return "Sudden death needs teams of two or more: here it changes nothing."
+		return "Sudden death needs teams of two or more"
 	}
 	return matchRules[r].says
 }
@@ -111,9 +108,21 @@ func suddenEnd(s *protocol.Snapshot, me protocol.PlayerID) string {
 	return ""
 }
 
-// rulesSay is what the rule under the cursor does, while the reader looks at the list, or "".
+// rulesSay is what the choice under the cursor does, while the reader looks at its list, or "".
 func (u *setupUI) rulesSay(st *GameSetup) string {
-	switch open := u.openDropdown(); {
+	open := u.openDropdown()
+	for i := range u.teams.styles {
+		switch open {
+		case nil:
+		case &u.teams.styles[i]:
+			return aiStyles[open.Cursor].says
+		case &u.teams.levels[i]:
+			if at := open.Cursor - (len(open.Options) - len(levelOrder)); at >= 0 { // the first list has You, too
+				return aiLevels[levelOrder[at]].says
+			}
+		}
+	}
+	switch {
 	case open == &u.rules:
 		return st.rulesHint(u.rules.Cursor)
 	case open == &u.limit:

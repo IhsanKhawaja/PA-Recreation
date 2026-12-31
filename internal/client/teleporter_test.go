@@ -42,14 +42,14 @@ func TestRightClickTeleporter(t *testing.T) {
 		cmds  []protocol.Command
 		hover string
 	}{
-		{"link", selection{3}, 1, rcLink, []protocol.Command{cmd(protocol.CmdLink, 2, 3)}, "link the"},
-		{"take the link away", selection{1}, 0, rcUnlink, []protocol.Command{cmd(protocol.CmdLink, 1, 1)}, "take the link"},
+		{"link", selection{3}, 1, rcLink, []protocol.Command{cmd(protocol.CmdLink, 2, 3)}, "Link the"},
+		{"take the link away", selection{1}, 0, rcUnlink, []protocol.Command{cmd(protocol.CmdLink, 1, 1)}, "Unlink"},
 		{"nothing to take away", selection{3}, 2, rcNone, nil, ""},
 		{"attack an enemy's", selection{5}, 3, rcAttack, []protocol.Command{cmd(protocol.CmdAttack, 4, 5)}, ""},
-		{"go through", selection{5}, 0, rcTeleport, []protocol.Command{cmd(protocol.CmdTeleport, 1, 5)}, "go through"},
-		{"builders too", selection{5, 7}, 0, rcTeleport, []protocol.Command{cmd(protocol.CmdTeleport, 1, 5, 7)}, "go through"},
-		{"aircraft move there", selection{5, 6}, 0, rcTeleport, []protocol.Command{cmd(protocol.CmdTeleport, 1, 5), move(6)}, "go through"},
-		{"at the far end", selection{5}, 1, rcTeleport, []protocol.Command{cmd(protocol.CmdTeleport, 2, 5)}, "go through"},
+		{"go through", selection{5}, 0, rcTeleport, []protocol.Command{cmd(protocol.CmdTeleport, 1, 5)}, "Go through"},
+		{"builders too", selection{5, 7}, 0, rcTeleport, []protocol.Command{cmd(protocol.CmdTeleport, 1, 5, 7)}, "Go through"},
+		{"aircraft move there", selection{5, 6}, 0, rcTeleport, []protocol.Command{cmd(protocol.CmdTeleport, 1, 5), move(6)}, "Go through"},
+		{"at the far end", selection{5}, 1, rcTeleport, []protocol.Command{cmd(protocol.CmdTeleport, 2, 5)}, "Go through"},
 		{"linked already", selection{1}, 1, rcNone, nil, ""},
 		{"not linked: move there", selection{5}, 2, rcMove, []protocol.Command{move(5)}, "not linked"},
 	} {

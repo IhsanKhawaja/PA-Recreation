@@ -226,16 +226,15 @@ func newTeamUI() (u teamUI) {
 			u.levels[0].Options, u.levels[0].Says = []string{"You"}, []string{"You"}
 		}
 		for _, l := range levelOrder {
-			says := aiLevels[l].text()
+			u.levels[i].Options = append(u.levels[i].Options, aiLevels[l].name)
 			if i == 0 {
-				says = "Watch " + aiLevels[l].name + " play"
+				u.levels[0].Says = append(u.levels[0].Says, "Watch: "+aiLevels[l].name)
 			}
-			u.levels[i].Options, u.levels[i].Says = append(u.levels[i].Options, aiLevels[l].name), append(u.levels[i].Says, says)
 		}
 		for _, s := range aiStyles {
-			u.styles[i].Options, u.styles[i].Says = append(u.styles[i].Options, s.name), append(u.styles[i].Says, s.name+": "+s.says)
+			u.styles[i].Options = append(u.styles[i].Options, s.name)
 		}
-		u.levels[i].ListW, u.styles[i].ListW = 380, 400
+		u.levels[i].ListW, u.styles[i].ListW = 210, 180
 		u.levels[i].Px, u.styles[i].Px = cardPx, cardPx
 		u.styles[i].Most = 8
 	}
@@ -732,21 +731,17 @@ func (u *setupUI) teamHint(st *GameSetup) string {
 		switch {
 		case k == seatNone:
 		case u.has(st, suRow(i, rowRate)) && wHot(c.rates[i].R):
-			return "What this player makes of metal and energy: from nothing to five times the usual."
+			return "Metal and energy income"
 		case u.has(st, suRow(i, rowMove)) && wHot(c.move[i].R):
-			return "To the next team. You can also drag a player to another team."
+			return "Move to the next team"
 		case u.has(st, suRow(i, rowRemove)) && wHot(c.remove[i].R):
-			return "Take out of the match."
+			return "Remove player"
 		}
 	}
 	for t := 1; t <= st.TeamCount; t++ {
 		switch {
 		case u.has(st, suCard(t, cardRemove)) && wHot(c.drop[t].R):
-			return "Remove this team and its players."
-		case u.lobby != nil && u.has(st, suCard(t, cardPerson)) && wHot(c.person[t].R):
-			return "A place for somebody to join."
-		case u.has(st, suCard(t, cardAI)) && wHot(c.ai[t].R):
-			return "Add a computer player to this team."
+			return "Remove team"
 		}
 	}
 	return ""
