@@ -1280,13 +1280,13 @@ V2 order markers and V3 holograms are meant to reuse them.
 - **Icons, selection circles and bars on the screen (`overlaybatch.go`)** are one instanced draw call: an `overlayUnit` (52 bytes) for each
   unit, all from one small mesh, in the units' order. Drawn with raylib's shapes, icon and circle changed the texture for every unit, which
   made a draw call each. The circles of a selected crowd lie under all of its icons.
-- **Which units are icons (`icondistance.go`).** Each unit by its own distance from the camera, in world units (`iconLimit`): 620 for all ordinary
-  units, more for larger ones by the root of their radius (titans about 1,090), times Settings > Graphics > Icon distance. So a view toward the horizon has
-  models in front and icons behind. `markIcons` sets `unitView.icon` (0 to 1) every frame before `markTinyModels`; `iconMemory` keeps the last
-  frame's answer by ID, a unit is a model again only at 94% of the distance, and an icon fades in 0.18 s. From half on (`iconic`) the unit is
-  clicked as an icon, an enemy also aimed at (`iconPick`), and has the icon's health bar instead of the one over the model. The size is the same all over
-  the picture and follows the camera's height above the ground, 16 to 26 pixels in a window 800 high (`iconPxAt`). `projectShown` finds
-  the units' places on the screen, also for those who only watch.
+- **Which units have icons (`icondistance.go`).** As in Titans an icon lies on the model, which stays: a badge from near by, all there is to see
+  from far away. Every unit gets it 260 world units from the camera (`iconDist`), times Settings > Gameplay > Icon distance, or always or never
+  (Show unit icons). `markIcons` sets `unitView.icon` (0 to 1) every frame before `markTinyModels`; `iconMemory` keeps the last frame's answer by
+  ID, an icon goes again only at 94% of the distance, and it fades in 0.18 s. From half on (`iconic`) the unit is clicked as an icon, an enemy also
+  aimed at (`iconPick`). The size (`iconSide`, `unitView.iconPx`) depends on the kind of unit and the window, never on the camera. A model up to
+  half as large again as its icon isn't drawn (`modelTooSmall`). While the model stands out more, the unit keeps the bar over it and the ring on
+  the ground; after that both are the icon's (`iconAlone`). `projectShown` finds the units' places on the screen, also for those who only watch.
 
 **Order lines (`orderlines.go`, V2).** Where own units are going, drawn through the surface decals.
 - `orderChain` turns a unit's `OrderQueue` into legs (pure, tested): unit → first destination → second …,

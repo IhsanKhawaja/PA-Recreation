@@ -13,10 +13,10 @@ func TestModelTooSmall(t *testing.T) {
 	if modelPx(5, 0, h, fov) < 1e9 {
 		t.Error("zero distance is never small")
 	}
-	if !modelTooSmall(8, 9) || modelTooSmall(9, 9) || modelTooSmall(20, 9) {
+	if !modelTooSmall(13, 9) || modelTooSmall(14, 9) || modelTooSmall(30, 9) {
 		t.Error("threshold not at tinyModelFrac of the icon")
 	}
-	if !modelTooSmall(20, 30) || modelTooSmall(31, 30) {
+	if !modelTooSmall(44, 30) || modelTooSmall(46, 30) {
 		t.Error("threshold must scale with the icon")
 	}
 }

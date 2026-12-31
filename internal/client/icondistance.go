@@ -10,61 +10,54 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// Which units show as icons, and how large. Every unit goes by its own
-// distance from the camera, as in Titans ("Icon Display Distance"): in a view
-// toward the horizon the near ones are models and the far ones icons. All
-// distances are world units, so neither the planet's size nor the zoom's range
-// matters.
+// Which units have an icon, and how large it is. As in Titans, an icon is a
+// small mark of one size at every zoom, and it lies on the model, which stays:
+// from near by the icon is a badge in the middle of it, from far away it covers
+// it. It comes when the camera is a certain distance from the unit ("Icon
+// Display Distance"), long before the model is too small to see, or always, or
+// never ("Show Unit Icons"). Distances are world units, so neither the planet's
+// size nor the zoom's range matters.
 
 const (
-	// iconDist is how far away a unit becomes an icon. Up to a radius of
-	// iconDistRadius they all do there, so that an army of bots and tanks
-	// changes as one. Larger ones go by the root of their size: they are told
-	// apart from farther away, but even titans turn into icons before the
-	// whole planet is in view.
-	iconDist       = 620.0
-	iconDistRadius = 7.5
-
-	iconBack = 0.94 // it is a model again at this fraction of the distance, so none flickers at the limit
-	iconFade = 0.18 // seconds an icon takes to come or go
+	iconDist = 260.0 // how far from the camera every unit gets its icon
+	iconBack = 0.94  // it goes again at this fraction of the distance, so none flickers at the limit
+	iconFade = 0.18  // seconds an icon takes to come or go
 )
 
-// iconDistRange is the setting's range, a factor on every distance.
-var iconDistRange = [2]float64{0.5, 2}
+// iconDistRange is the setting's range, a factor on the distance.
+var iconDistRange = [2]float64{0.5, 3}
 
-// iconLimit is how far from the camera d becomes an icon, at k times the
-// standard distance (Settings > Graphics > Icon distance).
-func iconLimit(d *protocol.DefInfo, k float64) float64 {
-	return k * iconDist * math.Sqrt(math.Max(d.Radius/iconDistRadius, 1))
-}
-
-// Icon size, in pixels of a window 800 high: small while the camera is low, a
-// little larger the higher it gets, so that they stay readable when the models
-// are gone. It is the same for near and far units of one picture.
+// The side of an icon, in pixels of a window 1200 high (hudScale). Titans gives
+// every kind a picture of its own size, 16 pixels for a small bot and 48 for a
+// titan in orbit; these follow it closely enough: a little larger for larger
+// units, and more for the flatter shapes, which look smaller.
 const (
-	iconMinPx       = 16.0
-	iconMaxPx       = 26.0
-	iconLowAlt      = 300.0  // up to this height above the ground they are smallest
-	iconHighAlt     = 2400.0 // and from here on largest
-	iconStructScale = 1.2
-	iconCmdrScale   = 1.4
+	iconBase   = 14.0
+	iconGrow   = 0.85 // for each world unit of radius
+	iconAir    = 1.2
+	iconNaval  = 1.3
+	iconOrbit  = 1.4
+	iconCmdrPx = 30.0
+	iconMostPx = 48.0
 )
 
-// iconPxAt is the side of a unit's icon for a camera alt above the ground.
-func iconPxAt(alt float64) float64 {
-	t := mathx.Clamp(math.Log(math.Max(alt, 1)/iconLowAlt)/math.Log(iconHighAlt/iconLowAlt), 0, 1)
-	return iconMinPx + float64(t*(iconMaxPx-iconMinPx))
-}
-
-// iconScreenPx is the side of d's icon where a unit's is unit pixels.
-func iconScreenPx(d *protocol.DefInfo, unit float64) float64 {
-	switch {
-	case d.ID == defs.Commander:
-		return unit * iconCmdrScale
-	case d.Kind == protocol.DefStructure:
-		return unit * iconStructScale
+// iconSide is the side of d's icon at scale 1.
+func iconSide(d *protocol.DefInfo) float64 {
+	if d.ID == defs.Commander {
+		return iconCmdrPx
 	}
-	return unit
+	px := iconBase + float64(iconGrow*d.Radius)
+	if d.Kind != protocol.DefStructure {
+		switch d.Layer {
+		case protocol.LayerAir:
+			px *= iconAir
+		case protocol.LayerNaval:
+			px *= iconNaval
+		case protocol.LayerOrbital:
+			px *= iconOrbit
+		}
+	}
+	return math.Min(px, iconMostPx)
 }
 
 // iconMemory is whether a unit was an icon in the last frame, and how much of
@@ -75,11 +68,8 @@ type iconMemory struct {
 	shown float64
 }
 
-// farIcons is this frame's icons: a unit's size, and the memories by ID.
-type farIcons struct {
-	px        float64
-	was, next []iconMemory
-}
+// farIcons is the memories of this frame and the last, by ID.
+type farIcons struct{ was, next []iconMemory }
 
 // step is the memory after dt seconds for a unit dist away whose limit is
 // limit. known is whether there is one from the last frame: a new unit is what
@@ -109,17 +99,27 @@ func iconShare(dist, limit float64) float64 {
 	return mathx.Clamp((dist-limit*iconBack)/(limit-limit*iconBack), 0, 1)
 }
 
-// iconic reports whether v is an icon to the player: it is clicked as one, and
-// its health bar is the icon's.
+// iconic reports whether v has an icon to the player, and is clicked as one.
 func (v *unitView) iconic() bool { return v.icon >= 0.5 }
 
-// iconsOn is whether there are icons in this picture at all.
-func (a *App) iconsOn() bool { return a.sys.mix < 0.3 && !a.menuOn() && a.lookCam == nil }
+// iconBare is how far the model has to stand out around its icon, as a share of
+// the icon, to have the bar and the ring of a model.
+const iconBare = 1.25
 
-// markIcons sets unitView.icon of every unit for the camera as it stands now,
-// dt seconds after the last time, and the size of this frame's icons. Both
-// lists are sorted by ID.
-func (a *App) markIcons(alpha, dt float64) {
+// iconAlone reports whether v, whose model is radius pixels on the screen, is
+// hardly more than its icon: that has the health bar and the ring then.
+func (v *unitView) iconAlone(radius float64) bool {
+	return v.iconic() && radius < iconBare*v.iconPx/2
+}
+
+// iconsOn is whether there are icons in this picture at all.
+func (a *App) iconsOn() bool {
+	return a.sys.mix < 0.3 && !a.menuOn() && a.lookCam == nil && a.settings.Gameplay.UnitIcons != unitIconsNever
+}
+
+// markIcons sets the icon of every unit for the camera as it stands now, dt
+// seconds after the last time. Both lists are sorted by ID.
+func (a *App) markIcons(dt float64) {
 	if !a.iconsOn() {
 		for i := range a.units {
 			a.units[i].icon = 0
@@ -127,9 +127,8 @@ func (a *App) markIcons(alpha, dt float64) {
 		a.icon.was = a.icon.was[:0]
 		return
 	}
-	pos, always := a.camView().Pos, a.settings.Graphics.AlwaysIcons
-	a.icon.px = a.unitIconPx(pos, alpha)
-	k := a.iconFactor()
+	pos, always := a.camView().Pos, a.settings.Gameplay.UnitIcons == unitIconsAlways
+	limit, k := a.iconLimit(), a.hudScale()
 	was, next := a.icon.was, a.icon.next[:0]
 	j := 0
 	for i := range a.units {
@@ -145,26 +144,21 @@ func (a *App) markIcons(alpha, dt float64) {
 		if always {
 			m.on, m.shown = true, 1
 		} else {
-			m = m.step(known, v.center.Dist(pos), iconLimit(&v.info, k), dt)
+			m = m.step(known, v.center.Dist(pos), limit, dt)
 		}
-		v.icon = m.shown
+		v.icon, v.iconPx = m.shown, iconSide(&v.info)*k
 		next = append(next, m)
 	}
 	a.icon.was, a.icon.next = next, was
 }
 
-// iconFactor is the player's setting; an App made by a test has none.
-func (a *App) iconFactor() float64 {
-	if k := a.settings.Graphics.IconDistance; k > 0 {
-		return k
+// iconLimit is how far from the camera units get their icons, with the
+// player's setting; an App made by a test has none.
+func (a *App) iconLimit() float64 {
+	if k := a.settings.Gameplay.IconDistance; k > 0 {
+		return k * iconDist
 	}
-	return 1
-}
-
-// unitIconPx is the side of a unit's icon in this window, seen from pos.
-func (a *App) unitIconPx(pos mathx.Vec3, alpha float64) float64 {
-	alt := pos.Dist(a.bodyPos(a.focus, alpha)) - a.bodyRadius(a.focus)
-	return iconPxAt(alt) * a.hudScale() * 1.5 // hudScale is 2/3 in a window 800 high
+	return iconDist
 }
 
 // iconPick returns the enemy whose icon lies under the ray from the camera, -1
@@ -188,7 +182,7 @@ func (a *App) iconPick(origin, dir mathx.Vec3) int {
 			continue
 		}
 		off := to.Sub(dir.Scale(depth/dir.Dot(forward))).Len() / (depth * perPx) // pixels
-		if off < bestOff && off <= iconScreenPx(&v.info, a.icon.px)/2 && !hiddenByBody(origin, v.center, v.center.Sub(v.local), radius) {
+		if off < bestOff && off <= v.iconPx/2 && !hiddenByBody(origin, v.center, v.center.Sub(v.local), radius) {
 			best, bestOff = i, off
 		}
 	}

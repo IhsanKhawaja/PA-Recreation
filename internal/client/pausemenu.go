@@ -267,9 +267,6 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 				set: func(s *Settings, i int) { s.Graphics.FPSCap = fpsCaps[i] }},
 			presetItem("Quality"),
 			{label: "MSAA 4x", kind: kindToggle, note: "Needs a restart", flag: func(s *Settings) *bool { return &s.Graphics.MSAA }},
-			{label: "Icons at all times", kind: kindToggle, note: "At any zoom", flag: func(s *Settings) *bool { return &s.Graphics.AlwaysIcons }},
-			{label: "Icon distance", kind: kindSlider, note: "How far away units turn into icons", val: func(s *Settings) *float64 { return &s.Graphics.IconDistance },
-				lo: iconDistRange[0], hi: iconDistRange[1], format: multiplier},
 		}, effectItems(tabGraphics, q)...)
 	case tabAnimation, tabEffects:
 		return append([]settingItem{presetItem("Preset")}, effectItems(tab, q)...)
@@ -301,6 +298,10 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 		)
 	case tabGameplay:
 		return []settingItem{
+			choiceOf("Show unit icons", "", []string{"Always", "By distance", "Never"},
+				unitIconModes, func(s *Settings) *string { return &s.Gameplay.UnitIcons }),
+			{label: "Icon distance", kind: kindSlider, note: "From how far away units have icons", val: func(s *Settings) *float64 { return &s.Gameplay.IconDistance },
+				lo: iconDistRange[0], hi: iconDistRange[1], format: multiplier},
 			choiceOf("Health bars", "", []string{"Always", "Damaged only", "Selected only"},
 				healthBarModes, func(s *Settings) *string { return &s.Gameplay.HealthBars }),
 			choiceOf("Order lines", "", []string{"On", "Selected only", "Off"},

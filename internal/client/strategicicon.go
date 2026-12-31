@@ -236,16 +236,11 @@ func iconSpecFor(d protocol.DefInfo) iconSpec {
 	return iconSpec{Shape: shapeSquare, Glyph: glyphQuestion}
 }
 
-// iconAlphaScale makes icons slightly see-through.
-const iconAlphaScale = 0.9
-
-// iconAlpha applies iconAlphaScale to an alpha value.
-func iconAlpha(a uint8) uint8 { return uint8(float64(a) * iconAlphaScale) }
-
 // Icon health bar (I4): a thin bar under the icon, hidden at full health.
 const (
-	iconBarMinH = 2.0 // bar height in px at the minimum icon size
-	iconBarMaxH = 4.0
+	iconBarMinH   = 2.0 // bar height in px under the smallest icons
+	iconBarMaxH   = 4.0
+	iconBarFullPx = 26.0 // from this size of the icon on it is that high
 )
 
 // iconBarVisible reports whether u's icon shows a health bar: only when it is
@@ -266,7 +261,7 @@ func iconBarVisible(u protocol.UnitState) bool {
 // the largest icons.
 func iconBarSize(size float64) (w, h float32) {
 	w = float32(math.Round(size))
-	h = float32(math.Round(mathx.Clamp(size/iconMaxPx*iconBarMaxH, iconBarMinH, iconBarMaxH)))
+	h = float32(math.Round(mathx.Clamp(size/iconBarFullPx*iconBarMaxH, iconBarMinH, iconBarMaxH)))
 	return w, h
 }
 
