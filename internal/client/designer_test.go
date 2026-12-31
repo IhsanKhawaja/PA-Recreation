@@ -98,7 +98,7 @@ func TestDesignerLayout(t *testing.T) {
 				}
 				d.tab = tab
 				l := d.layout(1280, 800)
-				rects := map[int]wRect{dsUndo: d.undoB.R, dsRedo: d.redoB.R, dsSaved: d.saved.R, dsDelete: d.delete.R, dsName: d.name, dsKind: d.kind.R, dsStart: d.start.R, dsFirst: d.first.R,
+				rects := map[int]wRect{dsUndo: d.undoB.R, dsRedo: d.redoB.R, dsName: d.name, dsKind: d.kind.R, dsStart: d.start.R, dsFirst: d.first.R,
 					dsRemove: d.remove.R, dsSeed: d.seed, dsRandom: d.random.R, dsAround: d.around.R, dsSave: d.save.R, dsBack: d.back.R, dsUse: d.use.R}
 				for i, b := range d.bodies {
 					rects[dsBodies+i] = b.R
@@ -153,7 +153,7 @@ func TestDesignerLayout(t *testing.T) {
 	for _, list := range []struct {
 		d    Dropdown
 		rows int
-	}{{d.saved, maxListed + 1}, {d.kind, len(designKinds)}, {d.around, planetspec.MaxMoons + 1}} {
+	}{{d.kind, len(designKinds)}, {d.around, planetspec.MaxMoons + 1}} {
 		if end := list.d.R.Y + list.d.R.H*float32(list.rows+1); end > 800 {
 			t.Errorf("a list ends at %v", end)
 		}
@@ -352,6 +352,7 @@ func TestDesignerSaves(t *testing.T) {
 	mars := other.sys
 	other.sys.Home.Name = "Venus"
 	other.update(clickAt(other.save.R))
+	answerWith(t, other, "Keep both")
 	old := time.Now().Add(-time.Hour)
 	if err := os.Chtimes(d.path, old, old); err != nil {
 		t.Fatal(err)
@@ -360,28 +361,25 @@ func TestDesignerSaves(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	d = openTestDesigner(dir) // newest first, without the junk
-	if want := []string{"New", "Venus", "mars ii"}; !slices.Equal(d.saved.Options, want) {
-		t.Fatalf("list %v, want %v", d.saved.Options, want)
+	files, bad := savedSystems(dir) // newest first, without the junk
+	if len(files) != 2 || files[0].sys.Home.Name != "Venus" || files[1].sys != mars || bad != 1 {
+		t.Fatalf("list %+v, %d that can't be read", files, bad)
 	}
-	d.update(clickAt(d.saved.R))
-	d.update(clickAt(d.saved.ItemRect(2)))
-	if d.sys != mars || d.path == "" || d.saved.Sel != 2 {
-		t.Errorf("picked %+v from %q", d.sys, d.path)
+	d = openTestDesigner(dir)
+	d.openSaved(files[1].path)
+	if d.sys != mars || d.path == "" {
+		t.Errorf("opened %+v from %q", d.sys, d.path)
 	}
 	d.focus.Cur = dsSliders + slSize // a change would be lost
 	d.update(wInput{Keys: []wKey{wkRight}})
 	changed := d.sys
-	pickNew := func() {
-		d.update(clickAt(d.saved.R))
-		d.update(clickAt(d.saved.ItemRect(0)))
-	}
+	pickNew := func() { d.begin(newPlanet()) }
 	pickNew()
 	if s, _ := d.status(); s != "mars ii has unsaved changes" || d.sys != changed {
 		t.Fatalf("no question before dropping changes: %q", s)
 	}
 	answerWith(t, d, "Cancel")
-	if d.sys != changed || d.saved.Sel != 2 || d.ask != nil {
+	if d.sys != changed || d.ask != nil {
 		t.Error("Cancel opened the other planet")
 	}
 	pickNew()
@@ -390,39 +388,15 @@ func TestDesignerSaves(t *testing.T) {
 		t.Errorf("saved %+v, open %q", got, d.path)
 	}
 	d.sys.Home.Water = 0.11
-	d.update(clickAt(d.saved.R))
-	d.update(clickAt(d.saved.ItemRect(1))) // the one just saved is the newest
+	d.openSaved(files[1].path)
 	answerWith(t, d, "Drop them")
 	if d.sys != changed {
 		t.Errorf("dropping the changes opened %+v", d.sys)
 	}
 
-	d.update(clickAt(d.delete.R))
-	if s, _ := d.status(); s != "Delete mars ii?" {
-		t.Errorf("no question before deleting: %q", s)
-	}
-	answerWith(t, d, "Cancel")
-	if _, err := os.Stat(d.path); err != nil {
-		t.Error("Cancel deleted it")
-	}
-	d.update(clickAt(d.delete.R))
-	answerWith(t, d, "Delete")
-	if _, err := os.Stat(filepath.Join(dir, "mars-ii.json")); !os.IsNotExist(err) || d.path != "" || slices.Contains(d.saved.Options, "mars ii") {
-		t.Errorf("not deleted: %v, list %v", err, d.saved.Options)
-	}
-	if d.unsaved() {
-		t.Error("a new planet counts as unsaved changes")
-	}
-	d.update(clickAt(d.delete.R)) // nothing to delete
-	if left, _ := filepath.Glob(filepath.Join(dir, "*.json")); d.ask != nil || len(left) != 2 {
-		t.Errorf("left: %v", left)
-	}
-	if d.path != "" || d.sys.Home.Name != planetspec.Default().Name {
-		t.Errorf("New gives %+v from %q", d.sys, d.path)
-	}
-
 	d.sys.Home.Name = "Islands"
 	d.update(clickAt(d.save.R))
+	answerWith(t, d, "Keep both")
 	d.preview.said, d.preview.verdict = true, errors.New("separate islands: try less water")
 	if s, bad := d.status(); s != "Saved. Separate islands. Try less water." || !bad {
 		t.Errorf("a saved planet that can't be played: %q", s)
@@ -456,7 +430,7 @@ func TestDesignerAsksByKeyboard(t *testing.T) {
 		at    int
 		setup func()
 	}{
-		{dsDelete, func() { d.dir = dir; d.list(); d.set(mars, filepath.Join(dir, "mars.json")) }},
+		{dsSave, func() { d.dir = dir; d.set(mars, filepath.Join(dir, "mars.json")); d.sys.Home.Name = "Saturn" }},
 		{dsSave, func() { d.set(venus, ""); d.sys.Home.Water = 0.2; d.dir = dir }},
 	} {
 		c.setup()
@@ -470,9 +444,12 @@ func TestDesignerAsksByKeyboard(t *testing.T) {
 			t.Errorf("Esc: question %v, focus %d, screen %d", d.ask, d.focus.Cur, a.menu.top())
 		}
 		d.update(enter)
-		d.update(wInput{Keys: []wKey{wkTab}})
-		d.update(wInput{Keys: []wKey{wkTab}}) // round, back to Cancel
-		if act := d.update(enter); c.at == dsDelete && (act != maNone || d.ask != nil || d.focus.Cur != c.at) {
+		for _, a := range d.ask.answers { // round, back to Cancel
+			if a.label != "" {
+				d.update(wInput{Keys: []wKey{wkTab}})
+			}
+		}
+		if act := d.update(enter); d.path != "" && (act != maNone || d.ask != nil || d.focus.Cur != c.at) {
 			t.Errorf("Cancel by key: action %d, question %v, focus %d", act, d.ask, d.focus.Cur)
 		}
 		if d.ask != nil {
@@ -508,22 +485,38 @@ func TestDesignerKeepsWork(t *testing.T) {
 	}
 	d.sys.Home.Water = 0.5
 	d.update(clickAt(d.save.R)) // in its own file, without a question
-	if got, _ := planetspec.Load(hand); d.ask != nil || got.Home.Water != 0.5 || len(d.files) != 2 {
-		t.Errorf("saved %+v, %d files", got, len(d.files))
+	if got, _ := planetspec.Load(hand); d.ask != nil || got.Home.Water != 0.5 {
+		t.Errorf("saved %+v", got)
 	}
 
 	d.sys.Home.Name = "Jupiter"
 	if !d.unsaved() {
 		t.Error("a new name isn't a change")
 	}
-	d.update(clickAt(d.delete.R))
-	answerWith(t, d, "Delete")
-	if _, err := os.Stat(hand); !os.IsNotExist(err) || d.sys.Home.Name != "Jupiter" || d.path != "" || !d.unsaved() {
-		t.Errorf("after deleting Mars: %+v, unsaved %v, %v", d.sys, d.unsaved(), err)
+	mars = d.sys
+	d.update(clickAt(d.save.R)) // the file has another name then, or there are two
+	answerWith(t, d, "Cancel")
+	if got, _ := planetspec.Load(hand); got.Home.Name != "Mars" || d.path != hand || d.sys != mars {
+		t.Errorf("Cancel: %+v from %q", got, d.path)
 	}
+	d.update(clickAt(d.save.R))
+	answerWith(t, d, "Keep both")
+	jupiter := filepath.Join(dir, "jupiter.json")
+	if got, _ := planetspec.Load(jupiter); got != mars || d.path != jupiter {
+		t.Errorf("Keep both: %+v, open %q", got, d.path)
+	}
+	if _, err := os.Stat(hand); err != nil {
+		t.Error("Keep both lost the first one")
+	}
+	d.sys.Home.Name = "Saturn"
+	d.update(clickAt(d.save.R))
+	answerWith(t, d, "Rename")
+	if _, err := os.Stat(jupiter); !os.IsNotExist(err) || d.path != filepath.Join(dir, "saturn.json") || d.unsaved() {
+		t.Errorf("Rename: %v, open %q", err, d.path)
+	}
+	mars.Home.Name, mars.Home.Water = "Mars", planetspec.Default().Water
 
 	put()
-	d.list()
 	d.sys.Home.Name = "venus" // taken
 	mine := d.sys
 	d.openSaved(hand)
@@ -695,7 +688,7 @@ func TestLeavingTheDesigner(t *testing.T) {
 	if !d.unsaved() {
 		t.Error("the changes count as saved after coming back")
 	}
-	d.openSaved("")
+	d.begin(newPlanet())
 	if a.menuEscape(); a.menu.top() != mmDesign || d.ask != nil {
 		t.Error("Esc doesn't take the question back")
 	}
@@ -784,12 +777,12 @@ func TestSetupWithDesign(t *testing.T) {
 	st, u := defaultSetup(), newSetupUI()
 	update := func(in wInput) menuAction { return u.update(&st, u.layout(&st, 1280, 800).seed, in) }
 	update(wInput{})
-	first := newSystems + len(planetspec.Premade())
+	first := newSystems + len(planetspec.Premade()) // after them
 	if len(u.system.Options) != first || st.Designed || st.System().Bodies() != 2 {
 		t.Errorf("before designing: %v", u.system.Options)
 	}
-	if update(clickAt(u.design.R)) != maDesign {
-		t.Error("Design doesn't open the designer")
+	if update(clickAt(u.design.R)) != maSystems {
+		t.Error("Load doesn't open the list of systems")
 	}
 	s := planetspec.Default().System()
 	st.Design, st.Designed = &s, true

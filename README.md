@@ -92,10 +92,11 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **A war to play alone** (**War** in the main menu): seven linked matches against the computer, each with a situation of its own, from bots on a small
   world to two enemies at once. You begin with bots only. Every match you win opens more units and brings one of two upgrades that stay for the rest of the war.
 - **A tutorial** in six short lessons, from the camera to a first win, that you play with the real controls (**Tutorial** in the main menu).
-- **A solar system designer** (Play > Design) for up to ten planets of nine types, from forest and ocean to volcanoes, metal worlds and gas giants.
+- **A system creator** (**System creator** in the main menu) for solar systems of up to ten planets of nine types, from forest and ocean to volcanoes, metal worlds and gas giants.
   Choose what circles what, press New landscape until you like one, and shape it with sliders for mountains, ravines, craters, water, climate and metal.
   Then place hills, metal platforms with ramps, trees, metal spots and starts on it with the mouse. It
-  says whether everybody could start there, and saved systems also work online.
+  says whether everybody could start there. Your saved systems are in a list with a map of each, where you rename, change and delete them, and
+  **Load** in the setup or in the lobby of a match you host opens the same list. The other players need no file.
 - **Multiplayer** for up to eight, on up to eight teams, by join code ([more below](#playing-with-others)).
 - **A computer opponent** that plays by your rules, fog included. It expands to other planets, gathers its waves before they attack,
   retreats when it is losing, brings artillery against turrets and anti-air against bombers, and builds advanced
@@ -313,7 +314,7 @@ With `-planet`, and with nearly every flag below, the game skips the main menu a
 |---|---|
 | `-screenshot out.png` | Render a few frames (`-frames`, default 30), save a PNG and exit. |
 | `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
-| `-demo-menu NAME` | With `-screenshot`: show the main menu (`main`), Multiplayer (`online`), match setup (`setup`, `setup-eight` and others), the lobby (`lobby`, `lobby-guest`) or the solar system designer (`designer`, `designer-moon` and others). |
+| `-demo-menu NAME` | With `-screenshot`: show the main menu (`main`), Multiplayer (`online`), match setup (`setup`, `setup-eight` and others), the lobby (`lobby`, `lobby-guest`) the list of solar systems (`systems`, `systems-premade`) or their designer (`designer`, `designer-moon` and others). |
 | `-starts 1,3` | With `-planets` or `-planet`: the planets to start on, or `all`. `-landing` lets you choose one, `-start-on 3,1` says who starts where. |
 | `-landing` | Without the menu: start with the landing phase, as after Play. |
 | `-demo-players N` | Players when the game starts without the setup screen, 2 to 8. |

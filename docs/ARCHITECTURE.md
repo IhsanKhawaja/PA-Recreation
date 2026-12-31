@@ -1428,8 +1428,14 @@ per-game client state and keeps the planet meshes, catalog and camera (same seed
 `Snapshot.History`. `historyShown` is the one rule on when: the match is over, or the recording of one that was left ends. A player who is out
 early gets the unfiltered snapshot, history included, but not the page. `graphStory` puts in words since when the winner earned more and had the larger army.
 
+**List of solar systems (`systemsmenu.go`).** `mmSystems`, "System creator" in the main menu and "Load" in the setup and the lobby, as in Titans, whose designer
+opens on a list too. Two pages, saved and premade, a map of the one that is picked, and New system, Edit, Rename, Delete and Play. `matchScreen` says whether it was opened
+for a match that is being set up: `useSystem` goes back there with the system, or else opens a new setup. What the designer has that isn't saved is a row of the
+list (`systemRow.draft`), so leaving the designer loses nothing. A premade system is edited as a copy with a free name. A file that can't be read is counted, not hidden.
+The list in the setup screen has the saved systems first.
+
 **Solar system designer (`designer.go`, `designsliders.go`, `designpreview.go`, `designerdraw.go`; PD-2 to PD-4).** A main menu screen (`mmDesign`) over
-the setup screen that edits a `planetspec.System`: one button per body (`designer.body`), a type for each, and pages (`designTab`) of sliders. `designSliders` is one table of all
+the list of systems that edits a `planetspec.System`: one button per body (`designer.body`), a type for each, and pages (`designTab`) of sliders. `designSliders` is one table of all
 numbers; a slider says which page it is on, what it can be, and which types it says nothing about. A slider is as wide as the panel, and its number can be typed
 (`entering`, `entry`). `change` settles the orbits from the system as it was when the slider was taken (`grabbed`), so dragging back and forth moves nothing for good. After each frame `remember` puts what changed on
 the undo list; systems are plain values, so a step is a copy. `orbitMap` is the map of what circles what, in order but not to scale; a click on it picks the body.
@@ -1441,7 +1447,7 @@ match there would be like is known first. New landscape picks a seed, and the sa
 `showDesign` swaps it in with a `stillSim`, a world with one body and nothing on it. Another body than the first is shown without asking about the match again, because only the home planet decides that, and another orbit makes no new planet (`nowhere`).
 A drag beside the panel turns the planet freely, over the poles too, and the wheel goes closer; the sun goes
 with the camera (`turnMenuPlanet`), so the side in view is lit, and `besidePanel` shifts the camera off the panel. Planets are
-saved in `planets` beside the settings file. Replacing or deleting a saved planet, and opening another one or quitting
+saved in `planets` beside the settings file. Replacing a saved planet, saving one under a new name (rename it, or keep both?), and opening another one or quitting
 from the main menu with unsaved changes, puts a
 `designQuestion` in place of the buttons, and nothing else works until it is answered. Start asks `PreviewPlanet` again, since the seed or the number of players may
 have changed, and shows why when a match wouldn't work.
@@ -1860,7 +1866,7 @@ The lines of `drawInfo` (what is under the cursor, who is idle) are under the ro
 ### The menu and the match on screen (`client/online*.go`, `cmd/game/online.go`, NET-3)
 
 - **Screens** (`onlinemenu.go`): `mmOnline` (name, create, join) and `mmLobby`. The host's lobby is the setup screen with its own slots
-  (`setupUI.lobby`), so the systems from the designer, the premade ones and the designer itself are all there. Guests see the same as text, and can ask for another open place (`netplay.Client.Take`). Slots that aren't shown are `SlotClosed`: a new lobby has the host and one open place.
+  (`setupUI.lobby`), so the systems from the designer, the premade ones and the designer itself are all there (Load). Guests see the same as text, and can ask for another open place (`netplay.Client.Take`). Slots that aren't shown are `SlotClosed`: a new lobby has the host and one open place.
 - **`session`** (`online.go`) is the match from the first try to join on: `connect`, `netplay.Host` and `netplay.Client`. `onlineFrame` polls it once a
   frame; nothing on the main thread waits for the network.
 - **What the host chose** goes to everybody as `matchSettings` (JSON, a system in planetspec's own format). `decodeMatch` takes only what the
