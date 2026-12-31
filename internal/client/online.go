@@ -211,7 +211,7 @@ func (a *App) hostMatch() (err error) {
 			*st = mine
 		}
 	}()
-	raw, err := encodeMatch(a.menu.setup)
+	raw, err := encodeMatch(a.menu.setup.chosen())
 	if err != nil {
 		return err
 	}

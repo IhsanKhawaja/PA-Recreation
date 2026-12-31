@@ -143,6 +143,17 @@ func (st GameSetup) parsed() GameSetup {
 	return st
 }
 
+// chosen is st as a match starts from it: a designed system has the bodies of its
+// design. Older saved matches may say more Planets than a design without moons has,
+// and did have them, so this is only for setups from the screen.
+func (st GameSetup) chosen() GameSetup {
+	st = st.parsed()
+	if st.Designed && st.Design != nil {
+		st.Planets = st.Design.Bodies()
+	}
+	return st
+}
+
 // Players is the number of filled slots.
 func (st GameSetup) Players() int {
 	n := 0

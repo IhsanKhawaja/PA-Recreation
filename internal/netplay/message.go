@@ -40,7 +40,6 @@ const (
 	msgPause                     // 1 or 0
 	msgPong                      // msgPing's content back
 	msgSay                       // Say
-	msgTake                      // the open slot that this player would rather have
 
 	// From the host.
 	msgLobby  // Lobby
@@ -51,6 +50,9 @@ const (
 	msgPing   // eight bytes to send back
 	msgBye    // why the connection ends
 	msgSaid   // Say, from somebody in the match
+
+	// Newer ones come last: a game of another version still has to read msgHello and msgBye.
+	msgTake // to the host: the open slot that this player would rather have
 )
 
 const (

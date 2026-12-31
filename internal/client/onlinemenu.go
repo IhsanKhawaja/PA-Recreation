@@ -241,7 +241,7 @@ func (a *App) onlineAction(act menuAction) {
 		if a.net == nil || a.net.host == nil {
 			return
 		}
-		st, l := a.menu.setup.parsed(), a.net.host.Lobby()
+		st, l := a.menu.setup.chosen(), a.net.host.Lobby()
 		if st.New && !st.Designed {
 			st.Made = st.System() // with room for those who didn't come too
 		}
@@ -304,7 +304,7 @@ func (a *App) onlineFrame() {
 
 // sendMatch tells the others what the host has chosen, if it is something else now.
 func (s *session) sendMatch(st GameSetup) {
-	if raw, err := encodeMatch(st); err == nil && string(raw) != s.raw {
+	if raw, err := encodeMatch(st.chosen()); err == nil && string(raw) != s.raw {
 		s.raw = string(raw)
 		s.host.SetSettings(raw)
 	}
@@ -373,7 +373,8 @@ func (a *App) drawLobby(sw, sh int32) {
 	}
 	u, lu := &a.menu.ui, &a.menu.online.lobby
 	host := s.host != nil
-	st := &s.setup
+	guest := s.setup // a copy: the cards are laid out in it, and only the host's word changes the match
+	st := &guest
 	if lu.now = s.net.Lobby(); host {
 		st, lu.now = &a.menu.setup, s.host.Lobby()
 	}

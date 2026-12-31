@@ -208,7 +208,7 @@ func (a *App) menuFrame() {
 		if a.cfg.NewGame == nil {
 			return
 		}
-		st := a.menu.setup.parsed()
+		st := a.menu.setup.chosen()
 		if err := a.checkMatch(st); err != nil {
 			a.menu.notice = sentence(err)
 			return

@@ -150,11 +150,11 @@ func (s stillSim) Snapshot() protocol.Snapshot { return s.snap }
 
 // designSetup is the match the preview is for.
 func (a *App) designSetup() GameSetup {
-	st := a.menu.setup.parsed()
+	st := a.menu.setup
 	s := a.menu.design.sys
 	s.Home.Name = "Preview" // a missing name says nothing about the planet
 	st.Design, st.Designed = &s, true
-	return st
+	return st.chosen()
 }
 
 // designFrame is a frame of the designer before anything is drawn: typing,
