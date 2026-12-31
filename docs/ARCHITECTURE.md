@@ -429,6 +429,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   - *Rally points (T10):* a factory with `Rally` set gives each mobile unit it spawns an `OrderMove` there
     (`Group` = `rallyGroup` 9, so units arriving one by one at a crowded point stop early instead of shoving).
     `Rally` is hashed and exported as `UnitState.Rally`.
+  - *Standing orders (`stops.go`):* `CmdSetRally` with `Append` gives a factory another stop, up to 50 (`Unit.stops`): a move, with
+    `Count` 1 an attack-move, with `Target` an own unit to follow or a factory or site to help. Each new unit gets them all (`sendOff`).
+    `Rally` and `RallyRadius` mirror the first stop. `UnitState.Stops` shows them; the hash holds them only when they are more than a rally point.
+    Patrols in a row are a route: after each leg the current one goes behind the others (`route`, `patrol.go`), `Order.Stop` numbers them.
   - *Production progress (T10):* `UnitState.QueueProgress` is `build.progress` when it belongs to `Queue[0]`,
     else 0. Placement (`CanPlace`, `placement()`): the body must exist and have terrain, then
   `placement.Check` (T12, shared with client and AI): structure on the right surface (naval layer = water),

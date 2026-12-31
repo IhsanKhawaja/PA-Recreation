@@ -303,8 +303,10 @@ func (a *App) updatePatrolDrag(mouse screenPt, shift bool) {
 	if !p.on {
 		return
 	}
-	if a.hover.ok && a.hover.planet.body == p.body {
+	if p.whole = false; a.hover.ok && a.hover.planet.body == p.body {
 		p.radius = patrolRadius(p.center, a.hover.local, a.bodyRadius(p.body))
+	} else if !a.hover.ok && !a.mini.over && p.start.dist(mouse) >= dragThreshold { // past its edge, as in Titans
+		p.whole, p.radius = true, math.Pi*a.bodyRadius(p.body)
 	}
 	if rl.IsMouseButtonDown(rl.MouseButtonLeft) || demoPatrol.mode != "" {
 		return // the -demo-patrol screenshot holds its drag
@@ -354,7 +356,11 @@ func (a *App) drawPatrolDrag(alpha float64) {
 	b := &patrolDecals
 	b.reset()
 	if p.radius >= 1 {
-		b.ring(surf, origin, p.center, p.radius, decalWidth(d, orderMarkerPx*1.4, orderMarkerMinW*1.6), 96, modeColor(a.input.mode()))
+		r := p.radius
+		if p.whole { // half way round, where it can be seen
+			r /= 2
+		}
+		b.ring(surf, origin, p.center, r, decalWidth(d, orderMarkerPx*1.4, orderMarkerMinW*1.6), 96, modeColor(a.input.mode()))
 	}
 	b.ring(surf, origin, p.center, orderMarkerRadius, decalWidth(d, orderMarkerPx, orderMarkerMinW), orderMarkerN, modeColor(a.input.mode()))
 	b.draw(a.camView().Pos)

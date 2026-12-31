@@ -720,12 +720,8 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 		if !passableFor(b, moves(d), dir) || home >= 0 && b.Nav.Component(d.Layer, b.Nav.Locator().Nearest(dir)) != home {
 			continue
 		}
-		spot := mathx.Vec3{} // where it waits (rally.go); looked for before it stands in the way itself
-		if f.Rally != (mathx.Vec3{}) {
-			spot = w.rallySpot(f, d, f.Rally)
-		} else {
-			spot = w.exitSpot(f, d, dir)
-		}
+		w.dropLostStops(f)
+		spot := w.waitingRoom(f, d, dir) // looked for before it stands in the way itself
 		u := w.SpawnUnit(d, f.Owner, f.Body, dir)
 		if u == nil {
 			return false
@@ -737,15 +733,7 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 		if u.Layer == protocol.LayerAir {
 			w.takeOff(u, b) // air.go
 		}
-		if f.Rally != (mathx.Vec3{}) && d.Speed > 0 {
-			if f.RallyRadius > 0 { // G14 patrol rally (patrol.go)
-				u.Orders = append(u.Orders, Order{Kind: OrderPatrol, Body: f.Body, Pos: f.Rally, Radius: f.RallyRadius, Group: 1})
-			} else {
-				u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: f.Body, Pos: spot, Group: rallyGroup})
-			}
-		} else if spot != (mathx.Vec3{}) {
-			u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: f.Body, Pos: spot, Group: rallyGroup})
-		}
+		w.sendOff(u, f, spot) // stops.go
 		if f.Def.Rocket {
 			if len(u.Orders) == 0 { // out of the way of the next one
 				u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: f.Body, Pos: dir.Scale(b.Radius), Group: rallyGroup})

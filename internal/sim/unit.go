@@ -74,6 +74,8 @@ type Unit struct {
 	// OrderPatrol of the circle (Rally, RallyRadius) instead of a move.
 	RallyRadius float64
 
+	stops []Order // factories: every order that new units get, of which Rally is the first (stops.go)
+
 	team uint8 // its owner's, 0 = none (teams.go)
 	tech table // its owner's defs, nil = the usual ones (tech.go)
 
@@ -153,6 +155,7 @@ type Order struct {
 	// patrol's Radius too, so Radius > 0 on an OrderAttackMove marks a leg.
 	Radius float64
 	Leg    uint32
+	Stop   int // OrderPatrol: which stop of a route it is, 0 = the first or only one
 
 	// Facing is which way the front of an OrderBuild's structure points: a
 	// unit tangent at Pos, or zero for the default (placement.Facing).
@@ -451,10 +454,9 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command, m uint64) {
 			return
 		}
 		// Factories only (finished or not); Pos zero clears the rally point.
-		if u.Def.Kind != protocol.DefStructure || len(u.Def.Builds) == 0 || c.Body != u.Body {
-			return
+		if u.Def.Kind == protocol.DefStructure && len(u.Def.Builds) > 0 {
+			w.orderRally(u, c) // stops.go
 		}
-		u.Rally, u.RallyRadius = c.Pos, 0
 	case protocol.CmdLink:
 		w.linkGate(u, c.Target) // teleport.go
 	case protocol.CmdTeleport:
