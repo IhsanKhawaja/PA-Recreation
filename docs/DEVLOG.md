@@ -2587,7 +2587,7 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 
   These were timed together with the changes to the simulation (`sim/ten-thousand`), which takes the same cores.
 
-- **Checked:** `TestCrowdFrame`: one core and several give the same units, poses and places on the screen, also under `-race`. Recorded pictures of 6,000 at four moments differ from main only in the turning planet on the small map, as two recordings of main do.
+- **Checked:** `TestCrowdFrame`: one core and several give the same units, poses and places on the screen, also under `-race`. Recorded pictures of 6,000 at four moments differ from main only in the turning planet on the small map, as two recordings of main do. With 1,000 small units and icons a few health bars stand one pixel over, because places on the screen are worked out with more digits now.
 - **Not known:** what the graphics card makes of it: the cloud machine has none. `docs/measure/MEASURE.md`, "Ten thousand", is for the Mac.
 - **How I steered / corrected the agent:** Ihsan: "No, 10000 units on screen at once. My friends tested it with 6000 exploding bomb bots. And started lagging". And: "single player basically sanbox. mid range device."
 
