@@ -32,11 +32,15 @@ func newHand(radius, dist, tiltFar float64) *hand {
 func (h *hand) to(x, y float64) {
 	moved := screenPt{x - h.p.X, y - h.p.Y}
 	h.p = screenPt{x, y}
-	h.g.pullPlanet(&h.c, h.p, moved, testW, testH, h.lift, func(eye, dir mathx.Vec3) (mathx.Vec3, bool) {
-		at, _, ok := onBall(eye, dir, h.ground)
-		return at.Scale(h.ground), ok
-	})
+	h.g.pullPlanet(&h.c, h.p, moved, testW, testH, h.lift, h.pick)
 }
+
+func (h *hand) pick(eye, dir mathx.Vec3) (mathx.Vec3, bool) {
+	at, _, ok := onBall(eye, dir, h.ground)
+	return at.Scale(h.ground), ok
+}
+
+func (h *hand) view() lens { return h.c.lensOver(0, testW, testH) }
 
 func (h *hand) lift() float64 {
 	if h.hill == nil {
@@ -378,64 +382,48 @@ func TestSystemNear(t *testing.T) {
 	}
 }
 
-// Zooming in goes to the ground under the mouse, over the poles too, and stops
-// turning where the zoom stops. Zooming out goes straight back.
+// Zooming in goes to the ground under the mouse, over the poles too: that stays under
+// the mouse until the view tilts, and on the screen all the way down. Zooming out goes
+// straight back, and nothing turns where the zoom stops.
 func TestZoomGoesToTheMouse(t *testing.T) {
 	for _, radius := range []float64{150, 500, 900} {
 		for _, at := range [][2]float64{{0.6, 0.35}, {2, 1.55}, {-1, -1.57}, {0.3, 2.6}} { // the second and third are over the poles
-			for _, p := range []screenPt{{640, 400}, {760, 330}, {520, 300}, {560, 500}} {
-				c := NewOrbitCamera(radius)
-				c.TiltFar = 2.4 * radius
-				c.SetYawPitch(at[0], at[1])
-				under := func() (mathx.Vec3, bool) {
-					l := lensOf(c.Camera3D(), testW, testH)
-					q, _, ok := onBall(l.eye, l.ray(p), radius)
-					return q, ok
-				}
-				first, _ := under()
-				off := func() float64 { return first.AngleTo(mvec(c.Dir)) * radius }
-				far := off()
-				for n := 0; c.Dist > c.MinDist; n++ {
+			for _, p := range []screenPt{{640, 400}, {760, 330}, {520, 300}, {560, 500}, {400, 600}, {900, 500}, {420, 260}} {
+				h := newHand(radius, 3.2, 2.4)
+				h.c.SetYawPitch(at[0], at[1])
+				h.p = p
+				in := func(wheel float64) { h.g.zoomIn(&h.c, wheel, h.p, testW, testH, h.lift, h.pick) }
+				first, _ := h.pick(h.view().eye, h.view().ray(p))
+				first = first.Norm()
+				far := first.AngleTo(mvec(h.c.Dir))
+				for n := 0; h.c.Dist > h.c.MinDist; n++ {
 					if n > 200 {
 						t.Fatal("never gets there")
 					}
-					q, ok := under()
-					if !ok { // the view has tilted up until the mouse is in the sky
-						if c.Dist > 1.4*radius {
-							t.Fatalf("radius %.0f from %v, mouse %v: lost the ground after %d notches", radius, at, p, n)
-						}
-						c.zoomBy(1, radius)
-						continue
+					was := h.c.Dir
+					in(0.25)
+					if !h.g.on {
+						t.Fatalf("radius %.0f from %v, mouse %v: lost the ground", radius, at, p)
 					}
-					was := c.Dir
-					c.zoomToward(1, radius, q)
-					if before, now := q.AngleTo(mvec(was)), q.AngleTo(mvec(c.Dir)); now > before*0.95+1e-6 {
-						t.Fatalf("radius %.0f from %v, mouse %v: a notch went from %.4f to %.4f off the place", radius, at, p, before, now)
+					if turn := mvec(was).AngleTo(mvec(h.c.Dir)); turn > zoomTurn/4+0.01 {
+						t.Fatalf("a quarter notch turned the planet by %.2f", turn)
 					}
-					if turn := mvec(was).AngleTo(mvec(c.Dir)); turn > 0.15 {
-						t.Fatalf("one notch turned the planet by %.2f", turn)
+					off, tilt := h.off(), h.c.EffectiveTilt()*180/math.Pi
+					if tilt < 6 && off > 1 && far < 0.8 || tilt < 40 && off > 60 || off > 330 {
+						t.Fatalf("radius %.0f from %v, mouse %v: %.0f pixels off the mouse at a tilt of %.0f degrees", radius, at, p, off, tilt)
 					}
 				}
-				orthonormal(t, c)
-				if off() > 0.12*radius+0.02*far {
-					t.Errorf("radius %.0f from %v, mouse %v: ended %.0f off the place, from %.0f", radius, at, p, off(), far)
+				orthonormal(t, h.c)
+				if now := first.AngleTo(mvec(h.c.Dir)); now > 0.3*far+1e-3 {
+					t.Errorf("radius %.0f from %v, mouse %v: still %.2f of %.2f away", radius, at, p, now, far)
 				}
-				still := c.Dir
-				c.zoomToward(1, radius, mvec(c.Up))
-				c.zoomToward(-1, radius, mvec(c.Up))
-				if rl.Vector3Distance(still, c.Dir) > 1e-6 {
+				still := h.c.Dir
+				in(1)
+				in(-1)
+				if rl.Vector3Distance(still, h.c.Dir) > 1e-6 {
 					t.Error("turned without coming closer")
 				}
 			}
 		}
-	}
-	// Straight over the north pole.
-	c := NewOrbitCamera(500)
-	c.SetYawPitch(0, 1.4)
-	for range 40 {
-		c.zoomToward(1, 500, mathx.V3(-0.2, 0.98, 0))
-	}
-	if c.Dir.X > -0.15 {
-		t.Errorf("stopped before the pole at %v", c.Dir)
 	}
 }

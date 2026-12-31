@@ -3,6 +3,7 @@ package client
 import (
 	"image"
 	"math"
+	"runtime"
 	"strings"
 	"sync"
 
@@ -253,7 +254,7 @@ func (a *App) mapInput() {
 	}
 	p := mousePt()
 	if m.over {
-		if wheel := float64(rl.GetMouseWheelMove()); wheel != 0 {
+		if wheel := a.wheel.notches(rl.GetMouseWheelMoveV(), float64(rl.GetFrameTime()), runtime.GOOS == "darwin"); wheel != 0 {
 			if a.settings.General.InvertZoom {
 				wheel = -wheel
 			}

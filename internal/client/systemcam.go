@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"runtime"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -217,38 +218,41 @@ func (a *App) camera3D() rl.Camera3D {
 func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 	radius := a.bodyRadius(a.focus)
 	a.cam.Target = vec(a.bodyPos(a.focus, alpha))
+	turned, dx, dy := 0.0, 0, 0
+	if ctl.mouse {
+		turned = a.wheel.notches(wheelMove(), frame, runtime.GOOS == "darwin")
+		if ctl.edgePan && rl.IsWindowFocused() {
+			dx, dy = edgeDirs(mousePt(), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
+		}
+	}
+	if turned != 0 || ctl.left || ctl.right || ctl.up || ctl.down || ctl.mouse && middleDown() {
+		a.flight.land(&a.cam)
+	}
+	a.flight.frame(&a.cam, frame)
 	if !a.sys.on {
-		wheel := a.cam.Update(frame, radius, ctl) * ctl.zoom
-		if wheel > 0 && a.overOtherBody(alpha) {
+		wheel := a.glide.frame(&a.cam, frame, radius, ctl, turned, dx, dy)
+		if wheel > 0 && ctl.mouse && a.overOtherBody(alpha) {
 			a.setSystemView(true) // and there, below
 			a.zoomToBody(wheel, alpha)
 		} else {
-			at, ok := mathx.Vec3{}, false
-			if wheel > 0 {
-				at, ok = a.zoomSpot()
-			}
-			if ok {
-				a.cam.zoomToward(wheel, radius, at)
-			} else {
-				a.cam.zoomBy(wheel, radius)
-			}
+			a.zoomPlanet(wheel, ctl.mouse)
 			if nextSystemMode(false, a.cam.Dist, radius, 0, a.homeOrbitRadius()) {
 				a.setSystemView(true)
 			}
 		}
-		a.middleDrag(alpha, ctl.mouse)
+		a.middleDrag(frame, alpha, ctl.mouse, ctl.turn)
 	} else {
 		sc := &a.sys.cam
 		before := *sc
 		// The camera's own speeds scale with its distance to the target.
-		wheel := sc.Update(frame, sc.Dist/2, ctl) * ctl.zoom
+		wheel := a.glide.frame(sc, frame, sc.Dist/2, ctl, turned, dx, dy)
 		if wheel < 0 {
-			sc.zoomBy(wheel, sc.Dist/2)
+			sc.zoomBy(wheel, 0)
 		}
 		if wheel != 0 {
 			a.slide = 0 // hold on to it at its new distance
 		}
-		a.middleDrag(alpha, ctl.mouse)
+		a.middleDrag(frame, alpha, ctl.mouse, ctl.turn)
 		if wheel > 0 {
 			a.zoomToBody(wheel, alpha)
 		} else if *sc != before {
@@ -381,17 +385,20 @@ func (a *App) overOtherBody(alpha float64) bool {
 	return on && id != a.focus
 }
 
-// zoomSpot is the ground under the mouse, planet-local, for zooming in on it. Not
-// ok beside the planet and on a panel's buttons: that is zooming in on the middle.
-func (a *App) zoomSpot() (mathx.Vec3, bool) {
+// zoomPlanet zooms the planet camera: in on the ground under the mouse, which stays
+// there for as long as the wheel turns and the mouse doesn't move. With the mouse on a
+// panel's buttons that is the middle of the view.
+func (a *App) zoomPlanet(wheel float64, mouse bool) {
 	p := mousePt()
-	pm := a.meshOf(a.focus)
-	if pm == nil || a.input.onButton(p) {
-		return mathx.Vec3{}, false
+	if wheel <= 0 || !mouse || a.input.onButton(p) {
+		a.cam.zoomBy(wheel, a.cam.Radius)
+		a.zoomOn = planetGrab{}
+		return
 	}
-	l := a.lens()
-	at, _, ok := pm.pick(l.eye.Sub(mvec(a.cam.Target)), l.ray(p), mathx.Vec3{})
-	return at, ok
+	if p != a.zoomAt {
+		a.zoomOn, a.zoomAt = planetGrab{}, p
+	}
+	a.zoomOn.zoomIn(&a.cam, wheel, p, float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()), a.camLifted, a.pickGround)
 }
 
 // lens is the camera of this frame.
@@ -435,7 +442,7 @@ func (c *OrbitCamera) approach(b zoomBody, wheel float64) {
 		c.Target = rl.Vector3Subtract(eye, rl.Vector3Scale(c.Dir, float32(depth)))
 	}
 	c.Target = rl.Vector3Lerp(c.Target, vec(b.Pos), float32(1-math.Pow(0.7, wheel)))
-	c.Dist = math.Max(c.Dist*math.Pow(0.83, wheel), math.Min(c.Dist, planetTooClose*b.Radius))
+	c.Dist = math.Max(c.Dist*math.Exp(-zoomNotch*wheel), math.Min(c.Dist, planetTooClose*b.Radius))
 }
 
 // orbitIfClose keeps a free camera that is moved right up to a body from going
