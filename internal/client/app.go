@@ -346,6 +346,7 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	a.takeWar(sim)            // war.go
 	a.demoWar(cfg.DemoMenu)   // warscreen.go
 	a.demoLobby(cfg.DemoMenu) // demolobby.go
+	a.demoLists(cfg.DemoMenu) // tutorialmenu.go
 	first := a.sim.Snapshot()
 	a.focus = initialFocus(cfg.Focus, first, localPlayer)
 	if td, ok := a.terrainOf(a.focus); ok && cfg.FakeUnits > 0 {
@@ -1015,7 +1016,6 @@ func (a *App) draw(alpha float64) {
 	a.drawBreakLines()          // planetbreak.go
 	a.drawMarkNote()            // bookmarks.go
 	zoomed(a.drawLandingBanner) // landingdraw.go (G12)
-	a.drawHelpLine()            // helpline.go
 	if camHand.on {
 		tourHand.draw() // a recording has no pointer of its own
 	}

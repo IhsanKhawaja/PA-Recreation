@@ -39,10 +39,10 @@ type LessonMatch struct {
 
 // lesson is one entry of the list. id is what the settings file keeps.
 type lesson struct {
-	id, title, about string
-	minutes          int
-	steps            []lessonStep
-	end              string // what the player can do now
+	id, title string
+	minutes   int
+	steps     []lessonStep
+	end       string // what the player can do now
 }
 
 // lessonStep is one thing to do.

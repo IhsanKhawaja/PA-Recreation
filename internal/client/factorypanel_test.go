@@ -10,7 +10,7 @@ import (
 func TestFactoryHeaderWaitingForConstruction(t *testing.T) {
 	one := []factoryFront{{def: "raider", waiting: true}}
 	h := factoryHeader("Bot Factory", 1, 3, one, "", 0)
-	if h[0] != "Bot Factory x1  queue 3" || h[1] != "waiting for construction" || len(h) != 4 {
+	if h[0] != "Bot Factory x1  queue 3" || h[1] != "waiting for construction" || len(h) != 2 {
 		t.Errorf("single unfinished factory header %q", h)
 	}
 	if got := frontProgress(one, "raider"); got != nil {
@@ -26,10 +26,10 @@ func TestFactoryHeaderWaitingForConstruction(t *testing.T) {
 		t.Errorf("mixed progress %v, want [0.5]", got)
 	}
 
-	if h := factoryHeader("Bot Factory", 1, 0, []factoryFront{{}}, "", 0); len(h) != 3 {
+	if h := factoryHeader("Bot Factory", 1, 0, []factoryFront{{}}, "", 0); len(h) != 1 {
 		t.Errorf("finished idle factory header %q, want no waiting line", h)
 	}
-	if h := factoryHeader("Bot Factory", 1, 2, []factoryFront{{def: "raider", off: true}}, "", 0); h[1] != "switched off: it builds nothing" {
+	if h := factoryHeader("Bot Factory", 1, 2, []factoryFront{{def: "raider", off: true}}, "", 0); h[1] != "switched off" {
 		t.Errorf("header of one that is switched off %q", h)
 	}
 }

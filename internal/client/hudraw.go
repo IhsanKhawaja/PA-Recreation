@@ -27,8 +27,8 @@ var (
 	tooltipBG   = rl.NewColor(10, 14, 24, 245)
 )
 
-// hudBottom is the y of the help line's top, with nothing selected.
-func hudBottom() float64 { return float64(rl.GetScreenHeight()) - 24 - float64(lineSize(helpSize)) }
+// hudBottom is as low as texts go.
+func hudBottom() float64 { return float64(rl.GetScreenHeight()) - 12 }
 
 // infoLine is the top of line n of the text at the top left, from 0 (drawInfo), under the
 // players' boxes. infoLines is how many there can be.
@@ -63,11 +63,9 @@ func (a *App) layoutPanels() {
 		cols = menuCols(len(tabMenu(in.roles.tabs, in.tab)), sw)
 	}
 	in.buildPod = podWidthOf(cols)
-	in.selRows = selectionRectsBeside(in.buildPod, len(in.selGroups), sw, sh-px(29))
+	in.selRows = selectionRectsBeside(in.buildPod, len(in.selGroups), sw, sh-px(12))
 	if len(in.selRows) > 0 {
-		// As wide as what is on it, up to the plates beside it.
-		in.help = fitText(helpText(a.helpState(), a.keys), visorSize(20), int32(sw-2*in.buildPod-px(60)))
-		wide := math.Max(float64(measureText(in.help, visorSize(20)))+px(90), sw-2*in.selRows[0].Min.X+px(60))
+		wide := sw - 2*in.selRows[0].Min.X + px(60) // as what is on it, up to the plates beside it
 		half := math.Min(math.Round(wide/16)*8, sw/2-in.buildPod+px(20))
 		in.pods = append(in.pods, screenRect{Min: screenPt{sw/2 - half, in.selRows[0].Min.Y - px(10)}, Max: screenPt{sw/2 + half, sh + px(12)}})
 	}
@@ -123,8 +121,7 @@ func (a *App) layoutPanels() {
 	}
 }
 
-// factoryHead is the text of the factory panel: its name, then what it is doing
-// and how to use it.
+// factoryHead is the text of the factory panel: its name, then what it is doing.
 func (a *App) factoryHead() []string {
 	ro := &a.input.roles
 	if ro.factory.Holds > 0 {

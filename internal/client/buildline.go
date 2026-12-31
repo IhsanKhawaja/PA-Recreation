@@ -213,29 +213,21 @@ func goodSites(sites []buildSite) int {
 }
 
 // buildDragText is the tag at the cursor while the button is held: what letting
-// go does, and what is in the way. bad says that the second line is about that.
-func buildDragText(name string, sites []buildSite, queue, metal bool) (title, note string, bad bool) {
-	n, more := goodSites(sites), "drag on for a line"
-	if metal {
-		more = "drag on for all metal in a circle"
-	}
+// go builds, and what is in the way. bad says that the second line is about that.
+func buildDragText(name string, sites []buildSite) (title, note string, bad bool) {
+	n := goodSites(sites)
 	if len(sites) == 1 {
 		switch {
 		case n == 0:
-			return name, "can't build here: " + sites[0].Reason, true
+			return name, sites[0].Reason, true
 		case sites[0].Assist:
-			return name, "let go to help build it", false
-		case queue:
-			return name, "let go to queue it, or " + more, false
+			return name, "Help build it", false
 		}
-		return name, "let go to build, or " + more, false
+		return name, "", false
 	}
 	title = fmt.Sprintf("%d × %s", n, name)
 	if k := len(sites) - n; k > 0 {
-		return title, fmt.Sprintf("%d %s blocked, left out", k, plural(k, "spot")), true
+		return title, fmt.Sprintf("%d %s blocked", k, plural(k, "spot")), true
 	}
-	if queue {
-		return title, "let go to queue them", false
-	}
-	return title, "let go to build them in order", false
+	return title, "", false
 }

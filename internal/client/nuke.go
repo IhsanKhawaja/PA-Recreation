@@ -92,15 +92,15 @@ func launchHint(here, across, over, canGo bool) (string, bool) {
 	case over && !canGo && across && here:
 		return "None of these missiles goes to this planet", false
 	case over && !canGo && across:
-		return "An IPBM only hits other planets: press Tab to go to one", false
+		return "An IPBM only hits other planets", false
 	case over && !canGo:
 		return "An ICBM stays on its own planet", false
 	case across && here:
-		return "MISSILE: click where it comes down (Esc cancels)", true
+		return "MISSILE", true
 	case across:
-		return "IPBM: click where it comes down (Esc cancels)", true
+		return "IPBM", true
 	}
-	return "ICBM: click where it comes down (Esc cancels)", true
+	return "ICBM", true
 }
 
 // missileOf is the kind of missile launcher def makes, for other bodies or its own.

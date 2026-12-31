@@ -235,7 +235,7 @@ func (a *App) drawSaves(sw, sh int32) {
 	drawMenuPanel(panel)
 	k := float32(hudScaleFor(float64(sw), float64(sh)))
 	if len(l.all) == 0 {
-		textMid(faceBody, "Every match you play is kept here, and those you save from the pause menu.", int32(panel.X+panel.W/2), int32(panel.Y+panel.H/2)-20, max(int32(26*k), 15), lightDim)
+		textMid(faceBody, "No matches yet", int32(panel.X+panel.W/2), int32(panel.Y+panel.H/2)-20, max(int32(26*k), 15), lightDim)
 	}
 	big, small := max(int32(27*k), 15), max(int32(23*k), 14)
 	for i, r := range l.rows {
@@ -312,7 +312,7 @@ func (a *App) drawCatchUp(sw, sh int32, k float32) {
 	fillBox(0, 0, sw, int32(l.back.R.Y)-8, rl.NewColor(0, 6, 9, 170))
 	drawMenuPanel(r)
 	size := max(int32(28*k), 16)
-	textMid(faceBody, "Playing it up to "+clockText(l.of)+" again", int32(r.X+r.W/2), int32(r.Y+36*k), size, lightText)
+	textMid(faceBody, "Loading "+clockText(l.of), int32(r.X+r.W/2), int32(r.Y+36*k), size, lightText)
 	bar := wRect{r.X + 40*k, r.Y + 104*k, r.W - 80*k, 22 * k}
 	uiWell(bar.screen(), false)
 	bar.W *= float32(at) / float32(max(l.of, 1))

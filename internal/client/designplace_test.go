@@ -138,11 +138,11 @@ func TestDesignerPlaces(t *testing.T) {
 	}
 }
 
-// Every tool is a button, and says what it does.
+// Every tool is a button.
 func TestBrushTools(t *testing.T) {
 	seen := map[planetspec.Tool]bool{}
 	for _, b := range brushTools {
-		if b.label == "" || b.tip == "" || seen[b.tool] {
+		if b.label == "" || seen[b.tool] {
 			t.Errorf("button %+v", b)
 		}
 		seen[b.tool] = true

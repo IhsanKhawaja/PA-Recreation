@@ -50,11 +50,6 @@ func TestCornerLayout(t *testing.T) {
 	if len(bs) > orderCols*orderRows {
 		t.Errorf("%d orders, and room for %d", len(bs), orderCols*orderRows)
 	}
-	for _, b := range bs {
-		if orderTip(b) == "" {
-			t.Errorf("%s says nothing about itself", b.label)
-		}
-	}
 }
 
 // The order buttons' pictures are drawn again only when one of them looks different:

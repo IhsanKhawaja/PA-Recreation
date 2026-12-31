@@ -377,7 +377,7 @@ func TestDesignerSaves(t *testing.T) {
 		d.update(clickAt(d.saved.ItemRect(0)))
 	}
 	pickNew()
-	if s, _ := d.status(); s != "mars ii has changes that aren't saved." || d.sys != changed {
+	if s, _ := d.status(); s != "mars ii has unsaved changes" || d.sys != changed {
 		t.Fatalf("no question before dropping changes: %q", s)
 	}
 	answerWith(t, d, "Cancel")
@@ -398,7 +398,7 @@ func TestDesignerSaves(t *testing.T) {
 	}
 
 	d.update(clickAt(d.delete.R))
-	if s, _ := d.status(); s != "Delete mars ii for good?" {
+	if s, _ := d.status(); s != "Delete mars ii?" {
 		t.Errorf("no question before deleting: %q", s)
 	}
 	answerWith(t, d, "Cancel")

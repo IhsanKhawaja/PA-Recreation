@@ -300,9 +300,9 @@ func (a *App) sandboxHint(info protocol.DefInfo) string {
 	case !a.sandboxOpen():
 		return ""
 	case info.Speed > 0:
-		return fmt.Sprintf("%d × %s for %s: click to put them here", sandCounts[a.sand.count], info.Name, a.sandName())
+		return fmt.Sprintf("%d × %s for %s", sandCounts[a.sand.count], info.Name, a.sandName())
 	}
-	return info.Name + " for " + a.sandName() + ": click to put it here, drag for a line"
+	return info.Name + " for " + a.sandName()
 }
 
 func (a *App) sandName() string {

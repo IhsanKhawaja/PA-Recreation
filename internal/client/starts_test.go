@@ -42,15 +42,12 @@ func TestSetupStarts(t *testing.T) {
 	click(3)
 	click(4)
 	if s := st.System(); !s.CanStart(3) || !s.CanStart(4) || s.Starts() != 3 || !u.has(&st, suLand) {
-		t.Fatalf("after two clicks players can start on %q", startsText(s))
-	}
-	if got := startsText(st.System()); got != "Start on 1, 3 or 4" {
-		t.Errorf("the map says %q", got)
+		t.Fatalf("after two clicks players can start on %b", startBits(s))
 	}
 	click(4)
 	click(1)
 	if s := st.System(); s.CanStart(4) || !s.CanStart(1) || u.says == "" {
-		t.Errorf("after a third and one on planet 1: %q, says %q", startsText(s), u.says)
+		t.Errorf("after a third and one on planet 1: %b, says %q", startBits(s), u.says)
 	}
 	click(gas)
 	if st.System().CanStart(gas) || !strings.Contains(u.says, "gas") {
@@ -80,12 +77,12 @@ func TestSetupStarts(t *testing.T) {
 	}
 	got, err := decodeMatch(b)
 	if err != nil || *got.System() != want || got.Land != 1 {
-		t.Errorf("a guest gets %q and %d, %v", startsText(got.System()), got.Land, err)
+		t.Errorf("a guest gets %b and %d, %v", startBits(got.System()), got.Land, err)
 	}
 	menu := got.forMenu()
 	menu.Slots = st.Slots
 	if *menu.System() != want || menu.Made != nil {
-		t.Errorf("back in the menu players start on %q", startsText(menu.System()))
+		t.Errorf("back in the menu players start on %b", startBits(menu.System()))
 	}
 	st.Land = uint8(len(landChoices))
 	if b, _ := encodeMatch(st); b != nil {
@@ -150,7 +147,7 @@ func TestLandingZones(t *testing.T) {
 	if z, ok := landingZoneOf(land(), localPlayer); !ok || z.Body != last.Body || !z.Chosen {
 		t.Errorf("chose %d, the view goes to %d", last.Body, z.Body)
 	}
-	if title, _ := landingText(zones[0], zones, "Enter"); !strings.Contains(title, "ON") {
+	if title, _ := landingText(zones[0], zones); !strings.Contains(title, "ON") {
 		t.Errorf("the banner says %q", title)
 	}
 }
