@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -115,7 +116,7 @@ func (a *App) noteLeaving(prev, curr protocol.Snapshot) {
 			continue
 		}
 		info := a.catalog[u.Def]
-		if info.Kind != protocol.DefUnit || !effects.on(effLeaving) {
+		if info.Kind != protocol.DefUnit || u.Launch > 0 || !effects.on(effLeaving) {
 			continue
 		}
 		if f := madeAt(u, prev.Units, a.catalog); f != nil {
@@ -367,6 +368,9 @@ func (a *App) holoTop(v *unitView) (mathx.Vec3, bool) {
 	if !ok {
 		return mathx.Vec3{}, false
 	}
+	if v.bare { // it is made on the rocket (liftoff.go)
+		return v.xform.apply(mathx.V3(0, lookgen.RocketTop+0.8*lookgen.ShroudTall*v.made, 0)), true
+	}
 	m := modelOf(info.ID, info.Chassis)
 	lo, hi := m.lo.Y, m.hi.Y
 	if a.lookOn() {
@@ -390,7 +394,7 @@ func (r *lookRenderer) queueMaking(a *App, cam mathx.Vec3, screenH, alpha float6
 			}
 		}
 		info, frame, ok := a.making(v)
-		if !ok {
+		if !ok || v.bare {
 			continue
 		}
 		u := r.unitOf(info.ID, info.Chassis)

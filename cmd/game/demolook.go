@@ -26,6 +26,7 @@ var (
 	lookClean  = flag.Bool("clean", false, "hide panels, rings and labels")
 	lookRecord = flag.String("record", "", "save -frames frames as PNGs in this folder, the game advancing 1/60 s per frame")
 	lookFrom   = flag.Int("record-from", 0, "with -record or -screenshot: play this many frames of 1/60 s first without drawing them")
+	lookEvery  = flag.Int("record-every", 1, "with -record: save only every so many frames, for a quick look")
 	lookSheet  = flag.String("lineup-sheet", "", "with -demo-lineup: save a close-up of every model in this folder and quit")
 	lookArmy   = flag.Bool("fake-detailed", false, "with -fakeunits: only light tanks and vehicle factories (the two remade models)")
 )
@@ -40,7 +41,7 @@ func setupLook(cfg *client.Config) {
 	}
 	cfg.Look, cfg.LookScale, cfg.LookShot = *lookFlag, *lookScale, *lookScene
 	cfg.Effects = effectsFlag // demoeffects.go
-	cfg.RecordFrom = *lookFrom
+	cfg.RecordFrom, cfg.RecordEvery = *lookFrom, *lookEvery
 	cfg.DemoTour = *demoTour
 	cfg.DemoMatch = *lookMatch > 0
 	if *lookQual != "" {

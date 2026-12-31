@@ -166,7 +166,11 @@ func (r *unitRenderer) draw(units []unitView) {
 		if v.animated {
 			pose = v.pose
 		}
-		r.add(v.model, v.xform, v.state.Owner, v.state.Built < 1, pose)
+		at := v.xform
+		if v.launch > 0 { // the plain look's rocket (liftoff.go)
+			at = r.plainRocket(v)
+		}
+		r.add(v.model, at, v.state.Owner, v.state.Built < 1, pose)
 	}
 	r.flush()
 }
@@ -177,7 +181,7 @@ func (r *unitRenderer) queueUnits(units []unitView, cam mathx.Vec3, screenH floa
 	r.begin()
 	for i := range units {
 		v := &units[i]
-		if v.tiny {
+		if v.tiny || r.look.rides(v) {
 			continue
 		}
 		var pose *animPose
