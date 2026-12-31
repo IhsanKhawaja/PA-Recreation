@@ -27,8 +27,8 @@ func letGo(t *testing.T, w *World) protocol.FallState {
 	return s[0]
 }
 
-// A spent rocket lands beside its pad when it says, and hurts friend and foe around the spot,
-// but nobody in the air, and nobody farther away.
+// A spent rocket lands beside its pad when it says, and hurts the units around the spot, those of
+// friend and foe, but no building, finished or not, nobody in the air, and nobody farther away.
 func TestRocketLands(t *testing.T) {
 	w, pad, _, _, _ := launched(t, defs.OrbitalProbe)
 	b := w.Body(1)
@@ -44,10 +44,12 @@ func TestRocketLands(t *testing.T) {
 	}
 	mine, foe := put(defs.VehicleFabricator, 1, 0), put(defs.VehicleFabricator, 2, 9)
 	plant, plane, far := put(defs.EnergyPlant, 1, -12), put(defs.AirFabricator, 1, 0), put(defs.VehicleFabricator, 1, 40)
+	theirs, site := put(defs.EnergyPlant, 2, 22), put(defs.EnergyPlant, 1, -24)
+	site.Built, site.Health = 0.01, 5 // just begun
 	for range f.Left - 1 {
 		w.Step(nil)
 	}
-	for _, u := range []*Unit{mine, foe, plant, plane, far} {
+	for _, u := range []*Unit{mine, foe, plant, theirs, plane, far} {
 		if u.Health != u.Def.MaxHealth {
 			t.Fatalf("%s has %.1f of %.1f before it landed", u.Def.ID, u.Health, u.Def.MaxHealth)
 		}
@@ -59,8 +61,8 @@ func TestRocketLands(t *testing.T) {
 	if mine.Health > 0 || foe.Health > 0 {
 		t.Errorf("under it: %.0f and %.0f left", mine.Health, foe.Health)
 	}
-	if hurt := plant.Def.MaxHealth - plant.Health; hurt <= 0 || hurt > rocketBlast.Splash {
-		t.Errorf("the building lost %.0f", hurt)
+	if plant.Health != plant.Def.MaxHealth || theirs.Health != theirs.Def.MaxHealth || site.Health < 5 {
+		t.Errorf("buildings: %.0f and %.0f left, %.0f of one just begun", plant.Health, theirs.Health, site.Health)
 	}
 	if plane.Health != plane.Def.MaxHealth || far.Health != far.Def.MaxHealth {
 		t.Errorf("in the air %.0f, away %.0f", plane.Health, far.Health)
@@ -146,7 +148,7 @@ func TestRocketSparesItsLauncher(t *testing.T) {
 	}
 
 	other := spawn(t, w, defs.VehicleTank, 2, at(w, base, 60, 18))
-	w.falls = append(w.falls, rocketFall{id: 1 << 30, owner: 1, body: 1, from: pad.Pos.Scale(1.3), to: pad.Pos, left: 1, pad: pad.ID})
+	w.falls = append(w.falls, rocketFall{id: 1 << 30, owner: 1, body: 1, from: pad.Pos.Scale(1.3), to: pad.Pos, left: 1})
 	was := other.Health
 	w.Step(nil)
 	if pad.Health != pad.Def.MaxHealth || other.Health >= was || len(w.falls) != 0 {
@@ -154,8 +156,7 @@ func TestRocketSparesItsLauncher(t *testing.T) {
 	}
 }
 
-// A rocket keeps off the way of its side's units and off what they are about to build, and picks
-// the next spot; that of an enemy it doesn't avoid.
+// A rocket keeps off the way of its side's units and off its buildings, and picks the next spot; that of an enemy it doesn't avoid.
 func TestRocketKeepsClear(t *testing.T) {
 	spot := func(prepare func(w *World, to mathx.Vec3)) mathx.Vec3 {
 		w, pad, u, _, _ := launched(t, defs.OrbitalProbe)
@@ -175,10 +176,6 @@ func TestRocketKeepsClear(t *testing.T) {
 		put   func(w *World, to mathx.Vec3)
 	}{
 		{"a building", true, func(w *World, to mathx.Vec3) { spawn(t, w, defs.EnergyPlant, 1, to) }},
-		{"a plan", true, func(w *World, to mathx.Vec3) {
-			f := spawn(t, w, defs.AirFabricator, 1, to.Neg())
-			f.Orders = []Order{{Kind: OrderBuild, Body: 1, Pos: to, Def: defs.EnergyPlant}}
-		}},
 		{"a tank on its way", true, func(w *World, to mathx.Vec3) {
 			v := spawn(t, w, defs.VehicleTank, 1, to.Scale(w.Body(1).Radius).Add(east.Scale(-35)))
 			v.combat.vel = east.Scale(v.Def.Speed * TickDT)

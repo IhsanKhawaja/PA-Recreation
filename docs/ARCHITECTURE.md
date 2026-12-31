@@ -1172,9 +1172,9 @@ emissive so they stay easy to find from the default camera.
 launcher's group `Rocket` hides once it has left (`unitView.bare`). A satellite's builder marks joints (`lookgen/unfold.go`: `fold`, `leaf`,
 `umbrella`), so `lookgen.Packed` can cut its model into pieces that fold up under the shroud and unfold again (`Kit.Pose`); the last pose is
 the normal model. Only a unit that is launching is drawn in pieces. The boosters and the shroud are only a picture and burn up before they land.
-The spent rocket is the sim's (`sim/rocketfall.go`, `Snapshot.Falls`): it lands `FallTicks` after it let go and hurts friend and foe there.
-`fallSpot` picks the closest spot beside the pad with no building or unit of the owner's side in reach, standing, planned or on its way; where buildings
-leave none, the rocket burns up. The launcher itself is never hurt. The client marks the spot with a ring
+The spent rocket is the sim's (`sim/rocketfall.go`, `Snapshot.Falls`): it lands `FallTicks` after it let go and hurts the units there, friend and foe, but no building.
+`fallSpot` picks the closest spot beside the pad with no building or unit of the owner's side in reach, standing or on its way; where buildings
+leave none, the rocket burns up. The client marks the spot with a ring
 (`drawFalls`) and brings the picture of the rocket down on it (`stage.land`).
 To see it: `-ai=false -fog=false -demo-stage launch`, with `-demo-launch-cam` (`fall` for the landing) and `-demo-launch`.
 
