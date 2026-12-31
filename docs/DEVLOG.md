@@ -2276,3 +2276,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** This was offered to Ihsan as "in Titans the falling rocket hurts". It doesn't: six mods' copies of the game's file for it have damage 0, and the reports of hurt fabricators are from the beta of 2014. He was told and wanted it all the same.
 - **How I steered / corrected the agent:** Ihsan: "Add rocket damage", "Yes, add the damage", then "wait, are rockets from launch going to damage the launcher? if so, delete that".
 - **Pictures:** `docs/screenshots/rocket-lands.jpg`
+
+## 2026-12-31 05:00 — Falling rockets hurt units only
+- **Session/branch:** sim/rocket-units-only (cloud thread)
+- **What was built:** The spent rocket no longer damages any building, finished or just begun, whoever owns it. Units of every side are hurt as before. Network version 32.
+- **How I steered / corrected the agent:** Asked whether his own units should be spared, since rockets had only ever killed those, Ihsan said "Yes, spare my units", and a minute later "i lied, hurt units only", "allied too".

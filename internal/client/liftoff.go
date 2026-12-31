@@ -17,7 +17,7 @@ import (
 // stands on the pad a moment later.
 //
 // Where the unit is, and how far, is the sim's (UnitState.Launch), and so is where and when the
-// spent rocket lands (Snapshot.Falls, sim/rocketfall.go), which hurts who stands there: a ring on
+// spent rocket lands (Snapshot.Falls, sim/rocketfall.go), which hurts the units there: a ring on
 // the ground shows the spot. Without room for it, it burns up. All the rest is a picture: boosters, the shroud and what is left of
 // a rocket that was shot down harm nobody and burn up before they are down.
 

@@ -10,18 +10,17 @@ import (
 )
 
 // Falling rockets. Once a rocket (liftoff.go) has let go of what it carried, it falls back and
-// hurts everybody where it lands, whoever they belong to. Titans' own does no damage today
-// (it did in the beta of 2014, and players complained that it wore down their bases); this is
-// Ihsan's wish (2026-12-30). It never hurts the launcher it came from (his wish, too). So that
-// it doesn't wear down the rest of the base either, it comes down beside the pad, on the closest
-// spot with nothing of its owner's side around. Where buildings leave no spot, it burns up in the
-// air. Everybody who sees the spot is shown it from the moment the rocket begins to fall.
+// hurts the units where it lands, whoever they belong to, but never a building. Titans' own does
+// no damage today; this is Ihsan's wish (2026-12-30: "Add rocket damage", "hurt units only",
+// "allied too"). To be fair to its own side, it comes down beside the pad, on the closest spot
+// with nothing of its owner's around. Where buildings leave no spot, it burns up in the air.
+// Everybody who sees the spot is shown it from the moment the rocket begins to fall.
 //
 // The boosters and the shroud are only a picture (client/liftoff.go), and so is what is left
 // of a rocket that was shot down: they burn up.
 
-// rocketBlast is what a rocket does where it lands: enough for any small unit, not for a
-// building. Nothing under water, in the air or in orbit is hurt.
+// rocketBlast is what a rocket does to units where it lands: enough for any small one. Nothing
+// under water, in the air or in orbit is hurt.
 var rocketBlast = defs.Weapon{Splash: 200, SplashRadius: 15, SplashFull: 5,
 	TargetLayers: protocol.MaskOf(protocol.LayerLand, protocol.LayerNaval)}
 
@@ -42,10 +41,9 @@ type rocketFall struct {
 	id    protocol.EntityID // what it carried
 	owner protocol.PlayerID
 	body  protocol.BodyID
-	from  mathx.Vec3        // planet-local: where it let go
-	to    mathx.Vec3        // and where it lands, on the ground or the sea
-	left  int32             // ticks until then
-	pad   protocol.EntityID // the launcher, which is spared
+	from  mathx.Vec3 // planet-local: where it let go
+	to    mathx.Vec3 // and where it lands, on the ground or the sea
+	left  int32      // ticks until then
 }
 
 // dropRocket lets the rocket under u go.
@@ -54,7 +52,7 @@ func (w *World) dropRocket(u *Unit, b *Body) {
 	if !ok {
 		return // it burns up
 	}
-	w.falls = append(w.falls, rocketFall{id: u.ID, pad: u.launch.pad, owner: u.Owner, body: b.ID, from: u.Pos, to: dir.Scale(surfaceAt(b, dir)), left: protocol.FallTicks})
+	w.falls = append(w.falls, rocketFall{id: u.ID, owner: u.Owner, body: b.ID, from: u.Pos, to: dir.Scale(surfaceAt(b, dir)), left: protocol.FallTicks})
 }
 
 // surfaceAt is the radius of the ground or the sea at dir.
@@ -68,7 +66,7 @@ func surfaceAt(b *Body, dir mathx.Vec3) float64 {
 }
 
 // fallSpot picks where u's rocket lands: the closest spot without a building, a commander or a
-// unit of its owner's side in reach, standing or planned. If units are everywhere it takes the
+// unit of its owner's side in reach. If units are everywhere it takes the
 // one with the fewest, and if buildings or the commander are, there is none. Who drives past
 // counts all along its way. Enemies are left out of it, so that nobody learns from the spot where
 // they are.
@@ -90,11 +88,6 @@ func (w *World) fallSpot(u *Unit, b *Body) (dir mathx.Vec3, ok bool) {
 	for _, t := range w.Units {
 		if t.Body != b.ID || t.Health <= 0 || !w.allied(t.Owner, u.Owner) {
 			continue
-		}
-		for i := range t.Orders { // what it is about to build
-			if o := &t.Orders[i]; o.Kind == OrderBuild && o.Target == 0 && o.Body == b.ID {
-				keep(o.Pos, defs.Get(o.Def).Radius, fallNever)
-			}
 		}
 		if !rocketBlast.TargetLayers.Has(t.Layer) {
 			continue
@@ -138,7 +131,7 @@ func (w *World) fallSpot(u *Unit, b *Body) (dir mathx.Vec3, ok bool) {
 	return best, fewest < fallNever
 }
 
-// updateFalls moves the rockets down by a tick; those that are there hurt who is around.
+// updateFalls moves the rockets down by a tick; those that are there hurt the units around.
 func (w *World) updateFalls() {
 	land := false
 	for i := range w.falls {
@@ -153,8 +146,14 @@ func (w *World) updateFalls() {
 		if f.left > 0 {
 			return false
 		}
-		// No shooter: nobody goes after a satellite for this.
-		w.splash(&rocketBlast, f.body, f.to, w.Unit(f.pad), 0, f.owner, 0)
+		w.around(f.body, f.to, rocketBlast.SplashRadius, rocketBlast.TargetLayers, func(t *Unit) {
+			if t.Def.Kind == protocol.DefStructure || t.Def.Sub {
+				return
+			}
+			if dmg := splashAt(&rocketBlast, hitCenter(t).Sub(f.to).Len()-t.Def.Radius); dmg > 0 {
+				w.hit(t, dmg, f.owner, 0) // no shooter: nobody goes after a satellite for this
+			}
+		})
 		return true
 	})
 }
@@ -181,5 +180,5 @@ func (f *rocketFall) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	u64(uint64(f.id)<<32 | uint64(f.owner)<<16 | uint64(f.body))
 	vec(f.from)
 	vec(f.to)
-	u64(uint64(f.pad)<<32 | uint64(f.left))
+	u64(uint64(f.left))
 }

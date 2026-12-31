@@ -25,11 +25,10 @@ const payloadHeight = 1.375
 
 // launchState is where a unit is on its way up.
 type launchState struct {
-	tick int32             // ticks since the engines came on, from 1 on; 0 = it isn't launching
-	from float64           // the radius at which it began
-	over mathx.Vec3        // the direction of the pad
-	pad  protocol.EntityID // the launcher
-	then []Order           // what it does once it is ready
+	tick int32      // ticks since the engines came on, from 1 on; 0 = it isn't launching
+	from float64    // the radius at which it began
+	over mathx.Vec3 // the direction of the pad
+	then []Order    // what it does once it is ready
 }
 
 // launching reports whether u is on its rocket, or still puts itself together.
@@ -40,7 +39,7 @@ func (u *Unit) climbing() bool { return u.launch.tick > 0 && u.launch.tick <= pr
 
 // liftOff puts u, just built by launcher f, on its rocket. Its orders wait.
 func (w *World) liftOff(u, f *Unit, b *Body) {
-	u.launch = launchState{tick: 1, from: f.Pos.Len() + float64(payloadHeight*f.Def.Radius), over: f.Pos.Norm(), pad: f.ID, then: u.Orders}
+	u.launch = launchState{tick: 1, from: f.Pos.Len() + float64(payloadHeight*f.Def.Radius), over: f.Pos.Norm(), then: u.Orders}
 	u.Orders = nil
 	u.Forward = f.Forward
 	f.pad = padClear
@@ -130,7 +129,6 @@ func (l *launchState) hashInto(u64 func(uint64), f64 func(float64), vec func(mat
 	u64(uint64(l.tick) | 1<<34)
 	f64(l.from)
 	vec(l.over)
-	u64(uint64(l.pad))
 	u64(uint64(len(l.then)))
 	for i := range l.then {
 		order(&l.then[i])
