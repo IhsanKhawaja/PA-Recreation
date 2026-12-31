@@ -2208,3 +2208,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** `simbench -beginner`, the computer with slow hands: over the same eight planets it beats Easy 8 times, Casual 3 times and Normal never. Casual beat Easy 6 of 6 and lost to Normal 6 of 6.
 - **What went wrong:** The playtest said that the setup starts on Normal. It doesn't for a new player, who has had Easy suggested since the day before: the tool that plays by mouse and keys ran without a settings file, so the game never took it for a new one. What was missing was the second match, which went back to Normal.
 - **How I steered / corrected the agent:** Ihsan, asked about the three: "Build all three".
+
+## 2026-12-31 02:10 — Letters in the build menus that can be read
+- **Session/branch:** client/readable-build-keys (cloud thread)
+- **What was built:** In the build and factory menus the letter of a tile stood on the unit's picture, and since the pictures are pale holograms, an O or an N got lost in them. Each letter now has the top left corner of its tile, and the picture fades out into the dark glass before it gets there. Pictures, prices and places are as they were.
+- **What worked:** A temporary hook that showed the menu of every builder and factory in one run, over snow, at three window sizes. A new test keeps the letter in its corner and measures its contrast against a white picture.
+- **What went wrong:** Moving the letters alone left the N touching its factory; it needed the shade too. Seen on the way and not changed: the number of queued units (×10) has the same trouble in the other corner.
+- **Pictures:** `docs/screenshots/build-letters-before-after.jpg`
+- **How I steered / corrected the agent:** Ihsan, on the new look: "Approve, fix letters".

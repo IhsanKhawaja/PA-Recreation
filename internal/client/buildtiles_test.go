@@ -123,3 +123,26 @@ func TestSpare(t *testing.T) {
 		t.Error("not marked while everything is slowed down")
 	}
 }
+
+// A tile's letter stands clear of the pictures: in a corner of its own tile, away from
+// the letters beside it and from the price, and on a shade that a picture as bright as
+// they get can be read through.
+func TestKeyBoxIsClear(t *testing.T) {
+	defer func(k float64) { hudK = k }(hudK)
+	for _, win := range [][2]float64{{960, 600}, {1024, 768}, {1280, 800}, {1920, 1200}, {2560, 1600}} {
+		hudK = hudScaleFor(win[0], win[1])
+		size := float64(visorSize(20))
+		wide := 0.7 * size // of an M or a W
+		for i, r := range tileRects(2*tileCols, px(14), win[1]-px(20)) {
+			b := keyBox(r, wide, size)
+			if b.Min.X < r.Min.X || b.Min.Y < r.Min.Y || b.Max.X > (r.Min.X+r.Max.X)/2 || b.Max.Y > (r.Min.Y+r.Max.Y)/2 {
+				t.Errorf("%v: letter %d is outside its corner: %+v in %+v", win, i, b, r)
+			}
+		}
+	}
+	behind := func(ink uint8) float64 { return 255*(1-float64(keyFill)/255) + float64(ink)*float64(keyFill)/255 }
+	back := luminance(behind(glassInk[0]), behind(glassInk[1]), behind(glassInk[2]))
+	if k := (luminance(float64(visorWarm.R), float64(visorWarm.G), float64(visorWarm.B)) + 0.05) / (back + 0.05); k < 4.5 {
+		t.Errorf("contrast %.1f over a white picture", k)
+	}
+}
