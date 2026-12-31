@@ -138,9 +138,14 @@ func TestKeyBoxIsClear(t *testing.T) {
 			if b.Min.X < r.Min.X || b.Min.Y < r.Min.Y || b.Max.X > (r.Min.X+r.Max.X)/2 || b.Max.Y > (r.Min.Y+r.Max.Y)/2 {
 				t.Errorf("%v: letter %d is outside its corner: %+v in %+v", win, i, b, r)
 			}
+			// A queue of two digits stands beside the letter, inside the tile.
+			c := countBox(r, 1.4*float64(visorSize(22)))
+			if rectsOverlap(b, c) || c.Max.X > r.Max.X || c.Min.Y < r.Min.Y {
+				t.Errorf("%v: count %d is in the way: %+v beside %+v in %+v", win, i, c, b, r)
+			}
 		}
 	}
-	behind := func(ink uint8) float64 { return 255*(1-float64(keyFill)/255) + float64(ink)*float64(keyFill)/255 }
+	behind := func(ink uint8) float64 { return 255*(1-float64(spotFill)/255) + float64(ink)*float64(spotFill)/255 }
 	back := luminance(behind(glassInk[0]), behind(glassInk[1]), behind(glassInk[2]))
 	if k := (luminance(float64(visorWarm.R), float64(visorWarm.G), float64(visorWarm.B)) + 0.05) / (back + 0.05); k < 4.5 {
 		t.Errorf("contrast %.1f over a white picture", k)
