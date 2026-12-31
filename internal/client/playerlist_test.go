@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -114,5 +115,37 @@ func TestCommanderSeen(t *testing.T) {
 		if got := agoText(s); got != want {
 			t.Errorf("%d s: %q", s, got)
 		}
+	}
+}
+
+// A click on a box flies to the commander if the reader sees it, else to where they saw it
+// last, and stays for one that they never saw. The height stays, on another planet too.
+func TestToCommander(t *testing.T) {
+	a := markApp()
+	a.cfg.TickRate = 20
+	a.lookAt(mathx.V3(0, 0, 500))
+	a.cam.Dist = 900
+	go2 := func(id protocol.PlayerID) mathx.Vec3 {
+		a.marks.note = ""
+		a.toCommander(&playerBox{id: id, name: "Bo", alive: true})
+		a.flight.land(&a.cam)
+		return mvec(a.cam.Dir).Norm()
+	}
+	was := a.cam
+	if go2(2); a.cam != was || a.marks.note != "Bo: commander not found yet" {
+		t.Errorf("never seen: %q", a.marks.note)
+	}
+	pole := mathx.V3(0, 500, 0)
+	a.curr.Units = []protocol.UnitState{{ID: 90, Def: commanderDef, Owner: 2, Body: 1, Pos: pole}}
+	a.curr.Tick = 1000
+	a.players.look(&a.curr)
+	if at := go2(2); at.AngleTo(pole) > 1e-3 || a.marks.note != "" || math.Abs(a.cam.Dist-900) > 1 {
+		t.Errorf("in view: at %v, %.0f away, %q", at, a.cam.Dist, a.marks.note)
+	}
+	a.lookAt(mathx.V3(0, 0, 500))
+	a.curr.Units, a.curr.Tick = nil, 1000+40*20 // in the fog
+	a.players.look(&a.curr)
+	if at := go2(2); at.AngleTo(pole) > 1e-3 || a.marks.note != "Bo: last seen 40 s ago" {
+		t.Errorf("last seen: at %v, %q", at, a.marks.note)
 	}
 }
