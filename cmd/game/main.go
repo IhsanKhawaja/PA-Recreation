@@ -427,7 +427,11 @@ type fogView struct {
 	client.Sim
 	view ai.ViewSource
 	you  protocol.PlayerID
+	all  *bool // lifted for good, in a sandbox
 }
+
+// SeeAll lifts the fog, or brings it back.
+func (f fogView) SeeAll(on bool) { *f.all = on }
 
 // playerView wraps game in a fogView when fog is on and game can filter
 // (sim.World and ai.Driver both can); otherwise it returns game unchanged.
@@ -436,7 +440,7 @@ func playerView(game client.Sim, fog bool) client.Sim {
 	if !fog || !ok {
 		return game
 	}
-	return fogView{game, vs, localPlayer}
+	return fogView{game, vs, localPlayer, new(bool)}
 }
 
 // Hash is the state of the world, whoever sees how much of it.
@@ -457,6 +461,9 @@ func sideAlive(s protocol.Snapshot, you protocol.PlayerID) bool {
 }
 
 func (f fogView) Snapshot() protocol.Snapshot {
+	if *f.all {
+		return f.Sim.Snapshot()
+	}
 	s := f.view.SnapshotFor(f.you)
 	if s.GameOver || !sideAlive(s, f.you) {
 		return f.Sim.Snapshot()

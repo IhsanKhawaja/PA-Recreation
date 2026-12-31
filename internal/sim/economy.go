@@ -68,6 +68,7 @@ func (w *World) runEconomy() {
 				reqs = append(reqs, reclaimRequest(j.unit))
 			}
 		}
+		p.fillUp() // sandbox.go
 		p.Eff, factors = econ.Step(&p.Metal, &p.Energy, reqs, TickDT, factors)
 		p.effSet = true
 		for k, j := range idx {

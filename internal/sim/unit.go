@@ -307,6 +307,13 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 		if !w.playerAlive(c.Player) || c.Kind == protocol.CmdSurrender {
 			continue
 		}
+		if c.Kind == protocol.CmdSandbox {
+			w.sandbox(c)
+			continue
+		}
+		if p := w.player(c.Player); p.still { // sandbox.go
+			continue
+		}
 		w.gatesKnown = false // teleport.go
 		m := w.muster(cmds, i)
 		for _, id := range c.Units {

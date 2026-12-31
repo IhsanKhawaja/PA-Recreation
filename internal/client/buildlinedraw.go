@@ -46,6 +46,11 @@ func (a *App) updatePlacing(mouse screenPt, shift bool, alpha float64, project f
 	if d.on {
 		at = d.at
 	}
+	if info.Speed > 0 { // sandbox.go: units
+		in.sites, in.placeShown, in.placeBody = append(in.sites, sandboxSite(at)), true, pm.body
+		in.place = in.sites[0].placement
+		return
+	}
 	env := placeEnv{td: &pm.terrain, loc: pm.loc, surface: pm.surface, ghosts: a.curr.Ghosts}
 	in.place = env.place(info, at, pm.body, localPlayer, a.curr.Units, a.catalog)
 	in.placeShown, in.placeBody = true, pm.body
@@ -108,6 +113,10 @@ func (a *App) releasePlacing(shift bool) {
 	}
 	shift = shift || in.build.shift
 	in.build = buildDrag{}
+	if a.sandboxOpen() { // it stays in hand
+		a.pending = append(a.pending, a.sandboxPlace(a.catalog[in.placing], in.placeBody, in.sites)...)
+		return
+	}
 	cmds := buildCommands(localPlayer, buildersOf(in.roles.tabs, in.placing), in.placing, in.placeBody, in.sites, shift)
 	a.pending = append(a.pending, cmds...)
 	if len(cmds) > 0 && !shift {
@@ -315,6 +324,9 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 	msg, col := info.Name+": click to build, drag to turn it or to build a line", visorText
 	if info.NeedsMetalSpot {
 		msg = info.Name + ": click to build, drag for all metal in a circle"
+	}
+	if t := a.sandboxHint(info); t != "" {
+		msg = t
 	}
 	if in.placeShown && in.place.Assist {
 		msg = "assist: click to help build this " + info.Name

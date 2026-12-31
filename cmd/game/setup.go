@@ -80,7 +80,7 @@ func setupConfig(st client.GameSetup, sun bool) sim.Config {
 	cfg.Income, cfg.Levels = st.Incomes(), st.PlayerLevels()
 	cfg.Styles, cfg.FirstAttacks = st.PlayerStyles(), st.FirstAttacks()
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
-	cfg.Bounty, cfg.SuddenDeath = st.RuleValues()
+	cfg.Bounty, cfg.SuddenDeath, cfg.Sandbox = st.RuleValues()
 	cfg.Landing = !st.Spectate() // G12: with nobody to choose, the game starts at once
 	return cfg
 }
