@@ -22,7 +22,7 @@ const (
 	creepArmy     = 2500.0    // metal of the army that is enough while a gun is being built
 	creepArmyMore = 300.0     // ... and more by the minute
 	creepHands    = 3         // builders on a site at once
-	moreHands     = 3         // ... and more of them with more income
+	moreHands     = 4         // ... and more of them with more income
 	gunnerAir     = 15 * 1200 // before this tick it makes no bombers
 	gunnerOrbit   = 18 * 1200 // ... and no satellites
 	gunnerSky     = 4         // turrets against satellites, at most
@@ -35,7 +35,8 @@ const (
 	campBehind    = 45.0  // the army waits this far behind the foremost gun
 	campFar       = 400.0 // ... but no farther from the base than this
 	campNear      = 110.0 // ... or this close to there
-	creepPile     = 3     // guns this many side by side where it can't go on
+	easyGuns      = 3     // an easy one has no more guns than this as long as it is a simple one (level.go)
+	creepPile     = 5     // guns this many side by side where it can't go on
 	creepPileFar  = 90.0  // which means this close together
 	creepTower    = 120.0 // each gun has a Laser Tower this close
 	creepOff      = 165.0 // no gun is built closer than this to a building of the enemy's, or to where they started
@@ -127,6 +128,9 @@ func (p *Player) creepSite() (protocol.DefID, mathx.Vec3, bool) {
 			return r.def, r.dir, true // somebody is on the way there
 		}
 	}
+	if p.simple() && p.count(defs.Artillery) >= easyGuns {
+		return "", mathx.Vec3{}, false
+	}
 	if site, ok := p.siteToward(defs.Artillery, front, creepStep); ok && p.toGo(site) < left-creepLeast {
 		return defs.Artillery, site, true
 	}
@@ -210,12 +214,20 @@ func (p *Player) siegeFrom() float64 {
 
 // hands is how many builders work on the line of guns.
 func (p *Player) hands() int {
+	if p.easy {
+		return 1
+	}
 	return min(creepHands+moreHands, 2+int(max(0, p.budget()-creepIncome)/handStep))
 }
 
-// toGo is how far a place is from the enemy commander, as a shell flies.
+// toGo is how far a place is from the enemy commander: on foot, since a line that goes
+// straight at them ends at the first shore, or as a shell flies where nobody can walk there.
 func (p *Player) toGo(dir mathx.Vec3) float64 {
-	return float64(dir.AngleTo(p.enemyCmdr.pos.Norm()) * p.td.Radius)
+	goal := p.enemyCmdr.pos.Norm()
+	if p.onFoot(p.enemyCmdr.pos) {
+		return p.walkTo(p.loc.Nearest(goal))[p.loc.Nearest(dir)]
+	}
+	return float64(dir.AngleTo(goal) * p.td.Radius)
 }
 
 // gunPlace reports whether a gun may be built at pos.
