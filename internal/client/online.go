@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	rl "github.com/gen2brain/raylib-go/raylib"
+	"math"
 	"net"
 	"slices"
 	"strings"
@@ -159,8 +159,8 @@ type session struct {
 	left    string // who left a match that was still on, last
 	broke   string // why the match can't go on
 
-	note     string  // the lobby's: that somebody has the host's place now
-	noted    float64 // seconds that it still shows
+	note     string     // the lobby's: that somebody has the host's place now
+	noted    float64    // seconds that it still shows
 	demoCode string     // shown for a picture (demolobby.go)
 	mine     *GameSetup // the host's: who the setup screen had, for afterwards
 }

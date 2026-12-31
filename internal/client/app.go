@@ -169,6 +169,8 @@ type Config struct {
 	OnlineGame     OnlineGame
 	OnlineCheck    func() string
 	MeetingPoint   string
+	OnlineDemo     string // demoonline.go
+	OnlineLeave    uint64 // the tick at which it leaves the match
 	OnlineInterval time.Duration
 	// RecordTicks: with RecordDir, a match with other people is saved only
 	// while its tick is in one of these ranges, as m000001.png and so on, and
@@ -246,6 +248,7 @@ type App struct {
 	replay     *replaySim    // the saved match being watched (playagain.go)
 	points     []pointed     // places allies show (chat.go)
 	tipSpot    tipPlace      // tooltipdraw.go
+	demoNext   time.Time     // demoonline.go
 	idle       idleNote      // the line about builders and factories without work (hudraw.go)
 	alertBoxes []alertBox    // the banners on screen, to click on (alertsdraw.go)
 	audio      audio         // AU1 sound (audio.go)
@@ -483,6 +486,7 @@ func (a *App) Run() {
 		pace := 1.0
 		if isOnline {
 			a.takeHost()
+			a.onlineDemo()
 			a.net.matchFrame(frame, a.curr.GameOver)
 			a.chatFrame() // chat.go
 			if pace = a.net.clock.speed(online.Ready()); a.exactTiming() {
