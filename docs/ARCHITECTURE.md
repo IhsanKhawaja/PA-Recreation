@@ -310,7 +310,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
   `updateProjectiles` (projectile.go, C1) → `updateBlasts` (special.go, R3) → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → `noteHistory` (history.go) → `updateShotRates` (special.go, R4) → tick++ → `updateBodies` (bodies.go) → `maybeUpdateVision` (visibility.go, G7).
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and
-  naval units plan **one** A* path (`Body.Nav.FindPath`); air goes straight. If the target is
+  naval units plan **one** A* path (`Body.Nav.Plan`, see Streets below); air goes straight. If the target is
   unreachable, the path ends at the closest reachable cell. Units follow the waypoints by pure pursuit
   (aiming `Lookahead` ahead on the planned segment, so they stay on the line the planner proved
   passable). Heading turns at the def's `TurnRate` (rad/s), and speed scales with cos(heading error). A final target counts as reached within the def's `ArriveDist`. Both are per-def fields in `sim/defs` (every unit has 2π and 0.5 for now); `DefaultTurnRate`/`DefaultArriveDist` only cover test defs that leave them zero. Each step is an exact
@@ -318,8 +318,19 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   cell and naval never a land cell; land units also never enter a cliff cell (T2: `passableStep` asks `Body.Nav.Passable`). A blocked unit slides along the boundary (sliding counts as blocked).
   After 0.5 s blocked it replans from where it is (at most 3 times per order), and after 2 s it gives up.
   Bookkeeping is in the unexported `Unit.move`, which `Hash()` includes (`moveState.hashInto`).
+- **Streets** (`nav/streets.go`): cells are about 12 world units wide, and so are the gaps in a base, so near buildings every triangle between three cells is split into smaller
+  ones with corners about 2.5 apart (the lattice). Each corner knows the room to the next building (`Room` = 34 at most). A* goes over cells in the open and over the lattice near
+  buildings, in one search. A step costs its length times `toll(room, size)`: 1 with enough room for the unit, more the more it would have to squeeze, 30 inside a building or where
+  there is less than 1 to each side (a row of walls), which is a cost and not a wall, so someone walled in still gets a way. `roomFor` is the size: the unit's radius, and up to 18
+  for a crowd, so an army takes a wide street rather than a short one. String-pulling only cuts a corner if that passes no building more closely than the unit needs or its way goes anyway.
+  `World.updateStreets` hands over the structures when their set changes; only the cells near the new and the gone ones are worked out again (0.07 ms), and units whose path a
+  new one stands on plan again. Slots of the lattice are reused, so ties are broken by `rank`, which doesn't depend on them: the ways follow from the buildings, not from their history.
+- **One search for an army** (`nav.Mesh.Plan`): it runs from the goal outward until it has reached every unit that goes there, as Titans' flow fields do, and each unit reads its own way out of it
+  (`Plan.Way`, `Plan.Lane`). `findPaths` makes one plan per goal and size of unit, before anybody moves.
+- **Turning off early:** within 60 of a waypoint a unit looks every 8 ticks whether it can go straight to the one after it (`cuts`), so a crowd doesn't press for one point. One that pressed
+  into structures for 0.5 s on its path plans again. Sent onto a building, or right beside one, it stops next to it (`goalOf`).
 - **Armies on the move** (`march.go`, `nav/lanes.go`): the units one command, or a run of commands of one gesture (a formation line),
-  sends off are an army (`Order.March`). `muster` ranks them left to right by where they stand (`Order.Side`), and `nav.Lane` moves each one's
+  sends off are an army (`Order.March`). `muster` ranks them left to right by where they stand (`Order.Side`), and `Plan.Lane` moves each one's
   waypoints out from the corners by up to `Order.Lanes` cells (at most 5), as far as the ground is open and the waypoint still sees its neighbors, so an army
   takes a corner or a ramp side by side. On an attack-move with a `Pace` (`Command.Pace`; the client sends the slowest unit's speed, unless Control is held) `updateMarch`
   sorts each army by the way left every tick. Who is more than `marchSpread` × the radius of the army's packed disc ahead of its 80% mark slows down
@@ -327,14 +338,14 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   sends no pace: its waves gather at stops of their own (`ai/march.go`).
 - **Where new units wait** (`rally.go`): a new unit's order goes to a free spot of its own: around the rally point in a sunflower pattern, or, without one, in rows in front of
   the factory with a way out in the middle. Places count as taken by who stands there or is on a move there, as far as the owner can see.
-- **Approaches** (`Order.Within`, `nav.FindPathNear`): a builder's, healer's or special weapon's way to its work ends at the cell in reach that is the shortest walk away, not at
+- **Approaches** (`Order.Within`, `nav.Goal.Reach`): a builder's, healer's or special weapon's way to its work ends at the cell in reach that is the shortest walk away, not at
   the thing itself, so nobody walks round a ledge to what is right above it.
 - **Separation** (`avoidance.go`, Lane A, runs at the end of `updateMovement`): units on the same body
   and layer push apart by def `Radius` (air only meets air). The neighbor search is a uniform 3D grid
   with cell size = 2 × the largest radius. Each entry has a packed `uint64` key (body|layer|x|y|z) and
   entries are sorted by (key, ID), so a unit checks 9 key ranges (z-neighbors are contiguous) by binary
   search. No maps, and not all-pairs. All pushes are computed from the same positions, then applied, so the
-  result is order-independent. Structures never move. Two mobile units split an overlap. Pushes are capped at
+  result is order-independent. Structures never move. Two mobile units split an overlap by weight (radius squared), so a titan wades through bots, and two that meet head-on each step to their right (`PassStiffness`), so two crowds pass each other in lanes. Pushes are capped at
   the unit's speed per tick, never enter impassable terrain, and ignore overlaps under 2% (no jitter).
   **Sliding (Phase 2 playtest):** a moving unit pressing into a structure, or into a settled unit while it
   isn't near its goal (final leg and within 2 × its crowded-arrival radius), also gets a sideways push
@@ -364,11 +375,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
     `PressGiveUp` (10 s) drops the order.
   - *Separation* (write phase): a push that would go deeper loses its component toward that
     structure. If it still would go deeper, it is dropped. Units stay soft against each other.
-  - *Paths:* `nav.Mesh.SetAvoid` marks the cells within structure radius + `AvoidMargin` (9) of each
-    structure, per body and layer, refreshed when the structure set changes (`updateAvoid`). Entering
-    an avoided cell costs `nav.AvoidPenalty` (10) times more, and smoothing never shortcuts across one.
-    It's a cost, not a wall: components and passability don't change, and a goal inside a structure or
-    behind a wall of them still gets a path.
+  - *Paths* go around structures and through the gaps between them: see Streets above.
   - *Exceptions, both found by the sweep:* a unit pinned between a **coastline and a structure**
     (every slide heading within ±90° is water or a core) squeezes past the structure, soft as before
     T18. AI factories sit against the coast, and their exits sealed units in. A unit on its final leg
@@ -1455,12 +1462,19 @@ in the match, in a lesson and during the landing there is none of it. `tempo.cal
   give the whole screen to a window exactly as large as the monitor. Borderless is one line taller there. Older settings files
   have `fullscreen` (true or false) instead; `normalize` turns it into a mode.
 
-**Camera (`camera.go`, `camdrag.go`, `focus.go`).** Orbits the focused body: the arrow keys and screen edges move the view, the wheel
-zooms, speed scales with altitude. Zooming in slides the camera toward the ground under the mouse by the share of the height that it
-loses (`zoomToward`), so that spot stays about under the mouse and ends in the middle; it can't be held exactly, because the view tilts
-on the way down. Zooming out, and in beside the planet, stays over the middle, as in PA. There is no limit at the poles (Ihsan wants none; F1 and camera spots are the way back).
+**Camera (`camera.go`, `camglide.go`, `camdrag.go`, `focus.go`).** Orbits the focused body: the arrow keys and screen edges move the view, the wheel
+zooms, speed scales with altitude but levels off far out (`panRate`). **Glide** (`camGlide`): notches of the wheel wait in `zoom` and are given out over a
+quarter of a second, the keys set the view going and let it run out, and a planet let go of while it is pulled turns on. Everything is worked
+out for any frame rate, and Settings > General > Camera glide stretches it or, at 0, takes it away. Whatever puts the camera somewhere else calls `stopCamera`.
+A notch is 17% of the height, in and out, over a planet and between them (`zoomNotch`). `wheelSense` makes notches of what macOS sends: a mouse wheel's lines are sped up
+by the system (a tenth for a slow notch, ten for a quick one), a trackpad sends pixels, and raylib passes both on as one number.
+Zooming in keeps the ground that was under the mouse when the wheel began to turn there (`planetGrab.zoomIn`). While the view tilts near the ground, that alone would
+back the camera away from what is above the middle, so it also has to get nearer by some of the height it loses (`zoomNear`), and there the spot sinks a little on the screen.
+The tilt is cubic: 4.5 degrees far out, 85 at the closest, most of it near the ground.
+An alert on the planet in view is flown to (`camFlight`, under half a second, as Titans does for its battles); every other jump is a cut, and taking the camera during a flight lands it at once.
+Zooming out, and in beside the planet, stays over the middle, as in PA. There is no limit at the poles (Ihsan wants none; F1 and camera spots are the way back).
 Moves on a sphere turn the view a little with every loop. `heading` (`camheading.go`) remembers where up pointed on the ground and takes that turn out
-again, from the arrows, the edges, the drag and the zoom alike; it knows no north, so the poles are like any other place. The edges (`edgePan`) go half
+again, from the arrows, the edges, the drag and the zoom alike; it knows no north, so the poles are like any other place. The edges go half
 as fast as the arrows, start gently and have a top speed.
 **North up** (`north.go`): one key (`ActNorth`, the one left of 1; Titans' N builds things here) or a click on the compass turns the camera about its
 own middle until north is up, eased over a quarter to half a second (`northTurn`). It is one turn and holds nothing; a jump or a saved view during it ends it,
@@ -1732,6 +1746,17 @@ Each player keeps their own economy, orders and commander: nobody commands an al
 In the client `hostile(owner, player)` is the same question, from the last snapshot's players; the AI's is `Player.foe`.
 The setup screen and the lobby keep teams by slot (`GameSetup.Teams`). In a match with other people they travel in the
 settings, and `netplay.Player.Slot` says which slot each player had.
+
+### Bounty and sudden death (`sim/rules.go`, `client/rules.go`)
+
+Two rules of Titans' lobby, both off unless `Config.Bounty` and `Config.SuddenDeath` say so. `updateGameOver` asks for both once
+it knows whose commanders have died. `suddenDeath` adds their allies, who are eliminated in the same tick, and `Player.fell` says with whom.
+`payBounties` adds `Config.Bounty` to the income factor of whoever destroyed each commander (`slayer`, noted by `removeDead`), or,
+if no enemy did, of the enemy who last damaged anything of that player's (`lastFoe`, noted by `damage`). Somebody who is
+out earns nothing. The new state is hashed only while a rule is on. `PlayerState.Bounty` and `Fell` are there for everybody to see.
+
+`GameSetup.Rules` is an index into `matchRules`; it travels in the lobby's settings and in saved matches, where it is left out for the normal
+match. The war and the lessons make their own `sim.Config` and never have a rule. `game -demo-rules` shows them.
 
 ### Chat and pings (`client/chat.go`, `client/ping.go`, `netplay.Say`, NET-3)
 

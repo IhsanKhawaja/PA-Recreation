@@ -4,8 +4,6 @@ import (
 	"math"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
-
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // OrbitCamera circles a target at a given distance. Its orientation is an
@@ -28,7 +26,6 @@ type OrbitCamera struct {
 	TiltFar float64
 
 	head heading // camheading.go
-	edge float64 // for how long the cursor has been at the window's edge, seconds
 }
 
 // Tilt (CAM2): at 0 the camera looks straight down at the ground under the
@@ -44,15 +41,15 @@ const (
 func clampTilt(t float64) float64 { return math.Max(minTilt, math.Min(maxTilt, t)) }
 
 // zoomTilt (CAM5, AT1) is the tilt for a camera at dist: maxTilt at minDist,
-// easing (quadratic) to base at farDist and holding base beyond it, so most
-// of the leaning happens near the surface. off is added, and the total stays
+// easing (cubic) to base at farDist and holding base beyond it, so most
+// of the leaning happens near the surface, as in Titans. off is added, and the total stays
 // within [minTilt, maxTilt]: never above the horizon, never fully top-down.
 func zoomTilt(base, off, dist, minDist, farDist float64) float64 {
 	z := 1.0
 	if farDist > minDist {
 		z = math.Max(0, math.Min(1, (farDist-dist)/(farDist-minDist)))
 	}
-	return clampTilt(base + (maxTilt-base)*z*z + off)
+	return clampTilt(base + (maxTilt-base)*z*z*z + off)
 }
 
 // EffectiveTilt is the tilt used for drawing and picking.
@@ -158,7 +155,9 @@ type camControls struct {
 	left, right, up, down bool
 	mouse                 bool    // read middle-drag, wheel and edge panning (false while a menu is open)
 	rotate, zoom          float64 // speed multipliers (1 = default); a drag has none, it holds on to the ground
+	glide                 float64 // how long the view runs on (camglide.go); 0 = stops dead
 	invertZoom, edgePan   bool
+	turn                  bool // Alt: left and right turn the view, up and down zoom
 }
 
 // edgeMargin is how close, in pixels, the cursor must be to the window edge to edge-pan.
@@ -186,91 +185,42 @@ func edgeDirs(mouse screenPt, w, h float64) (dx, dy int) {
 	return dx, dy
 }
 
-// Update applies the keys and the screen's edges for one frame, and returns how
-// far the wheel turned (+ = in, after invert) for zoomBy or zoomToward. radius
-// is the body's radius, so that orbit speed slows when the camera is close to
-// the surface.
-func (c *OrbitCamera) Update(dt, radius float64, in camControls) (wheel float64) {
-	speed := keySpeed * c.altitude(radius) / radius
-	c.steer(in.left, in.right, in.up, in.down, speed*in.rotate*dt)
-	dx, dy := 0, 0
-	if in.mouse && in.edgePan && rl.IsWindowFocused() {
-		dx, dy = edgeDirs(mousePt(), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
-	}
-	c.edgePan(dx, dy, speed, in.rotate, dt)
-	if in.mouse {
-		wheel = float64(rl.GetMouseWheelMove())
-	}
-	if in.invertZoom {
-		wheel = -wheel
-	}
-	return wheel
-}
-
 // How fast the view moves, over ground as wide as the camera is high.
 const (
 	keySpeed  = 1.2  // a second with the keys
-	edgeShare = 0.5  // of that at the window's edge, where the cursor also gets by accident
-	edgeMost  = 0.5  // radians a second at most there: from far out the whole planet would whirl past
+	keyMost   = 1.6  // radians a second at most, about (panRate): four seconds around the planet
+	edgeShare = 0.5  // of the keys' speed at the window's edge, where the cursor also gets by accident
+	edgeMost  = 0.5  // radians a second at most there
 	edgeRamp  = 0.35 // seconds until it is that fast
 )
-
-// edgePan moves the view for a cursor at the window's edge (edgeDirs).
-func (c *OrbitCamera) edgePan(dx, dy int, speed, rotate, dt float64) {
-	if dx == 0 && dy == 0 {
-		c.edge = 0
-		return
-	}
-	c.edge += dt
-	ang := math.Min(speed*edgeShare, edgeMost) * math.Min(1, c.edge/edgeRamp) * rotate * dt
-	c.steer(dx < 0, dx > 0, dy < 0, dy > 0, ang)
-}
 
 // altitude is what speeds go by: the ground moves at a similar screen speed at
 // every zoom.
 func (c *OrbitCamera) altitude(radius float64) float64 { return math.Max(c.Dist-radius, radius*0.05) }
 
-// steer moves the view by ang radians: right is toward what is on the right of
-// the screen, up toward what is at the top.
-func (c *OrbitCamera) steer(left, right, up, down bool, ang float64) {
-	if !left && !right && !up && !down {
+// move turns the view by so many radians toward what is on the right of the
+// screen and toward what is at its top.
+func (c *OrbitCamera) move(right, up float64) {
+	ang := math.Hypot(right, up)
+	if ang == 0 {
 		return
 	}
-	c.steady(func() {
-		if left {
-			c.Orbit(ang, 0)
-		}
-		if right {
-			c.Orbit(-ang, 0)
-		}
-		if up {
-			c.Orbit(0, ang)
-		}
-		if down {
-			c.Orbit(0, -ang)
-		}
-	})
+	axis := rl.Vector3Subtract(rl.Vector3Scale(c.Up, float32(right/ang)), rl.Vector3Scale(c.Right(), float32(up/ang)))
+	c.steady(func() { c.Rotate(axis, ang) })
 }
+
+// zoomNotch is how much one notch of the wheel brings the camera closer: by 17% of
+// its height, over a planet and between them. Going back takes as many as coming did.
+const zoomNotch = 0.186
 
 // zoomBy zooms by a fraction of the altitude, so it feels the same near and far.
+// Without a radius it is the distance to what the camera turns about.
 func (c *OrbitCamera) zoomBy(wheel, radius float64) {
-	c.Dist = math.Max(c.MinDist, math.Min(c.MaxDist, c.Dist-wheel*c.altitude(radius)*0.12))
-}
-
-// zoomToward is zoomBy going in on the ground at the planet-local place at: the
-// camera slides there by the share of the way that it comes down, so what is at
-// the mouse stays about there and ends up in the middle. It goes over the poles
-// like every other way of moving.
-func (c *OrbitCamera) zoomToward(wheel, radius float64, at mathx.Vec3) {
-	high := c.Dist - radius
-	c.zoomBy(wheel, radius)
-	if high <= 0 || c.Dist-radius >= high {
-		return
+	h := c.Dist - radius
+	if radius > 0 {
+		h = c.altitude(radius)
 	}
-	from, to := mvec(c.Dir), at.Norm()
-	if axis := from.Cross(to); axis.Len() > 1e-7 {
-		c.steady(func() { c.Rotate(vec(axis.Norm()), from.AngleTo(to)*(1-(c.Dist-radius)/high)) })
-	}
+	c.Dist = math.Max(c.MinDist, math.Min(c.MaxDist, radius+h*math.Exp(-zoomNotch*wheel)))
 }
 
 // Camera3D returns the raylib camera for the current orbit.

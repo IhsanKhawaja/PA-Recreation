@@ -32,6 +32,8 @@ func main() {
 	income := flag.String("income", "", "what the players make, times the usual, like 1,1.5")
 	levels := flag.String("levels", "", "how good the computer players are, in ID order: easy, normal, hard, relentless or absurd, like absurd,easy")
 	styles := flag.String("styles", "", "how the computer players play, in ID order, like rusher,balanced: "+strings.Join(styleNames, ", "))
+	bounty := flag.Float64("bounty", 0, "what destroying a commander adds to the income for the rest of the match, as a share of the usual, like 0.25")
+	sudden := flag.Bool("sudden", false, "sudden death: a team of -teams is out with its first commander")
 	quiet := flag.String("quiet", "", "the minutes before which each computer player doesn't attack, like 0,10")
 	beginner := flag.String("beginner", "", "sweep: comma-separated player IDs that a beginner plays (beginner.go), instead of the computer")
 	seeds := flag.String("seeds", "", `sweep: play AI vs AI (players from -ai, default all of them) on each seed, e.g. "1-16", up to -ticks each; prints one line per game, win counts, game lengths and health checks (NaN, stuck units, panics)`)
@@ -42,6 +44,21 @@ func main() {
 	planet := flag.String("planet", "", "play in the designed solar system saved in this file (PD-1, PD-3), or the premade one of this name, instead of the usual one")
 	flag.BoolVar(&debugStuck, "debugstuck", false, "sweep: print every unit flagged as stuck")
 	flag.Parse()
+	if *tightFlag != "" {
+		list := []uint64{*seed}
+		var err error
+		if *seeds != "" {
+			list, err = parseSeeds(*seeds)
+		}
+		if err == nil {
+			err = runTight(os.Stdout, list)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	cfg := sim.DefaultConfig()
 	cfg.Seed = *seed
@@ -81,6 +98,7 @@ func main() {
 		os.Exit(2)
 	}
 	cfg.StartMetal = *startMetal
+	cfg.Bounty, cfg.SuddenDeath = *bounty, *sudden
 	cfg.Moon, cfg.Bodies = *moon, *bodies
 	cfg.Sun = *sun
 	cfg.Cliffs = *cliffs
@@ -216,6 +234,14 @@ func main() {
 	}
 	for _, p := range w.Players {
 		fmt.Fprintf(out, "  player %d      alive %v, units %d, lost %d, kills %d\n", p.ID, p.Alive, countUnits(w, p.ID), p.Lost, p.Kills)
+	}
+	for _, p := range w.Snapshot().Players {
+		if p.Bounty > 0 {
+			fmt.Fprintf(out, "  player %d      makes %.0f%% more from bounties\n", p.ID, p.Bounty*100)
+		}
+		if p.Fell > 0 {
+			fmt.Fprintf(out, "  player %d      fell with player %d\n", p.ID, p.Fell)
+		}
 	}
 	fmt.Fprintf(out, "projectiles     %d in flight\n", len(w.Projectiles))
 	switch over, winner, tick := w.GameOver(); {

@@ -146,3 +146,17 @@ func TestOnlyOwnUnitsObey(t *testing.T) {
 		}
 	}
 }
+
+// Somebody who gives up in the tick in which anybody deletes a building is out all the same.
+func TestSurrenderBesideADeletion(t *testing.T) {
+	w := surrenderWorld(2, false)
+	c := w.Unit(w.Players[0].Commander)
+	b := w.SpawnUnit(defs.Get(defs.EnergyPlant), 1, 1, c.Pos.Add(mathx.V3(40, 0, 0)))
+	w.Step([]protocol.Command{{Player: 2, Kind: protocol.CmdSurrender}, {Player: 1, Kind: protocol.CmdDeleteStructures, Units: []protocol.EntityID{b.ID}}})
+	if w.Unit(b.ID) != nil {
+		t.Error("the building is still there")
+	}
+	if over, winner, _ := w.GameOver(); !over || winner != 1 {
+		t.Fatalf("over %v winner %d, want player 1 to win", over, winner)
+	}
+}

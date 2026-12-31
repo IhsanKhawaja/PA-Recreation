@@ -122,12 +122,16 @@ func (w *World) refreshIncome() {
 		p.Metal.Capacity += u.Def.Storage.Metal
 		p.Energy.Capacity += u.Def.Storage.Energy
 	}
-	for i, times := range w.cfg.Income {
-		if i < len(w.Players) {
-			p := &w.Players[i]
-			p.Metal.Income = float64((p.Metal.Income-p.reclaimed)*times) + p.reclaimed
-			p.Energy.Income = float64(p.Energy.Income * times)
+	for i := range w.Players {
+		p, times := &w.Players[i], 1.0
+		if i < len(w.cfg.Income) {
+			times = w.cfg.Income[i]
+		} else if p.bounty == 0 {
+			continue
 		}
+		times += p.bounty // rules.go
+		p.Metal.Income = float64((p.Metal.Income-p.reclaimed)*times) + p.reclaimed
+		p.Energy.Income = float64(p.Energy.Income * times)
 	}
 	for _, u := range w.Units {
 		if p := w.player(u.Owner); p != nil && u.Built >= 1 && !u.launching() && !u.off && p.powers(u.Def) && (!u.Def.Teleporter || w.paired(u)) {

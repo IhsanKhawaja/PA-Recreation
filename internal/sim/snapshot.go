@@ -33,7 +33,7 @@ func (w *World) Snapshot() protocol.Snapshot { return w.snapshot(0) }
 //     on its pad for all to see (not what comes next);
 //   - a visible enemy's Building and WeaponTarget, and an own unit's
 //     WeaponTarget, are only kept when the target is visible (else 0);
-//   - other players' economy is zeroed: only ID, Alive and Kills remain
+//   - other players' economy is zeroed: only ID, Alive, Kills, Bounty and Fell remain
 //     (who is still in the game and the score are public; stockpiles and
 //     income would reveal the enemy's base size), and History waits for the end.
 //
@@ -66,7 +66,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	}
 	for _, p := range w.Players {
 		if viewer != 0 && p.ID != viewer {
-			s.Players = append(s.Players, protocol.PlayerState{ID: p.ID, Team: p.Team, Alive: p.Alive, Kills: p.Kills})
+			s.Players = append(s.Players, protocol.PlayerState{ID: p.ID, Team: p.Team, Alive: p.Alive, Kills: p.Kills, Bounty: p.bounty, Fell: p.fell})
 			continue
 		}
 		eff := econ.Result{MetalEff: 1, EnergyEff: 1} // before the first tick nothing is throttled
@@ -74,7 +74,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			eff = p.Eff
 		}
 		s.Players = append(s.Players, protocol.PlayerState{
-			ID: p.ID, Team: p.Team, Alive: p.Alive, Kills: p.Kills,
+			ID: p.ID, Team: p.Team, Alive: p.Alive, Kills: p.Kills, Bounty: p.bounty, Fell: p.fell,
 			Metal:  resource(p.Metal, eff.MetalEff),
 			Energy: resource(p.Energy, eff.EnergyEff),
 		})
@@ -416,6 +416,13 @@ func (w *World) Hash() uint64 {
 		u64(uint64(p.Kills))
 		if p.quit { // only in the landing phase, so other games keep their hashes
 			u64(2)
+		}
+		if w.cfg.Bounty > 0 { // so matches without it keep their hashes
+			f64(p.bounty)
+			u64(uint64(p.lastFoe))
+		}
+		if p.fell != 0 { // the same
+			u64(uint64(p.fell) | 1<<32)
 		}
 		f64(p.reclaimed)
 		f64(p.reclaimRoom)

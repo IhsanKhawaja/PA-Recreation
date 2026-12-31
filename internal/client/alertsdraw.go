@@ -13,7 +13,7 @@ import (
 )
 
 // alertSound is the cue for each alert kind (soft, quieter than combat).
-var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxAlertInfo, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo, alertFleet: sfxAlertLost, alertAlly: sfxAlertInfo, alertAllyCommander: sfxAlertWarn, alertPush: sfxAlertInfo, alertOut: sfxAlertInfo, alertComing: sfxAlertWarn, alertBreaker: sfxAlertLost, alertLaunch: sfxAlertWarn}
+var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxAlertInfo, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo, alertFleet: sfxAlertLost, alertAlly: sfxAlertInfo, alertAllyCommander: sfxAlertWarn, alertPush: sfxAlertInfo, alertOut: sfxAlertInfo, alertComing: sfxAlertWarn, alertBreaker: sfxAlertLost, alertLaunch: sfxAlertWarn, alertBounty: sfxAlertInfo}
 
 var alertColor = [alertKinds]rl.Color{
 	alertSighted:   rl.NewColor(240, 200, 90, 255),
@@ -37,6 +37,7 @@ var alertColor = [alertKinds]rl.Color{
 	alertAllyCommander: rl.NewColor(235, 85, 70, 255),
 	alertPush:          rl.NewColor(120, 220, 160, 255),
 	alertOut:           rl.NewColor(230, 110, 230, 255),
+	alertBounty:        rl.NewColor(120, 220, 160, 255),
 }
 
 // noteAlerts (AL1) diffs the new snapshot, shows banners and plays the cues.
@@ -84,13 +85,16 @@ func (a *App) clickAlert(al alert) {
 	if u := unitWith(a.curr.Units, al.Unit); u != nil && u.Body != 0 {
 		al.Body, al.Pos = u.Body, u.Pos
 	}
+	if al.Kind == alertBounty { // of no place
+		return
+	}
 	if al.Body == 0 { // between two bodies
 		if !a.sys.on {
 			a.setSystemView(true)
 		}
 		return
 	}
-	a.jumpTo(al.Body, al.Pos)
+	a.flyTo(al.Body, al.Pos)
 }
 
 // alertBox is a banner on screen.

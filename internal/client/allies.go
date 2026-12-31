@@ -77,6 +77,9 @@ func outOf(prev, curr *protocol.Snapshot, me protocol.PlayerID, raise func(alert
 		if p.Alive || p.ID == me || i >= len(prev.Players) || prev.Players[i].ID != p.ID || !prev.Players[i].Alive {
 			continue
 		}
+		if p.Fell != 0 || tookAlong(curr, p.ID) && allied(p.ID, me) {
+			continue // sudden death (rules.go): one line for the team, and the reader's own is the end of their match
+		}
 		var at protocol.UnitState // where it happened, if that was seen
 		for j := range prev.Units {
 			if u := &prev.Units[j]; u.Owner == p.ID && u.Def == commanderDef {
@@ -86,6 +89,8 @@ func outOf(prev, curr *protocol.Snapshot, me protocol.PlayerID, raise func(alert
 		who := playerName(p.ID)
 		if allied(p.ID, me) {
 			who = allyName(curr, p.ID, me)
+		} else if tookAlong(curr, p.ID) {
+			who = fmt.Sprintf("all of team %d", p.Team)
 		}
 		raise(alertOut, "Out of the match: "+who, at)
 	}

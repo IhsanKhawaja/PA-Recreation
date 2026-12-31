@@ -12,6 +12,7 @@ import (
 //   - A player is eliminated (Alive = false) in the tick its commander dies,
 //     i.e. when removeDead removes it. Removing a unit any other way
 //     (removeUnit, used by tests) is not a death.
+//   - With sudden death (rules.go) its allies are eliminated with it.
 //   - An eliminated player's remaining units and structures are destroyed in
 //     the same tick (PA-style: no commander, no army). They are removed with
 //     removeDead like any death, in ID order, so references to them are
@@ -52,6 +53,8 @@ func (w *World) updateGameOver() {
 	if len(out) == 0 && !w.inDoubt {
 		return
 	}
+	out = w.suddenDeath(out) // rules.go
+	w.payBounties(out)
 	if len(out) > 0 {
 		w.noteHistory(true) // as it was
 	}

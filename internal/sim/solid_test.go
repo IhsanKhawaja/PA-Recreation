@@ -88,29 +88,43 @@ func TestCommanderCannotWalkThroughTurretRing(t *testing.T) {
 	}
 }
 
-// A unit spawned by a factory whose exit is covered by another structure
-// (here a turret placed right in front of it, the spawn point between the
-// turret's center and the factory) gets out without ever going deeper in, and
-// reaches the factory's rally point beyond the turret.
-func TestFactorySpawnGetsOutOfStructure(t *testing.T) {
+// A unit out of a factory whose door another structure stands in front of (here a turret)
+// comes out next to it, not inside it, and reaches the factory's rally point behind it.
+func TestFactoryDoorBlocked(t *testing.T) {
 	w, center, radius := solidScene()
 	fac := w.SpawnUnit(defs.Get(defs.VehicleFactory), 1, 1, center)
 	up := fac.Pos.Norm()
 	fwd := fac.Forward
-	tur := defs.Get(defs.DefenseTurret)
-	tPos, _ := advance(up, fwd, (fac.Def.Radius+defs.Get(defs.VehicleTank).Radius+7)/radius)
-	turret := w.SpawnUnit(tur, 1, 1, tPos)
+	tank := defs.Get(defs.VehicleTank)
+	tPos, _ := advance(up, fwd, (fac.Def.Radius+tank.Radius+7)/radius)
+	turret := w.SpawnUnit(defs.Get(defs.DefenseTurret), 1, 1, tPos)
+	w.Step(nil) // the world knows its structures from the first tick on
 	rally, _ := advance(up, fwd, (fac.Def.Radius+90)/radius)
 	fac.Rally = rally.Scale(radius)
-	tank := defs.Get(defs.VehicleTank)
 	if !w.spawnFromFactory(fac, tank) {
 		t.Fatal("test setup: spawn failed")
 	}
 	u := w.Units[len(w.Units)-1]
-	structs := []*Unit{fac, turret}
-	if d := depthIn(w, u, turret); d <= SeparationSlack {
-		t.Fatalf("test setup: spawned unit not inside the turret (depth %.3f)", d)
+	if d := depthIn(w, u, turret); d > 0 {
+		t.Errorf("it came out %.3f deep in the turret", d)
 	}
+	getsOut(t, w, u, []*Unit{fac, turret}, fac.Rally)
+}
+
+// A unit that finds itself inside a structure (one was placed on it) gets out without ever going
+// deeper in, and on to where it was sent, beyond it.
+func TestUnitGetsOutOfStructure(t *testing.T) {
+	w, center, radius := solidScene()
+	turret := w.SpawnUnit(defs.Get(defs.DefenseTurret), 1, 1, center)
+	u := w.SpawnUnit(defs.Get(defs.VehicleTank), 1, 1, offset(center, radius, 0, -5))
+	goal := offset(center, radius, 3, 80).Scale(radius)
+	move(w, u, goal, false)
+	getsOut(t, w, u, []*Unit{turret}, goal)
+}
+
+// getsOut follows u until it is at goal.
+func getsOut(t *testing.T, w *World, u *Unit, structs []*Unit, goal mathx.Vec3) {
+	t.Helper()
 	prev := map[protocol.EntityID][]float64{}
 	checkSolid(t, w, u, structs, prev)
 	for range 20 * TickRate {
@@ -121,11 +135,13 @@ func TestFactorySpawnGetsOutOfStructure(t *testing.T) {
 			break
 		}
 	}
-	if d := depthIn(w, u, turret); d > SeparationSlack {
-		t.Fatalf("unit still %.3f deep in the turret", d)
+	for _, s := range structs {
+		if d := depthIn(w, u, s); d > SeparationSlack {
+			t.Errorf("unit still %.3f deep in structure %d", d, s.ID)
+		}
 	}
-	if d := surfaceDist(w.Body(1), u.Pos, fac.Rally); len(u.Orders) > 0 || d > 10 {
-		t.Fatalf("unit %.1f from the rally point with orders %+v", d, u.Orders)
+	if d := surfaceDist(w.Body(1), u.Pos, goal); len(u.Orders) > 0 || d > 10 {
+		t.Errorf("unit %.1f from where it was sent, with orders %+v", d, u.Orders)
 	}
 }
 

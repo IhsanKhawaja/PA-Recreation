@@ -199,6 +199,7 @@ func (a *App) spot() camSpot {
 
 // goTo brings the view of s back.
 func (a *App) goTo(s camSpot) {
+	a.stopCamera()
 	if s.system {
 		if !a.sys.on {
 			a.setSystemView(true)
@@ -260,6 +261,8 @@ func (a *App) jumpTo(body protocol.BodyID, pos mathx.Vec3) {
 	if bodyGone(a.curr, body) {
 		return
 	}
+	a.flight.land(&a.cam)
+	a.stopCamera()
 	space := a.sys.on // which has no height over a place: the planet comes up as after zooming in on it
 	a.leaveSystemView()
 	want := a.eyeHeight()
@@ -315,6 +318,7 @@ func (a *App) lookAt(pos mathx.Vec3) {
 // close as when it landed. A selection stays; with none it selects the commander.
 func (a *App) resetView() {
 	a.marks.end = 0 // what the last number key did is over
+	a.stopCamera()
 	if a.curr.Landing.On {
 		a.focusZone()
 		a.cam.Upright()

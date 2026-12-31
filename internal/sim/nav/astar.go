@@ -2,177 +2,207 @@ package nav
 
 import (
 	"math"
-	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// search holds A* scratch buffers, reused across calls. A cell's g/parent are
-// valid only when stamp[cell] == gen; closed[cell] == gen marks it expanded.
+// search holds A* scratch buffers, reused across calls. A node's g/parent/h are
+// valid only when stamp[node] == gen; closed[node] == gen marks it expanded.
 // Bumping gen resets everything in O(1).
 type search struct {
-	g      []float64
+	g, h   []float64
 	parent []int32
 	stamp  []uint32
 	closed []uint32
+	wanted []uint32 // == gen: a start that isn't reached yet
 	gen    uint32
 	open   openHeap
-
-	// h caches the angle from each cell to the goal, for searches that share
-	// one (a whole army sent to one spot): valid when hstamp[cell] == hgen.
-	h      []float64
-	hstamp []uint32
-	hgen   uint32
-	hgoal  int32
 }
 
-func newSearch(n int) *search {
-	return &search{g: make([]float64, n), parent: make([]int32, n), stamp: make([]uint32, n), closed: make([]uint32, n),
-		h: make([]float64, n), hstamp: make([]uint32, n), hgoal: -1}
-}
-
-func (s *search) reset() {
+// reset makes s ready for a search over n nodes.
+func (s *search) reset(n int) {
+	if n > len(s.g) {
+		n += n / 4 // a base grows
+		*s = search{g: make([]float64, n), h: make([]float64, n), parent: make([]int32, n), stamp: make([]uint32, n), closed: make([]uint32, n), wanted: make([]uint32, n), open: s.open}
+	}
 	s.gen++
 	if s.gen == 0 { // wrapped: clear stamps so stale ones can't match
 		clear(s.stamp)
 		clear(s.closed)
+		clear(s.wanted)
 		s.gen = 1
 	}
 	s.open = s.open[:0]
 }
 
-// aim makes goal the cell h measures to.
-func (s *search) aim(goal int32) {
-	if goal == s.hgoal {
-		return
-	}
-	s.hgoal = goal
-	if s.hgen++; s.hgen == 0 {
-		clear(s.hstamp)
-		s.hgen = 1
-	}
-}
-
-// toGoal is the great-circle angle from cell c to the goal.
-func (s *search) toGoal(m *Mesh, c int32) float64 {
-	if s.hstamp[c] != s.hgen {
-		s.hstamp[c], s.h[c] = s.hgen, arc(m.cells[c], m.cells[s.hgoal])
-	}
-	return s.h[c]
-}
-
 // arc is the great-circle angle between two unit vectors.
 func arc(a, b mathx.Vec3) float64 { return a.AngleTo(b) }
 
-// astar returns the cell chain start..goal, inclusive. Both cells must be in
-// the same component of g. Edge cost and heuristic are great-circle angles;
-// the heuristic is consistent (triangle inequality on the sphere), so the
-// first time goal is popped its path is optimal.
+// spread searches from the goal outward until every node of starts is reached, which must all
+// be in one component of g, and leaves the way from each to the goal in s.parent. So
+// an army sent to one spot takes one search.
 //
-// Determinism: the open set is ordered by (f, cell index), neighbors are
-// visited in sorted order, and a cell's parent only changes on a strictly
-// shorter g, so equal-cost alternatives always resolve the same way.
+// An edge costs its angle times the toll of both its ends for a unit of radius size. The
+// heuristic is the angle to the smallest cap around all starts that is easy to find, which
+// never exceeds the way and is consistent (triangle inequality), so a node that is
+// popped has its shortest way.
 //
-// With reach above 0 any cell within that angle of goal will do: the chain ends at
-// the one with the shortest way, and one of them must be in start's component.
-func (m *Mesh) astar(s *search, g *layerGraph, start, goal int32, reach float64) []int32 {
-	if start == goal {
-		return []int32{start}
+// Determinism: the open set is ordered by (f, rank), and a node's parent only changes
+// on a strictly shorter way, so equal ones always resolve the same way.
+func (m *Mesh) spread(s *search, g *layerGraph, goals []seed, starts []int32, size float64) {
+	s.reset(m.nodes())
+	left := 0
+	var mid mathx.Vec3
+	for _, i := range starts {
+		if s.wanted[i] != s.gen {
+			s.wanted[i] = s.gen
+			left++
+			mid = mid.Add(m.place(i))
+		}
 	}
-	s.reset()
-	s.aim(goal)
-	left := func(c int32) float64 { return max(0, s.toGoal(m, c)-reach) }
-
-	s.stamp[start], s.g[start], s.parent[start] = s.gen, 0, -1
-	s.open.push(node{f: left(start), cell: start})
-
+	mid = mid.Norm()
+	wide := 0.0
+	if left > 1 {
+		if mid == (mathx.Vec3{}) {
+			mid = m.place(starts[0])
+		}
+		for _, i := range starts {
+			wide = max(wide, arc(m.place(i), mid))
+		}
+	}
+	ahead := func(i int32) float64 { return max(0, float64(0.999999*arc(m.place(i), mid))-wide) } // the lattice measures straight lines
+	for _, q := range goals {
+		if s.stamp[q.node] == s.gen && s.g[q.node] <= q.cost {
+			continue
+		}
+		s.stamp[q.node], s.g[q.node], s.h[q.node], s.parent[q.node] = s.gen, q.cost, ahead(q.node), -1
+		s.open.push(node{f: q.cost + s.h[q.node], rank: m.rank(q.node), id: q.node})
+	}
+	var next [8]int32
+	var far [8]float64
 	for len(s.open) > 0 {
-		cur := s.open.pop()
-		c := cur.cell
+		c := s.open.pop().id
 		if s.closed[c] == s.gen {
 			continue // stale duplicate entry
 		}
 		s.closed[c] = s.gen
-		if c == goal || reach > 0 && s.toGoal(m, c) <= reach {
-			goal = c
-			break
+		if s.wanted[c] == s.gen {
+			if left--; left == 0 {
+				return
+			}
 		}
-		steps := m.steps[m.first[c]:]
-		for k, nb := range m.neighbors[c] {
-			if !g.passable[nb] || s.closed[nb] == s.gen {
+		n := m.around(c, &next, &far)
+		pay := toll(m.room(c), size)
+		for k, nb := range next[:n] {
+			if s.closed[nb] == s.gen || !g.passable[m.ground(nb)] {
 				continue
 			}
-			step := steps[k]
-			if g.avoids(nb) && nb != goal {
-				step = float64(step * AvoidPenalty)
+			step := far[k]
+			if t := pay + toll(m.room(nb), size); t != 2 {
+				step = float64(float64(step*t) / 2)
 			}
 			ng := s.g[c] + step
-			if s.stamp[nb] == s.gen && ng >= s.g[nb] {
+			if s.stamp[nb] != s.gen {
+				s.h[nb] = ahead(nb)
+			} else if ng >= s.g[nb] {
 				continue
 			}
 			s.stamp[nb], s.g[nb], s.parent[nb] = s.gen, ng, c
-			s.open.push(node{f: ng + left(nb), cell: nb})
+			s.open.push(node{f: ng + s.h[nb], rank: m.rank(nb), id: nb})
 		}
 	}
-	if s.closed[goal] != s.gen {
-		return nil // unreachable: callers check components first, so this is a bug guard
-	}
-
-	var path []int32
-	for c := goal; c != -1; c = s.parent[c] {
-		path = append(path, c)
-	}
-	slices.Reverse(path)
-	return path
 }
 
-// smooth string-pulls a cell chain into waypoints: from each anchor it extends
-// to the farthest later cell still in line of sight. The anchor (cells[0]) is
-// not included; the last cell always is. If keepFirst is set, cells[1] (the
+// seed is a node that the search begins at, with what is left to pay from there.
+type seed struct {
+	node int32
+	cost float64
+}
+
+// spot is a point of a way and the cell it is on.
+type spot struct {
+	At   mathx.Vec3
+	Cell int32
+}
+
+// smooth string-pulls a chain of spots into waypoints: from each it goes straight to a
+// later one, as far on as it finds one it can go straight to. The first spot is
+// not included; the last one always is. If keepFirst is set, the second (the
 // substituted passable start) is forced as the first waypoint, because the
-// segment from an impassable start cell is not checked.
-func (m *Mesh) smooth(g *layerGraph, cells []int32, keepFirst bool) []int32 {
-	if len(cells) < 2 {
-		return []int32{}
+// segment from an impassable start is not checked.
+func (m *Mesh) smooth(g *layerGraph, way []spot, size float64, keepFirst bool) []spot {
+	if len(way) < 2 {
+		return nil
 	}
-	var out []int32
+	var out []spot
 	i := 0
 	if keepFirst {
-		out = append(out, cells[1])
+		out = append(out, way[1])
 		i = 1
 	}
-	for i < len(cells)-1 {
-		j := i + 1
-		for j+1 < len(cells) && m.lineOfSight(g, cells[i], cells[j+1]) {
-			j++
+	for i < len(way)-1 {
+		// Look ahead in doubling steps, then close in on the last that works.
+		good, bad := i+1, len(way)
+		for step := 1; good+step < bad; step *= 2 {
+			if !m.straight(g, way, i, good+step, size) {
+				bad = good + step
+				break
+			}
+			good += step
 		}
-		out = append(out, cells[j])
-		i = j
+		if bad == len(way) && good < len(way)-1 && m.straight(g, way, i, len(way)-1, size) {
+			good = len(way) - 1
+		}
+		for bad-good > 1 {
+			if half := (good + bad) / 2; m.straight(g, way, i, half, size) {
+				good = half
+			} else {
+				bad = half
+			}
+		}
+		out = append(out, way[good])
+		i = good
 	}
 	return out
 }
 
-// lineOfSight reports whether the great-circle segment between cells a and b
-// stays on passable cells. It is exact: it walks the cells (spherical Voronoi
+// straight reports whether a unit of radius size can cut straight from way[i] to
+// way[j]: over ground it can walk on, and no closer to any building than it needs or the way
+// between them goes anyway.
+func (m *Mesh) straight(g *layerGraph, way []spot, i, j int, size float64) bool {
+	return m.lineOfSight(g, way[i], way[j], size, way[i:j+1])
+}
+
+// lineOfSight reports whether the great-circle segment from a to b stays on
+// passable cells. It is exact: it walks the cells (spherical Voronoi
 // regions, i.e. what Locator.Nearest returns) that the arc passes through,
 // stepping each time into the neighbor whose boundary the arc crosses first.
 // If the arc passes (within eps) through a corner, every cell meeting there
 // must be passable, so segments never clip a corner of an impassable cell.
-// Segments longer than maxSegment fail.
-func (m *Mesh) lineOfSight(g *layerGraph, a, b int32) bool {
-	pa, pb := m.cells[a], m.cells[b]
+// Segments longer than maxSegment fail. So do those that pass a building with less
+// than size of room, unless the way around passes it as closely; size 0 leaves
+// buildings aside.
+func (m *Mesh) lineOfSight(g *layerGraph, a, b spot, size float64, way []spot) bool {
+	pa, pb := a.At, b.At
 	total := arc(pa, pb)
 	if total > maxSegment {
 		return false
 	}
 	// Arc parametrization: p(θ) = pa·cos θ + u·sin θ, θ in [0, total].
 	u := pb.Sub(pa.Scale(pa.Dot(pb))).Norm()
+	side := pa.Cross(u)
 	const eps = 1e-9
 
-	cur, theta := a, 0.0
-	for steps := 0; cur != b; steps++ {
+	cur, theta := a.Cell, 0.0
+	for steps := 0; ; steps++ {
 		if steps > len(m.cells) {
 			return false // cannot happen on a valid mesh; fail safe
+		}
+		if size > 0 && m.streets != nil && !m.streets.passes(pa, pb, u, side, cur, size, way) {
+			return false
+		}
+		if cur == b.Cell {
+			return true
 		}
 		pc := m.cells[cur]
 		next, nextTheta := int32(-1), math.Inf(1)
@@ -196,17 +226,50 @@ func (m *Mesh) lineOfSight(g *layerGraph, a, b int32) bool {
 			}
 		}
 		if next < 0 || nextTheta > total+eps {
-			break // the arc ends inside cur
+			return true // the arc ends inside cur
 		}
-		if !g.passable[next] || next != b && g.avoids(next) {
+		if !g.passable[next] {
 			return false
 		}
 		for _, c := range tied[:ntied] {
-			if !g.passable[c] || c != b && g.avoids(c) {
+			if !g.passable[c] {
 				return false
 			}
 		}
 		cur, theta = next, max(theta, nextTheta)
+	}
+}
+
+// passes is lineOfSight's look at the buildings around cell c. u is the segment's direction at
+// pa, side the normal of its plane.
+func (s *streets) passes(pa, pb, u, side mathx.Vec3, c int32, size float64, way []spot) bool {
+	const slack = 0.2 // world units: waypoints sit on the lattice, not in the very middle of a street
+	if s.gap[c] >= Room {
+		return true
+	}
+	for _, b := range s.near[c] {
+		if s.dist(s.cells[c], b) > size+float64(latticeStep*float64(s.k+1)) {
+			continue
+		}
+		var d float64
+		switch {
+		case b.At.Dot(u) <= 0:
+			d = s.dist(pa, b)
+		case side.Cross(pb).Dot(b.At) >= 0:
+			d = s.dist(pb, b)
+		default:
+			d = float64(math.Abs(b.At.Dot(side))*s.radius) - b.R
+		}
+		if d >= size-slack {
+			continue
+		}
+		closest := math.Inf(1)
+		for i := range way {
+			closest = min(closest, s.dist(way[i].At, b))
+		}
+		if d < closest-slack {
+			return false
+		}
 	}
 	return true
 }
@@ -214,17 +277,18 @@ func (m *Mesh) lineOfSight(g *layerGraph, a, b int32) bool {
 // node is an open-set entry.
 type node struct {
 	f    float64
-	cell int32
+	rank int64
+	id   int32
 }
 
 func (a node) less(b node) bool {
 	if a.f != b.f {
 		return a.f < b.f
 	}
-	return a.cell < b.cell
+	return a.rank < b.rank
 }
 
-// openHeap is a binary min-heap of nodes ordered by (f, cell). Hand-rolled
+// openHeap is a binary min-heap of nodes ordered by (f, rank). Hand-rolled
 // instead of container/heap to avoid interface boxing on the hot path.
 type openHeap []node
 
