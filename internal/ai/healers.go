@@ -16,7 +16,7 @@ const (
 
 // wantHealer reports whether a bot factory should make a Welder.
 func (p *Player) wantHealer() bool {
-	if p.budget() < healerIncome || p.energyStalled() || p.healersMade >= maxHealers {
+	if p.budget() < healerIncome || p.energyStalled() || p.healersMade >= maxHealers || p.how().noHealers {
 		return false
 	}
 	n := 0

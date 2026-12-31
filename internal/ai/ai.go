@@ -1397,7 +1397,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				}
 				// Orbital strike units are expensive: only a few, and only
 				// while the economy is established (T9c).
-				if isStrike(id) && (p.myStrike >= maxStrike || !p.orbitReady() || p.simple()) {
+				if isStrike(id) && (p.myStrike >= maxStrike || !p.orbitReady() || p.simple() || p.tick < p.how().noStrike) {
 					continue
 				}
 				if d.Weapon.SelfDestruct {

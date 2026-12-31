@@ -51,6 +51,8 @@ type habits struct {
 	patience    uint64                         // it attacks nobody before this tick, whatever the match says
 	noAir       uint64                         // no air factory before this tick, unless the enemy has aircraft
 	noSea       uint64                         // the same for a naval factory
+	noStrike    uint64                         // no laser satellites before this tick
+	noHealers   bool                           // no Welders: they cost more than what they would heal
 	orbitAt     uint64                         // from this tick on it wants a launcher without metal to spare for one: two flyers could go on for ever; 0 = never
 	landAt      int                            // extractors before the second land factory
 	airEarly    bool                           // the airfield comes before the second land factory
