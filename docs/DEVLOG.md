@@ -2537,3 +2537,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how the bell sounds to a person (nobody has listened to it yet), and the frame rate on the Mac.
 - **Pictures:** `docs/screenshots/team-boxes.jpg`; `-demo-rules pings -ai=false -dist 1.9` with `-screenshot X -frames 110` or `-record DIR -frames 860`.
 - **How I steered / corrected the agent:** Ihsan: "Make pings have a noticeable alert sound, do it like pat how pings go in the top middle of the screen. Remove the top left numerics. [...] The team thing should be horizontal not vertical."
+
+## 2026-12-31 11:10 — The build menu in groups
+- **Session/branch:** ui/build-groups (cloud thread)
+- **What was built:** the menus of the commander and the fabricators are in three groups, Factories, Defense and Utility. In each the advanced buildings come last and their pictures are a darker blue, in the menu, the tooltip and the selection panel; team colors, map icons and the buildings themselves are as before. The name and price of what is being placed are on its group's line. Tooltips say the same in fewer words.
+- **Titans:** a fabricator's build bar has the groups Factory, Combat and Utility side by side, with the advanced buildings in rows of their own; Z, X and C open a group and a second key picks from it. Orbitfall keeps one letter per building, so nothing takes two keys and no letter has changed. "Defense" instead of "Combat" is Ihsan's word. What exactly is in each of Titans' groups I could not read anywhere, so ours go by what a building does.
+- **Room:** the longest menus (34 tiles) have eight tiles in a row and are about as high as before; in a small window they keep six and are higher. The commander's menu is one row and three lines higher than it was. Alerts that would lie on the menu begin beside it.
+- **Tested:** every builder's menu has all it builds, each letter picks the same building as before, and nothing overlaps in nine window sizes at three UI scales. Pictures of the commander, five fabricators, two kinds of builders together, a missile silo and the sandbox. Not tried by hand or on the Mac.
+- **What went wrong:** the first version kept six tiles in a row everywhere, and an advanced fabricator's menu took nearly 60% of the window's height.
+- **Pictures:** `docs/screenshots/build-groups-commander.jpg`, `build-groups-basic.jpg`, `build-groups-advanced.jpg` (`-demo-fab fab_bot_adv`)
+- **How I steered / corrected the agent:** Ihsan: "Split fabrication into groups so it's easier to find things, groups live defence, utility, etc. Check howPAT does it. Make advanced buildings a slightly darker blue to destiguish better from normal buildings."

@@ -46,6 +46,8 @@ type inputState struct {
 	build       buildDrag    // the button is held with a structure picked: it turns, or becomes a line (buildline.go)
 	sites       []buildSite  // where structures would go now, when placeShown
 	buildRows   []screenRect // build menu rows, when shown
+	buildPod    float64      // how wide its plate is, or would be
+	buildHeads  []screenRect // the lines with its groups' names, if it has groups
 	tabRows     []screenRect // build menu tabs, when two or more builder types are selected
 	factoryRows []screenRect // factory panel rows, when shown
 	factoryPod  screenRect   // the plate they stand on

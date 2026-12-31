@@ -181,20 +181,10 @@ func TestTooltipLinesFitTheBox(t *testing.T) {
 	}
 }
 
-func TestVehicleFactoryDrainLineWraps(t *testing.T) {
-	c := tooltipFor(defs.Info(defs.Get(protocol.DefID("vehicle_factory"))), 0)
-	if !strings.Contains(tipText(c), "Drains 45 energy per metal built (675 energy/s at full rate)") {
-		t.Fatalf("drain line changed:\n%s", tipText(c))
-	}
-	lines, _ := layoutTooltip(c, "", true, testTipLayout, approxMeasure)
-	n := 0
-	for _, ln := range lines {
-		if ln.Kind == tipEnergy {
-			n++
-		}
-	}
-	if n < 2 {
-		t.Errorf("the drain line should wrap onto 2+ lines, got %d: %+v", n, lines)
+// What a factory takes while it works is one short line.
+func TestFactoryTooltipSaysWhatItTakes(t *testing.T) {
+	if s := tipFor(t, "vehicle_factory", 0); !strings.Contains(s, "Uses 675 energy/s while building\n") {
+		t.Errorf("no such line in:\n%s", s)
 	}
 }
 

@@ -56,20 +56,28 @@ func (a *App) layoutPanels() {
 	hudK = a.hudScale()
 	pod, bottom := podWidth(), panelBottom()
 	in.buildRows, in.factoryRows, in.tabRows, in.pods = in.buildRows[:0], in.factoryRows[:0], in.tabRows[:0], in.pods[:0]
+	in.buildHeads = nil
 	in.solid, a.sand.keys = in.solid[:0], a.sand.keys[:0]
-	in.selRows = selectionPanelRects(len(in.selGroups), sw, sh-px(12))
+	cols := tileCols // of the build menu
+	if in.menuOpen && !a.sandboxOpen() {
+		cols = menuCols(len(tabMenu(in.roles.tabs, in.tab)), sw)
+	}
+	in.buildPod = podWidthOf(cols)
+	in.selRows = selectionRectsBeside(in.buildPod, len(in.selGroups), sw, sh-px(12))
 	if len(in.selRows) > 0 {
 		wide := sw - 2*in.selRows[0].Min.X + px(60) // as what is on it, up to the plates beside it
-		half := math.Min(math.Round(wide/16)*8, sw/2-pod+px(20))
+		half := math.Min(math.Round(wide/16)*8, sw/2-in.buildPod+px(20))
 		in.pods = append(in.pods, screenRect{Min: screenPt{sw/2 - half, in.selRows[0].Min.Y - px(10)}, Max: screenPt{sw/2 + half, sh + px(12)}})
 	}
 	left, foot := bottom, sh+px(12) // of the factory panel
 	if in.menuOpen {
-		in.buildRows = tileRects(len(tabMenu(in.roles.tabs, in.tab)), px(14), bottom)
+		t := in.roles.tabs[in.tab]
+		in.buildRows, in.buildHeads = menuRects(t.groups, len(t.menu), cols, px(14), bottom)
 		if len(in.buildRows) > 0 {
-			top := in.buildRows[0].Min.Y - px(panelEdge)
+			in.solid = append(in.solid, in.buildHeads...)
+			top := in.buildTop()
 			in.tabRows = tabRects(len(in.roles.tabs), 0, top)
-			in.pods = append(in.pods, screenRect{Min: screenPt{-px(10), top}, Max: screenPt{pod, sh + px(12)}})
+			in.pods = append(in.pods, screenRect{Min: screenPt{-px(10), top}, Max: screenPt{in.buildPod, sh + px(12)}})
 			foot = in.tabRows[0].Min.Y - px(6)
 			a.layoutSandbox(foot) // sandbox.go
 			left = foot - px(panelEdge)
@@ -223,13 +231,21 @@ func podRule(x0, x1, y float64, right bool) {
 	softLine(pts[:], hairline(), rl.Fade(visorIce, 0.75), fade)
 }
 
-// drawBuildMenu draws the builders' tabs and tiles at the left.
+// buildTop is the upper edge of the build menu's plate.
+func (in *inputState) buildTop() float64 {
+	if len(in.buildHeads) > 0 {
+		return in.buildHeads[0].Min.Y - px(4)
+	}
+	return in.buildRows[0].Min.Y - px(panelEdge)
+}
+
+// drawBuildMenu draws the builders' tabs, groups and tiles at the left.
 func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
 	in := &a.input
-	top := in.buildRows[0].Min.Y - px(panelEdge)
-	pod := screenRect{Min: screenPt{-px(60), top - px(30)}, Max: screenPt{podWidth() - px(20), float64(rl.GetScreenHeight()) + px(60)}}
+	top := in.buildTop()
+	pod := screenRect{Min: screenPt{-px(60), top - px(30)}, Max: screenPt{in.buildPod - px(20), float64(rl.GetScreenHeight()) + px(60)}}
 	visorShade(pod)
-	podRule(0, podWidth()+px(20), top, false)
+	podRule(0, in.buildPod+px(20), top, false)
 	for i, t := range in.roles.tabs {
 		if i >= len(in.tabRows) {
 			break
@@ -265,6 +281,26 @@ func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
 		}
 		r := in.buildRows[i]
 		a.drawTile(r, tileLook{hover: r.contains(mouse), on: d.ID == in.placing}, d, 0, nil, metal, energy)
+	}
+	picked := a.catalog[in.placing]
+	for i, s := range in.roles.tabs[in.tab].groups {
+		if i >= len(in.buildHeads) {
+			break
+		}
+		r := in.buildHeads[i]
+		y := (r.Min.Y + r.Max.Y) / 2
+		x := r.Min.X + px(4) + stamp(faceBold, buildGroupNames[s.group], r.Min.X+px(4), y, 18, visorIce, alignLeft) + px(10)
+		end := r.Max.X
+		if picked.ID != "" && groupOf(picked) == s.group { // what is picked, and what it costs
+			what := fmt.Sprintf("%s  %.0f", picked.Name, picked.Cost.Metal)
+			end -= stamp(faceBold, what, r.Max.X, y, 18, visorWarm, alignRight) + px(10)
+		}
+		if end > x {
+			fillRect(rl.NewRectangle(float32(x), float32(math.Round(y)), float32(end-x), max(1, hairline())), rl.Fade(visorIce, 0.3))
+		}
+	}
+	if len(in.buildHeads) > 0 {
+		return
 	}
 	// What is picked, in the room beside a short last row.
 	n := len(in.buildRows)
@@ -532,6 +568,9 @@ func (a *App) demoSetup() {
 				continue
 			}
 			if a.cfg.DemoBuilders && a.catalog[u.Def].Kind != protocol.DefUnit {
+				continue
+			}
+			if a.cfg.DemoSelect != "" && u.Def != a.cfg.DemoSelect {
 				continue
 			}
 			if a.cfg.DemoOrders && u.Orders == 0 {
