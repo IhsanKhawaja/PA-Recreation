@@ -917,4 +917,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: the number of queued units (×10) is hard to read over a pale picture.
 - **A first evening with the game** (Ihsan, 2026-12-30: "put yourself in the mind of a player").
   - [x] The landing banner names the aim, "Usual (10 min on Easy only)", "No team".
-  - [ ] Follow-up, his call: a step between Easy and Normal, what to do with full metal, the nearest free metal spot, the camera keys at the start.
+  - [x] 👁 **Casual**, a level between Easy and Normal ("Build all three"). Somebody new starts on Easy, and beating Easy or Casual suggests the next.
+  - [x] 👁 The full metal warning says what to do: use the idle factories, or build another one.
+  - [x] 👁 The idle line counts the commander.
+  - [ ] Follow-up, his call: an arrow to the nearest free metal spot, the camera keys at the start, a briefing in "Play", a landing mark nearer the metal, one level down after a defeat.

@@ -117,24 +117,24 @@ func TestEasyComesInSmallGroups(t *testing.T) {
 		return m
 	}
 	first := metal(p.Think(sc.snap(12000)))
-	if first < easyMost*easyWave || first > easyMost+45 {
+	if first < easyHands.waveMost*easyHands.wave || first > easyHands.waveMost+45 {
 		t.Errorf("the first group is worth %.0f of %d", first, 60*45)
 	}
 	if w := p.waves; w != 1 {
 		t.Fatal(w, "waves")
 	}
-	p.Think(sc.snap(12000 + easyRest - 20))
+	p.Think(sc.snap(12000 + easyHands.waveRest - 20))
 	if p.waves != 1 {
 		t.Error("the second came without a rest")
 	}
-	p.Think(sc.snap(12000 + easyRest + 20))
+	p.Think(sc.snap(12000 + easyHands.waveRest + 20))
 	if p.waves != 2 {
 		t.Error("the second never came")
 	}
 	if !p.full() {
 		t.Error("room for more in an army of 2,700 metal at 12 minutes")
 	}
-	if p.easy = false; p.full() {
+	if p.easy = nil; p.full() {
 		t.Error("only an easy one has a limit")
 	}
 }

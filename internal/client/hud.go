@@ -462,12 +462,26 @@ func lowResourceWarning(name string, r protocol.Resource) (string, bool) {
 }
 
 // fullResourceWarning is the line in the same place while the storage is full and more
-// comes in than goes out, e.g. "METAL FULL: 57/s wasted".
+// comes in than goes out, e.g. "METAL FULL: 57/s wasted". metalAdvice says what to do.
 func fullResourceWarning(name string, r protocol.Resource) (string, bool) {
 	if lost := netRate(r); r.Capacity > 0 && r.Stored > r.Capacity-1 && lost >= 1 {
 		return fmt.Sprintf("%s FULL: %.0f/s wasted", name, lost), true
 	}
 	return "", false
+}
+
+// metalAdvice is what to spend it on, for somebody with so many land factories of which so
+// many stand idle.
+func metalAdvice(factories, idle int) string {
+	switch {
+	case idle == 1:
+		return "use your idle factory"
+	case idle > 1:
+		return "use your idle factories"
+	case factories == 0:
+		return "build a factory"
+	}
+	return "build another factory"
 }
 
 // tipLine is one tooltip row: a label and its value. sign picks the value's

@@ -2202,6 +2202,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Most of what stood in the way isn't a text: the metal bar was full nearly all evening, and Normal is a far bigger step up from Easy than it sounds. Those are proposals for Ihsan, since they touch balance and controls.
 - **How I steered / corrected the agent:** Ihsan: "put yourself in the mind of a player. try to emulate how average players would play a rts like this first time around".
 
+## 2026-12-31 02:00 — Three fixes for newcomers: Casual, full metal, the idle commander
+- **Session/branch:** client/newcomer (cloud thread)
+- **What was built:** A level between Easy and Normal: Casual makes three quarters of the usual, waits six minutes and has Easy's limits, only wider. The setup screen opens with the level of the last match, one higher after beating Easy or Casual, and still with Easy for somebody new. "METAL FULL: 57/s wasted" goes on with what to do: "use your idle factory", or "build another factory" when none is idle. The line at the top left also says when the commander has nothing to do.
+- **What worked:** `simbench -beginner`, the computer with slow hands: over the same eight planets it beats Easy 8 times, Casual 3 times and Normal never. Casual beat Easy 6 of 6 and lost to Normal 6 of 6.
+- **What went wrong:** The playtest said that the setup starts on Normal. It doesn't for a new player, who has had Easy suggested since the day before: the tool that plays by mouse and keys ran without a settings file, so the game never took it for a new one. What was missing was the second match, which went back to Normal.
+- **How I steered / corrected the agent:** Ihsan, asked about the three: "Build all three".
+
 ## 2026-12-31 02:10 — Letters in the build menus that can be read
 - **Session/branch:** client/readable-build-keys (cloud thread)
 - **What was built:** In the build and factory menus the letter of a tile stood on the unit's picture, and since the pictures are pale holograms, an O or an N got lost in them. Each letter now has the top left corner of its tile, and the picture fades out into the dark glass before it gets there. Pictures, prices and places are as they were.

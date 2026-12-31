@@ -610,8 +610,8 @@ func (a *App) drawSetup(sw, sh int32) {
 	drawButtonW(&u.start, u.focus.Cur == suStart)
 	if s := a.menu.notice; s != "" {
 		a.drawNotice(l.panel, s, designBad, "")
-	} else if a.menu.newcomer && st.Levels[1] == easyLevel {
-		a.drawNotice(l.panel, "Your first match? Easy waits ten minutes before it attacks, and comes in small groups.", lightDim, "")
+	} else if a.menu.tip != "" && st.Levels[1] == a.menu.tipLevel {
+		a.drawNotice(l.panel, a.menu.tip, lightDim, "")
 	}
 	for _, w := range u.dropdowns() {
 		drawDropdownList(w.d)
