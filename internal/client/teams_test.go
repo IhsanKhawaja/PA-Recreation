@@ -67,7 +67,7 @@ func TestOrdersOnAlliedThings(t *testing.T) {
 	cat["fab"] = fab
 	cat["gate"] = protocol.DefInfo{ID: "gate", Kind: protocol.DefStructure, Layer: protocol.LayerLand, Radius: 10, Teleporter: true}
 	units := []protocol.UnitState{
-		{ID: 1, Def: "fab", Owner: 1, Built: 1, Body: 1, Health: 1, MaxHealth: 1},
+		{ID: 1, Def: "fab", Owner: 1, Built: 1, Body: 1, Layer: protocol.LayerLand, Health: 1, MaxHealth: 1},
 		{ID: 2, Def: "plant", Owner: 2, Built: 0.5, Body: 1},
 		{ID: 3, Def: "plant", Owner: 2, Built: 1, Body: 1, Health: 1, MaxHealth: 2},
 		{ID: 4, Def: "raider", Owner: 2, Built: 1, Body: 1, Health: 1, MaxHealth: 1},
