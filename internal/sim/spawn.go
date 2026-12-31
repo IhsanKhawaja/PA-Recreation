@@ -42,7 +42,7 @@ const (
 	spawnLandW           = 2.0                               // weight of the land fraction within spawnNear (0..1)
 	spawnRingIn          = planet.ClusterRadius + 20         // starts near a cluster are at least this far from its center (M3)
 	spawnRingOut         = spawnClose - planet.ClusterRadius // ... and at most this far, so all its spots are within spawnClose
-	spawnMaxFair         = 4                                 // up to this many players get a fair group (the skirmish setup's limit)
+	spawnMaxFair         = 4                                 // up to this many players get the fairest group there is, more a fair one (spawncrowd.go)
 	spawnGroupSamples    = 256                               // samples for 3 or 4 players: a fair group is rarer than a fair pair
 	spawnMaxDiff         = 0.75                              // 3 or 4 players: a group this close in score is fair, so the starts needn't move closer together
 	spawnSpread          = 0.7                               // 3 or 4 players: first minimum angle, as a fraction of the best possible spacing (0.7, like two players next to clusters)
@@ -54,8 +54,9 @@ const (
 // spawnMaxFair players it picks a fair group (see above). For other counts, or
 // if there is no such group, it keeps the greedy rule: a random first start,
 // then each next one the candidate farthest from those already chosen (ties to
-// the lower index).
-func startCells(rng *rand.Rand, pl *planet.Planet, players int) []int32 {
+// the lower index). With more players, those of a team (teams, nil = none)
+// start close together.
+func startCells(rng *rand.Rand, pl *planet.Planet, players int, teams []uint8) []int32 {
 	var cand []int32
 	for i := range pl.Cells {
 		if !pl.Walkable(int32(i)) || slices.Contains(pl.MetalSpots, int32(i)) {
@@ -75,9 +76,19 @@ func startCells(rng *rand.Rand, pl *planet.Planet, players int) []int32 {
 	if len(cand) == 0 || players <= 0 {
 		return nil
 	}
-	if places := landings(pl, cand); len(places) >= players { // PD-5: as designed; who gets which is still a draw
+	places := landings(pl, cand)
+	if len(places) >= players || players > spawnMaxFair { // PD-5: as designed; who gets which is still a draw
+		if len(places) < players {
+			places = crowdStarts(rng, pl, cand, places, players)
+		}
 		rng.Shuffle(len(places), func(i, j int) { places[i], places[j] = places[j], places[i] })
-		return places[:players]
+		if len(places) >= players {
+			places = places[:players]
+			if players > spawnMaxFair {
+				alliesTogether(pl, places, teams)
+			}
+			return places
+		}
 	}
 	if players >= 2 && players <= spawnMaxFair {
 		nearSamples, samples := spawnNearSamples, spawnSamples
@@ -183,12 +194,19 @@ func openAngles(pl *planet.Planet, players int) []float64 {
 
 // idealAngle is the largest angle that players points on a sphere can all
 // keep from each other: a triangle around the equator for 3, a regular
-// tetrahedron for 4.
+// tetrahedron for 4, an octahedron for 5 and 6, and what is known for 7 and 8.
 func idealAngle(players int) float64 {
-	if players == 3 {
+	switch players {
+	case 3:
 		return 2 * math.Pi / 3
+	case 4:
+		return mathx.Acos(-1.0 / 3)
+	case 5, 6:
+		return math.Pi / 2
+	case 7:
+		return 1.35908
 	}
-	return mathx.Acos(-1.0 / 3)
+	return 1.30653
 }
 
 // fairGroup samples up to samples distinct candidates and returns the fairest

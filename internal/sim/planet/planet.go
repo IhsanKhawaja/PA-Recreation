@@ -329,20 +329,7 @@ func placeMetal(rng *rand.Rand, pl *Planet, n, size int) ([]int32, []MetalCluste
 		}
 	}
 
-	spots := slices.Clone(cells)
-	slices.Sort(spots)
-	clusters := make([]MetalCluster, len(centers))
-	for i, c := range centers {
-		idx := make([]int32, len(groups[i]))
-		for j, s := range groups[i] {
-			p, _ := slices.BinarySearch(spots, s)
-			idx[j] = int32(p)
-		}
-		slices.Sort(idx)
-		clusters[i] = MetalCluster{Center: c, Spots: idx}
-	}
-	slices.SortFunc(clusters, func(a, b MetalCluster) int { return int(a.Center) - int(b.Center) })
-	return spots, clusters
+	return grouped(centers, groups)
 }
 
 // clusterAt picks want spot cells around center: land cells connected to it
