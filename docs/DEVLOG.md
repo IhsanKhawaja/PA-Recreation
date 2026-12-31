@@ -2572,6 +2572,25 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/system-creator.jpg`, `system-creator-lobby.jpg`; `-demo-menu systems` and `systems-premade`.
 - **How I steered / corrected the agent:** Ihsan: "Add the system creator to the main menu, allow for the ability to save systems and load them into games as host." After the pictures: "Merge both after that", with the change to spectating first.
 
+## 2026-12-31 16:10 — 10,000 units: what the client does for each of them
+- **Session/branch:** client/ten-thousand (cloud thread)
+- **Why:** friends played a sandbox match with 6,000 Firecrackers (bomb bots) on mid-range computers, and it lagged.
+- **What was slow:** 20 times a second, on the thread that draws, alerts, effects and sounds looked through all units for each unit that had died: 10 ms with 6,000 units while about 40 die, and more the more of them blow up. So one frame in three was late.
+- **What was built:** nothing to see: the picture is the same. (1) What a unit can have disappeared into (a factory, a teleporter, a transport) is noted once per tick. (2) Placing, posing and finding all units on the screen is shared among the cores in every frame (`crowd.go`).
+- **Time on the thread that draws** (cloud machine, 4 slow cores that also draw the picture, `-horde bombs -horde-cam front -look low`, before → after):
+
+  | | 6,000 units | 10,000 units |
+  |---|---|---|
+  | once per tick (`changes`) | 6.8 → 2.0 ms | 15.2 → 3.6 ms |
+  | placing them, every frame (`units`) | 8.6 → 4.0 ms | 13.9 → 6.4 ms |
+  | finding them on the screen (`input`) | 1.9 → 1.0 ms | 2.9 → 1.3 ms |
+
+  These were timed together with the changes to the simulation (`sim/ten-thousand`), which takes the same cores.
+
+- **Checked:** `TestCrowdFrame`: one core and several give the same units, poses and places on the screen, also under `-race`. Recorded pictures of 6,000 at four moments differ from main only in the turning planet on the small map, as two recordings of main do. With 1,000 small units and icons a few health bars stand one pixel over, because places on the screen are worked out with more digits now.
+- **Not known:** what the graphics card makes of it: the cloud machine has none. `docs/measure/MEASURE.md`, "Ten thousand", is for the Mac.
+- **How I steered / corrected the agent:** Ihsan: "No, 10000 units on screen at once. My friends tested it with 6000 exploding bomb bots. And started lagging". And: "single player basically sanbox. mid range device."
+
 ## 2026-12-31 13:45 — Commanders drop in, and teams start together
 - **Session/branch:** sim/commander-drop (cloud thread)
 - **What was built:** (1) Allies see each other's landing zones, spots and names while everybody chooses, on the planet and on the buttons of the starting planets. (2) Once all have chosen, a countdown of five seconds, big at the top; nothing can be changed any more. (3) The drop: every commander comes down in a pod in its player's color, four seconds. The camera glides to one's own, looks up at it and follows it down; then the pod bursts into four petals that fly off, and the match begins. A click anywhere or the camera's keys take the camera away as always. (4) Teams start close together and enemies far apart. Network version 48.

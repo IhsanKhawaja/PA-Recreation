@@ -740,7 +740,7 @@ func (f *lookFX) note(a *App) {
 	floorAt := func(b protocol.BodyID, p mathx.Vec3) float64 { g, _ := a.ground(b, p); return g }
 	f.lay = func(b protocol.BodyID, p mathx.Vec3) (float64, mathx.Vec3) { return floorAt(b, p), a.slopeAt(b, p) }
 	// Shots first: a missile's cloud comes before the units it kills use up the room.
-	vanished(a.prev.Projectiles, a.curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
+	vanished(a.prev.Projectiles, a.curr.Projectiles, func(p *protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
 		s, ok := f.shots[p.ID]
 		if !ok {
 			s = shotInfo{power: 1}
@@ -756,8 +756,8 @@ func (f *lookFX) note(a *App) {
 		g := floorAt(p.Body, at)
 		f.hit(p.Body, liftAbove(at, g+0.6), s, g, a.slopeAt(p.Body, at), teamLight(p.Owner))
 	})
-	vanished(a.prev.Units, a.curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
-		if u.Body == 0 || bodyGone(a.curr, u.Body) || hidden(u.Body, u.Pos, u.Owner) || u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built || leftWhole(&u, a.curr.Units, a.catalog) {
+	vanished(a.prev.Units, a.curr.Units, func(u *protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
+		if u.Body == 0 || bodyGone(a.curr, u.Body) || hidden(u.Body, u.Pos, u.Owner) || u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built || leftWhole(&u, a.doorways(&a.curr), a.catalog) {
 			return
 		}
 		if a.cfg.FakeUnits > 0 && u.ID >= fakeIDBase {

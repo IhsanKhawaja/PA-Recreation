@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"sync"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -54,6 +55,7 @@ func (a *App) orbitOf(id protocol.BodyID, alpha float64) flight.Sphere {
 
 // tripPaint is what drawTrips keeps from frame to frame.
 type tripPaint struct {
+	mu     sync.Mutex // interpolate turns several ships at once
 	around []flight.Sphere
 	frame  int // when that was found
 	way    []mathx.Vec3
