@@ -103,6 +103,10 @@ func (a *App) escape() {
 		a.graphsOn = false
 		return
 	}
+	if a.ping.armed && !a.pause.open() {
+		a.ping.armed = false
+		return
+	}
 	in := &a.input
 	switch resolveEsc(escContext{
 		capturing:    a.pause.capture != ActNone,

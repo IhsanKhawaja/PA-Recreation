@@ -54,9 +54,15 @@ func (a *App) graphsOffered() bool {
 // graphsKeyIs is the key of the page. Letters give orders, and nobody gives any by then.
 const graphsKeyIs = rl.KeyG
 
+// graphsKeyFree reports whether the player has put nothing else on that key. Pings are
+// over by then too.
+func graphsKeyFree(keys ActionMap) bool {
+	return !slices.ContainsFunc(keys.ActionsFor(graphsKeyIs), func(a Action) bool { return a != ActPing })
+}
+
 // graphsKey handles k if it opens or closes the page, and reports whether it did.
 func (a *App) graphsKey(k int32) bool {
-	if k != graphsKeyIs || len(a.keys.ActionsFor(k)) > 0 || a.textFocus() || !a.graphsUp() && !a.graphsOffered() {
+	if k != graphsKeyIs || !graphsKeyFree(a.keys) || a.textFocus() || !a.graphsUp() && !a.graphsOffered() {
 		return false
 	}
 	a.graphsOn = !a.graphsOn

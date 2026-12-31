@@ -61,7 +61,7 @@ type building struct {
 
 const (
 	wreckMinPx  = 3.0 // smaller than this on screen, a wreck is not drawn
-	wreckMinFar = 9.0 // the same in the icon view, where there is no telling what it is
+	wreckMinFar = 9.0 // the same as far away as units are icons, where there is no telling what it is
 )
 
 // wreckColor is a wreck in the Classic look.
@@ -178,12 +178,13 @@ func (a *App) builtOver(k *protocol.WreckState) bool {
 // wreckShows reports whether k is worth drawing, lying at world point at: big
 // enough on a screen h pixels high.
 func (a *App) wreckShows(k *wreckView, at, cam mathx.Vec3, h float64) bool {
+	d := at.Dist(cam)
 	least := wreckMinPx
-	if a.iconMode {
+	if d >= a.iconFactor()*iconDist && a.iconsOn() {
 		least = wreckMinFar
 	}
 	least *= effects.wreckPx()
-	return !k.hidden && modelPx(k.radius, at.Dist(cam), h, 45) >= least
+	return !k.hidden && modelPx(k.radius, d, h, 45) >= least
 }
 
 // wrecksInView lists the wrecks worth drawing.

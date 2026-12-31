@@ -23,6 +23,7 @@ var (
 	hordeSide   = flag.Int("horde-n", 0, "with -horde: units in each army (0 = the kind's own)")
 	hordeOwners = flag.Int("horde-owners", 2, "with -horde: how many players the units belong to, 2 to 8, half of them on each side")
 	hordeCam    = flag.String("horde-cam", "army", "with -horde: 'army' (both armies in view), 'front' (over the front line) 'close' (in the thick of it) or 'film' (from one to the other, for clips)")
+	hordeDist   = flag.Float64("horde-dist", 0, "with -horde: the camera this many planet radii from the planet's middle instead")
 	hordeWarm   = flag.Float64("horde-warm", 0, "with -horde: fight this many seconds before the window opens")
 	hordeAI     = flag.Bool("horde-ai", false, "with -horde: the computer opponent commands the enemy army too")
 	hordeSelect = flag.Bool("horde-select", false, "with -horde: keep the whole own army selected")
@@ -116,6 +117,9 @@ func setupPerf(cfg *client.Config) func() {
 				p.Film = []float64{far, far, near[1], near[0], near[0], near[1], far}
 			default:
 				p.Dist = far
+			}
+			if *hordeDist > 0 {
+				p.Dist, p.Film = *hordeDist, nil
 			}
 		}
 		cfg.Perf = p

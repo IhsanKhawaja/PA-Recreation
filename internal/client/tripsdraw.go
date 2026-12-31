@@ -162,7 +162,6 @@ func (a *App) drawTrips(alpha float64) {
 
 	b := &a.overlay
 	b.reset()
-	icons := a.showStratIcons() // drawStrategicIcons leaves these to us
 	icon := func(def protocol.DefID, owner protocol.PlayerID, at mathx.Vec3, size float32, ring bool) {
 		p, ok := spot(at)
 		if ok == 0 {
@@ -189,7 +188,7 @@ func (a *App) drawTrips(alpha float64) {
 		for _, j := range t.ships {
 			v := &a.units[j]
 			hover := j == a.hoverUnit
-			if !far && (!icons && !modelTooSmall(modelPx(v.radius, v.center.Dist(cam.Pos), tall, float64(camera.Fovy)), float64(size))) && !hover {
+			if !far && (!v.iconic() && !modelTooSmall(modelPx(v.radius, v.center.Dist(cam.Pos), tall, float64(camera.Fovy)), float64(size))) && !hover {
 				continue
 			}
 			if p, _ := spot(v.center); !hover { // one of those that would cover each other
@@ -204,7 +203,7 @@ func (a *App) drawTrips(alpha float64) {
 				line([]mathx.Vec3{v.center, v.center.Sub(v.state.Forward.Scale(tail / 2)), v.center.Sub(v.state.Forward.Scale(tail))}, float32(px(3)), rl.White,
 					func(i int) float32 { return 0.6 * (1 - float32(i)/2) })
 			}
-			icon(v.state.Def, t.owner, v.center, size, hover || (far || icons) && a.selected(v.state.ID))
+			icon(v.state.Def, t.owner, v.center, size, hover || (far || v.iconic()) && a.selected(v.state.ID))
 		}
 	}
 	for i := range a.curr.Projectiles {

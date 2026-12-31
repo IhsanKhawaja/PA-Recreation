@@ -2329,6 +2329,29 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** whether the download opens on a Mac with Apple silicon; GitHub tried it on Intel.
 - **How I steered / corrected the agent:** Ihsan: "Merge and build 0.5.0", then "try to build it as fast as possible, teh start the workflow on github. proved me a link to publish the release after". The agent started the run this time; Ihsan published the release.
 
+## 2026-12-31 05:00 — Pings and a list of players
+- **Session/branch:** ui/pings-player-list (cloud thread)
+- **What was built:** A list at the top left with everybody's color and name: the own team first, then the enemy teams, how good each computer is, and in red who is out. A click on "8 players" folds it to the colors. Pings: G or a pin over the small map, then a click on the ground or the map. The people on the team see a pin in the color of whoever pings, an arrow while it is out of view, a ring on the small map and an alert to click; who is out of the match sees every ping. Slash, which was the only way before, still pings at once. No network message changed, so the network version stays.
+- **Titans:** its guide has the ping beside the clock and on G, an alert at the top, and teammates and spectators see it; the count of players is at the top left, a click opens the list, and whoever is annihilated is red. Here the list is open from the start.
+- **What worked:** The ping had been in since the chat, on a key that nothing on the screen mentioned, so most of it was making it visible. Tried with two and three copies of the game in one match, by real mouse and keyboard: both ways, from the ground and from the map, a click on the alert, and a host whose game was killed: the match went on and the list showed the host as out.
+- **What went wrong:** G on the ping took the graphs' key away after a match; a test caught it. The first version drew the list line by line, which cost twice the time.
+- **Cost:** the list takes about half as long as the metal and energy bars (0.17 ms for eight players on this machine without a graphics card).
+- **Not known:** how it feels to play with, the speed on the Mac, a match between two homes. A person alone on their side has nobody to ping: alliances made during a match, as in Titans' free-for-all, aren't built.
+- **Pictures:** `docs/screenshots/player-list.jpg`, `docs/screenshots/ping.jpg`
+- **How I steered / corrected the agent:** Ihsan, playtest notes: "add pings in multiplayer", "i cant tell who’s on my team, who’s still in the game, who’s what color, imdicators top left liek PAT if possible".
+
+## 2026-12-31 10:30 — Icons by each unit's distance
+- **Session/branch:** client/icon-distance (cloud thread)
+- **What was built:** Icons came on for the whole planet at once, at a certain zoom. Now each unit becomes one by its own distance from the camera: in one view the near ones are models and the far ones icons, on land, at sea, in the air, in orbit and for buildings. All ordinary units change at 620 units, so an army does it together; larger ones later, a titan at about 1,090. Icons are 16 pixels wide near the ground and 26 from far up (they used to shrink from 28 to 9), more in a larger window. Settings > Graphics has Icon distance, 0.5x to 2x, beside Icons at all times.
+- **Titans:** it has the same setting ("Icon Display Distance": how far out you must zoom before unit icons are shown), and players write that its icons grow and shrink with the zoom. No numbers were found, and nothing on whether larger units change later: that is ours.
+- **Fixed on the way:** the green circles of a selected crowd covered its icons, and now lie under them. Those who only watch, or are out of the match, had no icons or ones that stood still, because the places on the screen were only worked out for a player who can give orders. An order to attack takes an enemy's whole icon now, not only the small model under it; friends are still aimed at by the model, or an army could hardly be sent anywhere near them.
+- **Flicker:** a unit is a model again only at 94% of the distance, and icons fade in 0.18 s; a test sways a unit at the limit.
+- **Numbers** (1,000 units fighting, no graphics card, so only the comparison counts): small units Low 559 → 534 ms, High 1,904 → 1,877; titans Low 551 → 553, High 1,691 → 1,704.
+- **What went wrong:** The first version let every unit's size decide. In an army of two kinds of bots one kind was icons and the other models. Now all up to the size of a tank change together.
+- **Not known:** the speed on the Mac (commands in `docs/measure/MEASURE.md`), and how the distance feels to a person.
+- **Pictures:** `docs/screenshots/icon-distance-army.jpg`, `icon-distance-planet.jpg`
+- **How I steered / corrected the agent:** Ihsan: "the distance icons appear instead of being based on height the camera is from the ground as a percent, it should be based on units and how far the units are from the camera" and "icon size should change slightly up to a bigger max as the camera gets further."
+
 ## 2026-12-31 11:00 — A camera like the one in Titans
 - **Session/branch:** client/camera-feel (cloud thread)
 - **How Titans does it:** its interface files are public (planetary-annihilation/pa-ui, `shared/js/api/settings.js`, `camera.js`): pole lock off, edge scroll off, zoom speed 40 of 100, camera friction 25 of 100, N once to north; an alert about a battle on the planet in view is a smooth jump, others are cuts. Its developers on the forum: zooming in goes to the cursor if it was on the planet when the zoom began, zooming out never pans, a planet that is let go of spins on until friction stops it, and Alt + middle-drag rolls. What is in its engine, such as angles, field of view and how speed goes with height, isn't public.

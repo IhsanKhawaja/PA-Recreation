@@ -348,6 +348,7 @@ func (a *App) beginOnline(begin netplay.Start) {
 	localPlayer = begin.You
 	nameOthers(begin.Players)
 	a.loadGame(a.notedOnline(o, s.setup, begin.Players), td)
+	noteKinds(s.setup, begin.Players)
 	a.menu.reset(mmOff)
 	a.menu.action = maNone // a second click on Start would begin a match against the computer
 	a.resetMenuView()

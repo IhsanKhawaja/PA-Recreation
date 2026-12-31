@@ -43,6 +43,7 @@ var alertColor = [alertKinds]rl.Color{
 // The cue volume follows the Effects slider through a.play.
 func (a *App) noteAlerts(prev, curr protocol.Snapshot) {
 	if a.menuOn() || spectating(curr, localPlayer) { // an eliminated player loses everything at once
+		a.alerts.expire(curr.Tick) // but still sees pings (ping.go)
 		return
 	}
 	for _, al := range a.alerts.note(prev, curr, localPlayer, a.catalog) {
@@ -175,10 +176,10 @@ func (a *App) drawAlerts() {
 	for _, al := range a.alerts.gone { // first, so before the one that has taken its place
 		a.alertBoxes = append(a.alertBoxes, alertBox{screenRect: al.box, alert: al})
 	}
-	mouse := mousePt()
+	mouse, top := mousePt(), a.alertsTop()
 	for n := range a.alerts.active {
 		al := &a.alerts.active[n]
-		y := px(132) + float64(al.slot)*px(88)
+		y := top + float64(al.slot)*px(88)
 		age := a.curr.Tick - al.At
 		fade := 1.0
 		if left := float64(alertLife) - float64(age); left < alertFade {
@@ -200,8 +201,11 @@ func (a *App) drawAlerts() {
 		if box.contains(mouse) {
 			touch(boxAt(0, float64(100*(1+al.slot)), 0, 0)) // it slides and fades
 		}
-		see := rl.Fade(visorText, float32(fade))
-		col := rl.Fade(mixColor(alertColor[al.Kind], rl.White, 0.12), float32(fade))
+		see, hue := rl.Fade(visorText, float32(fade)), alertColor[al.Kind]
+		if al.from != 0 {
+			hue = teamColors[int(al.from)%len(teamColors)]
+		}
+		col := rl.Fade(mixColor(hue, rl.White, 0.12), float32(fade))
 		shade := glass{soft: int32(px(54)), inset: int32(px(6)), fill: 206, tint: glassInk}
 		if box.contains(mouse) {
 			shade.fill = 236
@@ -214,7 +218,7 @@ func (a *App) drawAlerts() {
 			stamp(faceBold, who, x, y+px(39), 28, see, alignLeft)
 		} else {
 			stamp(faceBold, who, x, y+px(27), 28, see, alignLeft)
-			stamp(faceBody, strings.ToUpper(what[:1])+what[1:], x, y+px(54), 23, rl.Fade(mixColor(alertColor[al.Kind], rl.White, 0.35), float32(fade)), alignLeft)
+			stamp(faceBody, strings.ToUpper(what[:1])+what[1:], x, y+px(54), 23, rl.Fade(mixColor(hue, rl.White, 0.35), float32(fade)), alignLeft)
 		}
 	}
 }

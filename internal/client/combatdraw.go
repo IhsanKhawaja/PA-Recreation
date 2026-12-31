@@ -174,7 +174,7 @@ func (a *App) drawBars() {
 	for i := range a.units {
 		v := &a.units[i]
 		p := &in.projected[i]
-		if !p.Visible {
+		if !p.Visible || v.iconic() { // an icon has its own (drawStrategicIcons)
 			continue
 		}
 		selected := a.decals.picked[i]

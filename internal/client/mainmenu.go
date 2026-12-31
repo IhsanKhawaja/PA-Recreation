@@ -217,6 +217,7 @@ func (a *App) menuFrame() {
 		}
 		s, td := a.cfg.NewGame(st)
 		a.loadGame(a.noted(s, st), td)
+		noteKinds(st, nil)
 		a.menu.reset(mmOff)
 		a.resetMenuView()           // not as the designer left it
 		a.startView(!st.Spectate()) // G13: spectating only centers
@@ -375,6 +376,7 @@ func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
 	a.acc, a.hudIn, a.hudLow = 0, 0, 0
 	a.pending = a.pending[:0]
 	a.input = inputState{}
+	a.ping, a.players.made, playerKinds = pingState{}, listKey{}, nil
 	a.marks = bookmarks{}
 	a.tempo = tempo{}
 	a.decals.line = linePlan{}
