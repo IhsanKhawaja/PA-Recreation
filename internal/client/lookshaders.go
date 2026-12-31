@@ -115,6 +115,25 @@ vec4 sided(sampler2D t, vec3 p, vec3 b, float l) {
     return c;
 }
 
+// wide reads the blotches for a pattern that is seen from afar, at p, which should
+// have strayed (lookStray). b is from sides. Every side has its own part of the
+// texture, or the pattern would be mirrored where two sides meet.
+float wide(vec3 p, vec3 b, float l) {
+    float c = 0.0;
+    if (b.x > 0.0) c += textureLod(detailMap, p.zy, l).g * b.x;
+    if (b.y > 0.0) c += textureLod(detailMap, p.xz + vec2(0.37, 0.61), l).g * b.y;
+    if (b.z > 0.0) c += textureLod(detailMap, p.yx + vec2(0.71, 0.23), l).g * b.z;
+    return c;
+}
+// Two copies of which one is turned like this have no repeat in common.
+const mat3 turned = mat3(0.36, 0.48, -0.80, -0.80, 0.60, 0.0, 0.48, 0.64, 0.60);
+vec3 sidesAt(vec3 up) { vec3 b = pow(abs(up), vec3(6.0)); return sides(b / (b.x + b.y + b.z)); }
+
+// patches is about 0..1 in patches that never repeat: the smaller copy covers 1/k world units.
+float patches(vec3 p, vec3 up, float k, float size) {
+    return 0.5 + 0.80 * (wide(p * k, sidesAt(up), size + log2(k)) - 0.5) + 0.60 * (wide(turned * p * k * 0.62, sidesAt(turned * up), size + log2(k) - 0.69) - 0.5);
+}
+
 // cloudAt is how thick the cloud is over a point given by its up direction.
 float cloudAt(vec3 up) {
     vec3 b = pow(abs(up), vec3(4.0)); b /= b.x + b.y + b.z;
@@ -498,7 +517,22 @@ void main() {
 }
 `
 
+// lookStray bends the patterns that are seen from afar (sea ice, lava, snow, the colors
+// of grass and rock), which are read from one small texture that covers 40 to 480 world
+// units: without it they stand in rows. The vertices work it out, so it costs next to nothing.
+const lookStray = `
+// stray is how far from its place (xyz, in world units) such a pattern is read at p,
+// and how much it opens or closes there (w, about -1..1).
+vec4 stray(vec3 p) {
+    vec3 a = p * 0.0062;
+    vec3 s = sin(a.yzx + 1.2 * sin(a.zxy * 0.83 + vec3(0.4, 2.1, 4.4)) + vec3(1.3, 3.9, 5.2));
+    float w = sin(dot(p, vec3(0.021, 0.013, -0.017)) + 2.0 * s.x) + sin(dot(p, vec3(-0.031, 0.027, 0.036)) + 2.0 * s.y);
+    return vec4(s * 24.0, w * 0.5);
+}
+`
+
 const lookGroundVS = `#version 330
+` + lookStray + `
 in vec3 vertexPosition;
 in vec3 vertexNormal;
 in vec4 vertexColor;
@@ -512,7 +546,9 @@ out vec3 fragNormal;
 out vec4 fragMix;
 out vec2 fragAux;
 out vec4 fragClime;
+out vec4 fragStray;
 void main() {
+    fragStray = stray(vertexPosition);
     fragPos = (matModel * vec4(vertexPosition, 1.0)).xyz;
     fragLocal = vertexPosition;
     fragNormal = vertexNormal;
@@ -526,11 +562,11 @@ void main() {
 // lookMacro is the slow color drift that keeps grass from looking tiled; the
 // ground and the grass blades share it so they match.
 const lookMacro = `
-vec3 macroTint(vec3 p, vec3 up, float size) {
-    vec3 b = pow(abs(up), vec3(6.0)); b /= b.x + b.y + b.z;
-    vec3 q = p * 0.0061, r = p * 0.0237;
-    float m = textureLod(detailMap, q.zy, size - 7.36).g * b.x + textureLod(detailMap, q.xz, size - 7.36).g * b.y + textureLod(detailMap, q.xy, size - 7.36).g * b.z;
-    float k = textureLod(detailMap, r.zy, size - 5.40).g * b.x + textureLod(detailMap, r.xz, size - 5.40).g * b.y + textureLod(detailMap, r.xy, size - 5.40).g * b.z;
+vec3 macroTint(vec3 p, vec3 up, float size, vec4 stray, float map) {
+    p += stray.xyz;
+    float m = clamp(wide(p * 0.0061, sidesAt(up), size - 7.36) + 0.14 * stray.w, 0.0, 1.0);
+    float k = wide(turned * (p + stray.w * vec3(6.0, -4.0, 5.0)) * 0.0237, sidesAt(turned * up), size - 5.40);
+    k = mix(k, 0.5, 0.6 * map); // the small spots would stand in rows on a map
     if (field > 0.5) return mix(vec3(0.62, 0.66, 0.52), vec3(1.72, 1.12, 0.92), smoothstep(0.25, 0.75, m * 0.6 + k * 0.4)) * (0.78 + 0.35 * k); // olive and straw, not lawn
     return mix(vec3(0.72, 0.90, 0.62), vec3(1.75, 1.30, 0.80), m * 0.6 + k * 0.4);
 }
@@ -565,6 +601,7 @@ uniform float seaLevel;
 uniform float style;    // groundStyle: 1 a moon, 2 decks of metal
 uniform float decks;    // squares along each side of the cube that a metal planet's decks lie on
 in vec4 fragClime;
+in vec4 fragStray;
 uniform sampler2D groundA;
 uniform sampler2D groundB;
 uniform sampler2D groundC;
@@ -687,7 +724,8 @@ void main() {
     float steep = smoothstep(0.86, 0.70, dot(n, up));
     for (int i = 0; i < 5; i++) w[i] *= 1.0 - steep;
     w[2] += steep;
-    vec3 macro = macroTint(fragLocal, up, size);
+    float map = aloft(fragPos);
+    vec3 macro = macroTint(fragLocal, up, size, fragStray, map);
     float patchy = (macro.x - 0.72) * 0.97;
     w[1] += w[0] * smoothstep(0.62, 0.90, patchy) * 0.8; // bare earth shows through dry grass
     float dist = length(camPos - fragPos);
@@ -696,24 +734,34 @@ void main() {
     float scale[4] = float[4](0.075, 0.085, 0.042, 0.055);
     vec3 alb[5]; vec3 bump[5]; float hgt[5];
     float far = smoothstep(60.0, 260.0, dist);
+#ifdef LOW
+    float rows = smoothstep(140.0, 230.0, dist);
+#endif
     for (int m = 0; m < 4; m++) {
         alb[m] = vec3(0.0); bump[m] = vec3(0.0); hgt[m] = 0.0;
         if (w[m] < 0.015 && !(m == 3 && w[4] > 0.015)) continue;
         float k = scale[m];
 #ifdef LOW
-        // One projection, one scale.
+        // One projection, one scale: up close the texture, far away only High's
+        // larger and turned copy, as the texture itself would show its rows there.
         vec2 uv = b.y > b.x && b.y > b.z ? fragLocal.xz : (b.x > b.z ? fragLocal.zy : fragLocal.xy);
-        vec4 t = pick(m, uv * k, size + log2(k));
+        vec4 t = vec4(0.0);
+        if (rows < 1.0) t = pick(m, uv * k, size + log2(k)) * (1.0 - rows);
+        if (rows > 0.0) {
+            uv += b.y > b.x && b.y > b.z ? fragStray.xz : (b.x > b.z ? fragStray.zy : fragStray.xy);
+            t += pick(m, mat2(0.80, 0.60, -0.60, 0.80) * uv * k * 0.23, size + log2(k) - 2.12) * rows;
+        }
         alb[m] = toLinear(t.rgb); hgt[m] = t.a;
 #else
         for (int ax = 0; ax < 3; ax++) {
             if (b[ax] < 0.04) continue;
             vec2 uv = ax == 0 ? fragLocal.zy : (ax == 1 ? fragLocal.xz : fragLocal.xy);
+            vec2 uv2 = uv + (ax == 0 ? fragStray.zy : (ax == 1 ? fragStray.xz : fragStray.xy));
             float l = size + log2(k);
             vec4 t = pick(m, uv * k, l);
             vec2 g = pickN(m, uv * k, l);
             // A second, larger and turned copy hides the repeats.
-            vec4 t2 = pick(m, mat2(0.80, 0.60, -0.60, 0.80) * uv * k * 0.23, l - 2.12);
+            vec4 t2 = pick(m, mat2(0.80, 0.60, -0.60, 0.80) * uv2 * k * 0.23, l - 2.12);
             t = mix(t, t2, 0.28 + 0.5 * far);
             alb[m] += toLinear(t.rgb) * b[ax];
             hgt[m] += t.a * b[ax];
@@ -726,7 +774,6 @@ void main() {
         alb[3] = mix(alb[3], toLinear(textureLod(groundD, vec2(0.5), 9.0).rgb), still);
         bump[3] *= 1.0 - still;
     }
-    float map = aloft(fragPos);
     if (map > 0.0) {
         if (w[0] > 0.015) alb[0] = mix(alb[0], toLinear(textureLod(groundA, vec2(0.5), 9.0).rgb), map * 0.8);
         if (w[1] > 0.015) alb[1] = mix(alb[1], toLinear(textureLod(groundB, vec2(0.5), 9.0).rgb), map * 0.6);
@@ -764,8 +811,8 @@ void main() {
 #ifdef LOW
         float st = clamp((macro.x - 0.42) * 0.72, 0.0, 1.0); // from what is read already
 #else
-        vec3 sb = pow(abs(up), vec3(6.0)); sb = sides(sb / (sb.x + sb.y + sb.z));
-        float sa = sided(detailMap, fragLocal * 0.0021, sb, size - 8.9).g, sc = sided(detailMap, fragLocal * 0.0105, sb, size - 6.57).g;
+        vec3 sp = fragLocal + fragStray.yzx; // strays another way than macro, so the two never line up
+        float sa = wide(sp * 0.0021, sidesAt(up), size - 8.9), sc = wide(turned * sp * 0.0105, sidesAt(turned * up), size - 6.57) + 0.12 * fragStray.w;
         float st = smoothstep(0.30, 0.72, sa * 0.55 + sc * 0.45);
 #endif
         albedo *= mix(0.58, 1.22, st);
@@ -793,10 +840,7 @@ void main() {
     // Lava glows in the cracks of volcanic ground.
     float hotAsh = smoothstep(0.55, 0.85, fragClime.z) * (1.0 - steep) * smoothstep(0.8, 1.6, high);
     if (hotAsh > 0.0) {
-        vec3 lq = fragLocal * 0.0125, lr = fragLocal * 0.047;
-        vec3 lb = pow(abs(up), vec3(6.0)); lb /= lb.x + lb.y + lb.z;
-        float v = textureLod(detailMap, lq.zy, size - 6.32).g * lb.x + textureLod(detailMap, lq.xz, size - 6.32).g * lb.y + textureLod(detailMap, lq.xy, size - 6.32).g * lb.z;
-        v += 0.22 * (textureLod(detailMap, lr.zy, size - 4.41).g * lb.x + textureLod(detailMap, lr.xz, size - 4.41).g * lb.y + textureLod(detailMap, lr.xy, size - 4.41).g * lb.z - 0.5);
+        float v = patches(fragLocal + fragStray.xyz, up, 0.0125, size) + 0.12 * fragStray.w;
         float crack = 1.0 - smoothstep(0.0, 0.020 + 0.010 * map, abs(v - 0.5));
         c += vec3(1.0, 0.10, 0.01) * hotAsh * 0.5 * exp(-abs(v - 0.5) * 26.0);
         c += vec3(1.0, 0.22, 0.03) * crack * crack * hotAsh * (4.0 + 1.5 * sin(time * 0.8 + v * 60.0));
@@ -817,6 +861,7 @@ in vec3 fragNormal;
 in vec4 fragMix;
 in vec2 fragAux;
 in vec4 fragClime;
+in vec4 fragStray;
 uniform sampler2D waveMap;
 uniform float sea;  // seaStyle: 1 lava, 2 a gas giant
 uniform float tint; // of a gas giant: -1 blue, 1 red
@@ -829,8 +874,8 @@ float cloudy(vec3 p, vec3 b, float size, float k) {
 
 // lava is a crust of black plates that drift and crack over the glow below.
 vec3 lava(Sky s, vec3 up, vec3 b, float depth, float size, float shade) {
-    vec3 p = fragLocal + time * vec3(0.35, 0.12, 0.27);
-    float v = cloudy(p, b, size, 0.0105) + 0.32 * (cloudy(p.yzx + time * 0.2, b.yzx, size, 0.039) - 0.5);
+    vec3 p = fragLocal + fragStray.xyz + time * vec3(0.35, 0.12, 0.27);
+    float v = patches(p, up, 0.0105, size) + 0.14 * fragStray.w;
     float far = aloft(fragPos);
     float open = 1.0 - smoothstep(0.012, 0.075 + 0.03 * far, abs(v - 0.5)); // the cracks
     float melt = smoothstep(0.60, 0.80, v) + (1.0 - smoothstep(0.0, 1.6, depth)) * 0.8; // open pools, and the shore
@@ -922,9 +967,7 @@ void main() {
     // Broken ice drifts on the polar seas.
     float icy = 1.0 - smoothstep(0.10, 0.27, fragClime.x);
     if (icy > 0.0) {
-        vec3 iq = fragLocal * 0.0105 + time * 0.00004, ir = fragLocal * 0.043;
-        float v = textureLod(detailMap, iq.zy, size - 6.57).g * b.x + textureLod(detailMap, iq.xz, size - 6.57).g * b.y + textureLod(detailMap, iq.xy, size - 6.57).g * b.z;
-        v += 0.30 * (textureLod(detailMap, ir.zy, size - 4.54).g * b.x + textureLod(detailMap, ir.xz, size - 4.54).g * b.y + textureLod(detailMap, ir.xy, size - 4.54).g * b.z - 0.5);
+        float v = patches(fragLocal + fragStray.xyz + time * 0.004, up, 0.0105, size) + 0.16 * fragStray.w;
         float floe = smoothstep(0.0, 0.03, v - 0.78 + 0.42 * icy);
         vec3 snow = vec3(0.80, 0.86, 0.92) * (0.75 + 0.35 * v);
         vec3 ic = snow * (s.sun * max(dot(up, s.L), 0.0) * shade / PI + skyLight(s, up, 1.0) * 0.62);
@@ -941,6 +984,7 @@ void main() {
 `
 
 const lookPropVS = `#version 330
+` + lookStray + `
 in vec3 vertexPosition;
 in vec3 vertexNormal;
 in vec4 vertexColor;
@@ -960,10 +1004,12 @@ out vec3 fragObject;
 out vec3 fragNormal;
 out vec3 fragColor;
 out float fragAO;
+flat out vec4 fragStray;
 void main() {
     vec4 w = vec4(mat3(instanceTransform) * vertexPosition + instanceTransform[3].xyz + origin, 1.0);
     vec3 local = instanceTransform[3].xyz;
     fragClime = vec4(instanceTransform[1][3], instanceTransform[2][3], instanceTransform[3][3], -instanceTransform[0][3]);
+    fragStray = stray(local);
     fragHue = fract(dot(local, vec3(0.731, 0.517, 0.913)));
     fragLeaf = vertexColor.a;
     if (kind < 0.5 || kind > 1.5) {
@@ -989,6 +1035,7 @@ in vec3 fragObject;
 in vec3 fragNormal;
 in vec3 fragColor;
 in float fragAO;
+flat in vec4 fragStray;
 flat in vec4 fragClime;
 flat in float fragHue;
 in float fragLeaf;
@@ -1016,7 +1063,7 @@ void main() {
         float cap = smoothstep(0.55, 0.95, dot(n, up)) * smoothstep(0.3, 0.7, t.a);
         float cold = 1.0 - smoothstep(0.22, 0.30, fragClime.x);
         float lush = smoothstep(0.30, 0.60, fragClime.y) * (1.0 - fragClime.z) * (1.0 - moon);
-        albedo = mix(albedo, vec3(0.085, 0.105, 0.035) * macroTint(fragLocal, up, slantSize(fragLocal)) * grassTint(fragClime), cap * 0.6 * lush);
+        albedo = mix(albedo, vec3(0.085, 0.105, 0.035) * macroTint(fragLocal, up, slantSize(fragLocal), fragStray, aloft(fragPos)) * grassTint(fragClime), cap * 0.6 * lush);
         albedo = mix(albedo, vec3(0.80, 0.85, 0.92), smoothstep(0.35, 0.65, dot(n, up)) * cold * (1.0 - moon));
         c = surface(s, fragPos, n, albedo, 0.0, 0.82, fragAO, sunShadow(fragPos, n, s.L));
     } else if (kind > 1.5) {
@@ -1044,7 +1091,7 @@ void main() {
         // Leaves let some light through, so the shaded side is not black.
         c += fragLeaf * albedo * vec3(1.05, 1.2, 0.55) * s.sun * shade * (0.05 + 0.22 * pow(max(dot(-V, s.L), 0.0), 3.0)) * fragAO;
     } else {
-        albedo *= macroTint(fragLocal, up, slantSize(fragLocal)) * grassTint(fragClime) * 0.92;
+        albedo *= macroTint(fragLocal, up, slantSize(fragLocal), fragStray, aloft(fragPos)) * grassTint(fragClime) * 0.92;
         float shade = sunShadow(fragPos, up, s.L);
         c = surface(s, fragPos, n, albedo, 0.0, rough, fragAO, shade * (0.35 + 0.65 * fragAO));
         // Light through the blades when looking toward the sun.

@@ -923,6 +923,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Less like toys** (Ihsan, 2026-12-30: "the yo and graphics appear still a little toy ish, can you make it seem more realistic?"; of the samples he picked "the current main menu, for ingame use visor, and the field gear shader / look").
   - [x] 👁 **Field gear**: camouflage and worn plates, dusty air, dry ground, thin clouds from orbit (`client/lookshaders.go`). The menus' planets stay clean (`inField`), Low has a plain version.
     - [ ] Follow-up: time High and Low on a real graphics card with 500 small units, 200 large ones and 1,000 titans.
+  - [x] 👁 **No rows on snow and lava** ("Fix the pattern first"): sea ice, lava, its cracks, snow and stains are bent and laid over a turned copy (`lookStray`, `patches`); Low's ground too, from 140 units on.
   - [x] 👁 **Visor in a match** (`client/visor.go`): dark glass with soft edges, thin lines and holograms instead of the armor plate, for everything seen during a match. Setup, lobby and the main menu keep their light.
     - [x] 👁 Letters in the build and factory menus stand clear of the pictures (`keyBox`, Ihsan: "Approve, fix letters").
     - [x] 👁 The number of queued units (×10) stands clear of the picture the same way (`countBox`).
