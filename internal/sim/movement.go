@@ -365,7 +365,8 @@ func (w *World) goalOf(u *Unit, b *Body) (g nav.Goal, ok bool) {
 
 // standsIn is the structure that u would stand in at dir, nil if none.
 func (w *World) standsIn(u *Unit, b *Body, dir mathx.Vec3) *Unit {
-	for _, s := range w.solidsNear(u, b, dir) {
+	var buf [16]*Unit
+	for _, s := range w.solidsNear(buf[:0], u, b, dir) {
 		if inFootprint(u, s, b, dir) && !u.entering(s) {
 			return s
 		}
