@@ -2194,3 +2194,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The first shades ended in a hard edge that showed on snow. White holograms of white units lost their shape until they got outlines. The lesson's panel covered the landing clock in a small window. And retaking the README's pictures showed a nuke's burn mark as one flat sheet, cut off by the next hill like a cliff; it is laid on the ground in pieces now.
 - **Pictures:** `docs/screenshots/visor-before-after.jpg`, and the README's battle, Colossus, nuke, sea and orbit in the new look.
 - **How I steered / corrected the agent:** Ihsan picked it from three samples: "keep the current main menu, for ingame use visor".
+
+## 2026-12-31 01:30 — Three texts that misled a first-time player
+- **Session/branch:** play/first-evening (cloud thread)
+- **What was built:** Three texts from a playtest in the shoes of somebody who has never played it. The banner that asks where to land now also says how to win: nothing in "Play" said that the enemy commander is the aim, only the war did. The first attack's "Usual (Easy: after 10 min)" reads "Usual (10 min on Easy only)", because it was read as ten minutes for everyone, and Normal comes at 3:47. A player on no team is "No team" in place of "Alone".
+- **What worked:** Playing with nothing but the mouse and the keys, at a beginner's pace, and writing down what was unclear at the moment it was: Easy won at 15:23 with four extractors, Normal lost at 11:04, the war's first match won at 11:52.
+- **What went wrong:** Most of what stood in the way isn't a text: the metal bar was full nearly all evening, and Normal is a far bigger step up from Easy than it sounds. Those are proposals for Ihsan, since they touch balance and controls.
+- **How I steered / corrected the agent:** Ihsan: "put yourself in the mind of a player. try to emulate how average players would play a rts like this first time around".
