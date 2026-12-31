@@ -16,7 +16,7 @@ import (
 // metal on the left, four player slots on the right.
 
 // MaxSlots is the number of player slots (one team color each).
-const MaxSlots = 4
+const MaxSlots = 8
 
 // SlotKind is who plays a slot.
 type SlotKind uint8

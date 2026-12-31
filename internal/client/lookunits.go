@@ -75,7 +75,7 @@ type lookGroup struct {
 	shadow [2][]rl.Matrix // per shadow map; Low has only the first
 }
 
-const len5 = 5 // len(teamColors), as a constant
+const len5 = 9 // len(teamColors), as a constant
 
 // lookJob is a detail level built off the main thread.
 type lookJob struct {

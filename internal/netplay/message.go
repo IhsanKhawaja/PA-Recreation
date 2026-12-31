@@ -17,10 +17,10 @@ import (
 )
 
 // Version is the language two copies of the game speak. Both need the same.
-const Version = 26
+const Version = 27
 
 // MaxPlayers is how many can play in a match.
-const MaxPlayers = 4
+const MaxPlayers = 8
 
 // MaxName is the longest player name, in characters.
 const MaxName = 20

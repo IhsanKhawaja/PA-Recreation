@@ -31,7 +31,11 @@ func teamColorSet(set string) []rl.Color {
 		rl.NewColor(60, 140, 255, 255),  // 1: blue
 		rl.NewColor(235, 70, 60, 255),   // 2: red
 		third,
-		rl.NewColor(240, 200, 60, 255), // 4: yellow
+		rl.NewColor(240, 200, 60, 255),  // 4: yellow
+		rl.NewColor(170, 90, 240, 255),  // 5: purple
+		rl.NewColor(250, 135, 30, 255),  // 6: orange
+		rl.NewColor(60, 215, 225, 255),  // 7: cyan
+		rl.NewColor(255, 130, 190, 255), // 8: pink
 	}
 }
 

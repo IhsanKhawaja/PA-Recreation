@@ -25,7 +25,7 @@ const Version = 4
 
 // MaxMoons is how many bodies a system can have besides the first planet
 // (sim.MaxBodies - 1).
-const MaxMoons = 5
+const MaxMoons = 9
 
 // System is a designed solar system: the planet everybody starts on (Home) and
 // the other bodies, called moons here whatever they circle. Its name is the first planet's.
