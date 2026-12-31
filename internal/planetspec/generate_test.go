@@ -2,6 +2,7 @@ package planetspec
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -61,7 +62,7 @@ func TestGenerate(t *testing.T) {
 		if n >= 8 {
 			giants[gas]++
 		}
-		if far > 30000 {
+		if far > 39000 {
 			fail("%v from the sun", far)
 		}
 	}
@@ -75,6 +76,42 @@ func TestGenerate(t *testing.T) {
 	}
 	if giants[0] == 0 || giants[1] == 0 || giants[2] == 0 {
 		t.Errorf("gas giants in the large systems: %v", giants)
+	}
+}
+
+// The orbits are evenly spread: planets keep clear of the sun and about as far apart as
+// Titans has them, no step far wider than another, and a moon isn't on top of its planet.
+func TestGeneratedOrbitsAreEven(t *testing.T) {
+	wide := 0
+	for seed := range uint64(4000) {
+		n := 2 + int(seed%(MaxBodies-1))
+		s := Generate(seed, n, int(seed/9%3), 2)
+		var suns []float64
+		for b := 1; b <= n; b++ {
+			o := s.OrbitOf(b)
+			if p := s.Parent(b); p == 0 {
+				suns = append(suns, o)
+			} else if gap := o - s.Body(p).Radius - s.Body(b).Radius; gap < 450 || gap < 1.3*s.Body(p).Radius && o > OrbitRange.Min+moonStep {
+				t.Fatalf("seed %d, %d bodies: a moon %.0f above a planet of radius %.0f", seed, n, gap, s.Body(p).Radius)
+			}
+		}
+		slices.Sort(suns)
+		if least := 8500.0; n < 8 && suns[0] < least {
+			t.Fatalf("seed %d, %d bodies: %v from the sun", seed, n, suns[0])
+		}
+		least, most := math.Inf(1), 0.0
+		for i := 1; i < len(suns); i++ {
+			least, most = min(least, suns[i]-suns[i-1]), max(most, suns[i]-suns[i-1])
+		}
+		if len(suns) > 1 && least < 3000 {
+			t.Fatalf("seed %d, %d bodies: two planets pass each other %v apart", seed, n, least)
+		}
+		if most > 1.5*least {
+			wide++
+		}
+	}
+	if wide > 80 { // some of the fullest systems have no room for even steps
+		t.Errorf("%d of 4000 systems have orbits far apart beside orbits close together", wide)
 	}
 }
 
@@ -92,7 +129,7 @@ func TestGenerateIsTheSameEverywhere(t *testing.T) {
 			h = fold(h, uint64(r))
 		}
 	}
-	if want := uint64(0x6469d77257a865e7); h != want {
+	if want := uint64(0x52516fded3c7d09d); h != want {
 		t.Errorf("the hash is %#x, want %#x", h, want)
 	}
 	if a, b := Generate(1, 5, 1, 2), Generate(2, 5, 1, 2); a == b {

@@ -105,6 +105,10 @@ type Unit struct {
 	lanes int
 	ahead float64
 
+	// slot is its place in the flock that the same command sends off, zero if it goes
+	// to the very spot (flock.go).
+	slot mathx.Vec3
+
 	// mending is what its repair order heals this tick (repair.go). Hashed:
 	// updateFollow reads it before the next tick sets it.
 	mending protocol.EntityID
@@ -350,6 +354,9 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command, m uint64) {
 			kind = OrderAttackMove
 		}
 		o := Order{Kind: kind, Body: c.Body, Pos: c.Pos, Group: len(c.Units), March: m}
+		if u.slot != (mathx.Vec3{}) {
+			o.Pos, o.Group = u.slot, 1
+		}
 		if c.Pace > 0 {
 			o.Pace = max(c.Pace, 1)
 		}
