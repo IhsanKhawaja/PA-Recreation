@@ -85,7 +85,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Match setup:** 2 to 8 players on up to eight teams, each a person or the computer, a new solar system of 1 to 10 planets, one of eight
   premade solar systems or your own, and how much metal everybody starts with. Two rules from Titans can be added: a bounty (whoever destroys
   a commander makes 25% more for the rest of the match) and sudden death (a team is out with its first commander). A sandbox match is for trying things out: while nothing is selected, the menu puts any unit or
-  building on the ground, for any side and for nothing. Then you have 30 seconds to choose where your commander
+  building on the ground, for any side and for nothing. A match can also do without titans, missiles, aircraft or everything in orbit. Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
 - **A war to play alone** (**War** in the main menu): seven linked matches against the computer, each with a situation of its own, from bots on a small
   world to two enemies at once. You begin with bots only. Every match you win opens more units and brings one of two upgrades that stay for the rest of the war.
@@ -349,6 +349,7 @@ go run ./cmd/simbench -scenario build                # scripted opening, economy
 go run ./cmd/simbench -seeds 1-200 -ticks 40000       # AI-vs-AI sweep: wins, game length, health checks
 go run ./cmd/simbench -seeds 1-20 -ticks 40000 -styles rusher,balanced -quiet 0,5 # styles, and minutes before the first attack
 go run ./cmd/simbench -players 4 -teams 1122 -seeds 1-10 -ticks 48000 -bounty 0.25 -sudden # with bounties and sudden death
+go run ./cmd/simbench -seeds 1-10 -limit 1           # without titans (2: without missiles, up to 6)
 go run ./cmd/simbench -planet docs/planets/highlands.json -ai 1,2 # on a designed planet
 go run ./cmd/simbench -players 4 -seeds 1-20 -ticks 40000 # the same with 4 AIs in each game
 ```

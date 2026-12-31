@@ -23,7 +23,7 @@ var Limits = []Limit{
 	{"All units", "Everything can be built.", func(*Def) bool { return false }},
 	{"No titans", "Nobody can build titans, or the Worldbreaker that destroys a planet.", titanWork},
 	{"No missiles", "Nobody can build nuclear missiles, or launchers that stop them.", missileWork},
-	{"No superweapons", "Nobody can build titans or nuclear missiles.", func(d *Def) bool { return titanWork(d) || missileWork(d) }},
+	{"Conventional", "Nobody can build titans or nuclear missiles.", func(d *Def) bool { return titanWork(d) || missileWork(d) }},
 	{"No orbit", "Nothing leaves the first planet: no satellites, landers or teleporters.", orbitWork},
 	{"Basic units", "No advanced fabricators or factories, so no titans or missiles either.", func(d *Def) bool {
 		return titanWork(d) || missileWork(d) || d.Advanced

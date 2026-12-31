@@ -36,7 +36,7 @@ func TestLimits(t *testing.T) {
 		titans, missiles := out(defs.BotTitan, defs.VehicleTitan, defs.AirTitan, defs.OrbitalTitan, defs.PlanetBreaker), out(defs.NukeLauncher, defs.NukeMissile, defs.AntiNuke, defs.Interceptor)
 		orbit, air, adv := out(defs.OrbitalFighter, defs.OrbitalRailgun, defs.Teleporter, defs.UnitCannon), out(defs.AirFighter, defs.AirBomber, defs.AdvAirFactory), out(defs.AdvBotFactory, defs.BotAssault, defs.AdvBotFabricator)
 		want := map[string][5]bool{
-			"All units": {}, "No titans": {0: true}, "No missiles": {1: true}, "No superweapons": {true, true}, "No orbit": {2: true},
+			"All units": {}, "No titans": {0: true}, "No missiles": {1: true}, "Conventional": {true, true}, "No orbit": {2: true},
 			"Basic units": {true, true, false, false, true}, "Land and sea": {2: true, 3: true}}[l.Name]
 		if got := [5]bool{titans, missiles, orbit, air, adv}; got != want {
 			t.Errorf("%s: titans, missiles, orbit, air and advanced gone: %v, want %v", l.Name, got, want)
