@@ -27,6 +27,7 @@ const (
 	nukeWorth   = 9000.0    // metal a launch has to take
 	nukePrize   = 60000.0   // an enemy commander, in sight or seen within nukeFresh
 	nukeStale   = 12000.0   // ... or where it was last seen
+	nukeAbroad  = 30000.0   // ... on another planet, where his death may end the match
 	nukeFresh   = 15 * 20   // ticks
 	nukeWait    = 60 * 20   // a ready missile waits this long for a fresh look at a commander (ticks)
 	batteryArc  = 300.0     // how far a battery reaches (defs: Intercept)
@@ -71,7 +72,7 @@ func (p *Player) arsenal() protocol.DefID {
 		return defs.AntiNuke
 	case p.wantThrower(): // breaker.go
 		return defs.UnitCannon
-	case p.count(defs.NukeLauncher) < 1 && p.tick >= siloAfter && p.threats().atBase == 0 && p.budget() >= p.how().silo:
+	case p.count(defs.NukeLauncher) < 1 && p.tick >= siloAfter && p.threats().atBase == 0 && p.budget() >= p.siloFrom():
 		return defs.NukeLauncher
 	}
 	return ""
@@ -131,6 +132,11 @@ func (p *Player) bestStrike(from mathx.Vec3, across bool) (best strikeSpot, ok b
 					w = nukePrize
 				}
 				marks = append(marks, known{def: f.def, pos: f.pos, worth: w})
+			}
+			for r := range p.kingsOn(o) {
+				if r.there != (mathx.Vec3{}) && !slices.ContainsFunc(o.army.foes, func(f contact) bool { return f.def == defs.Commander && f.owner == r.id }) {
+					marks = append(marks, known{def: defs.Commander, pos: r.there, worth: nukeAbroad})
+				}
 			}
 			for _, s := range o.army.troops {
 				own = append(own, known{def: s.def, pos: s.pos, worth: defs.Get(s.def).Cost.Metal})

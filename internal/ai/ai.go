@@ -412,7 +412,9 @@ type Player struct {
 	hulls     []hull               // enemy ships seen lately, by ID
 
 	// Fog of war memory (G7, fog.go).
-	starts    []mathx.Vec3      // every player's start position on body 1 (SetStarts), index = ID-1
+	starts    []mathx.Vec3      // every player's start position (SetStarts), index = ID-1
+	policy    LandPolicy        // where it lands (planets.go)
+	startsOn  []protocol.BodyID // and the body that is on, nil = the first (planets.go)
 	guessed   bool              // the enemy starts have been put into memory (once)
 	rivals    []rival           // what it knows of every enemy player, by ID (rivals.go)
 	prey      protocol.PlayerID // the rival it attacks
@@ -758,6 +760,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		p.nearestOnFoot()
 	}
 	p.remember(s, commander)
+	p.watchKings()
 	p.rememberFoes()
 	p.rememberTurrets(s)
 	p.gatherIntel(&s)
@@ -871,7 +874,7 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 	p.breakOffSalvage()
 	p.breakOffMending()
 	for _, b := range p.builders {
-		leash := spotRadius
+		leash := p.spotReach()
 		if b.ID == p.commander && p.hadFab {
 			// Fabricators take the far spots; the commander stays home,
 			// even after they die (new ones get queued).
@@ -978,9 +981,10 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.DefenseTurret, p.count(defs.DefenseTurret) < h.earlyTurrets(extractors), 0},
 		{defs.OrbitTurret, p.count(defs.OrbitTurret) < p.wantSkylances(), 0},
 		{launcher, noLauncher && p.wantAO(), 0},                        // counter enemy orbit first
+		{launcher, noLauncher && p.alone() && p.orbitReady(), 0},       // the way to the others
 		{defs.AATurret, p.count(defs.AATurret) < p.wantAATurrets(), 0}, // enemy air seen
 		{defs.MetalStorage, factories >= maxFactories && p.nearCap() && p.count(defs.MetalStorage) < maxStorage, 0},
-		{defs.MetalExtractor, true, spotRadius},
+		{defs.MetalExtractor, true, p.spotReach()},
 		{p.secondFactory(), factories < minFactories && extractors >= h.landAt, 0},
 		{defs.AirFactory, wantAir, 0},
 		{defs.NavalFactory, wantNaval, 0},
@@ -1199,7 +1203,7 @@ func (p *Player) wantEnergy() bool {
 			soon += d.Production.Energy
 		}
 	}
-	if p.enrg.Income+soon < float64(energyRatio*p.budget())+p.gunEnergy()+p.ferryEnergy() {
+	if p.enrg.Income+soon < float64(energyRatio*p.budget())+p.gunEnergy()+p.ferryEnergy()+p.crossEnergy() {
 		return true
 	}
 	return p.energyStalled() && soon == 0
@@ -1487,7 +1491,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				}
 				// Orbital strike units are expensive: only a few, and only
 				// while the economy is established (T9c).
-				if isStrike(id) && (p.myStrike >= p.strikesMost() || !p.orbitReady() || p.simple() || p.tick < p.strikesFrom()) {
+				if isStrike(id) && (p.alone() && !p.how().snipes || p.myStrike >= p.strikesMost() || !p.orbitReady() || p.simple() || p.tick < p.strikesFrom()) {
 					continue
 				}
 				if d.Weapon.SelfDestruct {
@@ -1556,7 +1560,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case healer != "" && p.wantHealer():
 			item = healer
 			p.healersMade++
-		case p.full() || p.saves() && f.Def != launcher:
+		case p.full() || p.armed() && f.Def != launcher || p.saves() && f.Def != launcher:
 			continue
 		case fd.Layer == protocol.LayerNaval:
 			if item = p.pickShip(&f); item == "" {
@@ -2004,6 +2008,9 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 	if stop {
 		harass = 0
 	}
+	if p.alone() && !p.finds() {
+		return cmds // it is wanted elsewhere (planets.go)
+	}
 	h := p.how()
 	if harass == 0 && h.harass > 0 {
 		h = &styles[Balanced]
@@ -2404,8 +2411,8 @@ func (d *Driver) Step(cmds []protocol.Command) {
 			} else {
 				snap = d.sim.Snapshot()
 			}
-			if snap.Landing.On { // G12: every AI lands on the spot it is offered, which is a fair one
-				d.buf = append(d.buf, land(snap, p.ID())...)
+			if snap.Landing.On { // G12: every AI lands on a spot it is offered, which is a fair one
+				d.buf = append(d.buf, d.land(p, snap.Landing)...) // planets.go
 				continue
 			}
 			d.addBodies(snap)
@@ -2424,16 +2431,6 @@ func (d *Driver) thinks(i int) bool {
 	return (d.tick+uint64(i*ThinkEvery/len(d.ais)))%ThinkEvery == 0
 }
 
-// land chooses player's offered spot in the landing phase, once.
-func land(snap protocol.Snapshot, player protocol.PlayerID) []protocol.Command {
-	for _, z := range snap.Landing.Zones {
-		if z.Player == player && !z.Chosen {
-			return []protocol.Command{{Player: player, Kind: protocol.CmdLand, Body: z.Body, Pos: z.Spot}}
-		}
-	}
-	return nil
-}
-
 // addBodies hands each body's terrain to the AIs, once, if the sim is a
 // TerrainSource. Bodies never appear later (sim.World creates them all).
 func (d *Driver) addBodies(snap protocol.Snapshot) {
@@ -2441,22 +2438,24 @@ func (d *Driver) addBodies(snap protocol.Snapshot) {
 		return
 	}
 	d.bodies = true
+	var starts []mathx.Vec3
+	var on []protocol.BodyID
+	var terrain []protocol.TerrainData
 	if ss, ok := d.sim.(StartSource); ok {
-		starts := ss.StartPositions()
-		for _, p := range d.ais {
-			p.SetStarts(starts)
-		}
+		starts = ss.StartPositions()
 	}
-	ts, ok := d.sim.(TerrainSource)
-	if !ok {
-		return
+	if bs, ok := d.sim.(StartBodySource); ok {
+		on = bs.StartBodies()
 	}
-	for _, b := range snap.Bodies { // by ID
-		if td, ok := ts.Terrain(b.ID); ok {
-			for _, p := range d.ais {
-				p.AddTerrain(td)
+	if ts, ok := d.sim.(TerrainSource); ok {
+		for _, b := range snap.Bodies { // by ID
+			if td, ok := ts.Terrain(b.ID); ok {
+				terrain = append(terrain, td)
 			}
 		}
+	}
+	for _, p := range d.ais {
+		p.Landed(starts, on, terrain)
 	}
 }
 

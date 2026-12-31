@@ -198,7 +198,7 @@ func (p *Player) wantAdvanced(n int) bool {
 		return factories >= minFactories && p.budget() >= alarmIncome
 	}
 	least := p.how().advExtractors
-	if p.tick >= longMatch { // it has all there is to have
+	if p.tick >= longMatch || p.alone() { // it has all there is to have
 		least = min(least, advExtractors-3)
 	}
 	return (extractors >= least || p.rich()) && factories >= p.how().advFactories && p.budget() >= p.advFrom()+float64(advMore*float64(n))
@@ -208,7 +208,7 @@ func (p *Player) wantAdvanced(n int) bool {
 // is less: nobody is about to win, and the basic economy has stopped growing.
 func (p *Player) advFrom() float64 {
 	most := p.how().advIncome
-	if p.tick >= longMatch {
+	if p.tick >= longMatch || p.alone() {
 		most = min(most, advLate)
 	}
 	return float64(most * max(p.skill.advanced, 1))
@@ -217,7 +217,7 @@ func (p *Player) advFrom() float64 {
 // fabsWanted is how many basic fabricators the AI keeps: more once there is more
 // metal to spend than two of them, always on their way somewhere, can put to use.
 func (p *Player) fabsWanted() int {
-	return p.how().fabs + min(moreFabs, int(max(0, p.budget()-fabFrom)/fabStep))
+	return p.how().fabs + p.aloneFabs() + min(moreFabs, int(max(0, p.budget()-fabFrom)/fabStep))
 }
 
 // standsAt reports whether the structure of reservation r has been started.

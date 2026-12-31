@@ -74,5 +74,8 @@ func (p *Player) orbitFrom() (spots int, income float64) {
 	if h := p.how(); h.orbitSpots > 0 {
 		return h.orbitSpots, h.orbitIncome
 	}
+	if p.alone() {
+		return aloneSpots, aloneIncome
+	}
 	return orbitAfter, orbitIncome
 }
