@@ -103,6 +103,11 @@ func (p *Player) gatherIntel(s *protocol.Snapshot) {
 				p.spotSeen[i] = p.tick
 			}
 		}
+		for i := range p.isles {
+			if l := &p.isles[i]; len(l.cells) >= landLeast && p.inView(l.mid) {
+				l.seen = p.tick
+			}
+		}
 	}
 }
 
@@ -206,6 +211,7 @@ func (p *Player) wantScout() bool {
 // scout sends idle scouts to the place that has gone unseen for too long and is
 // soonest reached: the enemies' bases first, then metal spots, where builders go.
 func (p *Player) scout(cmds []protocol.Command) []protocol.Command {
+	p.missScouts()
 	for _, u := range p.scouts {
 		if u.Orders > 0 {
 			continue
@@ -232,7 +238,17 @@ func (p *Player) scout(cmds []protocol.Command) []protocol.Command {
 		for i, c := range p.td.MetalSpots {
 			offer(p.td.Cells[c].Scale(p.td.Radius), p.spotSeen[i], scoutSpot, 1)
 		}
+		if p.lost() { // he may be where nobody walks past
+			for i := range p.isles {
+				if l := &p.isles[i]; int32(i+1) != p.homeLand && len(l.cells) >= landLeast {
+					offer(l.mid, l.seen, islandLook, islandWeight)
+				}
+			}
+		}
 		if best > 0 {
+			if p.apart(to) {
+				p.out = append(p.out, u)
+			}
 			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdMove, Units: []protocol.EntityID{u.ID}, Body: p.td.Body, Pos: to})
 		}
 	}
