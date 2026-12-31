@@ -49,7 +49,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 
 ## The game
 
-- **Round worlds.** Matches are played on whole planets with seas, plateaus, ravines, up to ten planets and moons in one system, which all
+- **Round worlds.** Matches are played on whole planets with seas, plateaus and ravines, up to ten of them in a system, which all
   circle a sun, so there is day and night. Nine biomes from ice cap to jungle and lava fields run into each other.
   Buildings clear the trees and rocks off their site.
 - **An economy that flows.** Metal comes from extractors on metal spots and energy from plants, and both are spent
