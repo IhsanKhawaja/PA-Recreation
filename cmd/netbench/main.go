@@ -218,7 +218,7 @@ func host() (*netplay.Host, *netplay.Client, error) {
 func online() connect.Options {
 	o := connect.Options{Only: connect.Way(*only), Loopback: *joinAt != "" && *point == "", Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) }}
 	if *point == "" {
-		o.Point, o.Relays = "", nil
+		o.Point, o.Relays, o.STUN = "", nil, []string{} // everybody is in this computer's network
 	} else if *point == "public" {
 		o.Meet("")
 	} else {
