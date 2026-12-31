@@ -441,6 +441,9 @@ func (a *App) handleInput(alpha float64) {
 // The camera keeps working (it reads its own input in OrbitCamera.Update).
 func (a *App) spectatorInput() {
 	a.input.enterSpectator()
+	if al, ok := a.alertUnder(mousePt()); ok && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+		a.clickAlert(al) // a ping
+	}
 	a.pending = a.pending[:0]
 	for _, k := range a.pressed {
 		if spectatorKey(a.keys.ActionsFor(k), a.canRestart() && a.overShown() && !a.graphsUp()) == specRestart {
@@ -634,7 +637,7 @@ func (a *App) drawSelectionOverlay() {
 	if a.catalog[a.input.placing].Breaks > 0 && a.hover.ok { // planetbreak.go
 		a.cursorText(breakHint(&a.curr, a.hover.planet.body, localPlayer), screenPt{mouse.X, mouse.Y + float64(lineSize(16)) + 2}, visorWarn)
 	}
-	if !a.input.hintsAtCursor(a.mini.over) {
+	if !a.input.hintsAtCursor(a.mini.over) || a.ping.armed {
 		return
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {

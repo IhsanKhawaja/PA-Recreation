@@ -2329,6 +2329,17 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** whether the download opens on a Mac with Apple silicon; GitHub tried it on Intel.
 - **How I steered / corrected the agent:** Ihsan: "Merge and build 0.5.0", then "try to build it as fast as possible, teh start the workflow on github. proved me a link to publish the release after". The agent started the run this time; Ihsan published the release.
 
+## 2026-12-31 05:00 — Pings and a list of players
+- **Session/branch:** ui/pings-player-list (cloud thread)
+- **What was built:** A list at the top left with everybody's color and name: the own team first, then the enemy teams, how good each computer is, and in red who is out. A click on "8 players" folds it to the colors. Pings: G or a pin over the small map, then a click on the ground or the map. The people on the team see a pin in the color of whoever pings, an arrow while it is out of view, a ring on the small map and an alert to click; who is out of the match sees every ping. Slash, which was the only way before, still pings at once. No network message changed, so the network version stays.
+- **Titans:** its guide has the ping beside the clock and on G, an alert at the top, and teammates and spectators see it; the count of players is at the top left, a click opens the list, and whoever is annihilated is red. Here the list is open from the start.
+- **What worked:** The ping had been in since the chat, on a key that nothing on the screen mentioned, so most of it was making it visible. Tried with two and three copies of the game in one match, by real mouse and keyboard: both ways, from the ground and from the map, a click on the alert, and a host whose game was killed: the match went on and the list showed the host as out.
+- **What went wrong:** G on the ping took the graphs' key away after a match; a test caught it. The first version drew the list line by line, which cost twice the time.
+- **Cost:** the list takes about half as long as the metal and energy bars (0.17 ms for eight players on this machine without a graphics card).
+- **Not known:** how it feels to play with, the speed on the Mac, a match between two homes. A person alone on their side has nobody to ping: alliances made during a match, as in Titans' free-for-all, aren't built.
+- **Pictures:** `docs/screenshots/player-list.jpg`, `docs/screenshots/ping.jpg`
+- **How I steered / corrected the agent:** Ihsan, playtest notes: "add pings in multiplayer", "i cant tell who’s on my team, who’s still in the game, who’s what color, imdicators top left liek PAT if possible".
+
 ## 2026-12-31 10:30 — Icons by each unit's distance
 - **Session/branch:** client/icon-distance (cloud thread)
 - **What was built:** Icons came on for the whole planet at once, at a certain zoom. Now each unit becomes one by its own distance from the camera: in one view the near ones are models and the far ones icons, on land, at sea, in the air, in orbit and for buildings. All ordinary units change at 620 units, so an army does it together; larger ones later, a titan at about 1,090. Icons are 16 pixels wide near the ground and 26 from far up (they used to shrink from 28 to 9), more in a larger window. Settings > Graphics has Icon distance, 0.5x to 2x, beside Icons at all times.

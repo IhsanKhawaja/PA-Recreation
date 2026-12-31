@@ -151,14 +151,15 @@ type session struct {
 	raw   string    // that, as it was sent
 	began bool
 
-	frames  int     // of the match, for recordings
-	over    int     // of them since its end
-	stalled float64 // seconds the game has waited for a turn
-	clock   turnClock
-	news    []newsLine
-	chat    chatLine
-	left    string // who left a match that was still on, last
-	broke   string // why the match can't go on
+	frames   int     // of the match, for recordings
+	over     int     // of them since its end
+	stalled  float64 // seconds the game has waited for a turn
+	clock    turnClock
+	news     []newsLine
+	chat     chatLine
+	toldKeys bool   // the line about pings has been shown
+	left     string // who left a match that was still on, last
+	broke    string // why the match can't go on
 
 	note     string     // the lobby's: that somebody has the host's place now
 	noted    float64    // seconds that it still shows

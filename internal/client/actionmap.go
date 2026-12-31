@@ -50,13 +50,14 @@ const (
 	ActIdleBuilders // select the idle fabricators (armykeys.go)
 	ActPower        // switch the selection off, to save energy, and on again (power.go)
 	ActFire         // the next fire mode: at will, return fire, hold fire (firemode.go)
-	ActPoint        // show allies the place under the mouse (chat.go)
+	ActPoint        // show allies the place under the mouse at once (ping.go)
 	ActHold         // the selected units stay where they are (CmdHold)
 	ActLastAlert    // the camera goes to the last alert, and to the ones before it (alerts.go)
 	ActHoldMatch    // the match stands still, or goes on, and takes orders meanwhile; the Pause key does it too (tempo.go)
 	ActSlower       // the match goes slower
 	ActFaster       // and faster
 	ActNorth        // the view turns once, until north is up (north.go)
+	ActPing         // the next click shows allies a place (ping.go)
 	numActions
 )
 
@@ -85,7 +86,8 @@ var actionDefs = []actionDef{
 	{ActFire, "fire", "Fire at will / return / hold", rl.KeyPeriod, false},
 	{ActPower, "power", "Switch off / on (saves energy)", rl.KeySemicolon, false},
 	{ActIdleBuilders, "idle_builders", "Select idle fabricators", rl.KeyF, false},
-	{ActPoint, "point", "Show allies a place", rl.KeySlash, false},
+	{ActPing, "ping", "Ping, then click a place", rl.KeyG, false},
+	{ActPoint, "point", "Ping under the cursor", rl.KeySlash, false},
 	{ActRepeat, "repeat", "Repeat factory queue", rl.KeyW, false},
 	{ActDelete, "delete", "Delete structures", rl.KeyBackspace, false},
 	{ActDeleteAlt, "delete_alt", "Delete structures (2nd key)", rl.KeyDelete, false},

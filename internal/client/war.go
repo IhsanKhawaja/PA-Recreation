@@ -187,6 +187,7 @@ func (a *App) startWar() {
 	st := warSetup(p)
 	s, td := a.cfg.NewGame(st)
 	a.loadGame(a.noted(s, st), td)
+	noteKinds(st, nil)
 	a.menu.reset(mmOff)
 	a.resetMenuView()
 	a.startView(true)

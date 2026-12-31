@@ -167,13 +167,15 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Backslash, or the Pause key (against the computer) | Pause without a menu: look around and give orders as usual, and press it again to go on. Each order moves the match on by a twentieth of a second, so that it shows. Also while watching a saved match |
 | Minus, equals (against the computer) | Slower or faster: half the usual speed, twice or four times. The bar at the top does it too. A missile, an army or warships near your base, or an attack on your commander bring a faster match back to the usual speed |
 | Enter, in a match with others | Write to your allies, or to everybody when you have none; Tab switches between the two, Enter sends it, Esc takes it back |
-| Slash | Show your allies the place under the mouse: they get an alert to click and rings on the ground |
+| G, then a left-click, or the pin over the small map | Ping, in a match with others: the people on your team see a pin in your color there, an arrow at the edge of the screen while it is out of view, a ring on the small map and an alert to click. The click can be on the small map too; with Shift you can place more than one. While a build menu is open G builds what has that letter |
+| Slash | Ping the place under the mouse at once, also while a build menu is open |
+| Left-click "8 players" at the top left | Fold the list of players, or open it. It shows everybody's color, your team first, how good each computer is, and in red who is out |
 | Tab or arrows, Enter | Main menu: choose and press a button |
 | Esc | Cancel placement / move / attack-move / patrol, then deselect; with nothing selected open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
 | Enter (after game over) | Restart with the same seed |
 | G, or the Graphs button (after game over) | How the match went: metal and energy income, army and losses of every player over time, and in a line what decided it. Hold the mouse over a graph to read a moment. G, Esc or Back closes it |
 
-Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, slash, D, H, Backspace,
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, slash, G for the ping, D, H, Backspace,
 Delete, Enter, Tab, F1, `, Space, arrows, W for Repeat, F, backslash, minus, equals; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
 `orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low
