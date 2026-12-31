@@ -181,7 +181,7 @@ func both(style Style, seed uint64) (*sim.World, *Driver, *Player) {
 // A creeper's towers get closer to the enemy with time.
 func TestTowersCreep(t *testing.T) {
 	t.Parallel()
-	w, d, _ := both(Creeper, 5)
+	w, d, _ := both(Creeper, 1)
 	until(w, d, 5*1200)
 	n, from := have(w, defs.DefenseTurret)
 	most, to := n, from

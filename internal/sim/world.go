@@ -192,6 +192,7 @@ type World struct {
 	paths        pathScratch               // this tick's path searches (movement.go)
 	marchers     []marcher                 // scratch: armies on the move (march.go)
 	battles      []uint64                  // scratch: the armies that fight, sorted
+	flock        []flyer                   // scratch: a group that flies (flock.go)
 	mustered     uint64                    // the army that the command being applied sends off
 	sep          separation                // separation scratch, reused every tick (avoidance.go)
 	builds       []BuildJob                // this tick's builds in progress, sorted by Builder (Lane B, economy.go)

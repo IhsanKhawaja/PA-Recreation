@@ -42,7 +42,7 @@ const (
 	mapSlack  = 5.0                // a click this many pixels beside a planet is still on it
 	mapTurn   = 11.0               // how fast the map turns to a new view, 1/s
 	mapMany   = 6                  // with more bodies than this the planets' orbits are only this far apart,
-	mapStep   = 0.5                // so that none gets too small: one makes room for another where they pass
+	mapStep   = 1.6                // so that none gets too small: one makes room for another where they pass
 )
 
 // mapLayout places s's bodies on the map. Seen from mapTilt none ever hides or

@@ -1738,6 +1738,26 @@ func (d *Def) SonarRadius() float64 {
 	return d.Sonar
 }
 
+// Room is how much room a unit keeps around its middle, where nobody else's reaches
+// (sim/flock.go): its radius, and in the air and in orbit as much more as its wings or solar
+// panels need and some sky around them.
+func (d *Def) Room() float64 {
+	switch {
+	case d.Speed <= 0:
+	case d.Layer == air:
+		return d.Radius + math.Min(float64(airRoom*d.Radius), flyRoomMost)
+	case d.Layer == orbital:
+		return d.Radius + math.Min(float64(orbitRoom*d.Radius), flyRoomMost)
+	}
+	return d.Radius
+}
+
+const (
+	airRoom     = 0.5 // in radii: wings reach 1.2 from the middle
+	orbitRoom   = 1.1 // ... and solar panels 1.9
+	flyRoomMost = 10.0
+)
+
 // HasSwitch reports whether d can be switched off to save energy (CmdPower): it
 // builds, or runs on energy.
 func (d *Def) HasSwitch() bool { return d.BuildRate > 0 || d.EnergyUse > 0 }
