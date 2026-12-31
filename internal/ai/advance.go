@@ -144,7 +144,7 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 			return cmd, true
 		}
 	}
-	if p.budget() >= siegeIncome+float64(siegeMore*float64(p.count(defs.AdvArtillery))) {
+	if p.budget() >= p.siegeFrom()+float64(siegeMore*float64(p.count(defs.AdvArtillery))) {
 		if site, ok := p.gunSite(defs.AdvArtillery, siegeLeast); ok {
 			cmd.Def, cmd.Pos = defs.AdvArtillery, site
 			// The commander's own storage holds hardly more than one shot.

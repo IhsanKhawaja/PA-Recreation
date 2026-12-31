@@ -1652,7 +1652,7 @@ there to compare versions; nobody measured a person for it.
 ### How the computer players play, and when they first attack (`client/styles.go`, `ai/style.go`)
 
 A style is a row of numbers, `ai.habits`: Balanced's are the ones that the rest of the package was tuned with, so a match
-where nobody chose is the same as before there were styles. All of them earn the same and see only what their side sees.
+where nobody chose is the same as before there were styles. What numbers can't say are functions in the same row (`works`, `picks`, `saver`). All of them earn the same and see only what their side sees.
 
 - **Rusher** (`rush.go`): a bot factory before anything else, then a second one. For five minutes it makes little but Scrappers and
   other cheap, quick units. These leave in groups of six and more, make no stops, look at up to three metal spots near the enemy (metal
@@ -1664,13 +1664,28 @@ where nobody chose is the same as before there were styles. All of them earn the
   most for its distance, builders and extractors first, among the things whose anti-air (`flak`) would cost them less than
   45% of their health; a group that could kill the commander within a minute goes for it. At half its size it goes home.
   A group past its usual size dares more. From minute 16 on it wants a launcher in any case: two flyers could go on for ever.
-- **Random** is one of the four, by the match's seed and the slot (`GameSetup.StyleOf`).
+- **Turtle** (`turtle.go`): a ring of Laser Towers, most of it where the enemy's way to the base ends (`approach`), walls before them, up to
+  five Artillery Turrets behind, up to four AA turrets, an early advanced factory. Its army fights within 560 of the base or against
+  what is far weaker (`staysIn`) and leaves after minute 10, 6,000 metal at a time. Siege Cannons, a silo or a titan come late.
+- **Artillery** (`artillery.go`): a crew of builders sets one Artillery Turret after the other, each covered by the last, with a radar and a
+  tower, along the way to the enemy (`creepSite`, `toGo`). The army, Lobbers behind Bulwarks, waits at the foremost gun (`camp`).
+- **Swarm** (`swarm.go`): Arclights, Scrappers and Rippers from as many basic factories as its income feeds, floods of 40 to 130, no towers.
+- **Orbiter** (on the setup screen "Orbital", `orbiter.go`): two launchers from minute 5 and up to five Laser Satellites, which go for the
+  commander unless a Skylance is there.
+- **Striker** ("Bomber strike", `striker.go`): plays like Balanced for four minutes, then keeps its bombers until there are 30 and sends all
+  of them at the commander. After two such strikes it goes on like a Flyer.
+- **Creeper** ("Tower creep", `creeper.go`): the Artillery's army, and Laser Towers step by step (`towerOn`) instead of guns.
+- **Expander** (`expander.go`): five fabricators at once and next to no army before minute 6.5, no attack before minute 9.
+- What kills a commander without a battle (Orbiter, Striker) doesn't leave before minute 10 on Easy and Normal (`surprise`), and an Easy one has few guns and towers out there (`novice`).
+- **Random** is one of the others, by the match's seed and the slot (`GameSetup.StyleOf`).
 
 `Player.quiet` holds back waves, bombers, fleets, satellites, missiles and guns until the match's first attack time. Everybody
 still defends, builds and scouts. The first three waves after a quiet time are at most twice as big as they have to be, not all that
 has gathered. `GameSetup.Styles` (by slot) and `GameSetup.Attack` (one for the match) travel with the lobby and with saved
 matches; the world is given `Config.Styles` and `Config.FirstAttacks` by player and does nothing with them itself.
 `simbench -styles rusher,balanced -quiet 0,10` tries them, and a sweep says when each side first attacked and what it had.
+`simbench -seeds 1-4 -matrix all` (or `turtle,swarm:balanced`) plays styles against each other, both ways round, and prints who beat whom and what each
+spent its metal on. `game -demo-match 12 -demo-styles turtle,balanced -demo-look-at base` shows one at a moment of a match.
 
 ### Saved matches (`client/saves.go`, `playagain.go`, `savesmenu.go`)
 

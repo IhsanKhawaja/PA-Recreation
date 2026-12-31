@@ -67,7 +67,7 @@ func (p *Player) pester(w *wave, center mathx.Vec3, t contact) contact {
 // quickPick is what a rusher's basic factory makes: for the first rushFor ticks what is
 // cheap and fast, two Scrappers to one of the others, and from then on what everybody
 // makes. combat is what it could make.
-func (p *Player) quickPick(combat []protocol.DefID) (protocol.DefID, bool) {
+func (p *Player) quickPick(_ protocol.DefID, combat []protocol.DefID) (protocol.DefID, bool) {
 	if p.tick >= rushFor || p.airSeen > 0 && p.produced%5 == 4 {
 		return "", false
 	}

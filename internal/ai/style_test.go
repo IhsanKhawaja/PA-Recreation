@@ -9,10 +9,10 @@ import (
 )
 
 // against is a match of a computer player of a style against somebody who does nothing.
-func against(style Style, firstAttack uint64, income float64) (*sim.World, *Driver, *Player) {
+func against(style Style, firstAttack uint64, level Level) (*sim.World, *Driver, *Player) {
 	cfg := sim.DefaultConfig()
 	cfg.Seed, cfg.Moon, cfg.Sun, cfg.Cliffs = 3, true, true, true
-	cfg.Income, cfg.Styles, cfg.FirstAttacks = []float64{1, income}, []uint8{0, uint8(style)}, []uint64{0, firstAttack}
+	cfg.Levels, cfg.Styles, cfg.FirstAttacks = []uint8{0, uint8(level)}, []uint8{0, uint8(style)}, []uint64{0, firstAttack}
 	w := sim.New(cfg)
 	td, _ := w.Terrain(1)
 	p := New(2, td).At(cfg.Levels).Playing(cfg.Styles, cfg.FirstAttacks)
@@ -35,7 +35,7 @@ func TestNoAttackBeforeItsTime(t *testing.T) {
 	t.Parallel()
 	const at = 4 * 1200
 	for s := range NumStyles {
-		w, d, _ := against(s, at, 1)
+		w, d, _ := against(s, at, Absurd)
 		came := uint64(0)
 		for w.Tick() < 14*1200 && came == 0 {
 			d.Step(nil)
@@ -61,7 +61,7 @@ func TestStylesDiffer(t *testing.T) {
 	}
 	var saw [NumStyles]sight
 	for s := range NumStyles {
-		w, d, p := against(s, 0, 1)
+		w, d, p := against(s, 0, Absurd)
 		o := &saw[s]
 		for w.Tick() < 5*1200 {
 			d.Step(nil)

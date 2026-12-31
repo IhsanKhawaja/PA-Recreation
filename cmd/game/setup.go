@@ -29,6 +29,7 @@ func gameConfig(seed uint64, moon, sun bool) sim.Config {
 	if *demoPlayers > 0 { // demoplayers.go
 		cfg.Players = *demoPlayers
 	}
+	cfg.Styles = demoStyles() // demostyles.go
 	cfg.Seed = seed
 	cfg.Moon = moon
 	cfg.Bodies = *bodies

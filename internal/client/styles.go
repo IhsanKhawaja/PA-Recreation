@@ -19,6 +19,13 @@ var aiStyles = []aiStyle{
 	{"Rusher", "Small groups, early and often", 1},
 	{"Builder", "Digs in, then comes with a big army", 2},
 	{"Flyer", "Bombers from an early airfield", 3},
+	{"Turtle", "A fortress, then big guns and an army", 4},
+	{"Artillery", "Guns that creep closer and closer", 5},
+	{"Swarm", "Floods of cheap units", 6},
+	{"Orbital", "Laser satellites at your commander", 7},
+	{"Bomber strike", "Saves up bombers for one blow", 8},
+	{"Tower creep", "Laser towers, step by step", 9},
+	{"Expander", "Metal first, fights late", 10},
 	{"Random", "One of these, you find out which", styleAny},
 }
 

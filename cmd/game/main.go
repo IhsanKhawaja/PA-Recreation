@@ -297,6 +297,7 @@ func main() {
 	}
 	if *lookMatch > 0 {
 		view = stageMatch(world, terrain)
+		lookAtStyle(world, yaw, pitch) // demostyles.go
 	}
 	if *demoWar > 0 {
 		view, terrain = demoWarMatch(*fog) // war.go

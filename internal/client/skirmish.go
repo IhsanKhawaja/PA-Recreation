@@ -676,12 +676,12 @@ func (m *mainMenu) demoSetup(demo string) {
 		st.SetSlot(3, SlotAI)
 		st.Metal, st.Planets = 1, 4
 		st.Teams, st.TeamCount = [MaxSlots]uint8{1, 1, 2, 2}, 2
-		st.Levels, st.Styles = [MaxSlots]uint8{0, 1, 0, 2}, [MaxSlots]uint8{0, 2, 1, 4}
+		st.Levels, st.Styles = [MaxSlots]uint8{0, 1, 0, 2}, [MaxSlots]uint8{0, 2, 1, uint8(len(aiStyles) - 1)}
 	case "setup-eight", "setup-alone":
 		st.SetSlot(7, SlotAI)
 		st.Planets, st.seedText = 10, "12"
 		st.Teams, st.TeamCount = [MaxSlots]uint8{1, 1, 1, 2, 2, 3, 3, 3}, 3
-		st.Levels, st.Styles = [MaxSlots]uint8{0, 1, 0, 2, 4, 3, 0, 1}, [MaxSlots]uint8{0, 2, 1, 4, 3, 0, 1, 2}
+		st.Levels, st.Styles = [MaxSlots]uint8{0, 1, 0, 2, 4, 3, 0, 1}, [MaxSlots]uint8{0, 2, 1, uint8(len(aiStyles) - 1), 3, 0, 1, 2}
 		st.Rates = [MaxSlots]int8{5, 0, 0, 0, -2}
 		if demo == "setup-alone" {
 			st.Teams = [MaxSlots]uint8{1, 2, 3, 4, 5, 6, 7, 8}

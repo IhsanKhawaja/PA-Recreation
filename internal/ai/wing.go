@@ -33,17 +33,21 @@ type bombers struct {
 	found  uint64            // when it last had something in sight
 	target protocol.EntityID // what it is told to bomb, 0 = a place
 	next   uint64            // the next look at it
+	run    bool              // a striker's: all at the commander (striker.go)
 }
 
 // winged reports whether s is one of a flyer's bombers, which keep out of the waves, or one
 // that is kept for a Skylance (skylance.go).
 func (p *Player) winged(s *soldier) bool {
-	return (p.style == Flyer || p.opening) && s.layer == protocol.LayerAir && canHit(s.def, protocol.LayerLand)
+	return (p.flies() || p.opening) && s.layer == protocol.LayerAir && canHit(s.def, protocol.LayerLand)
 }
 
 // wing runs a flyer's bombers.
 func (p *Player) wing(cmds []protocol.Command) []protocol.Command {
-	if p.style != Flyer || p.quiet() {
+	if !p.flies() || p.quiet() {
+		return cmds
+	}
+	if cmds, ok := p.bombRun(cmds); ok {
 		return cmds
 	}
 	b := &p.bombers

@@ -25,7 +25,7 @@ func TestAIArmyMix(t *testing.T) {
 	close, made := 0, map[protocol.DefID]int{}
 	count := func(from, to int) (raiders int) {
 		for p.produced = from; p.produced < to; p.produced++ {
-			b, v := p.pick(bots), p.pick(vehicles)
+			b, v := p.pick(defs.BotFactory, bots), p.pick(defs.VehicleFactory, vehicles)
 			if b == defs.BotRaider {
 				raiders++
 			}

@@ -38,6 +38,7 @@ type skill struct {
 	advanced float64 // how many times the usual income it wants before the advanced tier (adv_eco_mod); 0 = 1
 	careless bool    // the commander's cannon stays silent, and a losing wave fights on (enable_commander_danger_responses, micro_type 0)
 	stays    bool    // no armies to other planets, and no planet broken
+	gentle   bool    // nothing goes straight for a commander before gentleUntil (surprise)
 
 	// The easy enemies of the war (ForIncomes) have more limits, which Titans has not. A
 	// wave is this much of the usual for its income, worth at most waveMost, waveMore more
@@ -53,14 +54,15 @@ type skill struct {
 
 const (
 	easyFrom     = 5 * 1200
+	easyYoung    = 25 * 1200
 	easyArmyLate = 1000.0 // how much more the army may grow by the minute from late on
 
 	second = 20
 )
 
 var skills = [NumLevels]skill{
-	Easy:       {looks: 15 * second, restLeast: 60 * second, restMore: 120 * second, expandEvery: 900 * second, advanced: 3, careless: true, stays: true},
-	Normal:     {looks: 10 * second, restLeast: 10 * second, restMore: 5 * second, expandEvery: 120 * second},
+	Easy:       {looks: 15 * second, restLeast: 60 * second, restMore: 120 * second, expandEvery: 900 * second, advanced: 3, careless: true, stays: true, gentle: true},
+	Normal:     {looks: 10 * second, restLeast: 10 * second, restMore: 5 * second, expandEvery: 120 * second, gentle: true},
 	Hard:       {looks: 10 * second, restMore: 3 * second, expandEvery: 110 * second},
 	Relentless: {looks: 8 * second, expandEvery: 90 * second},
 }
@@ -69,7 +71,7 @@ var skills = [NumLevels]skill{
 // showed what overran them: an army that had gathered for minutes came all at once, with a
 // fleet, and then a satellite that nothing they had could shoot.
 var warEasy = skill{restLeast: 8 * second, restMore: 7 * second, wave: 0.5, waveMost: 400, waveMore: 200, waveRest: 150 * second,
-	army: 1500, armyMore: 150, factories: 3, late: 25 * 1200, stays: true}
+	army: 1500, armyMore: 150, factories: 3, late: 25 * 1200, stays: true, gentle: true}
 
 // At tells p its level, from all the players' in the order of their IDs (nil: Absurd). It
 // returns p.
@@ -131,6 +133,10 @@ func (p *Player) full() bool {
 // simple reports whether p does without satellites and everything advanced, because the
 // match is young.
 func (p *Player) simple() bool { return p.tick < p.skill.late }
+
+// novice reports whether p is an easy one and the match is young: its builders, which are as
+// quick as anybody's, make no more than a few guns and towers by the enemy's base.
+func (p *Player) novice() bool { return p.skill.stays && p.tick < easyYoung }
 
 // mayExpand reports whether p may take metal at pos, a place away from its base: a slower
 // one takes one group of spots, and the next only a good while after.

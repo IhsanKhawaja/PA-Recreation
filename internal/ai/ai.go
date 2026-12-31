@@ -468,9 +468,15 @@ type Player struct {
 	metal, enrg protocol.Resource
 	enrgSoon    float64 // energy income of the AI's unfinished structures (E1)
 
-	style       Style   // style.go
-	bombers     bombers // wing.go
-	firstAttack uint64  // the tick before which it doesn't attack
+	style       Style               // style.go
+	bombers     bombers             // wing.go
+	crew        []protocol.EntityID // artillery.go: the builders of the line of guns
+	gunFront    mathx.Vec3          // ... and where it has got to (direction)
+	walled      mathx.Vec3          // turtle.go: the side of its fortress that the enemy comes to
+	gunLine     bool                // ... with at least one gun
+	strikesMade int                 // orbiter.go: laser satellites ordered so far
+	landMade    uint64              // striker.go: when its land factories last had their turn
+	firstAttack uint64              // the tick before which it doesn't attack
 
 	skill      skill                        // level.go
 	looksAt    uint64                       // when it next decides anything
@@ -886,7 +892,7 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			cmds = append(cmds, cmd)
 			continue
 		}
-		if cmd, ok := p.advance(&b, leash); ok {
+		if cmd, ok := p.advance(&b, leash); ok && !slices.Contains(p.crew, b.ID) {
 			if cmd.Kind == protocol.CmdBuild {
 				p.reserved = append(p.reserved, reservation{cmd.Def, cmd.Pos, p.tick + reserveTicks})
 			}
@@ -903,6 +909,11 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 		if buildsGates(b.Def) && p.wantHomeGate() {
 			def = defs.Teleporter
 			dir, ok = p.baseSite(def)
+		}
+		if w := p.how().works; !ok && w != nil {
+			if def, dir, ok = w(p, &b); ok && def == "" {
+				continue // it waits
+			}
 		}
 		if !ok {
 			def, dir, ok = p.lookout(&b)
@@ -1156,9 +1167,10 @@ func (p *Player) wantEnergy() bool {
 // income. It gates starting each strike unit, and (with metal floating, so
 // orbit starts on what the land factories leave over) the launcher.
 func (p *Player) orbitReady() bool {
-	return p.extractors() >= orbitAfter &&
+	spots, income := p.orbitFrom()
+	return p.extractors() >= spots &&
 		p.count(defs.BotFactory)+p.count(defs.VehicleFactory) >= minFactories &&
-		p.metal.Income >= orbitIncome
+		p.metal.Income >= income
 }
 
 // floating reports whether metal is piling up: over half of the usual capacity.
@@ -1244,9 +1256,9 @@ func (p *Player) nextFactory() protocol.DefID {
 // factory is a Scrapper. They win early raids and die in a battle line (AI-6).
 // The basic units that have to get close to do anything are for variety, every
 // closeEvery-th: Lobbers and tanks kill more for their metal.
-func (p *Player) pick(combat []protocol.DefID) protocol.DefID {
-	if p.style == Rusher {
-		if id, ok := p.quickPick(combat); ok {
+func (p *Player) pick(f protocol.DefID, combat []protocol.DefID) protocol.DefID {
+	if own := p.how().picks; own != nil {
+		if id, ok := own(p, f, combat); ok {
 			return id
 		}
 	}
@@ -1433,7 +1445,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				}
 				// Orbital strike units are expensive: only a few, and only
 				// while the economy is established (T9c).
-				if isStrike(id) && (p.myStrike >= maxStrike || !p.orbitReady() || p.simple()) {
+				if isStrike(id) && (p.myStrike >= p.strikesMost() || !p.orbitReady() || p.simple() || p.tick < p.strikesFrom()) {
 					continue
 				}
 				if d.Weapon.SelfDestruct {
@@ -1462,7 +1474,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			if len(combat) == 0 {
 				continue
 			}
-			item = p.pick(combat)
+			if item = p.pick(f.Def, combat); item == "" {
+				continue
+			}
 			p.produced++
 		case p.hold:
 			item = ao // the counter itself is urgent
@@ -1500,7 +1514,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case healer != "" && p.wantHealer():
 			item = healer
 			p.healersMade++
-		case p.full():
+		case p.full() || p.saves() && f.Def != launcher:
 			continue
 		case fd.Layer == protocol.LayerNaval:
 			if item = p.pickShip(&f); item == "" {
@@ -1509,10 +1523,13 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			p.shipsMade++
 			p.produced++
 		case len(combat) > 0:
-			item = p.pick(combat)
+			if item = p.pick(f.Def, combat); item == "" {
+				continue
+			}
 			p.produced++
 			if isStrike(item) {
 				p.myStrike++
+				p.strikesMade++
 			}
 		default:
 			continue
@@ -1530,6 +1547,7 @@ func (p *Player) attack(cmds []protocol.Command) []protocol.Command {
 	cmds = p.retreat(cmds)
 	cmds = p.defend(cmds)
 	cmds = p.crossings(cmds)
+	cmds = p.gatherAtCamp(cmds)
 	cmds = p.launchWave(cmds)
 	cmds = p.march(cmds)
 	cmds = p.reaim(cmds)
@@ -1657,12 +1675,21 @@ func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
 		if s.role == roleFleet || s.role == roleStrike || s.role == roleWing || s.role == roleAway {
 			continue
 		}
+		if p.saved(s, serious) {
+			if s.role == roleDefend {
+				s.role = roleHome
+			}
+			continue
+		}
 		t, ok := th.target(s.def)
 		if ok && s.guard && t.layer == protocol.LayerOrbital && p.fromBase(t.pos) > guardReach {
 			ok = false // not over the base: the others hunt it
 		}
 		if ok && p.quiet() && p.haveEnemy && dist(t.pos, p.enemyCmdr.pos) <= focusDist && p.fromBase(t.pos) > guardReach {
 			ok = false // a builder went too close to the enemy: no reason to begin before the time
+		}
+		if ok && p.style == Turtle && s.role != roleWave && p.staysIn(t) {
+			ok = false
 		}
 		switch {
 		case s.role == roleWave:
@@ -1735,9 +1762,15 @@ func (p *Player) pruneWaves() {
 // opposite). Not the base itself, where the commander stands and builds:
 // a crowd walking onto it pushes it around.
 func (p *Player) rally() mathx.Vec3 {
+	if at, ok := p.camp(); ok {
+		return at
+	}
 	var toward mathx.Vec3
 	if p.haveEnemy {
 		toward = p.enemyCmdr.pos.Norm().ProjectOnPlane(p.base)
+	}
+	if p.style == Turtle && p.walled != (mathx.Vec3{}) {
+		toward = p.walled.ProjectOnPlane(p.base)
 	}
 	if toward.Len() < 1e-6 {
 		toward = p.base.AnyPerp()
@@ -1994,7 +2027,11 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 		w.harass, w.spot = harass, -1
 		t = p.pester(&w, p.base.Scale(p.td.Radius), t)
 	}
-	p.plotRoute(&w, p.base, t.pos)
+	from := p.base
+	if at, ok := p.camp(); ok {
+		from = at
+	}
+	p.plotRoute(&w, from, t.pos)
 	to := w.heading(t.pos)
 	for i := range p.army {
 		if s := &p.army[i]; s.wave == w.n && s.role == roleWave {
@@ -2096,7 +2133,7 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 // its target is not re-ordered, so a pass only re-aims satellites whose target died or changed (the commander moved and
 // defenses near its new position come first).
 func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
-	if p.tick < p.lastOrbit+reaimEvery || p.quiet() {
+	if p.tick < p.lastOrbit+reaimEvery || p.quiet() || p.how().snipes && p.tick < p.surprise() {
 		return cmds
 	}
 	p.lastOrbit = p.tick
@@ -2225,7 +2262,7 @@ func (p *Player) strikeTargets(sats []*soldier) []contact {
 	has := func(cs []contact, id protocol.EntityID) int {
 		return slices.IndexFunc(cs, func(c contact) bool { return c.id == id })
 	}
-	snipe := p.seeCmdr && p.tick >= strikeCommanderAfter
+	snipe := p.seeCmdr && (p.tick >= strikeCommanderAfter || p.how().snipes)
 	if _, ok := p.breaker(); ok {
 		snipe = false
 	}

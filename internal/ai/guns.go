@@ -157,6 +157,9 @@ func (p *Player) radarNear(dir mathx.Vec3) bool {
 // gunEnergy is what the AI's guns shoot away in energy per second.
 func (p *Player) gunEnergy() float64 {
 	e := 0.0
+	if p.style == Artillery {
+		e = gunnerPower
+	}
 	for _, s := range p.structs {
 		if w := &defs.Get(s.def).Weapon; s.owner == p.id && w.EnergyPerShot > 0 && w.Reload > 0 {
 			e += w.EnergyPerShot / w.Reload

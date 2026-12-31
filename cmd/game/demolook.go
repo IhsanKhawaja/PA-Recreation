@@ -44,7 +44,7 @@ func setupLook(cfg *client.Config) {
 	cfg.RecordFrom, cfg.RecordEvery = *lookFrom, *lookEvery
 	cfg.DemoTour = *demoTour
 	cfg.DemoAlert = *demoAlert // demolaunch.go
-	cfg.DemoMatch = *lookMatch > 0
+	cfg.DemoMatch = *lookMatch > 0 && *styleLook == ""
 	if *lookQual != "" {
 		cfg.DemoQuality = strings.Split(*lookQual, ",")
 	}
