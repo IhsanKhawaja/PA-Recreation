@@ -387,7 +387,7 @@ func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
 	a.acc, a.hudIn, a.hudLow = 0, 0, 0
 	a.pending = a.pending[:0]
 	a.input, a.sand, a.follow = inputState{}, sandState{}, camFollow{}
-	a.ping, a.players.made, playerKinds = pingState{}, listKey{}, nil
+	a.ping, a.players, playerKinds = pingState{}, playerRow{}, nil
 	a.marks = bookmarks{}
 	a.tempo = tempo{}
 	a.decals.line = linePlan{}

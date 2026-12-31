@@ -1830,17 +1830,22 @@ Neither is an order: they go beside the turns, so they never touch the simulatio
 host, which cleans the text (Latin letters, 100 characters), fills in who it was, lets six of them through in five seconds
 and passes them to everybody. A line for allies reaches the other players' computers too, like the whole match does, and
 the game doesn't show it there. A `Say` with a `Body` is a ping: `App.points` keeps it for eight seconds, for
-the pin, the arrow at the edge of the screen (`drawPoints`), the rings and the small map (`mapPoints`), and an alert turns the
-camera there. Whoever is out of the match sees every team's. `pingInput` takes an armed ping's click before the map and the
+the pin, the arrow at the edge of the screen (`drawPoints`), the rings and the small map (`mapPoints`), and a tile at the top
+of the screen in the middle (`client/pingtiles.go`, one for each player, which never moves while others come and go) takes the camera there. A
+bell (`sfxPing`) goes with it. Whoever is out of the match sees every team's. `pingInput` takes an armed ping's click before the map and the
 orders do, and `letterBuilds` leaves G to an open build menu.
 While a line is being written `chatKey` takes every key.
 
-### The list of players (`client/playerlist.go`)
+### The players' boxes (`client/playerlist.go`)
 
-`playerRows` makes the lines from the snapshot's players, the teams (the reader on top, then their team)
-and `playerKinds`, which `noteKinds` learns from the match's setup. They are made again only when somebody is out. The list
-hangs under the lines at the top left, and `alertsTop` puts the alerts under it. It draws all squares first, then all words of
-one size, so that it takes a handful of draw calls for eight players.
+A row of boxes in the players' colors at the very top left. `playerBoxes` makes them from the snapshot's players, the teams (the
+reader first, then their team, a gap between teams) and `playerKinds`, which `noteKinds` learns from the match's setup. `placeBoxes`
+makes them smaller where they would reach the gauges. Who is out is crossed out, who has lost the connection comes and goes, and the
+name is only there under the cursor. A click (`toCommander`) flies to that player's commander if the snapshot has it, which is only
+when the reader's side sees it. Otherwise it goes to where they saw it last (`playerRow.look` remembers that from the same snapshots)
+or says that nobody has found it, so a click never tells more than the fog of war does.
+
+The lines of `drawInfo` (what is under the cursor, who is idle) are under the row, and `alertsTop` puts the alerts under those.
 
 ### The menu and the match on screen (`client/online*.go`, `cmd/game/online.go`, NET-3)
 

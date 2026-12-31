@@ -119,6 +119,8 @@ type Config struct {
 	DemoAlert int
 	// DemoCamera moves the camera about by itself, with RecordDir (camhand.go).
 	DemoCamera bool
+	// DemoPings has allies ping, and with RecordDir a hand that clicks them (demopings.go).
+	DemoPings bool
 	// RecordFrom: with RecordDir or ScreenshotPath, run this many frames of
 	// 1/60 s first without drawing them.
 	RecordFrom int
@@ -263,7 +265,7 @@ type App struct {
 	replay     *replaySim    // the saved match being watched (playagain.go)
 	points     []pointed     // places allies show (ping.go)
 	ping       pingState     // the own next one
-	players    playerList    // who plays, at the top left (playerlist.go)
+	players    playerRow     // who plays, at the top left (playerlist.go)
 	tipSpot    tipPlace      // tooltipdraw.go
 	demoNext   time.Time     // demoonline.go
 	idle       idleNote      // the line about builders and factories without work (hudraw.go)
@@ -504,6 +506,7 @@ func (a *App) Run() {
 		a.demoTour(frameNo) // tour.go
 		a.demoAlert(frameNo)
 		a.demoCamera(frameNo)
+		a.demoPings(frameNo)
 		a.demoQuality(frameNo)
 		a.menuKeys() // Esc, Tab and key capture (pausemenudraw.go)
 		a.demoWatch()
@@ -1007,6 +1010,7 @@ func (a *App) draw(alpha float64) {
 	a.drawArrival()             // hudraw.go: the menu's light fades
 	zoomed(a.drawDeleteDialog)  // deletedialog.go
 	a.drawAlerts()              // alertsdraw.go (AL1)
+	a.drawPingTiles()           // pingtiles.go
 	a.drawPoints(alpha)         // ping.go
 	a.drawBreakLines()          // planetbreak.go
 	a.drawMarkNote()            // bookmarks.go

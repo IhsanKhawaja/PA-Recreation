@@ -74,10 +74,10 @@ func (a *App) covered(w, h float64) []screenRect {
 		out = append(out, cornerPlate(w, h))
 	}
 	out = append(out, resourceBarArea(w), a.tempo.bar, a.banner)
-	out = append(out, screenRect{Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(3)}}) // the lines at the top left (drawInfo)
+	out = append(out, screenRect{Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(infoLines)}}) // the lines at the top left (drawInfo)
 	if a.players.shown {
-		r := a.players.box
-		out = append(out, screenRect{Min: r.Min, Max: screenPt{r.Max.X + px(24), r.Max.Y + px(24)}}) // its shade reaches farther
+		r := a.players.all
+		out = append(out, screenRect{Max: screenPt{r.Max.X + px(24), r.Max.Y + px(24)}}) // its shade reaches farther
 	}
 	for _, b := range a.alertBoxes { // where last frame's banners are
 		out = append(out, b.screenRect)

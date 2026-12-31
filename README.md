@@ -177,7 +177,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Enter, in a match with others | Write to your allies, or to everybody when you have none; Tab switches between the two, Enter sends it, Esc takes it back |
 | G, then a left-click, or the pin over the small map | Ping, in a match with others: the people on your team see a pin in your color there, an arrow at the edge of the screen while it is out of view, a ring on the small map and an alert to click. The click can be on the small map too; with Shift you can place more than one. While a build menu is open G builds what has that letter |
 | Slash | Ping the place under the mouse at once, also while a build menu is open |
-| Left-click "8 players" at the top left | Fold the list of players, or open it. It shows everybody's color, your team first, how good each computer is, and in red who is out |
+| Left-click a colored box at the top left | Fly to that player's commander: an enemy's where your side sees it, or saw it last. The box under the cursor says who it is, your team comes first, and who is out is crossed out |
 | Tab or arrows, Enter | Main menu: choose and press a button |
 | Esc | Cancel placement / move / attack-move / patrol, then deselect; with nothing selected open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
 | Enter (after game over) | Restart with the same seed |

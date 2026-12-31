@@ -253,7 +253,7 @@ func (a *App) play(id sfxID, gain float64) { a.playAt(id, gain, 0) }
 // loudness is what the settings make of sound id, before the master volume.
 func (s AudioSettings) loudness(id sfxID) float64 {
 	switch id {
-	case sfxAlertInfo, sfxAlertWarn, sfxAlertLost:
+	case sfxAlertInfo, sfxAlertWarn, sfxAlertLost, sfxPing:
 		return s.Effects * s.Alerts
 	}
 	return s.Effects

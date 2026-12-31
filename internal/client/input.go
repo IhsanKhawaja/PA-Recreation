@@ -679,10 +679,10 @@ func (a *App) drawSelectionOverlay() {
 	if len(a.input.sel) > 0 {
 		if t := transferHint(a.input.sel, &a.curr, a.catalog, a.focus, a.cfg.TickRate); t != "" {
 			a.idle.covered = true
-			shadowText(faceBody, t, int32(px(18)), int32(infoLine(2)), lineSize(16), selectColor)
+			shadowText(faceBody, t, int32(px(18)), int32(infoLine(1)), lineSize(16), selectColor)
 		} else if t := gateStatus(a.input.sel, a.curr.Units, a.catalog); t != "" {
 			a.idle.covered = true
-			shadowText(faceBody, t, int32(px(18)), int32(infoLine(2)), lineSize(16), selectColor)
+			shadowText(faceBody, t, int32(px(18)), int32(infoLine(1)), lineSize(16), selectColor)
 		}
 	}
 	if a.catalog[a.input.placing].Breaks > 0 && a.hover.ok { // planetbreak.go

@@ -2517,6 +2517,17 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/rejoin-waiting.jpg`, `rejoin-menu.jpg`, `watching.jpg`, `watchers-lobby.jpg`
 - **How I steered / corrected the agent:** Ihsan, going to sleep: "further replicate PAT overnight and do any changes needed / find tasks that can be done."
 
+## 2026-12-31 20:30 — Pings at the top middle, and players as boxes
+- **Session/branch:** client/ping-tiles-team-boxes (cloud thread)
+- **What was built:** (1) A ping is a tile at the top of the screen, in the middle, with a pin in the player's color and their name. It drops in with a flash and a bell of two notes, stays for eight seconds, and a click flies there. (2) The players are a row of colored boxes at the top left, teams apart. Whoever is out is crossed out, the name comes up under the cursor, and a click flies to the commander at the same height, over the poles too. (3) The planet's name, the number of units and the frame rate at the top left are gone, and so are a unit's health and the counts of who is idle in the two lines under the boxes.
+- **Titans:** its guide says that a ping makes an alert at the top of the screen, that a click there goes to the place and that pointing at it shows the place in a small picture. That picture needs a second camera, which isn't built. Its player list is at the top left, folded under a count; the row of boxes is Ihsan's own idea.
+- **An enemy's box** tells nothing that the fog hides: the camera flies to the commander if the player's side sees it, else to where they saw it last, else a line says that nobody has found it.
+- **The bell** is no new recording: the clang of a stomp's metal, rung through the tones of a handbell. It is 10 to 14 dB louder than the other cues, and goes by Alerts in the settings like them.
+- **Tried:** three copies online with five computers, by mouse and keys: pings of two people at once, clicks on tiles and boxes, a player who left, one whose connection broke and one who watches; pictures with 2 and 8 players in windows from 960x600 to 1920x1200.
+- **Not known:** how the bell sounds to a person (nobody has listened to it yet), and the frame rate on the Mac.
+- **Pictures:** `docs/screenshots/team-boxes.jpg`; `-demo-rules pings -ai=false -dist 1.9` with `-screenshot X -frames 110` or `-record DIR -frames 860`.
+- **How I steered / corrected the agent:** Ihsan: "Make pings have a noticeable alert sound, do it like pat how pings go in the top middle of the screen. Remove the top left numerics. [...] The team thing should be horizontal not vertical."
+
 ## 2026-12-31 11:10 — The build menu in groups
 - **Session/branch:** ui/build-groups (cloud thread)
 - **What was built:** the menus of the commander and the fabricators are in three groups, Factories, Defense and Utility. In each the advanced buildings come last and their pictures are a darker blue, in the menu, the tooltip and the selection panel; team colors, map icons and the buildings themselves are as before. The name and price of what is being placed are on its group's line. Tooltips say the same in fewer words.

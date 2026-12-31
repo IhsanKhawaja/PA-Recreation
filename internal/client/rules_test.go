@@ -174,14 +174,14 @@ func TestBountyNews(t *testing.T) {
 	}
 }
 
-func TestBountyInTheList(t *testing.T) {
+func TestBountyBesideTheName(t *testing.T) {
 	s := teamSnap(t, 1, [4]bool{true, true, false, true})
 	s.Players[0].Bounty, s.Players[2].Bounty, s.Players[3].Bounty = 0.25, 0.25, 0.75
 	got := map[protocol.PlayerID]string{}
-	for _, r := range playerRows(nil, &s, 1) {
-		got[r.id] += r.bounty
+	for _, b := range playerBoxes(nil, &s, 1) {
+		got[b.id] = b.note
 	}
-	for id, want := range map[protocol.PlayerID]string{1: "+25%", 2: "", 3: "", 4: "+75%"} {
+	for id, want := range map[protocol.PlayerID]string{1: "+25%", 2: "", 3: "out", 4: "+75%"} {
 		if got[id] != want {
 			t.Errorf("player %d has %q, want %q", id, got[id], want)
 		}

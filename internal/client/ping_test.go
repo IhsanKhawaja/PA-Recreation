@@ -33,13 +33,16 @@ func TestWhoSeesPings(t *testing.T) {
 		t.Error("an enemy's ping shows")
 	}
 	ping(1, 500)
-	if len(a.points) != 1 || len(a.alerts.active) != 0 {
-		t.Error("the own ping has a pin and no alert:", len(a.points), len(a.alerts.active))
+	if len(a.points) != 1 || len(a.ping.tiles) != 1 || len(a.alerts.past) != 0 {
+		t.Error("the own ping has a pin and a tile, but the last-alert key doesn't go there:", len(a.points), a.ping.tiles, a.alerts.past)
 	}
 	ping(2, 500)
 	ping(2, 400)
-	if len(a.points) != 3 || len(a.alerts.active) != 1 || a.alerts.active[0].Pos.X != 400 {
-		t.Error("an ally's pings have one alert, for the latest:", len(a.points), a.alerts.active)
+	if n := len(a.ping.tiles); len(a.points) != 3 || n == 0 || a.ping.tiles[n-1].who != 2 || a.ping.tiles[n-1].pos.X != 400 || n > 1 && a.ping.tiles[n-2].who == 2 {
+		t.Error("an ally's pings have one tile, for the latest:", len(a.points), a.ping.tiles)
+	}
+	if al, ok := a.alerts.back(a.curr.Tick); !ok || al.Pos.X != 400 || len(a.alerts.active) != 0 {
+		t.Error("the last-alert key goes there, and no banner is at the left:", al, a.alerts.active)
 	}
 	a.hear(netplay.Say{Player: 2, Allies: true, Body: 9, Pos: mathx.Vec3{X: 1}})
 	if len(a.points) != 3 {

@@ -403,18 +403,12 @@ func TestIdleNote(t *testing.T) {
 	busy.Orders, queued.Queue, site.Built = 1, []protocol.DefID{defs.BotFabricator}, 0.5
 	units := []protocol.UnitState{au(1, 1, defs.Commander, 100), au(2, 1, defs.BotFabricator, 100), busy, au(4, 1, defs.BotFactory, 100), queued, theirs, site, au(8, 1, "fab_bot_combat", 100)}
 	b, f := countIdle(units, cat, 1)
-	if got := idleText(b, f, "F"); got != "1 idle fabricator (F)   1 idle factory (Shift+F2)" {
+	if got := idleText(b, f, "F"); got != "Idle fabricators (F)   Idle factories (Shift+F2)" {
 		t.Errorf("got %q", got)
 	}
 	// The count beside it leaves out buildings and what is theirs.
 	units = append(units, au(9, 1, "light_tank", 100), au(10, 2, "light_tank", 100))
-	if got := unitsText(countOwn(units, cat, 1)); got != "5 units, 1 combat" {
-		t.Errorf("got %q", got)
-	}
-	if got := unitsText(countOwn(units, cat, 3)); got != "7 units" { // only watches
-		t.Errorf("got %q", got)
-	}
-	if got := idleText(0, 3, "F"); got != "3 idle factories (Shift+F2)" {
+	if got := idleText(0, 3, "F"); got != "Idle factories (Shift+F2)" {
 		t.Errorf("got %q", got)
 	}
 	if got := idleText(0, 0, "F"); got != "" {
