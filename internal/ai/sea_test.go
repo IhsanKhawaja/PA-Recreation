@@ -30,7 +30,7 @@ func TestAIPicksShips(t *testing.T) {
 	naval, advanced := defs.Get(defs.NavalFactory), defs.Get(defs.AdvNavalFactory)
 	next := func(p *Player, d *defs.Def, n int) (out []protocol.DefID) {
 		for p.shipsMade = 0; p.shipsMade < n; p.shipsMade++ {
-			out = append(out, p.pickShip(d))
+			out = append(out, p.nextShip(d))
 		}
 		return out
 	}
