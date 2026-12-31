@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -139,5 +140,20 @@ func TestMarkersClearOfTheGauges(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// Whoever watches a match, or is out of it, has the small map as well: the arrows used to
+// go under it, since nothing of the input's is laid out then.
+func TestMarkersClearOfTheMapForWatchers(t *testing.T) {
+	was := hudK
+	defer func() { hudK = was }()
+	const w, h = 1280, 800
+	hudK = hudScaleFor(w, h)
+	a := &App{}
+	a.mini.shown = true
+	a.input.enterSpectator()
+	if !slices.Contains(a.covered(w, h), cornerPlate(w, h)) {
+		t.Error("a marker can lie under the small map")
 	}
 }

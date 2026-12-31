@@ -2,18 +2,20 @@ package client
 
 import "testing"
 
-var windows = [][2]float64{{1024, 640}, {1280, 720}, {1280, 800}, {1512, 982}, {1920, 1080}, {2560, 1440}, {3840, 2160}, {3440, 1440}}
+var windows = [][2]float64{{960, 600}, {1024, 640}, {1280, 720}, {1280, 800}, {1512, 982}, {1920, 1080}, {2560, 1440}, {3840, 2160}, {3440, 1440}}
 
 // A menu made for 1280 × 800 fits every larger window at that window's scale, and a
-// smaller window shows it as it is.
+// narrower one: at 960 the setup's lists of levels and styles had no room for a letter.
 func TestZoomLeavesRoomForTheMenus(t *testing.T) {
 	for _, sz := range windows {
 		k := zoomFor(sz[0], sz[1])
-		small := sz[0] <= 1280 || sz[1] <= 800
-		if small != (k == 1) {
+		if sz[0]/k < 1279.9 {
+			t.Errorf("%v at %.2f is %.0f wide", sz, k, sz[0]/k)
+		}
+		if usual := sz[0] >= 1280 && (sz[0] == 1280 || sz[1] <= 800); usual != (k == 1) {
 			t.Errorf("%v: scale %.2f", sz, k)
 		}
-		if !small && (sz[0]/k < 1279.9 || sz[1]/k < 799.9) {
+		if sz[0] > 1280 && sz[1] > 800 && (sz[0]/k < 1279.9 || sz[1]/k < 799.9) {
 			t.Errorf("%v at %.2f leaves %.0f × %.0f", sz, k, sz[0]/k, sz[1]/k)
 		}
 	}
