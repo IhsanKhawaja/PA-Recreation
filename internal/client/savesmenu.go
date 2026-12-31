@@ -171,7 +171,7 @@ func (a *App) savesFrame() {
 		}
 		a.loadGame(c.sim, c.terrain)
 		if c.setup.War == nil {
-			a.menu.setup = c.setup
+			a.menu.setup = c.setup.forMenu()
 		}
 		a.menu.reset(mmOff)
 		a.resetMenuView()

@@ -403,7 +403,7 @@ func (r *lookRenderer) queueMaking(a *App, cam mathx.Vec3, screenH, alpha float6
 		}
 		l := r.level(u, unitLOD(modelPx(info.Radius, v.center.Dist(cam), screenH, 45), r.q, false))
 		cut := float32(holoRising + u.bottom + (u.top-u.bottom)*v.made)
-		owner, seed := float32(2+int(v.state.Owner)%len5), float32(unitPhase(v.state.ID))
+		owner, seed := float32(2+int(v.state.Owner)%numOwners), float32(unitPhase(v.state.ID))
 		st := r.stance(u, &unitView{xform: frame, state: protocol.UnitState{Built: 1}}, nil, 0, false)
 		for g := range l.groups {
 			lg := &l.groups[g]

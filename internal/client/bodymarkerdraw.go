@@ -1,12 +1,19 @@
 package client
 
 import (
+	"cmp"
 	"math"
+	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
+
+// bodyMarkersMost is how many bodies get a marker at once: more would be a pile of names
+// over the planet.
+const bodyMarkersMost = 4
 
 var bodyMarkerCol = rl.NewColor(200, 215, 255, 230)
 
@@ -26,15 +33,28 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		taken = append(taken, b.screenRect)
 	}
 	taken = append(taken, screenRect{Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(3)}}) // the lines at the top left (drawInfo)
+	type away struct {
+		b   protocol.BodyState
+		pos mathx.Vec3
+		pt  screenPt
+		ang float64
+	}
+	var list []away
 	for _, b := range a.curr.Bodies {
 		if b.ID == a.focus || b.Gone(a.curr.Tick) {
 			continue
 		}
 		pos := a.bodyPos(b.ID, alpha)
-		pt, ang, off := edgeMarker(cam, project, pos, w, h, bodyMarkerMargin)
-		if !off {
-			continue
+		if pt, ang, off := edgeMarker(cam, project, pos, w, h, bodyMarkerMargin); off {
+			list = append(list, away{b, pos, pt, ang})
 		}
+	}
+	if len(list) > bodyMarkersMost { // the near ones; the others are on the minimap
+		slices.SortStableFunc(list, func(p, q away) int { return cmp.Compare(p.pos.Dist(cam.Pos), q.pos.Dist(cam.Pos)) })
+		list = list[:bodyMarkersMost]
+	}
+	for _, o := range list {
+		b, pos, pt, ang := o.b, o.pos, o.pt, o.ang
 		size := lineSize(16)
 		text := bodyMarkerText(bodyLabel(b.ID, a.curr), cam.Pos.Dist(pos), b.Radius)
 		pt, label := placeMarker(pt, ang, float64(measureText(text, size)), float64(size), w, h, taken)

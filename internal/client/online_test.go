@@ -29,11 +29,11 @@ func TestMatchSettingsArriveWhole(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Seed != 77 || got.Size != 2 || got.Planets != 3 || got.Metal != 1 || got.seedText != "77" || got.Designed != st.Designed {
+		if got.Seed != 77 || got.Size != 2 || got.Planets != 3 || got.Metal != 1 || got.seedText != "77" || got.Designed != st.Designed || got.TeamCount != 2 {
 			t.Errorf("%+v", got)
 		}
-		if st.Designed && *got.System() != s {
-			t.Error("another system than", s.Home.Name)
+		if want := *st.System(); *got.System() != want || st.Designed && want != s {
+			t.Error("another system than", want.Home.Name)
 		}
 	}
 }
@@ -68,8 +68,8 @@ func TestLargestSystemTravels(t *testing.T) {
 // The settings come from somebody else's computer.
 func TestMatchSettingsAreChecked(t *testing.T) {
 	good, _ := planetspec.Premade()[0].Encode()
-	bad := []string{``, `7`, `null`, `{}`, `{"Seed":1,"Size":3,"Planets":2}`, `{"Size":-1,"Planets":2}`, `{"Planets":0}`, `{"Planets":5}`,
-		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,3,0,0]}`, `{"Planets":2,"Levels":[0,5,0,0]}`, `{"Planets":2,"Styles":[0,5,0,0]}`, `{"Planets":2,"Attack":5}`, `{"Planets":2,"Attack":-1}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
+	bad := []string{``, `7`, `null`, `{}`, `{"Seed":1,"Size":3,"Planets":2}`, `{"Size":-1,"Planets":2}`, `{"Planets":0}`, `{"Planets":11}`, `{"Planets":2,"New":true}`, `{"Planets":2,"Cards":9}`,
+		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,9,0,0]}`, `{"Planets":2,"Levels":[0,5,0,0]}`, `{"Planets":2,"Styles":[0,5,0,0]}`, `{"Planets":2,"Attack":5}`, `{"Planets":2,"Attack":-1}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
 		`{"Planets":2,"System":` + strings.Replace(string(good), `"radius": 500`, `"radius": 500000`, 1) + `}`}
 	for _, s := range bad[:len(bad)-1] {
 		if _, err := decodeMatch(json.RawMessage(s)); err == nil {
@@ -155,36 +155,16 @@ func TestTurnClock(t *testing.T) {
 	}
 }
 
-func TestLobbyLists(t *testing.T) {
-	ui := newOnlineUI()
-	u := &ui.lobby
+func TestLobbyHint(t *testing.T) {
 	l := netplay.Lobby{}
 	l.Slots[0] = netplay.Slot{Kind: netplay.SlotPlayer, Name: "A", Ready: true}
-	l.Slots[2] = netplay.Slot{Kind: netplay.SlotAI}
-	levels := [MaxSlots]uint8{0, 0, 2}
-	u.show(l, levels)
-	if d := u.slots[2]; d.Options[d.Sel] != "Hard AI" {
-		t.Error(d.Options, d.Sel)
-	}
-	for i, o := range u.slots[1].Options { // what a choice says is what it does
-		ai := u.pick(1, i)
-		if u.setSlot != 1 || slotState(netplay.Slot{Kind: u.setSlotK}, u.setLevel) != o || ai != (i > 1) {
-			t.Errorf("%q does %v", o, u.setSlotK)
-		}
-	}
-	u.slots[1].open()
 	l.Slots[1] = netplay.Slot{Kind: netplay.SlotPlayer, Name: "B"}
-	u.show(l, levels)
-	if u.slots[1].Open {
-		t.Error("the list is still open over somebody who came in")
-	}
-	if d := u.slots[1]; d.Options[d.Sel] != "Not ready" || d.Options[1] != "Remove" {
-		t.Error(d.Options)
-	}
-	if u.pick(1, 1); u.setSlotK != netplay.SlotClosed {
-		t.Error("Remove leaves the slot at", u.setSlotK)
-	}
+	l.Slots[2] = netplay.Slot{Kind: netplay.SlotAI}
 	if h := lobbyHint(l, true); !strings.Contains(h, "B") {
+		t.Error(h)
+	}
+	l.Slots[1].Ready = true
+	if h := lobbyHint(l, true); !strings.Contains(h, "nobody has taken") { // the others are open
 		t.Error(h)
 	}
 	if n := players(l); n != 3 {
@@ -192,45 +172,65 @@ func TestLobbyLists(t *testing.T) {
 	}
 }
 
-// The lobby has the setup screen's widgets, but its own slots.
-func TestLobbyKeepsTheSetup(t *testing.T) {
-	ui := newOnlineUI()
-	u := newSetupUI()
-	u.lobby = &ui.lobby
-	st := defaultSetup()
-	was := st.Slots
-	l := u.layout(1280, 800)
-	ui.lobby.show(netplay.Lobby{}, st.Levels)
+// The lobby has the setup screen's cards, with places for others to join.
+func TestLobbyCards(t *testing.T) {
+	ui, u, st := newOnlineUI(), newSetupUI(), defaultSetup()
+	lu := &ui.lobby
+	u.lobby = lu
+	k := &lu.now.Slots
+	for i := range k {
+		k[i].Kind = netplay.SlotClosed
+	}
+	k[0], k[1] = netplay.Slot{Kind: netplay.SlotPlayer, Name: "Ann"}, netplay.Slot{Kind: netplay.SlotOpen}
 	click := func(r wRect) menuAction {
-		return u.update(&st, l.seed, wInput{MouseX: r.X + 5, MouseY: r.Y + 5, Pressed: true, Down: true})
+		t.Helper()
+		act := u.update(&st, u.layout(&st, 1280, 800).seed, clickAt(r))
+		for _, c := range lu.set { // as the host does
+			k[c.slot] = netplay.Slot{Kind: c.kind}
+		}
+		lu.set = lu.set[:0]
+		u.layout(&st, 1280, 800)
+		return act
 	}
-	click(ui.lobby.slots[2].R)
-	click(ui.lobby.slots[2].ItemRect(2))
-	if ui.lobby.setSlot != 2 || ui.lobby.setSlotK != netplay.SlotAI {
-		t.Error("picked", ui.lobby.setSlot, ui.lobby.setSlotK)
+	c := &u.teams
+	click(wRect{})
+	click(c.ai[2].R)
+	click(c.person[1].R)
+	click(c.add.R)
+	const o, a, x = netplay.SlotOpen, netplay.SlotAI, netplay.SlotClosed
+	kinds := func() (out [MaxSlots - 1]netplay.SlotKind) {
+		for i := range out {
+			out[i] = k[i+1].Kind
+		}
+		return out
 	}
-	if st.Slots != was {
-		t.Error("the skirmish slots changed too:", st.Slots)
+	if kinds() != [MaxSlots - 1]netplay.SlotKind{o, a, o, o, x, x, x} || st.Teams != [MaxSlots]uint8{1, 2, 2, 1, 3} {
+		t.Fatalf("slots %v, teams %v", kinds(), st.Teams)
 	}
-	for i := range u.teams {
-		click(u.teams[i].R)
+	k[1] = netplay.Slot{Kind: netplay.SlotPlayer, Name: "Bo"}
+	click(c.remove[1].R) // Bo has to go, and nobody else moves up
+	click(c.move[2].R)
+	if kinds() != [MaxSlots - 1]netplay.SlotKind{x, a, o, o, x, x, x} || st.Teams != [MaxSlots]uint8{1, 0, 3, 1, 3} {
+		t.Fatalf("without Bo: slots %v, teams %v", kinds(), st.Teams)
 	}
-	if st.Teams != [MaxSlots]uint8{1} {
-		t.Error("teams", st.Teams, "with only the host there")
+	click(c.drop[3].R)
+	if kinds() != [MaxSlots - 1]netplay.SlotKind{x, x, o, x, x, x, x} || st.Teams != [MaxSlots]uint8{1, 0, 0, 1} || st.TeamCount != 2 {
+		t.Fatalf("without team 3: slots %v, teams %v of %d", kinds(), st.Teams, st.TeamCount)
 	}
-	click(u.metal.R)
-	click(u.metal.ItemRect(1))
-	if st.Metal != 1 {
-		t.Error("starting metal", st.Metal)
+	for range MaxSlots {
+		click(c.ai[2].R)
+	}
+	if c.seats.count() != MaxSlots || c.seatID(3) != 0 || c.seatID(4) != 4 {
+		t.Errorf("full: %v", c.seats)
 	}
 	if act := click(u.start.R); act != maStart {
 		t.Error(act)
 	}
-	for _, sh := range []int32{800, 900, 1080} {
-		l = u.layout(1280, sh)
-		if y := l.panel.Y + l.panel.H + 40; y > float32(sh) {
-			t.Error("runs off a window of", sh, "pixels")
-		}
+
+	// A guest can only take a place, and say that they are ready.
+	lu.now.You = 1
+	if act := lu.updateGuest(clickAt(lu.take[3].R)); act != maNone || lu.taken != 3 {
+		t.Errorf("a guest took %d, action %v", lu.taken, act)
 	}
 }
 
@@ -306,6 +306,9 @@ func TestSessions(t *testing.T) {
 		}
 		return guest.net.net != nil && guest.net.raw != ""
 	})
+	if k := guest.net.net.Lobby().Slots; k[1].Name != "Bo" || k[2].Kind != netplay.SlotClosed {
+		t.Errorf("a new lobby is %+v", k)
+	}
 	host.menu.setup.Metal = 2
 	host.menu.setup.Teams = [MaxSlots]uint8{1, 2, 1}
 	raw, _ := encodeMatch(host.menu.setup)

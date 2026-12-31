@@ -11,7 +11,7 @@ import (
 )
 
 // withAI wraps w in an AI driver for the comma-separated player IDs in list
-// ("" = no AI, plain world).
+// ("" = no AI, plain world; "all" = every player).
 func withAI(w *sim.World, list string) (ai.Sim, error) {
 	if list == "" {
 		return w, nil
@@ -21,6 +21,9 @@ func withAI(w *sim.World, list string) (ai.Sim, error) {
 
 // withAIOver is withAI for a game that wraps w.
 func withAIOver(game ai.Sim, w *sim.World, list string) (ai.Sim, error) {
+	if list == "all" {
+		list = allPlayers(len(w.Players), nil)
+	}
 	var players []*ai.Player
 	for _, f := range strings.Split(list, ",") {
 		n, err := strconv.Atoi(strings.TrimSpace(f))

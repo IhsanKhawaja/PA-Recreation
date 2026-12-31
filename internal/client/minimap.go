@@ -41,10 +41,14 @@ const (
 	mapNotch  = 1.3                // ... by this much a notch
 	mapSlack  = 5.0                // a click this many pixels beside a planet is still on it
 	mapTurn   = 11.0               // how fast the map turns to a new view, 1/s
+	mapMany   = 6                  // with more bodies than this the planets' orbits are only this far apart,
+	mapStep   = 0.5                // so that none gets too small: one makes room for another where they pass
 )
 
 // mapLayout places s's bodies on the map. Seen from mapTilt none ever hides or
-// touches another, wherever they are in their orbits.
+// touches another, wherever they are in their orbits. In a system of many bodies
+// the planets' orbits are close together, and a planet is moved out a little while it
+// passes one on an orbit inside its own.
 func mapLayout(s *protocol.Snapshot, sun mathx.Vec3, hasSun bool) []miniBody {
 	size := func(r float64) float64 { return mathx.Clamp(math.Pow(r/mapUsualR, 0.6), 0.5, 1.3) }
 	kids := func(of protocol.BodyID, at mathx.Vec3) (out []protocol.BodyState) {
@@ -59,6 +63,12 @@ func mapLayout(s *protocol.Snapshot, sun mathx.Vec3, hasSun bool) []miniBody {
 		return out
 	}
 	var out []miniBody
+	tight := len(s.Bodies) > mapMany
+	type family struct { // a planet and its moons
+		dir      mathx.Vec3
+		d, reach float64
+	}
+	var inner []family
 	// place puts down what circles id, whose place on the map is not known yet:
 	// around the origin, and moved there later. It returns how far all of it reaches.
 	var place func(id protocol.BodyID, r float64, pos mathx.Vec3) (reach float64)
@@ -79,10 +89,20 @@ func mapLayout(s *protocol.Snapshot, sun mathx.Vec3, hasSun bool) []miniBody {
 				}
 				dir = mathx.V3(1, 0, 0)
 			}
+			if tight && id == 0 {
+				d = (r + own) * mapGap / math.Sin(mapTilt)
+				for _, f := range inner {
+					d = math.Max(d, f.d+mapStep)
+				}
+				for _, f := range inner {
+					d = math.Max(d, clearOf(f.d, f.dir.Dot(dir), (f.reach+own)*mapGap/math.Sin(mapTilt)))
+				}
+				inner = append(inner, family{dir, d, own})
+			}
 			for i := from; i < len(out); i++ {
 				out[i].at = out[i].at.Add(dir.Scale(d))
 			}
-			reach = d + own
+			reach = math.Max(reach, d+own)
 		}
 		return reach
 	}
@@ -93,6 +113,16 @@ func mapLayout(s *protocol.Snapshot, sun mathx.Vec3, hasSun bool) []miniBody {
 		place(0, 0, roots[0].Pos)
 	}
 	return out
+}
+
+// clearOf is how far out something has to be to stay room away from something that is
+// at distance d, with the cosine c between their directions: 0 if it is anyway.
+func clearOf(d, c, room float64) float64 {
+	h := room*room - d*d*(1-c*c)
+	if h <= 0 {
+		return 0
+	}
+	return math.Max(d*c+math.Sqrt(h), 0)
 }
 
 func findMiniBody(bs []miniBody, id protocol.BodyID) (miniBody, bool) {

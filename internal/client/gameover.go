@@ -81,8 +81,10 @@ func fightOn(s protocol.Snapshot, me protocol.PlayerID) string {
 		return ""
 	case 1:
 		return who[0] + " fights on: if they win, so do you"
+	case 2:
+		return who[0] + " and " + who[1] + " fight on: if they win, so do you"
 	}
-	return strings.Join(who, " and ") + " fight on: if they win, so do you"
+	return fmt.Sprintf("%d allies fight on: if they win, so do you", len(who))
 }
 
 // winner is a player's name inside a sentence.
@@ -270,9 +272,19 @@ func (a *App) drawVerdict(b gameOverBanner, sw, sh int) {
 	}
 	center(faceBold, strings.ToUpper(b.title), bandY+20, 72, mixColor(b.col, rl.White, 0.25))
 	center(faceBody, b.sub, bandY+104, 22, rl.RayWhite)
-	drawKillTally(gameOverKills(a.curr), int32(mid), bandY+136, 20)
+	kills := gameOverKills(a.curr)
+	if rows := killRows(len(kills)); rows == 1 {
+		drawKillTally(kills, int32(mid), bandY+136, 20)
+	} else {
+		for i := range rows {
+			drawKillTally(kills[i*len(kills)/rows:(i+1)*len(kills)/rows], int32(mid), bandY+130+int32(i)*18, 15)
+		}
+	}
 	center(faceBody, gameOverHint(a.canRestart() && !a.tut.on, a.historyShown(), a.keys), bandY+166, 18, visorDim)
 }
+
+// killRows is how many lines the kills of players take: up to four fit on one.
+func killRows(players int) int { return max(1, (players+3)/4) }
 
 // drawKillTally draws the entries on one line centered on cx, a fixed gap
 // apart.

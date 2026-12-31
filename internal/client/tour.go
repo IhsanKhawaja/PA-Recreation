@@ -13,6 +13,10 @@ func (a *App) demoTour(frameNo int) {
 	if !a.cfg.DemoTour {
 		return
 	}
+	if a.cfg.DemoMenu != "" {
+		a.tourSetup(frameNo) // toursetup.go
+		return
+	}
 	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
 	k := float32(hudScaleFor(sw, sh))
 	items := mainItems(sw, sh)

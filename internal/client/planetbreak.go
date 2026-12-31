@@ -163,9 +163,7 @@ func (a *App) mendPlanets() {
 		return
 	}
 	a.unloadPlanets()
-	for _, td := range a.terrain {
-		a.addPlanet(td)
-	}
+	a.addPlanets(a.terrain)
 }
 
 // ---------------------------------------------------------------- the camera

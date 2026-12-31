@@ -88,8 +88,12 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **More bodies** (`bodies.go`, MP-1): `Config.Bodies` asks for up to `UsualBodies` (4) bodies, the home planet
   included. The others come from the `satellites` table: the moon (body 2), a small dry world 8 home radii out (0.35 ×
   home, 10 metal spots) and a large one 12 out (0.6 ×, 16 spots). Each has its own RNG stream, so adding one changes
-  nothing before it, and all work as the moon does below. 0 leaves the count to `Config.Moon`. The setup screen's
-  Planets list goes to 4, `-bodies` does the same for `cmd/game`. The usual planets are at most `UsualBodies` (4); a designed system can have `MaxBodies` (6), the most the client's shadows know (`occluders[6]`).
+  nothing before it, and all work as the moon does below. 0 leaves the count to `Config.Moon`. The setup screen
+  makes new systems instead (below), so these are for `-bodies`, tests and matches saved before.
+- **New systems** (`planetspec.Generate`): 1 to `MaxBodies` (10) bodies from a seed, a size and the number of players, as a designed system that nobody designed. Body 2 is always a
+  moon of the first planet, the others are planets with or without moons, numbered by how near they are because the AI settles them in that order. The first planet has room and at least three
+  metal clusters for each player. Only whole steps and rounded numbers, so every computer makes the same one; a match still carries the whole system in its settings (`matchSettings.System`), so that a later
+  generator doesn't change saved matches. `sim.New` makes the bodies side by side on several cores.
 - **Designed planets** (`designed.go`, `internal/planetspec`, PD-1): `Config.Planet` is a `planetspec.Spec` (name, seed,
   radius 300 to 800, water 0 to 0.7, relief 0.02 to 0.12, 12 to 60 metal spots) that the home planet is generated from,
   with cells as large as the usual planet's. The terrain comes from the Spec's own seed, so a planet is the same in every
@@ -100,7 +104,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   before every match; near 70% water it can differ between seeds. `Preview(cfg)` gives the same terrain and the same answer without making the world. `Spec.Hash` is part of the
   state hash. Specs are kept as versioned JSON (`Encode`, `Decode`, `Load`, `Save`); a file that is incomplete, out of
   range or from a newer version is refused. `-planet FILE` plays one, in `cmd/game` and `cmd/simbench`.
-- **Designed moons** (PD-3): `Config.Moons`, up to five `planetspec.Moon`, take the place of the usual satellites: own seed, size,
+- **Designed moons** (PD-3): `Config.Moons`, up to nine `planetspec.Moon`, take the place of the usual satellites: own seed, size,
   water, relief and metal, and an orbit (distance and tilt). `System.Check` keeps the shells that ships fly on apart, so moons never cross.
   A moon takes longer the farther out it is, at the usual moon's pace. `PreviewMoon` makes one without the world.
 - **Types of planets, landscapes and orbits** (PD-4). `Spec.Kind` is one of nine (`protocol.PlanetKind`): earth, ocean, lush, desert, ice,
@@ -1378,7 +1382,11 @@ have changed, and shows why when a match wouldn't work.
 
 **Setup screen (`skirmish.go`; G11, MN-1, MN-2).** `GameSetup` holds the choices, `setupUI.update` changes them from one
 `wInput` without raylib, and `drawSetup` draws the result. `Slots[i]` is player i+1. The filled slots are always the
-first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be You, because the window controls player 1.
+first ones (`removePlayer`), because player IDs have no gaps, and only slot 1 can be You, because the window controls player 1.
+`GameSetup.New` with `Planets` and `Size` asks for a new system (`GameSetup.System`); the strip of ten numbers picks how many planets.
+**Teams as cards (`teamcards.go`).** One card for each team (`TeamCount`, empty ones too), its players in it, after the armies in the lobby of Titans. `teamUI` has the widgets, `seats` says who is in each
+slot, and `settle` gives whoever has no team one of their own. The setup screen changes `GameSetup`; the host's lobby notes `lobbyChange`s, which go to `netplay.Host.SetSlot` after the teams have been sent.
+Tab goes through what is there in the order it is seen (`setupUI.order`). Teams of one are no teams for the simulation (`Together`).
 `cmd/game/setup.go` turns a `GameSetup` into a `sim.Config` (`setupConfig`) and builds the match with one AI per other player (`newMatch`).
 
 **Tempo (`tempo.go`).** Against the computer the player can hold the match without a menu, or play it at 0.5, 2 or 4
@@ -1650,7 +1658,7 @@ While a line is being written `chatKey` takes every key.
 ### The menu and the match on screen (`client/online*.go`, `cmd/game/online.go`, NET-3)
 
 - **Screens** (`onlinemenu.go`): `mmOnline` (name, create, join) and `mmLobby`. The host's lobby is the setup screen with its own slots
-  (`setupUI.lobby`), so the systems from the designer, the premade ones and the designer itself are all there. Guests see the same as text.
+  (`setupUI.lobby`), so the systems from the designer, the premade ones and the designer itself are all there. Guests see the same as text, and can ask for another open place (`netplay.Client.Take`). Slots that aren't shown are `SlotClosed`: a new lobby has the host and one open place.
 - **`session`** (`online.go`) is the match from the first try to join on: `connect`, `netplay.Host` and `netplay.Client`. `onlineFrame` polls it once a
   frame; nothing on the main thread waits for the network.
 - **What the host chose** goes to everybody as `matchSettings` (JSON, a system in planetspec's own format). `decodeMatch` takes only what the

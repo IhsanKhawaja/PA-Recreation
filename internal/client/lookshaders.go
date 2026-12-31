@@ -11,7 +11,7 @@ uniform vec3 camPos;
 uniform vec3 sunPos;      // system coordinates
 uniform float sunRadius;
 uniform vec3 planetPos;   // center of the body being lit
-uniform vec4 occluders[6]; // eclipses, as in litFS
+uniform vec4 occluders[4]; // eclipses, as in litFS
 uniform float occluderCount;
 uniform float ambient;    // night-side floor
 uniform float field;      // 1 in a match: dusty air, worn paint, dry ground. 0 in the menus: clean colors
@@ -306,7 +306,7 @@ flat out float fragHurt;
 flat out float fragBuild; // 0 = finished
 flat out vec3 fragOwner; // paint
 uniform vec4 colDiffuse;
-uniform vec3 teams[5];
+uniform vec3 teams[9]; // numOwners
 out float fragOver;  // height above what is built so far, model units
 void main() {
     // The bottom row of the matrix is per-unit data (lookunits.go).

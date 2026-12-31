@@ -80,8 +80,6 @@ type lookGroup struct {
 	shadow [2][]rl.Matrix // per shadow map; Low has only the first
 }
 
-const len5 = 5 // len(teamColors), as a constant
-
 // lookJob is a detail level built off the main thread.
 type lookJob struct {
 	u     *lookUnit
@@ -451,7 +449,7 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.
 	}
 	px := modelPx(v.radius, v.center.Dist(cam), screenH, 45)
 	lod := unitLOD(px, r.q, wreck)
-	owner := float32(2 + int(v.state.Owner)%len5) // the shader's team color
+	owner := float32(2 + int(v.state.Owner)%numOwners) // the shader's team color
 	base := v.xform
 	cut := float32(0)
 	if v.state.Built < 1 { // full size from the start, filled in from the ground up

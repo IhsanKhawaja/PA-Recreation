@@ -2217,6 +2217,14 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/build-letters-before-after.jpg`
 - **How I steered / corrected the agent:** Ihsan, on the new look: "Approve, fix letters".
 
+## 2026-12-31 02:00 — Ten planets, eight players, eight teams
+- **Session/branch:** match/setup (cloud thread, with two helpers on planets and on players)
+- **What was built:** A match can have 1 to 10 planets: the setup makes a new solar system from a seed, shows a map of it, and still offers the premade and own ones. Up to eight play, people and computers mixed, on up to eight teams. Teams are cards, after the armies in the lobby of Titans: + AI and, online, + Player add to a team, arrows or dragging move a player, a cross takes them out, and Add team, Two teams and Free for all do the rest. Guests can take any open place. Below that: fair starts for up to eight with allies side by side, enough metal for all of them, eight colors in both sets, and the small map, shadows and designer for ten bodies.
+- **What worked:** Splitting it into three that share four constants, set first. The lobby already could add computers, in a list where nobody would look; the card's button says it. A match of four copies of the game, four computers and ten planets had the same state in all of them for 17 minutes, after one had left too. The sweep over 40 seeds is the same as before to the tick, so matches of two didn't change; 12 matches of eight computers on ten planets all ended, after 19 to 28 minutes.
+- **What went wrong:** The unit shader had room for five owners, and shadows asked only the first four bodies. The search for fair starts tried every group, which for eight players never ends, so more than four have one of their own. A review of the finished branch found three more: a message put into the middle of the list renumbered the later ones, so an older game couldn't be told that it is older; a designed system without moons got the Planets of the hidden list; and a guest's lobby kept a wrong team when two messages came in different frames.
+- **Not known:** how fast eight colors draw on the Mac, and how a match of eight people feels. When the host leaves, the match still ends for everybody.
+- **How I steered / corrected the agent:** Ihsan: "Ensure that it allows for up to 8 players with easy to make teams (up to 8 teams) maybe like an add team button with add or remvoe player buttons. chcek the PAT multiplayer menu", and "Speed up development with more sub agents if needed".
+
 ## 2026-12-31 02:20 — Queue counts that can be read
 - **Session/branch:** client/readable-queue-counts (cloud thread)
 - **What was built:** The number of queued units on a factory's tile (×10) is white and stood on a pale picture. The picture now fades out behind it, as it does behind the letters. The number is where it was.

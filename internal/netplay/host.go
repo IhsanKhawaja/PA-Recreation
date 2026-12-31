@@ -316,6 +316,16 @@ func (h *Host) take(p *peer, kind msgKind, b []byte) error {
 			p.ready = on
 			h.tellLobby()
 		}
+	case msgTake:
+		to := int(r.uint(MaxPlayers - 1))
+		if err := r.done(); err != nil {
+			return err
+		}
+		from := slices.IndexFunc(h.slots[:], func(s slot) bool { return s.who == p })
+		if h.phase == inLobby && from > 0 && h.slots[to].kind == SlotOpen { // somebody else may have been faster
+			h.slots[from], h.slots[to] = slot{kind: SlotOpen}, slot{kind: SlotPlayer, who: p}
+			h.tellLobby()
+		}
 	case msgLoaded:
 		p.loaded, p.moved = true, time.Now()
 	case msgAt:
@@ -467,6 +477,13 @@ func (h *Host) lobby(you int) Lobby {
 		}
 	}
 	return l
+}
+
+// Lobby is what the host's own player sees, as it is this moment.
+func (h *Host) Lobby() Lobby {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.lobby(0)
 }
 
 func (h *Host) tellLobby() {

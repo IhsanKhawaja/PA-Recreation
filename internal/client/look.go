@@ -221,7 +221,7 @@ func (m *packedMesh) upload() lookMesh {
 	out := lookMesh{tris: m.tris}
 	for i := range m.parts {
 		p := &m.parts[i]
-		mesh := &rl.Mesh{ // standalone, for the cgo reason in newPlanetMesh
+		mesh := &rl.Mesh{ // standalone, for the cgo reason in planetMesh.upload
 			VertexCount: int32(len(p.pos) / 3), TriangleCount: int32(len(p.idx) / 3),
 			Vertices: &p.pos[0], Normals: &p.nrm[0], Texcoords: &p.t1[0], Texcoords2: &p.t2[0], Colors: &p.col[0], Indices: &p.idx[0],
 		}
@@ -306,11 +306,11 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 	r.fx = newLookFX(q)
 	r.unit = wrapLookShader(light.instanced)
 	r.plainLoc = rl.GetShaderLocation(light.instanced, "plainMesh")
-	teams := make([]float32, 0, 3*len5)
+	teams := make([]float32, 0, 3*numOwners)
 	for _, c := range teamColors {
 		teams = append(teams, float32(c.R)/255, float32(c.G)/255, float32(c.B)/255)
 	}
-	rl.SetShaderValueV(light.instanced, rl.GetShaderLocation(light.instanced, "teams"), teams, rl.ShaderUniformVec3, len5)
+	rl.SetShaderValueV(light.instanced, rl.GetShaderLocation(light.instanced, "teams"), teams, rl.ShaderUniformVec3, numOwners)
 	if r.ground, err = newLookShader(groundVS, lookFS(q, lookLib, lookMacro, lookWeather, lookGroundFS)); err != nil {
 		return r, err
 	}
@@ -427,20 +427,15 @@ func bindTexture(unit int32, id uint32) {
 	rl.ActiveTextureSlot(0)
 }
 
-// addBody builds the refined ground of pm's body and has everything on it
-// stand on that.
-func (r *lookRenderer) addBody(pm *planetMesh) {
-	r.uploadBody(pm.body, buildLookBody(pm, r.q))
-}
-
 // builtBody is a lookBody whose ground isn't on the graphics card yet.
 type builtBody struct {
 	*lookBody
 	landP, waterP, plateP []lookgen.Patch
 }
 
-// buildLookBody is the part of addBody that needs no window and runs on any
-// goroutine. pm must not be drawn yet: it gets the finer ground.
+// buildLookBody builds the refined ground of pm's body and has everything on it
+// stand on that. It needs no window and runs on any goroutine; uploadBody
+// finishes it. pm must not be drawn yet: it gets the finer ground.
 func buildLookBody(pm *planetMesh, q Quality) builtBody {
 	td := pm.terrain
 	fine := 2.3 // world units between the ground's vertices
@@ -546,7 +541,8 @@ func softCells(in []bool, neighbors [][]int32) []float32 {
 
 // sceneUniforms gives every look shader this frame's camera and sun.
 func (r *lookRenderer) sceneUniforms(a *App, alpha float64, cam rl.Camera3D) {
-	sun, occ := sunPosition(a.curr), sceneOccluders(a.curr, func(id protocol.BodyID) mathx.Vec3 { return a.bodyPos(id, alpha) })
+	sun := sunPosition(a.curr)
+	occ := sceneOccluders(a.curr, a.focus, sun, func(id protocol.BodyID) mathx.Vec3 { return a.bodyPos(id, alpha) })
 	flat := make([]float32, 4*maxOccluders)
 	n := min(len(occ), maxOccluders)
 	for i := range n {

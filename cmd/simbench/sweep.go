@@ -104,7 +104,7 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList, 
 	if err != nil {
 		return err
 	}
-	if aiList == "" {
+	if aiList == "" || aiList == "all" {
 		aiList = allPlayers(cfg.Players, begin)
 	}
 	results := make([]gameResult, len(seeds))
@@ -119,6 +119,9 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList, 
 			defer func() { <-sem }()
 			c := cfg
 			c.Seed = s
+			if errs[i] = newSystem(&c); errs[i] != nil { // planets.go
+				return
+			}
 			results[i], errs[i] = playGame(c, ticks, aiList, begin)
 		}()
 	}
@@ -141,7 +144,7 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList, 
 		fmt.Fprintf(out, " %-34s |", fmt.Sprintf("p%d spots water inc5 peak lost fac", pi+1))
 	}
 	fmt.Fprintln(out, " issues")
-	wins := map[protocol.PlayerID]int{}
+	wins, teamWins := map[protocol.PlayerID]int{}, map[uint8]int{}
 	var lengths []float64
 	unfinished := 0
 	for _, r := range results {
@@ -157,6 +160,9 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList, 
 		}
 		if r.over {
 			wins[r.winner]++
+			if r.winner != 0 && cfg.Teams != nil {
+				teamWins[cfg.Teams[r.winner-1]]++
+			}
 			lengths = append(lengths, float64(r.tick)*sim.TickDT/60)
 		}
 		var issues []string
@@ -178,6 +184,15 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList, 
 	}
 	fmt.Fprintf(out, "wins: %s, draws %d, unfinished %d (of %d)\n",
 		perPlayer(cfg.Players, func(pi int) string { return strconv.Itoa(wins[protocol.PlayerID(pi+1)]) }), wins[0], unfinished, len(results))
+	if cfg.Teams != nil {
+		var parts []string
+		for t := range uint8(sim.MaxPlayers + 1) {
+			if t != 0 && slices.Contains(cfg.Teams, t) || teamWins[t] > 0 {
+				parts = append(parts, fmt.Sprintf("team %d %d", t, teamWins[t]))
+			}
+		}
+		fmt.Fprintf(out, "wins by team (0 = somebody alone): %s\n", strings.Join(parts, ", "))
+	}
 	if len(lengths) > 0 {
 		slices.Sort(lengths)
 		mean, sd := meanSD(lengths)

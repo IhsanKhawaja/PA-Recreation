@@ -60,7 +60,7 @@ uniform vec4 colDiffuse;
 uniform vec3 sunPos;      // system coordinates
 uniform float sunRadius;  // sets the penumbra width
 uniform float ambient;    // night-side floor
-uniform vec4 occluders[6]; // xyz center, w radius
+uniform vec4 occluders[4]; // xyz center, w radius
 uniform float occluderCount; // float: raylib-go passes uniforms as float32 slices
 uniform float emissive; // 0 = fully lit by the sun, 1 = full albedo regardless of light
 out vec4 finalColor;

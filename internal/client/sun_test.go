@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -126,5 +127,31 @@ func TestOrbitRing(t *testing.T) {
 	}
 	if orbitRing(center, rel, mathx.Vec3{}, 64) != nil {
 		t.Fatal("a still body got a ring")
+	}
+}
+
+// Of many bodies, those that can throw a shadow on the planet in view are the ones that do:
+// its moon before the sun, not a planet on the other side of the system.
+func TestShadowsOfManyBodies(t *testing.T) {
+	sys := planetspec.Generate(3, planetspec.MaxBodies, 1, 2)
+	s := bodiesOf(&sys, 0, 0)
+	at := func(id protocol.BodyID) mathx.Vec3 { return s.Bodies[id-1].Pos }
+	for focus := protocol.BodyID(1); int(focus) <= len(s.Bodies); focus++ {
+		for id := protocol.BodyID(1); int(id) <= len(s.Bodies); id++ {
+			if id == focus {
+				continue
+			}
+			was := s.Bodies[id-1].Pos
+			s.Bodies[id-1].Pos = at(focus).Scale(0.8) // right in front of the sun
+			occ := sceneOccluders(s, focus, mathx.Vec3{}, at)
+			if len(occ) != maxOccluders || occ[0].center != at(focus) || occ[1].center != at(id) {
+				t.Errorf("body %d before the sun of body %d: %+v", id, focus, occ)
+			}
+			s.Bodies[id-1].Pos = was
+		}
+	}
+	s.Bodies = s.Bodies[:2]
+	if occ := sceneOccluders(s, 2, mathx.Vec3{}, at); len(occ) != 2 {
+		t.Errorf("two bodies: %+v", occ)
 	}
 }
