@@ -124,7 +124,7 @@ func (p *Player) fortify(b *protocol.UnitState) (protocol.DefID, mathx.Vec3, boo
 	}
 	towers := p.count(defs.DefenseTurret)
 	if n := p.count(defs.Artillery); n < min(fortGuns, towers/2) && buildsGates(b.Def) && p.extractors() >= gunAfter-2 && p.budget() >= fortGunFrom+float64(fortGunMore*float64(n)) {
-		turn := float64(n+1) / 2 * 0.07
+		turn := float64(float64(n+1) / 2 * 0.07)
 		if n%2 == 1 {
 			turn = -turn
 		}
@@ -164,7 +164,7 @@ func (p *Player) wallSite() (mathx.Vec3, bool) {
 		out = out.Norm()
 		side := s.dir.Cross(out)
 		for i := range ringWalls {
-			off := float64(i-ringWalls/2) * wallGap
+			off := float64(float64(i-ringWalls/2) * wallGap)
 			dir := s.dir.Add(out.Scale(wallOff / p.td.Radius)).Add(side.Scale(off / p.td.Radius)).Norm()
 			if p.hasNear(defs.Wall, dir, wallGap*0.6) || p.coversSpot(dir, defs.Get(defs.Wall).Radius+spacing) {
 				continue
