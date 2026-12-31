@@ -991,3 +991,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: time it on the Mac against 21a4e71 (`docs/measure/MEASURE.md`, "Cheaper panels").
   - [x] 👁 Every match begins in daylight, and night falls on the dark side between minutes 3 and 6 (`openingLight`, `client/sun.go`).
   - [x] 👁 The arrows to other planets stay clear of the gauges, the player list and all panels (`App.covered`, `client/bodymarkerdraw.go`).
+  - [x] 👁 **Anti-air that hits** (`sim/homing.go`): missiles home in on aircraft and flak bursts beside them, as in Titans. `simbench -antiair` measures it.
+    - [ ] Follow-up: the Sentinel's gun and its anti-air are one weapon; Titans' has a gun, torpedoes and a missile rack. `Def` has room for two weapons that work by themselves.
+    - [ ] Follow-up: the Ballista's and the Tempest's big missiles still fly straight.
