@@ -50,6 +50,7 @@ type Stage struct {
 	Trips  []*Trip
 	Budged float64 // how far units with nothing to do were moved, in all
 
+	who    protocol.PlayerID // whose units walk: in the film an ally's, to tell them from the buildings
 	rng    *rand.Rand
 	open   []*Trip
 	solo   []func() *Trip // one after the other
@@ -87,11 +88,28 @@ func Over(name string, w *sim.World, seed uint64) (*Stage, error) {
 	for len(w.Units) > 0 {
 		w.Remove(w.Units[0].ID)
 	}
-	s := &Stage{World: w, Name: name, Center: mathx.V3(0.2, 0.3, 1).Norm(), rng: rand.New(rand.NewPCG(seed, 77)),
+	s := &Stage{World: w, Name: name, Center: mathx.V3(0.2, 0.3, 1).Norm(), who: 1, rng: rand.New(rand.NewPCG(seed, 77)),
 		orders: map[uint64][]protocol.Command{}, idle: map[protocol.EntityID]mathx.Vec3{}, until: 180 * sim.TickRate}
 	s.Along = mathx.V3(1, 0, 0).ProjectOnPlane(s.Center).Norm()
 	b.Nav = nav.FromPlanet(t)
+	for i := range w.Players { // out of the way, but a match without commanders is over
+		p := &w.Players[i]
+		p.Commander = w.SpawnUnit(defs.Get(defs.Commander), p.ID, 1, s.At(1100, float64(i)*600-300)).ID
+	}
 	switch name {
+	case "film": // many at once, each on its own errand, for a clip; w's players have to be allies
+		s.base()
+		s.who = 2
+		for i := range 26 {
+			k := walkers[i%5]
+			from, to := s.ring(), s.room(k)
+			if i%2 == 0 {
+				from, to = s.room(k), s.ring()
+			}
+			s.send(k, from, to)
+		}
+		s.crowd([]protocol.DefID{defs.BotRaider}, 9, -s.Reach-20, 0, s.Reach+30, 0, 1)
+		s.crowd([]protocol.DefID{defs.VehicleTank}, 6, 20, -s.Reach-20, -20, s.Reach+30, 1)
 	case "solo":
 		s.base()
 		for range 6 {
@@ -282,9 +300,9 @@ func (s *Stage) walk(id protocol.DefID, a, b float64) *Trip {
 }
 
 func (s *Stage) send(id protocol.DefID, from, to mathx.Vec3) *Trip {
-	u := s.SpawnUnit(defs.Get(id), 1, 1, from)
+	u := s.SpawnUnit(defs.Get(id), s.who, 1, from)
 	u.Forward = to.ProjectOnPlane(from).Norm()
-	s.order(1, protocol.Command{Player: 1, Kind: protocol.CmdMove, Units: []protocol.EntityID{u.ID}, Body: 1, Pos: to.Scale(500)})
+	s.order(1, protocol.Command{Player: s.who, Kind: protocol.CmdMove, Units: []protocol.EntityID{u.ID}, Body: 1, Pos: to.Scale(500)})
 	return s.follow(u, to, 1.35*u.Def.Radius+2)
 }
 
@@ -311,7 +329,7 @@ func (s *Stage) crowd(kinds []protocol.DefID, n int, x, y, tx, ty float64, in ui
 		area += math.Pow(2*defs.Get(kinds[i%len(kinds)]).Radius+1.5, 2)
 	}
 	wide := math.Sqrt(area)
-	c := protocol.Command{Player: 1, Kind: protocol.CmdMove, Body: 1, Pos: s.At(tx, ty).Scale(500)}
+	c := protocol.Command{Player: s.who, Kind: protocol.CmdMove, Body: 1, Pos: s.At(tx, ty).Scale(500)}
 	px, py, row := 0.0, -wide/2, 0.0
 	for i := range n {
 		d := defs.Get(kinds[i%len(kinds)])
@@ -323,7 +341,7 @@ func (s *Stage) crowd(kinds []protocol.DefID, n int, x, y, tx, ty float64, in ui
 		if tx > x {
 			back = -back
 		}
-		u := s.SpawnUnit(d, 1, 1, s.At(x+back, y+py+d.Radius))
+		u := s.SpawnUnit(d, s.who, 1, s.At(x+back, y+py+d.Radius))
 		u.Forward = s.Along.Scale(math.Copysign(1, tx-x)).ProjectOnPlane(u.Pos.Norm()).Norm()
 		py += 2*d.Radius + 1.5
 		units, c.Units = append(units, u), append(c.Units, u.ID)
@@ -352,7 +370,7 @@ func match(w *sim.World, seed uint64) (*Stage, error) {
 			w.Remove(u.ID)
 		}
 	}
-	s := &Stage{World: w, Name: "match", Center: home, rng: rand.New(rand.NewPCG(seed, 77)), Reach: 150,
+	s := &Stage{World: w, Name: "match", Center: home, who: 1, rng: rand.New(rand.NewPCG(seed, 77)), Reach: 150,
 		orders: map[uint64][]protocol.Command{}, idle: map[protocol.EntityID]mathx.Vec3{}, until: 180 * sim.TickRate}
 	s.Along = home.AnyPerp().ProjectOnPlane(home).Norm()
 	b := w.Bodies[0]

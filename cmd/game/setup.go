@@ -37,6 +37,7 @@ func gameConfig(seed uint64, moon, sun bool) sim.Config {
 	cfg.Cliffs = !*flatTerrain // T2 (democliffs.go)
 	cfg.Landing = *landingFlag // demolanding.go (G12)
 	hordeConfig(&cfg)          // demohorde.go
+	tightConfig(&cfg)          // demotight.go
 	useSystem(&cfg, flagPlanet)
 	return cfg
 }

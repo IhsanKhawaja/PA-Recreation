@@ -378,15 +378,16 @@ func (w *World) standsIn(u *Unit, b *Body, dir mathx.Vec3) *Unit {
 // rather than a short one. In steps, so that units of about one size share a search.
 func roomFor(u *Unit, group int) float64 {
 	r := u.Def.Radius
-	if group > 1 {
-		r = max(r, min(crowdRoom, float64(r*(1+float64(crowdWidth*math.Sqrt(float64(group)))))))
+	if wide := math.Sqrt(float64(group)) - crowdSmall; wide > 0 {
+		r = max(r, min(crowdRoom, float64(r*(1+float64(crowdWidth*wide)))))
 	}
 	return float64(roomStep * math.Ceil(r/roomStep))
 }
 
 const (
-	crowdWidth = 0.12
-	crowdRoom  = 18.0
+	crowdSmall = 3.0  // a squad of its square walks in single file where it must
+	crowdWidth = 0.15 // and each more of the root adds this share of a unit's radius
+	crowdRoom  = 18.0 // to this at most
 	roomStep   = 1.5
 )
 
