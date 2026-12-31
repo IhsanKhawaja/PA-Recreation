@@ -87,10 +87,10 @@ func TestIconBarSize(t *testing.T) {
 	if w, h := iconBarSize(9); w != 9 || h != iconBarMinH {
 		t.Errorf("small icon's bar = %vx%v, want 9x%v", w, h, iconBarMinH)
 	}
-	if w, h := iconBarSize(iconMaxPx); w != iconMaxPx || h != iconBarMaxH {
+	if w, h := iconBarSize(iconBarFullPx); w != iconBarFullPx || h != iconBarMaxH {
 		t.Errorf("largest icon's bar = %vx%v", w, h)
 	}
-	if _, h := iconBarSize(4 * iconMaxPx); h != iconBarMaxH {
+	if _, h := iconBarSize(4 * iconBarFullPx); h != iconBarMaxH {
 		t.Errorf("a huge icon's bar is %v high", h)
 	}
 	for _, f := range []float64{0.01, 0.1, 0.5, 1} {

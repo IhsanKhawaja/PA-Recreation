@@ -298,7 +298,7 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 }
 
 // drawStrategicIcons draws an icon over every visible unit and structure, and
-// every G8 ghost, that is far enough from the camera (markIcons). Structures
+// every G8 ghost, that has one (markIcons). Structures
 // go first so units sit on top; selected ones get a ring.
 func (a *App) drawStrategicIcons(alpha float64) {
 	in := &a.input
@@ -309,14 +309,15 @@ func (a *App) drawStrategicIcons(alpha float64) {
 	camera := a.camera3D()
 	b := &a.overlay
 	b.reset()
+	always, limit, k := a.settings.Gameplay.UnitIcons == unitIconsAlways, a.iconLimit(), a.iconScale()
 	for i := range a.ghosts { // faded, under everything else
 		v := &a.ghosts[i]
 		if v.state.Body != a.focus || iconBehind(cam, v.center) {
 			continue
 		}
 		share := 1.0
-		if !a.settings.Graphics.AlwaysIcons {
-			share = iconShare(cam.Pos.Dist(v.center), iconLimit(&v.info, a.iconFactor()))
+		if !always {
+			share = iconShare(cam.Pos.Dist(v.center), limit)
 		}
 		if share == 0 {
 			continue
@@ -324,17 +325,17 @@ func (a *App) drawStrategicIcons(alpha float64) {
 		if c, r := a.bodyPos(v.state.Body, alpha), a.bodyRadius(v.state.Body); hiddenByBody(cam.Pos, v.center, c, r) {
 			continue
 		}
-		if k, ok := a.stratIcons.cell(v.state.Def); ok {
+		if cell, ok := a.stratIcons.cell(v.state.Def); ok {
 			p := rl.GetWorldToScreen(vec(v.center), camera)
 			tint := iconGhostTint(v.state.Owner)
 			tint.A = faded(tint.A, share)
-			b.add(overlayUnit{X: p.X, Y: p.Y, Size: float32(iconScreenPx(&v.info, a.icon.px)), Cell: float32(k), Tint: tint})
+			b.add(overlayUnit{X: p.X, Y: p.Y, Size: float32(iconSide(&v.info) * k), Cell: float32(cell), Tint: tint})
 		}
 	}
 	shows := func(i int) bool { v := &a.units[i]; return v.icon > 0 && in.projected[i].Visible && !travels(&v.state) }
 	for i := range a.units { // the rings of a crowd lie under all of its icons, or they would hide them
 		if v, p := &a.units[i], &in.projected[i]; a.decals.picked[i] && v.iconic() && shows(i) {
-			size := float32(iconScreenPx(&v.info, a.icon.px))
+			size := float32(v.iconPx)
 			b.add(overlayUnit{X: float32(p.Screen.X), Y: float32(p.Screen.Y), Ring: max(size*0.62, 7)})
 		}
 	}
@@ -345,7 +346,7 @@ func (a *App) drawStrategicIcons(alpha float64) {
 			if !shows(i) || (v.info.Kind == protocol.DefStructure) != (pass == 0) {
 				continue
 			}
-			size := float32(iconScreenPx(&v.info, a.icon.px))
+			size := float32(v.iconPx)
 			u := overlayUnit{X: float32(p.Screen.X), Y: float32(p.Screen.Y), Tint: iconTint(v.state.Owner)}
 			u.Tint.A = iconAlpha(255)
 			if v.state.Built < 1 {
@@ -357,7 +358,7 @@ func (a *App) drawStrategicIcons(alpha float64) {
 			} else {
 				rl.DrawCircleV(rl.NewVector2(u.X, u.Y), size/3, u.Tint)
 			}
-			if v.iconic() && iconBarVisible(v.state) {
+			if v.iconAlone(p.Radius) && iconBarVisible(v.state) {
 				u.iconBar(size, healthBarFraction(v.state))
 			}
 			b.add(u)
