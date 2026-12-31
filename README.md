@@ -171,7 +171,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | ' (apostrophe) with units selected | The camera goes along with them, as it does after a group's number is pressed twice, at the height and tilt you have. Again, or moving the camera yourself, ends it; zooming doesn't |
 | Ctrl or Command + left or right, or Alt (Option) + middle-drag | Turn the view about its middle. On a Mac, use Command: Control with an arrow belongs to the system |
 | Ctrl or Command + up or down | Zoom without a wheel |
-| Scroll wheel, or two fingers on a trackpad | Zoom: in on the ground under the mouse, which stays there, and straight back out (the camera looks straight down until it is close, and then leans a little, as in Titans; units far from the camera turn into icons) |
+| Scroll wheel, or two fingers on a trackpad | Zoom: in on the ground under the mouse, which stays there, and straight back out (the camera looks straight down until it is close, and then leans a little, as in Titans; units away from the camera have icons on them, always the same size; Settings > Gameplay > Show unit icons keeps them on at every zoom) |
 | Space | Go to the last alert. Again within five seconds: to the one before it, and so on |
 | Left-click an alert banner | Turn the camera to where it happened, as Space does. The camera stays as high above the ground as it was, and the selection stays |
 | Backslash, or the Pause key (against the computer) | Pause without a menu: look around and give orders as usual, and press it again to go on. Each order moves the match on by a twentieth of a second, so that it shows. Also while watching a saved match |

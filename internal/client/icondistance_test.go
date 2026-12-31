@@ -25,47 +25,37 @@ func TestIconsGoByEachUnitsDistance(t *testing.T) {
 		for k, d := range []float64{0.9, 1.1} {
 			v := unitView{info: *infoOfDef(id)}
 			v.state.ID = protocol.EntityID(2*i + k + 1)
-			v.center = eye.Add(mathx.V3(0, 0, d*iconLimit(&v.info, 1)))
+			v.center = eye.Add(mathx.V3(0, 0, d*a.iconLimit()))
 			a.units = append(a.units, v)
 		}
 	}
-	a.markIcons(0, 0)
+	a.markIcons(0)
 	for i := range a.units {
 		if got, want := a.units[i].iconic(), i%2 == 1; got != want {
 			t.Errorf("%s %.0f away: icon %v, want %v", a.units[i].info.ID, a.units[i].center.Dist(eye), got, want)
 		}
 	}
-	a.settings.Graphics.IconDistance = 2
+	a.settings.Gameplay.IconDistance = 2
 	a.icon.was = nil
-	a.markIcons(0, 0)
+	a.markIcons(0)
 	for i := range a.units {
 		if a.units[i].iconic() {
 			t.Errorf("%s is an icon at half its distance", a.units[i].info.ID)
 		}
 	}
-	a.settings.Graphics.AlwaysIcons = true
-	a.markIcons(0, 0)
+	a.settings.Gameplay.UnitIcons = unitIconsAlways
+	a.markIcons(0)
 	for i := range a.units {
 		if a.units[i].icon != 1 {
-			t.Errorf("%s has no icon with icons at all times", a.units[i].info.ID)
+			t.Errorf("%s has no icon though they always show", a.units[i].info.ID)
 		}
 	}
-}
-
-func TestIconLimitGrowsWithSize(t *testing.T) {
-	bot := iconLimit(infoOfDef(defs.BotRaider), 1)
-	for _, id := range []protocol.DefID{defs.VehicleTank, defs.AirBomber, defs.BotBomb, defs.EnergyPlant} {
-		if l := iconLimit(infoOfDef(id), 1); l < bot || l > 1.05*bot {
-			t.Errorf("%s turns at %.0f, a bot at %.0f: an army should change as one", id, l, bot)
+	a.settings.Gameplay.UnitIcons = unitIconsNever
+	a.markIcons(0)
+	for i := range a.units {
+		if a.units[i].icon != 0 {
+			t.Errorf("%s has an icon though they never show", a.units[i].info.ID)
 		}
-	}
-	last := bot
-	for _, id := range []protocol.DefID{defs.Commander, defs.VehicleFactory, defs.VehicleTitan} {
-		l := iconLimit(infoOfDef(id), 1)
-		if l <= last || l > 2*bot {
-			t.Errorf("%s turns at %.0f, after %.0f", id, l, last)
-		}
-		last = l
 	}
 }
 
@@ -97,21 +87,57 @@ func TestIconsDontFlicker(t *testing.T) {
 	}
 }
 
-func TestIconsGrowWithTheCamerasHeight(t *testing.T) {
-	last := 0.0
-	for alt := 0.0; alt < 4000; alt += 50 {
-		px := iconPxAt(alt)
-		if px < last || px < iconMinPx || px > iconMaxPx {
-			t.Fatalf("%.0f up: %.1f px after %.1f", alt, px, last)
+// Ihsan: "give icons no max size by the way, just always overlay on your screen
+// at a certain size". However high the camera is, an icon has the same side.
+func TestIconsKeepTheirSize(t *testing.T) {
+	a := &App{}
+	a.cam = NewOrbitCamera(500)
+	for _, id := range []protocol.DefID{defs.BotRaider, defs.VehicleTank, defs.BotFactory, defs.Commander, defs.OrbitalTitan} {
+		a.units = append(a.units, unitView{info: *infoOfDef(id)})
+	}
+	want := map[protocol.DefID]float64{}
+	for _, dist := range []float64{560, 700, 1200, 3000, 6000} {
+		a.cam.Dist = dist
+		a.markIcons(0)
+		for i := range a.units {
+			v := &a.units[i]
+			if want[v.info.ID] == 0 {
+				want[v.info.ID] = v.iconPx
+			}
+			if v.iconPx <= 0 || v.iconPx != want[v.info.ID] {
+				t.Errorf("%s from %.0f: %.1f pixels, want %.1f", v.info.ID, dist, v.iconPx, want[v.info.ID])
+			}
 		}
-		last = px
 	}
-	if last != iconMaxPx || iconPxAt(0) != iconMinPx {
-		t.Errorf("from %v to %v, want %v to %v", iconPxAt(0), last, iconMinPx, iconMaxPx)
+}
+
+// The sizes of Titans' own pictures, in pixels, are the guide (ASKS.md): the
+// side of a square as large as the picture. Ours are about 1.3 times that.
+func TestIconSizesFollowTitans(t *testing.T) {
+	for id, titans := range map[protocol.DefID]float64{
+		defs.BotRaider: 15, defs.VehicleTank: 19, defs.AirFighter: 21, defs.NavalFrigate: 25, defs.MetalExtractor: 22,
+		defs.EnergyPlant: 22, defs.BotFactory: 26, defs.AdvVehicleFactory: 30, defs.Commander: 34, defs.BotTitan: 29, defs.VehicleTitan: 35,
+	} {
+		if px := iconSide(infoOfDef(id)); px < titans || px > 1.65*titans {
+			t.Errorf("%s: %.1f pixels, Titans has %v", id, px, titans)
+		}
 	}
-	tank, plant, com := infoOfDef(defs.VehicleTank), infoOfDef(defs.EnergyPlant), infoOfDef(defs.Commander)
-	if a, b, c := iconScreenPx(tank, 20), iconScreenPx(plant, 20), iconScreenPx(com, 20); !(a < b && b < c) {
-		t.Errorf("unit %v, building %v, commander %v", a, b, c)
+	for i := range defs.All {
+		d := defs.Info(&defs.All[i])
+		if px := iconSide(&d); px < iconBase || px > iconMostPx {
+			t.Errorf("%s: %.1f pixels", d.ID, px)
+		}
+	}
+}
+
+// A model that stands out around its icon keeps its own bar and ring.
+func TestIconAlone(t *testing.T) {
+	v := unitView{icon: 1, iconPx: 16}
+	if !v.iconAlone(6) || v.iconAlone(30) {
+		t.Errorf("small %v, large %v", v.iconAlone(6), v.iconAlone(30))
+	}
+	if v.icon = 0; v.iconAlone(6) {
+		t.Error("no icon, but alone")
 	}
 }
 
@@ -123,14 +149,13 @@ func TestIconPick(t *testing.T) {
 	cam := a.camView()
 	right := cam.Forward.Cross(cam.Up)
 	at := func(side float64) unitView {
-		v := unitView{icon: 1, info: *infoOfDef(defs.BotRaider)}
+		v := unitView{icon: 1, iconPx: 20, info: *infoOfDef(defs.BotRaider)}
 		v.center = cam.Pos.Add(cam.Forward.Scale(900)).Add(right.Scale(side))
 		v.state.Body, v.state.Owner = a.focus, 2
 		v.radius = 4
 		return v
 	}
 	a.units = []unitView{at(0), at(12)}
-	a.icon.px = 20
 	ray := func(side float64) mathx.Vec3 {
 		return cam.Forward.Scale(900).Add(right.Scale(side)).Norm()
 	}
@@ -151,5 +176,23 @@ func TestIconPick(t *testing.T) {
 	a.units[0].icon, a.units[1].icon = 0, 0
 	if i := a.iconPick(cam.Pos, ray(0)); i >= 0 {
 		t.Errorf("found %d, but both are models", i)
+	}
+}
+
+// Settings > Gameplay > Icon size scales every icon alike.
+func TestIconSizeSetting(t *testing.T) {
+	a := &App{units: []unitView{{info: *infoOfDef(defs.BotRaider)}, {info: *infoOfDef(defs.Commander)}}}
+	a.cam = NewOrbitCamera(500)
+	a.settings = DefaultSettings()
+	a.markIcons(0)
+	bot, com := a.units[0].iconPx, a.units[1].iconPx
+	a.settings.Gameplay.IconSize = 2
+	a.markIcons(0)
+	if a.units[0].iconPx != 2*bot || a.units[1].iconPx != 2*com {
+		t.Errorf("%v and %v, want twice %v and %v", a.units[0].iconPx, a.units[1].iconPx, bot, com)
+	}
+	a.settings.Gameplay.IconSize = 0.1
+	if a.settings.normalize(); a.settings.Gameplay.IconSize != iconSizeRange[0] {
+		t.Errorf("%v is allowed", a.settings.Gameplay.IconSize)
 	}
 }

@@ -53,6 +53,13 @@
   (`marks.go`, `decalcrowd.go`), icons, circles and bars are one draw call (`overlaybatch.go`).
   - [ ] Follow-up: time it on the Mac against e6b5696 (the commands are at the end of `docs/measure/MEASURE.md`).
 
+## Icons at one size (Ihsan, 2026-12-31: "give icons no max size by the way, just always overlay on your screen at a certain size")
+- [x] 👁 One size at every zoom, close to Titans' own, on top of the models instead of in their place (`client/icondistance.go`).
+- [x] 👁 Settings > Gameplay > Show unit icons: always, by distance or never, as in Titans. It was a switch in Graphics that nobody found.
+- [x] 👁 The look stays as it was (Ihsan: "Change back to the old icon look"); a solid one with dark marks, as in Titans, was tried and taken back.
+- [x] 👁 Settings > Gameplay > Icon size, 0.75x to 2x.
+  - [ ] Follow-up: time it on the Mac against 5e494b7 (`docs/measure/MEASURE.md`, "Icons at one size").
+
 ## Icons by distance (Ihsan, 2026-12-31: "it should be based on units and how far the units are from the camera")
 - [x] 👁 Each unit turns into an icon by its own distance from the camera, larger ones later (`client/icondistance.go`).
 - [x] 👁 Icons grow a little the higher the camera is, up to a limit.
