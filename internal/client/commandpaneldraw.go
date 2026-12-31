@@ -140,7 +140,7 @@ func (a *App) updateOrders() {
 	rl.DisableColorBlend()
 	rl.BeginShaderMode(p.plain)
 	t := p.large.Texture
-	rl.DrawTexturePro(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)), rl.NewRectangle(0, 0, float32(w), float32(h)), rl.Vector2{}, 0, rl.White)
+	drawPicture(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)), rl.NewRectangle(0, 0, float32(w), float32(h)), rl.White)
 	rl.EndShaderMode()
 	rl.EnableColorBlend()
 	rl.EndTextureMode()
@@ -154,7 +154,7 @@ func (a *App) drawOrders() {
 	mouse := mousePt()
 	for i, r := range a.orderSlots() {
 		if i >= len(in.cmdRows) {
-			rl.DrawCircleV(rl.NewVector2(float32(r.Min.X+r.Max.X)/2, float32(r.Min.Y+r.Max.Y)/2), float32(math.Max(px(2), 1.2)), rl.Fade(visorIce, 0.3))
+			fillCircle(rl.NewVector2(float32(r.Min.X+r.Max.X)/2, float32(r.Min.Y+r.Max.Y)/2), float32(math.Max(px(2), 1.2)), rl.Fade(visorIce, 0.3))
 			continue
 		}
 		if r.contains(mouse) {
@@ -171,7 +171,8 @@ func (a *App) drawOrders() {
 	}
 	if o := &a.orderPics; o.rt.ID != 0 && len(o.want) > 0 {
 		t, from := o.rt.Texture, a.orderSlots()[0].Min
-		rl.DrawTextureRec(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)), rl.NewVector2(float32(from.X), float32(from.Y)), rl.White)
+		w, h := float32(t.Width), float32(t.Height)
+		drawPicture(t, rl.NewRectangle(0, 0, w, -h), rl.NewRectangle(float32(from.X), float32(from.Y), w, h), rl.White)
 	}
 }
 

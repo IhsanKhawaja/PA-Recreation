@@ -72,7 +72,7 @@ type lookMesh struct {
 type lookShader struct {
 	rl.Shader
 	mat borrowedMaterial
-	camPos, sunPos, sunRadius, planetPos, occ, occN, ambient, moonshine, direct, field,
+	camPos, sunPos, sunRadius, planetPos, occ, occN, ambient, moonshine, opening, direct, field,
 	vp0, vp1, shadowInfo, time,
 	lampAt, lampCol, lampN int32
 }
@@ -274,7 +274,7 @@ func newLookShader(vs, fs string) (lookShader, error) {
 func wrapLookShader(sh rl.Shader) lookShader {
 	loc := func(n string) int32 { return rl.GetShaderLocation(sh, n) }
 	s := lookShader{Shader: sh, camPos: loc("camPos"), sunPos: loc("sunPos"), sunRadius: loc("sunRadius"), planetPos: loc("planetPos"),
-		occ: loc("occluders"), occN: loc("occluderCount"), ambient: loc("ambient"), moonshine: loc("moonshine"), direct: loc("direct"), field: loc("field"),
+		occ: loc("occluders"), occN: loc("occluderCount"), ambient: loc("ambient"), moonshine: loc("moonshine"), opening: loc("opening"), direct: loc("direct"), field: loc("field"),
 		vp0: loc("shadowVP0"), vp1: loc("shadowVP1"), shadowInfo: loc("shadowInfo"), time: loc("time"),
 		lampAt: loc("lampAt"), lampCol: loc("lampCol"), lampN: loc("lampN")}
 	s.mat = newBorrowedMaterial(sh)
@@ -577,6 +577,7 @@ func (r *lookRenderer) sceneUniforms(a *App, alpha float64, cam rl.Camera3D) {
 		} else {
 			f(s.moonshine, moonGround, moonPale)
 		}
+		f(s.opening, float32(a.openingLight()))
 		f(s.direct, direct)
 		f(s.field, inField())
 		f(s.time, float32(r.clock))

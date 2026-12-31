@@ -346,7 +346,7 @@ func (m *marker) screen(pm *planetMesh, d mathx.Vec3) (rl.Vector2, bool) {
 
 func (m *marker) dot(pm *planetMesh, d mathx.Vec3, col rl.Color) {
 	if p, ok := m.screen(pm, d); ok {
-		rl.DrawCircleV(p, 4, col)
+		fillCircle(p, 4, col)
 	}
 }
 

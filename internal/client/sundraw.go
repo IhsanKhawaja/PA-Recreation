@@ -35,7 +35,7 @@ const (
 func (a *App) beginScene(alpha float64) {
 	pos := func(id protocol.BodyID) mathx.Vec3 { return a.bodyPos(id, alpha) }
 	sun := sunPosition(a.curr)
-	a.light.setScene(sun, sunRadius(a.curr), sceneOccluders(a.curr, a.focus, sun, pos))
+	a.light.setScene(sun, sunRadius(a.curr), sceneOccluders(a.curr, a.focus, sun, pos), a.openingLight(), pos(a.focus))
 }
 
 func (a *App) endScene() { a.light.useStudio() }

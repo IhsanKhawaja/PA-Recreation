@@ -196,7 +196,7 @@ func drawLoading(text string) {
 		moon := rl.NewVector2(c.X+r*math.Sqrt2/2, c.Y-r*math.Sqrt2/2)
 		softRing(c, r, 1.4, rl.Fade(lightCol, 0.45))
 		glowDot(moon, 26, rl.Fade(lightCol, 0.8))
-		rl.DrawCircleV(moon, 5, rl.White)
+		fillCircle(moon, 5, rl.White)
 		textMid(faceWide, text, int32(c.X), int32(c.Y)-10, 20, lightText)
 	})
 	rl.EndDrawing()

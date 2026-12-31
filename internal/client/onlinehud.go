@@ -78,7 +78,7 @@ func (a *App) drawOnline() {
 	}
 	switch {
 	case s.broke != "" && !over:
-		rl.DrawRectangle(0, 0, sw+1, sh+1, rl.NewColor(0, 0, 0, 120))
+		fillBox(0, 0, sw+1, sh+1, rl.NewColor(0, 0, 0, 120))
 		y = sh/2 - 60
 		line(s.broke, 26, rl.RayWhite)
 		if a.cfg.MenuBackground != nil && !a.pause.open() {

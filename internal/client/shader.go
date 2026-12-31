@@ -62,6 +62,8 @@ uniform float sunRadius;  // sets the penumbra width
 uniform float ambient;    // night-side floor
 uniform vec4 occluders[4]; // xyz center, w radius
 uniform float occluderCount; // float: raylib-go passes uniforms as float32 slices
+uniform float opening;    // openingLight (sun.go), and the planet it is on
+uniform vec3 planetPos;
 uniform float emissive; // 0 = fully lit by the sun, 1 = full albedo regardless of light
 out vec4 finalColor;
 void main() {
@@ -82,7 +84,13 @@ void main() {
         float w = max(t * ang * 0.5, 0.03 * r);
         shadow *= smoothstep(r - w, r + w, miss);
     }
-    vec3 light = ambient * vec3(0.8, 0.9, 1.25) + (1.0 - ambient) * SUNPEAK * diffuse * shadow * vec3(1.0, 0.97, 0.9);
+    diffuse *= shadow;
+    if (opening > 0.0) {
+        vec3 up = normalize(fragPos - planetPos);
+        float open = opening * (1.0 - smoothstep(-0.12, 0.25, dot(up, L)));
+        diffuse = max(diffuse, open * max(dot(normalize(fragNormal), normalize(up + vec3(0.42, 0.0, 0.42))), 0.0));
+    }
+    vec3 light = ambient * vec3(0.8, 0.9, 1.25) + (1.0 - ambient) * SUNPEAK * diffuse * vec3(1.0, 0.97, 0.9);
     light = mix(light * EXPOSURE, vec3(1.0), emissive);
     finalColor = vec4(fragColor.rgb * colDiffuse.rgb * light, fragColor.a * colDiffuse.a);
 }
@@ -102,13 +110,21 @@ type lighting struct {
 
 // sceneLocs are one shader's per-frame scene uniforms.
 type sceneLocs struct {
-	sunPos, sunRadius, ambient, occluders, occluderCount int32
+	sunPos, sunRadius, ambient, occluders, occluderCount, opening, planetPos int32
 }
 
 // setScene lights the world pass: the sun at sun (system coordinates) with
 // radius sunR, and up to maxOccluders shadow-casting bodies.
-func (l *lighting) setScene(sun mathx.Vec3, sunR float64, occ []occluder) {
+// opening is openingLight, on the planet at planet.
+func (l *lighting) setScene(sun mathx.Vec3, sunR float64, occ []occluder, opening float64, planet mathx.Vec3) {
 	l.apply(sun, sunR, occ, ambientTerrain, ambientUnits)
+	for i, sh := range []rl.Shader{l.plain, l.instanced} {
+		if i == 1 && l.look {
+			break // sceneUniforms (look.go)
+		}
+		rl.SetShaderValue(sh, l.locs[i].opening, []float32{float32(opening)}, rl.ShaderUniformFloat)
+		rl.SetShaderValue(sh, l.locs[i].planetPos, v3f(planet), rl.ShaderUniformVec3)
+	}
 }
 
 // useStudio restores the flat preview lighting (a far sun along
@@ -121,6 +137,9 @@ func (l *lighting) useStudio() {
 		rl.SetShaderValue(l.instanced, rl.GetShaderLocation(l.instanced, "shadowInfo"), []float32{0, 0, 1, 0}, rl.ShaderUniformVec4)
 	}
 	l.apply(studioSunDir.Scale(1e6), 0, nil, ambientStudio, ambientStudio)
+	for i, sh := range []rl.Shader{l.plain, l.instanced} {
+		rl.SetShaderValue(sh, l.locs[i].opening, []float32{0}, rl.ShaderUniformFloat)
+	}
 }
 
 func (l *lighting) apply(sun mathx.Vec3, sunR float64, occ []occluder, ambPlain, ambInst float64) {
@@ -170,6 +189,8 @@ func loadLighting(q Quality) (*lighting, error) {
 			ambient:       rl.GetShaderLocation(sh, "ambient"),
 			occluders:     rl.GetShaderLocation(sh, "occluders"),
 			occluderCount: rl.GetShaderLocation(sh, "occluderCount"),
+			opening:       rl.GetShaderLocation(sh, "opening"),
+			planetPos:     rl.GetShaderLocation(sh, "planetPos"),
 		}
 	}
 	l.emissiveLoc = rl.GetShaderLocation(l.instanced, "emissive")

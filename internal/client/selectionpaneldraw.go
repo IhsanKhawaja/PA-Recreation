@@ -121,7 +121,7 @@ func newIconSet(r *unitRenderer, defs []protocol.DefInfo) *iconSet {
 		rl.ClearBackground(rl.Blank)
 		rl.BeginShaderMode(holo)
 		rl.DisableColorBlend()
-		rl.DrawTextureRec(model.Texture, rl.NewRectangle(0, 0, iconPx, -iconPx), rl.Vector2{}, rl.White)
+		drawPicture(model.Texture, rl.NewRectangle(0, 0, iconPx, -iconPx), rl.NewRectangle(0, 0, iconPx, iconPx), rl.White)
 		rl.EndShaderMode()
 		rl.EnableColorBlend()
 		rl.EndTextureMode()
@@ -209,6 +209,6 @@ func (a *App) drawSelectionPanel() {
 func drawHealthLine(r screenRect, f float64) {
 	c, h := healthColor(f), math.Max(px(3), 2)
 	y, w := r.Max.Y-h, r.Max.X-r.Min.X
-	rl.DrawRectangleRec(rl.NewRectangle(float32(r.Min.X), float32(y), float32(w), float32(h)), rl.Fade(visorIce, 0.25))
+	fillRect(rl.NewRectangle(float32(r.Min.X), float32(y), float32(w), float32(h)), rl.Fade(visorIce, 0.25))
 	visorBar(boxAt(r.Min.X, y, w*mathx.Clamp(f, 0, 1), h), rl.NewColor(c.R, c.G, c.B, 255))
 }

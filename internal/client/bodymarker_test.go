@@ -108,3 +108,36 @@ func TestBesideCursor(t *testing.T) {
 		t.Errorf("moved to %v without need", at)
 	}
 }
+
+// A marker is never under the gauges, the player list or a panel, whichever way its
+// planet is and however large the window: an arrow used to fit between the two gauges,
+// behind their shade.
+func TestMarkersClearOfTheGauges(t *testing.T) {
+	was := hudK
+	defer func() { hudK = was }()
+	for _, size := range [][2]float64{{960, 600}, {1280, 800}, {1366, 768}, {1920, 1080}, {1920, 1200}, {2560, 1440}, {3440, 1440}} {
+		for _, own := range []float64{0.75, 1, 1.25} {
+			w, h := size[0], size[1]
+			hudK = hudScaleFor(w, h) * own
+			list := boxAt(0, infoLine(3), px(420), px(330)) // eight players in teams
+			taken := []screenRect{resourceBarArea(w), {Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(3)}}, list,
+				{Min: screenPt{-px(10), h - px(330)}, Max: screenPt{podWidth(), h}}, cornerPlate(w, h)}
+			shade := []screenRect{{Min: screenPt{resourceBarRects(w)[0].Min.X - px(54), 0}, Max: screenPt{resourceBarRects(w)[1].Max.X + px(54), px(108)}}, list}
+			bottom, tw, high := h-24-float64(lineSize(helpSize)), 9*float64(lineSize(16)), float64(lineSize(16))
+			for deg := range 360 {
+				ang := float64(deg) * math.Pi / 180
+				to := mathx.V3(math.Cos(ang), -math.Sin(ang), 0).Scale(1e5)
+				pt, ang, off := edgeMarker(testCam, func(p mathx.Vec3) screenPt { return screenPt{w/2 + p.X, h/2 - p.Y} }, to, w, bottom, bodyMarkerMargin)
+				if !off {
+					t.Fatal("it is on the screen")
+				}
+				pt, label := placeMarker(pt, ang, tw, high, w, bottom, taken)
+				for _, r := range append(shade, taken...) {
+					if r.overlaps(label) || r.overlaps(squareAt(pt, 14)) {
+						t.Fatalf("%.0fx%.0f at %.2f, %d degrees: the marker at %v is under %v", w, h, own, deg, pt, r)
+					}
+				}
+			}
+		}
+	}
+}
