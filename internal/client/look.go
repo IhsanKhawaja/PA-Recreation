@@ -72,7 +72,7 @@ type lookMesh struct {
 type lookShader struct {
 	rl.Shader
 	mat borrowedMaterial
-	camPos, sunPos, sunRadius, planetPos, occ, occN, ambient, moonshine, direct,
+	camPos, sunPos, sunRadius, planetPos, occ, occN, ambient, moonshine, direct, field,
 	vp0, vp1, shadowInfo, time,
 	lampAt, lampCol, lampN int32
 }
@@ -153,6 +153,15 @@ type lookBody struct {
 	sea         float64
 	kind        protocol.PlanetKind
 	flora       *flora
+}
+
+// inField is the shaders' field: a match is drawn with dust, wear and dry
+// colors, the menus' planets stay clean (lookLib).
+func inField() float32 {
+	if inMenus {
+		return 0
+	}
+	return 1
 }
 
 func (a *App) lookOn() bool { return a.look != nil }
@@ -264,10 +273,11 @@ func newLookShader(vs, fs string) (lookShader, error) {
 func wrapLookShader(sh rl.Shader) lookShader {
 	loc := func(n string) int32 { return rl.GetShaderLocation(sh, n) }
 	s := lookShader{Shader: sh, camPos: loc("camPos"), sunPos: loc("sunPos"), sunRadius: loc("sunRadius"), planetPos: loc("planetPos"),
-		occ: loc("occluders"), occN: loc("occluderCount"), ambient: loc("ambient"), moonshine: loc("moonshine"), direct: loc("direct"),
+		occ: loc("occluders"), occN: loc("occluderCount"), ambient: loc("ambient"), moonshine: loc("moonshine"), direct: loc("direct"), field: loc("field"),
 		vp0: loc("shadowVP0"), vp1: loc("shadowVP1"), shadowInfo: loc("shadowInfo"), time: loc("time"),
 		lampAt: loc("lampAt"), lampCol: loc("lampCol"), lampN: loc("lampN")}
 	s.mat = newBorrowedMaterial(sh)
+	rl.SetShaderValue(sh, s.field, []float32{1}, rl.ShaderUniformFloat) // for pictures made before the first frame
 	for name, unit := range map[string]int32{
 		"shadowMap0": unitShadow0, "shadowMap1": unitShadow1, "detailMap": unitDetail, "waveMap": unitWaves,
 		"groundA": unitGroundA, "groundB": unitGroundB, "groundC": unitGroundC, "groundD": unitGroundD,
@@ -300,10 +310,10 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 		teams = append(teams, float32(c.R)/255, float32(c.G)/255, float32(c.B)/255)
 	}
 	rl.SetShaderValueV(light.instanced, rl.GetShaderLocation(light.instanced, "teams"), teams, rl.ShaderUniformVec3, len5)
-	if r.ground, err = newLookShader(groundVS, lookFS(q, lookLib, lookMacro, lookGroundFS)); err != nil {
+	if r.ground, err = newLookShader(groundVS, lookFS(q, lookLib, lookMacro, lookWeather, lookGroundFS)); err != nil {
 		return r, err
 	}
-	if r.water, err = newLookShader(lookGroundVS, lookFS(q, lookLib, lookWaterFS)); err != nil {
+	if r.water, err = newLookShader(lookGroundVS, lookFS(q, lookLib, lookWeather, lookWaterFS)); err != nil {
 		return r, err
 	}
 	if q == QualityHigh {
@@ -570,6 +580,7 @@ func (r *lookRenderer) sceneUniforms(a *App, alpha float64, cam rl.Camera3D) {
 			f(s.moonshine, moonGround, moonPale)
 		}
 		f(s.direct, direct)
+		f(s.field, inField())
 		f(s.time, float32(r.clock))
 		if s.occ >= 0 {
 			rl.SetShaderValueV(s.Shader, s.occ, flat, rl.ShaderUniformVec4, maxOccluders)
@@ -692,6 +703,7 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 		rl.SetShaderValue(s.Shader, s.planetPos, v3f(center), rl.ShaderUniformVec3)
 	}
 	set(&r.ground)
+	r.setVeil(&r.ground, &pm.terrain)
 	rl.SetShaderValue(r.prop.Shader, rl.GetShaderLocation(r.prop.Shader, "style"), []float32{style}, rl.ShaderUniformFloat)
 	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "seaLevel"), []float32{float32(b.sea)}, rl.ShaderUniformFloat)
 	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "style"), []float32{style}, rl.ShaderUniformFloat)
@@ -717,6 +729,18 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 		r.drawFlora(center, nil, 0)
 	}
 }
+
+// setVeil gives s the clouds seen from orbit over td (lookWeather).
+func (r *lookRenderer) setVeil(s *lookShader, td *protocol.TerrainData) {
+	v := float32(0)
+	if !inMenus && r.q == QualityHigh && effects.on(effClouds) && hasClouds(td) {
+		v = 0.34
+	}
+	rl.SetShaderValue(s.Shader, rl.GetShaderLocation(s.Shader, "veil"), []float32{v}, rl.ShaderUniformFloat)
+}
+
+// hasClouds: a gas giant's surface is its clouds.
+func hasClouds(td *protocol.TerrainData) bool { return td.Atmosphere.Height > 0 && !td.Look.Kind.Gas() }
 
 // plateStyle is the ground shader's style for platforms.
 const plateStyle = 3
@@ -758,6 +782,7 @@ func (r *lookRenderer) drawWater(a *App, alpha float64) {
 		}
 		center := a.bodyPos(pm.body, alpha)
 		rl.SetShaderValue(r.water.Shader, r.water.planetPos, v3f(center), rl.ShaderUniformVec3)
+		r.setVeil(&r.water, &pm.terrain)
 		rl.SetShaderValue(r.water.Shader, rl.GetShaderLocation(r.water.Shader, "sea"), []float32{seaStyle(b.kind)}, rl.ShaderUniformFloat)
 		rl.SetShaderValue(r.water.Shader, rl.GetShaderLocation(r.water.Shader, "tint"), []float32{float32(pm.terrain.Look.Heat)}, rl.ShaderUniformFloat)
 		r.drawPatches(b.water, r.water.mat.Material, center, func(p *lookPatch) bool {
@@ -772,7 +797,7 @@ func (r *lookRenderer) drawWater(a *App, alpha float64) {
 // climbs toward them. fade is 0 where there are none to draw.
 func (r *lookRenderer) clouds(a *App, alpha float64) (base, fade float64) {
 	td, ok := a.terrainOf(a.focus)
-	if !ok || r.cloud.ID == 0 || !effects.on(effClouds) || td.Atmosphere.Height <= 0 || td.Look.Kind.Gas() {
+	if !ok || r.cloud.ID == 0 || !effects.on(effClouds) || !hasClouds(&td) {
 		return 0, 0
 	}
 	const height = 190.0

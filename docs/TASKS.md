@@ -909,3 +909,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **The computer opponents** build it, rarely and late, on a planet where an enemy is dug in, and stop yours (`ai/breaker.go`).
     `simbench -apart` and `-fort` play the matches that had no end.
   - [ ] Follow-up: a commander whose planet is about to break doesn't leave it, as a computer opponent.
+- **Less like toys** (Ihsan, 2026-12-30: "the yo and graphics appear still a little toy ish, can you make it seem more realistic?"; of the samples he picked "the current main menu, for ingame use visor, and the field gear shader / look").
+  - [x] 👁 **Field gear**: camouflage and worn plates, dusty air, dry ground, thin clouds from orbit (`client/lookshaders.go`). The menus' planets stay clean (`inField`), Low has a plain version.
+    - [ ] Follow-up: time High and Low on a real graphics card with 500 small units, 200 large ones and 1,000 titans.

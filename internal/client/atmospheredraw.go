@@ -33,6 +33,7 @@ uniform float outer;
 uniform float density;
 uniform vec3 dayColor;
 uniform float grazing; // atmoGrazingDepth
+uniform float field;   // as in lookLib
 out vec4 finalColor;
 vec2 raySphere(vec3 o, vec3 d, float r) {
     vec3 oc = o - center;
@@ -76,6 +77,14 @@ void main() {
     }
     if (lit <= 0.0) discard;
     float rel = depth / grazing;
+    if (field > 0.5) { // a thin pale rim from space; from the ground a sky that pales toward the horizon
+        float space = smoothstep(0.5, 2.0, (length(camPos - center) - outer) / top);
+        vec3 cc = acc / lit;
+        cc = mix(vec3(dot(cc, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 1.0, 1.10), cc, 0.55);
+        cc = mix(cc, vec3(0.90, 0.90, 0.87), (1.0 - space) * smoothstep(0.15, 0.9, rel) * 0.85 * smoothstep(0.15, 0.7, lit / depth));
+        acc = cc * lit * mix(0.95, 0.75, space);
+        rel *= mix(1.0, rel * rel * 0.8, space);
+    }
     float strength = density * (1.0 - exp(-GAIN * rel)) / (1.0 - exp(-GAIN)) * (lit / depth);
     finalColor = vec4(acc / lit, clamp(strength, 0.0, 1.0));
 }
@@ -102,7 +111,7 @@ type atmoRenderer struct {
 	mesh   rl.Mesh
 	mat    rl.Material
 	shader rl.Shader
-	locs   struct{ cam, center, sun, inner, outer, density, color, grazing int32 }
+	locs   struct{ cam, center, sun, inner, outer, density, color, grazing, field int32 }
 }
 
 func newAtmoRenderer(light bool) (*atmoRenderer, error) {
@@ -120,7 +129,7 @@ func newAtmoRenderer(light bool) (*atmoRenderer, error) {
 	loc := func(n string) int32 { return rl.GetShaderLocation(sh, n) }
 	r.locs.cam, r.locs.center, r.locs.sun = loc("camPos"), loc("center"), loc("sunPos")
 	r.locs.inner, r.locs.outer, r.locs.density, r.locs.color = loc("inner"), loc("outer"), loc("density"), loc("dayColor")
-	r.locs.grazing = loc("grazing")
+	r.locs.grazing, r.locs.field = loc("grazing"), loc("field")
 	return r, nil
 }
 
@@ -142,6 +151,7 @@ func (a *App) drawAtmospheres(alpha float64) {
 	}
 	cam := mvec(a.camera3D().Position)
 	sun := sunPosition(a.curr)
+	rl.SetShaderValue(r.shader, r.locs.field, []float32{inField()}, rl.ShaderUniformFloat)
 	rl.DrawRenderBatchActive() // flush batched shapes before the cull state changes
 	rl.DisableDepthMask()
 	rl.SetCullFace(0) // RL_CULL_FACE_FRONT: draw only the far side of the shell

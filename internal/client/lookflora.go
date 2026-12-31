@@ -484,6 +484,9 @@ func (f *flora) pack(m *floraMeshes, set int, leaves, rocks *instBatch) {
 // drawFlora draws the plants and boulders, or with mat their
 // shadows into shadow map 0 or 1.
 func (r *lookRenderer) drawFlora(planet mathx.Vec3, mat *rl.Material, shadowMap int) {
+	if !inMenus && r.dist > 800 { // from orbit the woods are a color of the ground, not trees standing off its edge
+		return
+	}
 	b := r.bodies[r.floraOf]
 	if b == nil || b.flora == nil {
 		return

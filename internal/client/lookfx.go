@@ -592,7 +592,11 @@ func (f *lookFX) muzzle(body protocol.BodyID, p, d mathx.Vec3, s shotInfo, team 
 	} else if s.style == shotBolt || s.style == shotLance {
 		col = [3]float32{0.5 + team[0]/2, 0.5 + team[1]/2, 0.5 + team[2]/2}
 	}
-	f.add(puff{kind: fxFlash, body: body, p: p.Add(d.Scale(0.4 * k)), s0: 2.6 * k, s1: 3.4 * k, life: 0.09, col: col, a: 1})
+	b, fire := math.Min(k, 1.5), colFireLight // a short tongue of fire, not a ball of light
+	if s.style == shotBolt || s.style == shotLance || s.style == shotStorm {
+		fire = col
+	}
+	f.add(puff{kind: fxShot, body: body, p: p.Add(d.Scale(1.4 * b)), axis: d.Scale(1.6 * b), s0: 0.65 * b, s1: 0.85 * b, life: 0.07, col: fire, a: 1})
 	f.light(lamp{body: body, p: p.Add(d.Scale(1.5)), col: [3]float32{12 * col[0] * float32(k), 12 * col[1] * float32(k), 12 * col[2] * float32(k)}, reach: 13 * k, life: 0.12})
 	if s.style == shotBolt || s.style == shotLance || s.style == shotBomb || s.style == shotStorm {
 		return
@@ -1166,7 +1170,7 @@ func (f *lookFX) smokeTrail(id protocol.ProjectileID, s projectileView, dir math
 	if dt <= 0 || !effects.on(effTrails) || len(f.puffs) > f.limit/2 {
 		return
 	}
-	tail, step := s.local.Sub(dir.Scale(1.8)), (1.9-0.9*math.Min(f.amount, 1))*spread
+	tail, step := s.local.Sub(dir.Scale(1.8)), (1.9-0.9*math.Min(f.amount, 1))*spread*0.6
 	from, ok := f.trail[id]
 	gap := tail.Dist(from)
 	if !ok || gap > 40 {
@@ -1175,7 +1179,7 @@ func (f *lookFX) smokeTrail(id protocol.ProjectileID, s projectileView, dir math
 	}
 	for t := step; t <= gap; t += step {
 		f.trail[id] = from.Lerp(tail, t/gap)
-		f.add(puff{kind: fxSmoke, body: s.body, p: f.trail[id], v: f.ball().Scale(0.5), s0: 0.45, s1: f.span(1.1, 1.7), life: f.span(0.8, 1.4), col: colSteam, a: a})
+		f.add(puff{kind: fxSmoke, body: s.body, p: f.trail[id], v: f.ball().Scale(0.5), s0: 0.4, s1: f.span(1.5, 2.3), life: f.span(1.2, 2.1), col: colSteam, a: 0.45 * a})
 	}
 }
 
