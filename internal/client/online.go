@@ -63,7 +63,8 @@ type matchSettings struct {
 	Cards   int             `json:",omitempty"` // how many teams the lobby shows
 	Levels  [MaxSlots]uint8 // the same (levels.go)
 	Styles  [MaxSlots]uint8 // the same (styles.go)
-	Attack  int             // styles.go
+	Rates   [MaxSlots]int8  // the same (levels.go)
+	Quiet   int             // when the computers may first attack (styles.go)
 	System  json.RawMessage `json:",omitempty"` // planetspec's own format
 	War     *war.Plan       `json:",omitempty"` // the match of the war it is, never in one with others
 }
@@ -71,7 +72,7 @@ type matchSettings struct {
 // encodeMatch is st for the other players.
 func encodeMatch(st GameSetup) (json.RawMessage, error) {
 	st = st.parsed()
-	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, New: st.New && !st.Designed, Teams: st.Teams, Cards: st.TeamCount, Levels: st.Levels, Styles: st.Styles, Attack: st.Attack, War: st.War}
+	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, New: st.New && !st.Designed, Teams: st.Teams, Cards: st.TeamCount, Levels: st.Levels, Styles: st.Styles, Rates: st.Rates, Quiet: st.Attack, War: st.War}
 	if s := st.System(); s != nil {
 		b, err := s.Encode()
 		if err != nil {
@@ -91,7 +92,7 @@ func decodeMatch(b json.RawMessage) (GameSetup, error) {
 	}
 	if m.Size < 0 || m.Size >= len(SizeNames) || m.Planets < 1 || m.Planets > MaxPlanets || m.Metal < 0 || m.Metal >= len(StartMetals()) ||
 		slices.Max(m.Teams[:]) > maxTeams || m.Cards < 0 || m.Cards > maxTeams || m.New && len(m.System) == 0 || int(slices.Max(m.Levels[:])) >= len(aiLevels) ||
-		int(slices.Max(m.Styles[:])) >= len(aiStyles) || m.Attack < 0 || m.Attack >= len(attackChoices) {
+		int(slices.Max(m.Styles[:])) >= len(aiStyles) || slices.Min(m.Rates[:]) < lowRate || slices.Max(m.Rates[:]) > highRate || m.Quiet < 0 || m.Quiet >= len(attackChoices) {
 		return GameSetup{}, errors.New("a match that can't be")
 	}
 	if m.War != nil {
@@ -100,7 +101,7 @@ func decodeMatch(b json.RawMessage) (GameSetup, error) {
 		}
 		return warSetup(*m.War), nil
 	}
-	st := GameSetup{Seed: m.Seed, Size: m.Size, Planets: m.Planets, Metal: m.Metal, New: m.New, Teams: m.Teams, TeamCount: m.Cards, Levels: m.Levels, Styles: m.Styles, Attack: m.Attack, seedText: fmt.Sprint(m.Seed)}
+	st := GameSetup{Seed: m.Seed, Size: m.Size, Planets: m.Planets, Metal: m.Metal, New: m.New, Teams: m.Teams, TeamCount: m.Cards, Levels: m.Levels, Styles: m.Styles, Rates: m.Rates, Attack: m.Quiet, seedText: fmt.Sprint(m.Seed)}
 	if len(m.System) > 0 {
 		s, err := planetspec.Decode(m.System)
 		if err != nil {
@@ -205,7 +206,7 @@ func (a *App) hostMatch() (err error) {
 	mine := a.menu.setup
 	st := &a.menu.setup
 	st.Slots, st.Teams, st.TeamCount = [MaxSlots]SlotKind{SlotYou, SlotAI}, [MaxSlots]uint8{1, 2}, 2
-	st.Levels, st.Styles = [MaxSlots]uint8{}, [MaxSlots]uint8{}
+	st.Levels, st.Styles, st.Rates = [MaxSlots]uint8{}, [MaxSlots]uint8{}, [MaxSlots]int8{}
 	defer func() {
 		if err != nil {
 			*st = mine
@@ -287,7 +288,7 @@ func (s *session) drop() {
 func (a *App) leaveOnline() {
 	if a.net != nil && a.net.mine != nil { // the rules stay as they were set, the players are its own
 		st, m := &a.menu.setup, a.net.mine
-		st.Slots, st.Teams, st.TeamCount, st.Levels, st.Styles = m.Slots, m.Teams, m.TeamCount, m.Levels, m.Styles
+		st.Slots, st.Teams, st.TeamCount, st.Levels, st.Styles, st.Rates = m.Slots, m.Teams, m.TeamCount, m.Levels, m.Styles, m.Rates
 	}
 	a.net.drop()
 	a.net = nil

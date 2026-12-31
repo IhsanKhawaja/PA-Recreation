@@ -267,7 +267,7 @@ func (p *Player) fallBack(w wave, cmds *[]protocol.Command) bool {
 // artillery can stand off and take them down (siege.go).
 func (p *Player) broken(w wave) bool {
 	n, power, center := p.members(w.n)
-	if n == 0 {
+	if n == 0 || p.skill.careless {
 		return false
 	}
 	foes := p.unitsNear(center, brokenRange)

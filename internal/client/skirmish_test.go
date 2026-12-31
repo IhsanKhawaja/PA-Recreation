@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
@@ -113,8 +114,23 @@ func TestSetupScreenMouse(t *testing.T) {
 	}
 	pickRow(t, &c.levels[3], 3, update)
 	pickRow(t, &c.styles[3], 2, update)
-	if got := st.Incomes(); !slices.Equal(got, []float64{1, 1, 1, aiLevels[levelOrder[3]].income}) || st.Styles != [MaxSlots]uint8{0, 0, 0, 2} {
-		t.Errorf("player 4 is a hard builder, and they make %v, styles %v", got, st.Styles)
+	if got := st.PlayerLevels(); ai.Level(got[3]) != ai.Relentless || ai.Level(got[1]) != ai.Normal || st.Styles != [MaxSlots]uint8{0, 0, 0, 2} {
+		t.Errorf("player 4 is a Relentless builder, and the levels are %v, styles %v", got, st.Styles)
+	}
+	r := c.rates[3].R
+	update(clickAt(wRect{r.X + r.W - 8, r.Y, 4, r.H})) // its +, held
+	for range stepperWait + 2*stepperEvery {
+		update(wInput{MouseX: r.X + r.W - 6, MouseY: r.Y + 5, Down: true})
+	}
+	if update(wInput{MouseX: -1, MouseY: -1}); st.Rates != [MaxSlots]int8{3: 4} || !slices.Equal(st.Incomes(), []float64{1, 1, 1, 1.4}) {
+		t.Errorf("rates %v after holding player 4's +, want 4 tenths more", st.Rates)
+	}
+	r = c.rates[0].R
+	for range 60 {
+		update(wInput{MouseX: r.X + r.W/2, MouseY: r.Y + 5, Wheel: -1})
+	}
+	if st.Rates != [MaxSlots]int8{0: lowRate, 3: 4} {
+		t.Errorf("rates %v after rolling player 1's all the way down", st.Rates)
 	}
 	press(&c.ai[3])
 	if st.Levels[4] != st.Levels[3] {
@@ -125,8 +141,8 @@ func TestSetupScreenMouse(t *testing.T) {
 		t.Errorf("teams %v after player 5 moved on", st.Teams)
 	}
 	press(&c.remove[1]) // the ones after move up
-	if st.Slots != slots(SlotYou, SlotAI, SlotAI, SlotAI) || st.Teams != [MaxSlots]uint8{1, 1, 3, 1} || st.Styles != [MaxSlots]uint8{0, 0, 2} || st.TeamCount != 3 {
-		t.Errorf("without player 2: %v, teams %v, styles %v", st.Slots, st.Teams, st.Styles)
+	if st.Slots != slots(SlotYou, SlotAI, SlotAI, SlotAI) || st.Teams != [MaxSlots]uint8{1, 1, 3, 1} || st.Styles != [MaxSlots]uint8{0, 0, 2} || st.Rates != [MaxSlots]int8{lowRate, 0, 4} || st.TeamCount != 3 {
+		t.Errorf("without player 2: %v, teams %v, styles %v, rates %v", st.Slots, st.Teams, st.Styles, st.Rates)
 	}
 	press(&c.drop[2]) // which is empty now
 	if st.Teams != [MaxSlots]uint8{1, 1, 2, 1} || st.TeamCount != 2 {
@@ -160,7 +176,7 @@ func TestSetupScreenMouse(t *testing.T) {
 		t.Errorf("%d teams", st.TeamCount)
 	}
 	pickRow(t, &c.levels[0], 1, update)
-	if !st.Spectate() {
+	if !st.Spectate() || st.LevelOf(0) != uint8(ai.Easy) {
 		t.Error("the player doesn't watch")
 	}
 	if press(&u.start); act != maStart {
@@ -218,10 +234,12 @@ func TestSetupScreenKeyboard(t *testing.T) {
 	update(keys(wkEnter))
 	goTo(suRow(2, rowStyle))
 	update(keys(wkRight))
+	goTo(suRow(2, rowRate))
+	update(keys(wkLeft))
 	goTo(suRow(2, rowMove))
 	update(keys(wkEnter))
-	if st.Planets != 7 || st.Players() != 3 || st.Styles != [MaxSlots]uint8{0, 0, 1} || st.Teams != [MaxSlots]uint8{1, 2, 2} {
-		t.Errorf("%d planets, %d players, styles %v, teams %v", st.Planets, st.Players(), st.Styles, st.Teams)
+	if st.Planets != 7 || st.Players() != 3 || st.Styles != [MaxSlots]uint8{0, 0, 1} || st.Rates != [MaxSlots]int8{2: -1} || st.Teams != [MaxSlots]uint8{1, 2, 2} {
+		t.Errorf("%d planets, %d players, styles %v, rates %v, teams %v", st.Planets, st.Players(), st.Styles, st.Rates, st.Teams)
 	}
 	seen := map[int]bool{}
 	first := u.focus.Cur

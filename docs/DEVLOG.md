@@ -2232,3 +2232,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Nothing; it should have come with the letters.
 - **Pictures:** `docs/screenshots/queue-counts-before-after.jpg`
 - **How I steered / corrected the agent:** Ihsan, on the new look: "Approve, fix letters". The coordinating session took the counts as part of that fix.
+
+## 2026-12-31 03:10 — Levels, incomes and bars as in Titans
+- **Session/branch:** client/titans-levels (cloud thread)
+- **What was built:** The computer's levels are Easy, Normal, Hard, Relentless and Absurd, and none makes more or less than anybody else: a lower one decides less often, pauses its factories and spreads step by step. Casual, an hour old, is gone, and Extreme is Relentless. Every player, people too, has an income from 0.0 to 5.0 times the usual, beside the level in the setup and the lobby. The bars of metal and energy have Titans' colors in place of the line about full metal, and the idle line leaves the commander out again. "First attack" stays, though Titans has none; it starts at "When it is ready" for every level.
+- **What worked:** The makers' interface files are public (`pa-ui`, `new_game/js/ai.js`), so the pauses and expansion times of Easy and Normal are Titans' own numbers. The computer with slow hands beats Easy 8 of 8 at equal income (it attacks after about nine minutes), Normal 2 of 8 and nothing above. Each level beats the one below: 18, 20 and 15 of 24. The war plays as before to the bit in all 21 matches at its levels.
+- **What went wrong:** The first version took over most of Titans' numbers, and Hard then beat Absurd 10 to 6. One number at a time against Absurd showed that a braver judgement of fights, fewer builders, fewer factories and pauses under seven seconds change nothing here; how often it decides and how fast it spreads do. Meanwhile the setup screen was rebuilt for eight players on eight teams, so the incomes moved into its cards.
+- **Not known:** how the levels feel to a person. Only the slow stand-in has played them.
+- **How I steered / corrected the agent:** Ihsan saw the three newcomer fixes, asked "Is that how it works in Pat?", and then: "Match Titans".

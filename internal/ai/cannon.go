@@ -18,6 +18,9 @@ const (
 
 // cannon orders a special shot from the commander if one is worth it.
 func (p *Player) cannon(cmds []protocol.Command, s *protocol.Snapshot) []protocol.Command {
+	if p.skill.careless {
+		return cmds
+	}
 	d := defs.Get(defs.Commander)
 	wp := &d.Special
 	if o := waitingShot(s, p.id); o != nil && o.Pos.Dist(o.from) > wp.Range*1.1 {

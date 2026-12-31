@@ -193,8 +193,8 @@ seconds for each ten minutes of it. So a match can only go on in the version of 
 
 ## Playing with others
 
-Up to eight play in one match, people and computers mixed. A computer player can be easy, normal, hard or extreme, which
-means half, once, one and a half or 2.2 times the usual metal and energy. The easy one also attacks in small groups, and not in the first ten minutes.
+Up to eight play in one match, people and computers mixed. A computer player can be Easy, Normal, Hard, Relentless or Absurd.
+All of them make as much metal and energy as you do; the better ones react faster, spread faster and stop less. To help or hinder somebody, yourself too, change the number under **Income**: it goes from nothing to five times the usual.
 Beside its level you choose how it plays: a rusher comes early with small groups, a builder digs in and comes late with a big army, a flyer sends bombers. 
 Every team has a card in the lobby: **+ AI** adds a computer to it, **+ Player** a place for somebody to join, the arrows (or dragging) move a player to another
 team, and the cross takes them out. **Add team** makes another one, up to eight; **Two teams** and **Free for all** sort everybody at once. Guests can take any open place.
