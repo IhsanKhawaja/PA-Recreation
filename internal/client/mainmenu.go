@@ -69,8 +69,6 @@ type mainMenu struct {
 	online    onlineUI   // onlinemenu.go
 	greeted   bool       // the setup screen has been opened
 	seeded    bool       // the setup has a seed of its own (freshSeed)
-	tip       string     // ... what it says about the opponent it suggests (greet), and
-	tipLevel  uint8      // that one's level
 	notice    string     // setup: why the match can't start
 	planetMap menuMap    // projection.go
 	lit       [7]float32 // how bright each entry of the main menu is, 0..1
@@ -417,9 +415,9 @@ func (a *App) menuButton(x, y, w, h int32, label string, act menuAction, focused
 
 // mainButtons are the main menu's entries, top to bottom.
 var mainButtons = []struct {
-	label, note string
-	act         menuAction
-}{{"Play", "Against the computer", maPlay}, {"War", "Seven linked matches", maWar}, {"Multiplayer", "With friends, by join code", maOnline}, {"Saved matches", "Go on, or watch one again", maSaves}, {"Tutorial", "Six short lessons", maTutorial}, {"Settings", "", maSettings}, {"Quit", "", maQuit}}
+	label string
+	act   menuAction
+}{{"Play", maPlay}, {"War", maWar}, {"Multiplayer", maOnline}, {"Saved matches", maSaves}, {"Tutorial", maTutorial}, {"Settings", maSettings}, {"Quit", maQuit}}
 
 // mainKeys is the main menu by keyboard: Tab or the arrows move the focus,
 // Enter or Space presses the button that has it.

@@ -38,28 +38,28 @@ func (a *App) pauseItems() []pauseItem {
 }
 
 // pauseHead is the pause menu's title and the line under it.
-func (s *session) pauseHead(key string) (head, line string) {
+func (s *session) pauseHead() (head, line string) {
 	switch {
 	case s.net.Status().Paused != "":
-		return "PAUSED", pausedBy(s.net.Status().Paused) + " paused the match for everybody"
+		return "PAUSED", pausedBy(s.net.Status().Paused) + " paused the match"
 	case s.host != nil:
-		return "MENU", hostLeaves(s.host.Heir()) + "  " + key + ": back"
+		return "MENU", hostLeaves(s.host.Heir())
 	case watching:
-		return "MENU", "You are watching.  " + key + ": back"
+		return "MENU", "Watching"
 	}
-	return "MENU", "The match goes on. Your army is lost when you leave.  " + key + ": back"
+	return "MENU", leaveCosts
 }
 
-// hostLeaves is what happens when the host leaves now: whose computer takes
-// over, and who can't go along.
+// leaveCosts is what leaving does. The match goes on without this player.
+const leaveCosts = "Leaving loses your army"
+
+// hostLeaves is what happens when the host leaves now, too: who can't go along to the
+// computer that takes over.
 func hostLeaves(heir string, without []string) string {
-	switch {
-	case heir == "":
-		return "The match goes on. Your army is lost when you leave."
-	case len(without) > 0:
-		return "When you leave, " + heir + "'s computer keeps the match going, but it can't reach " + listed(without) + "."
+	if heir != "" && len(without) > 0 {
+		return leaveCosts + ", and " + listed(without) + " can't go on"
 	}
-	return "When you leave, your army is lost and " + heir + "'s computer keeps the match going."
+	return leaveCosts
 }
 
 // drawOnline draws the banners.
@@ -98,16 +98,13 @@ func (a *App) drawOnline() {
 		}
 		return
 	case why != "" && s.broke == "" && !a.curr.GameOver:
-		if s.net.Status().Paused != "" {
-			why += "  " + keyName(a.keys.Key(ActMenu)) + ": menu"
-		}
 		line(why, 22, visorWarm)
 	}
 	for _, w := range away {
 		line(w, 22, visorWarm)
 	}
 	if playOn && !a.pause.open() {
-		a.menuButton(sw/2-110, y+2, 220, 42, "Play on now", maPlayOn, false)
+		a.menuButton(sw/2-110, y+2, 220, 42, "Play on", maPlayOn, false)
 		y += 54
 	}
 	for _, n := range s.news {

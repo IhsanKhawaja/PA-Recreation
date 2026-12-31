@@ -232,7 +232,7 @@ func (a *App) applyWindow(old, cur GraphicsSettings) {
 		}
 	}
 	if cur.MSAA != old.MSAA {
-		a.pause.status = "MSAA takes effect after restarting the game"
+		a.pause.status = "Restart the game to apply MSAA"
 	}
 }
 
@@ -273,7 +273,7 @@ func (a *App) pauseInput() {
 				a.net.net.Pause(a.net.net.Status().Paused == "")
 			}
 		case pauseSave:
-			a.pause.saved = "Saved. Load Game lists it"
+			a.pause.saved = "Saved"
 			if a.saveMatch() != nil {
 				a.pause.saved = "The match couldn't be saved"
 			}
@@ -366,12 +366,9 @@ func (a *App) drawPauseMenu() {
 	rects := pauseMenuRects(items, sw, sh)
 	title := screenRect{Min: screenPt{0, rects[0].Min.Y - 90}, Max: screenPt{sw, rects[0].Min.Y - 40}}
 	played := int(a.curr.Tick) / max(a.cfg.TickRate, 1)
-	head, line := "PAUSED", fmt.Sprintf("%d:%02d into the match  -  %s: resume", played/60, played%60, keyName(a.keys.Key(ActMenu)))
-	if a.ownTempo() {
-		line += "  -  " + keyName(a.keys.Key(ActHoldMatch)) + ": pause without this menu, and give orders"
-	}
+	head, line := "PAUSED", fmt.Sprintf("%d:%02d", played/60, played%60)
 	if a.net != nil {
-		head, line = a.net.pauseHead(keyName(a.keys.Key(ActMenu)))
+		head, line = a.net.pauseHead()
 	}
 	last := rects[len(rects)-1]
 	back := screenRect{Min: screenPt{rects[0].Min.X - 90, title.Min.Y - 34}, Max: screenPt{last.Max.X + 90, last.Max.Y + 48}}
@@ -422,7 +419,7 @@ func (a *App) drawSettings(sw, sh float64) {
 	}
 
 	labelX := int32(l.panel.Min.X) + setPad + 4
-	small := int32(18)
+	small, foot := int32(18), ""
 	if len(l.rows) > 1 { // a long tab
 		small = min(small, int32(l.rows[1].Min.Y-l.rows[0].Min.Y)-2)
 	}
@@ -452,28 +449,19 @@ func (a *App) drawSettings(sw, sh float64) {
 		if it.kind == kindSlider {
 			noteX += 74
 		}
-		note, noteCol := it.note, uiText(true)
-		if it.noteOf != nil {
-			note = it.noteOf(&a.settings)
+		if (screenRect{Min: screenPt{l.panel.Min.X, r.Min.Y}, Max: screenPt{l.panel.Max.X, r.Max.Y}}).contains(mouse) {
+			if foot = it.note; it.noteOf != nil {
+				foot = it.noteOf(&a.settings)
+			}
 		}
 		if it.kind == kindKey {
 			if c := conflictText(a.keys, it.action, a.defOrder); c != "" {
-				note, noteCol = c, visorWarn
+				line(fitText(c, min(16, small), int32(l.panel.Max.X)-noteX-setPad), noteX, min(16, small), visorWarn)
 			}
-		}
-		if note != "" {
-			line(fitText(note, min(16, small), int32(l.panel.Max.X)-noteX-setPad), noteX, min(16, small), noteCol)
 		}
 	}
 
 	footY := int32(l.back.Min.Y) - settingsFootH + 6
-	foot := ""
-	switch a.pause.tab {
-	case tabControls:
-		foot = "Click a key to rebind it. Build and factory letters come from each unit's hotkey."
-	case tabGeneral:
-		foot = "Letter keys never move the camera: they are reserved for hotkeys."
-	}
 	if a.pause.status != "" {
 		foot = a.pause.status
 	}

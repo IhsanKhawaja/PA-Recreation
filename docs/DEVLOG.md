@@ -2516,3 +2516,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** between real homes, on a Mac or Windows, a laptop that sleeps, a router that restarts. No person has played it. Who joined by an address instead of a code can't find a new host.
 - **Pictures:** `docs/screenshots/rejoin-waiting.jpg`, `rejoin-menu.jpg`, `watching.jpg`, `watchers-lobby.jpg`
 - **How I steered / corrected the agent:** Ihsan, going to sleep: "further replicate PAT overnight and do any changes needed / find tasks that can be done."
+
+## 2026-12-31 11:10 — Less text on every screen
+- **Session/branch:** ui/less-text (cloud thread)
+- **What was built:** Screens show labels, and what a thing does comes up while the mouse is on it, as in Titans. Gone: the lines under the main menu's entries, the explanations on the Multiplayer page and in the lobby, the second line in the setup's lists, the notes beside the settings (they show at the foot of the panel under the mouse), the war's stories, the lessons' summaries, the explanations over the landing, the pause menu and the end of a match, the line of keys along the bottom (`helpline.go`), "right-click:" and "Esc cancels" at the cursor, the distance beside the arrows to other planets. The lessons' texts are a sentence each. Errors, what a screen waits for, and warnings stay, shorter.
+- **Layout:** what lost text closed up: the main menu's entries, the Multiplayer page, the solar system's map (the computers' choice of planet is in its corner now), the settings (700 instead of 880 wide), the landing's banner, the end's panel, the selection's boxes, the list of lessons and the offer for new players.
+- **Titans:** its menus, lobby and settings have labels only; keys are in Settings and in tooltips.
+- **For new players:** the hint "Your first match? Easy builds slowly ..." is gone; the setup still begins with an Easy opponent for them. The lessons and Settings > Controls are where the keys are now.
+- **Screenshots:** new `-demo-menu` screens `tutorial`, `saves`, `main-new` and `lesson`.
+- **What went wrong:** in a window 720 high the lobby's map would have been under its own button; it stays away there, as before.
+- **How I steered / corrected the agent:** Ihsan: "UI overhaul, reduce the amount of descriptive text in general, things like the host has this for join code is unnecessary and adds bloat to the screen."

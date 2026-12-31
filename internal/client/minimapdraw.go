@@ -746,10 +746,10 @@ func (a *App) drawCorner() {
 		}
 		if r.contains(mouse) {
 			touch(r)
-			tip := [3]tipContent{{Title: "Your commander", Desc: "The camera goes back over your commander, with north up, from wherever it is. Key: " + keyName(a.keys.Key(ActCommander))},
-				{Title: "One planet", Desc: "The planet the camera is on. Scrolling in on a planet does the same."}, {Title: "Far side", Desc: "The side of every planet that the camera doesn't see."}}[i]
+			tip := [3]tipContent{{Title: "Commander  (" + keyName(a.keys.Key(ActCommander)) + ")"},
+				{Title: "This planet"}, {Title: "Far side"}}[i]
 			if i == 1 && m.globe {
-				tip = tipContent{Title: "Whole system", Desc: "Every planet and moon. Scrolling out does the same."}
+				tip = tipContent{Title: "Solar system"}
 			}
 			a.cornerTip(tip, r)
 		}

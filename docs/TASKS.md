@@ -1008,3 +1008,5 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Anti-air that hits** (`sim/homing.go`): missiles home in on aircraft and flak bursts beside them, as in Titans. `simbench -antiair` measures it.
     - [ ] Follow-up: the Sentinel's gun and its anti-air are one weapon; Titans' has a gun, torpedoes and a missile rack. `Def` has room for two weapons that work by themselves.
     - [ ] Follow-up: the Ballista's and the Tempest's big missiles still fly straight.
+- **Less text on screen** (Ihsan, 2026-12-31: "reduce the amount of descriptive text in general").
+  - [x] 👁 Labels on every screen, explanations under the mouse (DEVLOG, 2026-12-31 11:10).

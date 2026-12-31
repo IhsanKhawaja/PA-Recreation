@@ -123,7 +123,7 @@ func TestRulesHint(t *testing.T) {
 	if s := st.rulesHint(2); !strings.Contains(s, "needs teams") {
 		t.Errorf("sudden death between two: %q", s)
 	}
-	if s := st.rulesHint(3); !strings.Contains(s, "25%") || !strings.Contains(s, "needs teams") {
+	if s := st.rulesHint(3); !strings.Contains(s, "needs teams") {
 		t.Errorf("both between two: %q", s)
 	}
 	st.SetSlot(3, SlotAI)

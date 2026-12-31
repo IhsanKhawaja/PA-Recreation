@@ -27,7 +27,7 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		s := rl.GetWorldToScreen(vec(p), cam3)
 		return screenPt{float64(s.X), float64(s.Y)}
 	}
-	w, h := float64(rl.GetScreenWidth()), hudBottom() // keep clear of the help line
+	w, h := float64(rl.GetScreenWidth()), hudBottom()
 	taken := a.covered(w, float64(rl.GetScreenHeight()))
 	type away struct {
 		b   protocol.BodyState
@@ -50,9 +50,9 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		list = list[:bodyMarkersMost]
 	}
 	for _, o := range list {
-		b, pos, pt, ang := o.b, o.pos, o.pt, o.ang
+		b, pt, ang := o.b, o.pt, o.ang
 		size := lineSize(16)
-		text := bodyMarkerText(bodyLabel(b.ID, a.curr), cam.Pos.Dist(pos), b.Radius)
+		text := bodyLabel(b.ID, a.curr)
 		pt, label := placeMarker(pt, ang, float64(measureText(text, size)), float64(size), w, h, taken)
 		taken = append(taken, label, squareAt(pt, 14))
 		d := mathx.V3(math.Cos(ang), math.Sin(ang), 0)

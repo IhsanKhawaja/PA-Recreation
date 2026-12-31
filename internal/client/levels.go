@@ -22,15 +22,12 @@ type aiLevel struct {
 // index into these, and 0 where nobody chose. Matches keep the index, so a new one
 // goes last.
 var aiLevels = []aiLevel{
-	{"Normal", "reacts late, stops between units", ai.Normal},
-	{"Easy", "builds slowly, stays on its planet", ai.Easy},
-	{"Hard", "reacts late, hardly stops", ai.Hard},
-	{"Relentless", "reacts sooner, never stops", ai.Relentless},
-	{"Absurd", "reacts and spreads at once", ai.Absurd},
+	{"Normal", "Reacts late, stops between units", ai.Normal},
+	{"Easy", "Builds slowly, stays on its planet", ai.Easy},
+	{"Hard", "Reacts late, hardly stops", ai.Hard},
+	{"Relentless", "Reacts sooner, never stops", ai.Relentless},
+	{"Absurd", "Reacts and spreads at once", ai.Absurd},
 }
-
-// text is l as the setup screen lists it.
-func (l aiLevel) text() string { return l.name + ": " + l.says }
 
 // Where these are in aiLevels.
 const easyLevel = 1

@@ -53,7 +53,6 @@ type inputState struct {
 	selRows     []screenRect // selection panel boxes, one per selGroups entry
 	selHealth   []float64    // and each entry's health, 0..1
 	factoryHead []string     // the factory panel's text
-	help        string       // the line under the selection's boxes
 	preview     selection    // units a drag in progress would select (U7); valid when previewOn
 	previewOn   bool
 
@@ -675,7 +674,7 @@ func (a *App) drawSelectionOverlay() {
 	// The selection count lives in the U4 selection panel; only the
 	// transfer hint is drawn top left.
 	if len(a.input.sel) > 0 {
-		if t := transferHint(a.input.sel, &a.curr, a.catalog, a.focus, a.cfg.TickRate); t != "" {
+		if t := transferHint(a.input.sel, &a.curr, a.cfg.TickRate); t != "" {
 			a.idle.covered = true
 			shadowText(faceBody, t, int32(px(18)), int32(infoLine(2)), lineSize(16), selectColor)
 		} else if t := gateStatus(a.input.sel, a.curr.Units, a.catalog); t != "" {
@@ -691,20 +690,20 @@ func (a *App) drawSelectionOverlay() {
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {
 		if h := a.units[a.hoverUnit].state; allied(h.Owner, localPlayer) && heals(&h, a.catalog) {
-			a.cursorText("right-click: repair", mouse, selectColor)
+			a.cursorText("Repair", mouse, selectColor)
 		} else if allied(h.Owner, localPlayer) && assistable(h, a.catalog) {
-			a.cursorText("right-click: assist", mouse, selectColor)
+			a.cursorText("Assist", mouse, selectColor)
 		}
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone {
 		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && a.input.sel.has(h.ID) && h.Rally != (mathx.Vec3{}) &&
 			len(mobileUnits(a.input.sel, a.curr.Units, a.catalog, nil)) == 0 {
-			text := "right-click: clear rally point"
+			text := "Clear rally point"
 			if len(h.Stops) > 1 {
-				text = "right-click: clear all their orders"
+				text = "Clear their orders"
 			}
 			if a.catalog[h.Def].Holds > 0 {
-				text = "right-click: hold the units for a salvo"
+				text = "Hold the units for a salvo"
 			}
 			a.cursorText(text, mouse, rallyColor)
 		}
@@ -712,15 +711,15 @@ func (a *App) drawSelectionOverlay() {
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.factories) > 0 {
 		h := a.units[a.hoverUnit].state
 		if kind, _ := rightClickCommands(localPlayer, a.input.sel, a.curr.Units, a.catalog, rightClickTarget{unit: &h}, false, false); kind == rcRallyWith {
-			text := "right-click: new units follow it"
+			text := "New units follow it"
 			if a.catalog[h.Def].Kind == protocol.DefStructure {
-				text = "right-click: new builders help here"
+				text = "New builders help here"
 			}
 			a.cursorText(text, mouse, rallyColor)
 		}
 	}
 	if a.input.mode() == modeNone && a.hoverUnit < 0 && a.hover.ok && !a.input.onButton(mouse) && onlyCannons(a.input.sel, a.curr.Units, a.catalog) {
-		a.cursorText("right-click: fire the units here", mouse, rallyColor)
+		a.cursorText("Fire the units here", mouse, rallyColor)
 	}
 	if m := a.input.mode(); (m == modeNone || m == modeMove || m == modeAttack) && !a.input.landingShown && len(a.input.sel) > 0 {
 		t := ""
@@ -736,7 +735,7 @@ func (a *App) drawSelectionOverlay() {
 		} else if h := a.units[a.hoverUnit].state; m == modeNone && allied(h.Owner, localPlayer) && a.catalog[h.Def].Teleporter {
 			t = gateHint(a.input.sel, a.curr.Units, a.catalog, &h)
 		} else if m == modeMove && len(enemyGateCommands(localPlayer, a.input.sel, a.curr.Units, a.catalog, &h, false)) > 0 {
-			t = "click: go through the enemy's teleporter"
+			t = "Go through the enemy's teleporter"
 		} else if m == modeNone && h.Owner == localPlayer {
 			t = transportHint(a.input.sel, a.curr.Units, a.catalog, &h, h.Body)
 		}
@@ -766,7 +765,7 @@ func (a *App) drawSelectionOverlay() {
 			hint, _ = launchHint(here, across, on != 0, len(specialUnitsFor(a.input.sel, a.curr.Units, a.catalog, on)) > 0)
 			col = nukeColor
 		} else if m == modeSpecial && a.specialTooFar() {
-			hint, col = "UBER CANNON: too far, your commander walks closer first (Esc cancels)", visorWarm
+			hint, col = "UBER CANNON: walks closer first", visorWarm
 		} else if h := a.hoveredTakeable(); m == modeReclaim && h != nil {
 			hint = takeHint(h, a.catalog)
 		}

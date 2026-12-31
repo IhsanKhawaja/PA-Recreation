@@ -92,9 +92,6 @@ func TestSpectatorMode(t *testing.T) {
 	if spectatorKey(keys.ActionsFor(rl.KeyF9), true) != specRestart || spectatorKey(keys.ActionsFor(rl.KeyEnter), true) != specNone {
 		t.Error("restart does not follow the Confirm binding")
 	}
-	if gameOverHint(true, true, keys) == gameOverHint(false, true, keys) {
-		t.Error("the hint should mention restart only when it is available")
-	}
 }
 
 func TestEnterSpectatorDropsOrders(t *testing.T) {
@@ -187,7 +184,7 @@ func TestGameOverWithEight(t *testing.T) {
 		s.Players = append(s.Players, protocol.PlayerState{ID: protocol.PlayerID(i + 1), Team: uint8(1 + i/4), Alive: i > 0})
 	}
 	learnTeams(&s)
-	if got, want := fightOn(s, 1), "3 allies fight on: if they win, so do you"; got != want {
+	if got, want := fightOn(s, 1), "3 allies fight on"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
