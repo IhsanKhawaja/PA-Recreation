@@ -106,7 +106,7 @@ func (a *App) drawDeleteDialog() {
 	d.box = box.scaled(zoom)                                                    // for click
 	rl.DrawRectangle(0, 0, int32(sw)+1, int32(sh)+1, rl.NewColor(0, 0, 0, 110)) // dim the game behind it
 	touched.on = false
-	armorPlate(box, shapeCut, paintDark, 20, 24, rl.White)
-	armorHazard(boxAt(box.Min.X+float64(pad), box.Min.Y+13, w-2*float64(pad), 8))
+	visorPane(box, rl.White)
+	visorBar(boxAt(box.Min.X+float64(pad), box.Min.Y+14, w-2*float64(pad), 2), visorWarn)
 	drawText(text, int32(box.Min.X)+pad, int32(box.Min.Y)+pad+6, size, rl.White)
 }

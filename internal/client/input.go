@@ -622,7 +622,7 @@ func (a *App) drawSelectionOverlay() {
 		}
 	}
 	if a.catalog[a.input.placing].Breaks > 0 && a.hover.ok { // planetbreak.go
-		a.cursorText(breakHint(&a.curr, a.hover.planet.body, localPlayer), screenPt{mouse.X, mouse.Y + float64(lineSize(16)) + 2}, armorWarn)
+		a.cursorText(breakHint(&a.curr, a.hover.planet.body, localPlayer), screenPt{mouse.X, mouse.Y + float64(lineSize(16)) + 2}, visorWarn)
 	}
 	if !a.input.hintsAtCursor(a.mini.over) {
 		return
@@ -687,7 +687,7 @@ func (a *App) drawSelectionOverlay() {
 			hint, _ = launchHint(here, across, on != 0, len(specialUnitsFor(a.input.sel, a.curr.Units, a.catalog, on)) > 0)
 			col = nukeColor
 		} else if m == modeSpecial && a.specialTooFar() {
-			hint, col = "UBER CANNON: too far, your commander walks closer first (Esc cancels)", armorAmber
+			hint, col = "UBER CANNON: too far, your commander walks closer first (Esc cancels)", visorWarm
 		}
 		a.cursorText(hint, mouse, col)
 	}

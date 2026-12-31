@@ -163,7 +163,22 @@ func TestLobby(t *testing.T) {
 	if !strings.Contains(b.Err().Error(), "closed your place") {
 		t.Fatalf("Ann 2 was told %q", b.Err())
 	}
-	r.SetSlot(3, SlotClosed)
+	a.Take(3) // a place that is open, then ones that aren't
+	eventually(t, "Ann moved", func() bool {
+		l := a.Lobby()
+		return l.You == 3 && l.Slots[1].Kind == SlotOpen && l.Slots[3].Name == "Ann"
+	})
+	for _, i := range []int{0, 2, MaxPlayers} {
+		a.Take(i)
+	}
+	a.Take(1)
+	eventually(t, "Ann moved back", func() bool { return a.Lobby().You == 1 })
+	if l := r.Lobby(); l.Slots[0].Name != "Host" || l.Slots[1].Name != "Ann" || l.Slots[2].Kind != SlotAI || l.Slots[3].Kind != SlotOpen {
+		t.Fatalf("after Ann looked around: %+v", l)
+	}
+	for i := 3; i < MaxPlayers; i++ {
+		r.SetSlot(i, SlotClosed)
+	}
 	if _, err := Join(r.dial(t), "Late", testCheck); err == nil || err.Error() != "The match is full." {
 		t.Fatalf("a full match let somebody in: %v", err)
 	}

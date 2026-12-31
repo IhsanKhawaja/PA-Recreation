@@ -81,8 +81,10 @@ func fightOn(s protocol.Snapshot, me protocol.PlayerID) string {
 		return ""
 	case 1:
 		return who[0] + " fights on: if they win, so do you"
+	case 2:
+		return who[0] + " and " + who[1] + " fight on: if they win, so do you"
 	}
-	return strings.Join(who, " and ") + " fight on: if they win, so do you"
+	return fmt.Sprintf("%d allies fight on: if they win, so do you", len(who))
 }
 
 // winner is a player's name inside a sentence.
@@ -249,15 +251,20 @@ func (a *App) drawGameOver() {
 func (a *App) drawVerdict(b gameOverBanner, sw, sh int) {
 	const bandH = int32(gameOverBandH)
 	bandY := int32(sh)/2 - bandH/2
-	armorPlate(boxAt(-20, float64(bandY), float64(sw)+40, float64(bandH)), shapeCut, paintDark, 10, 30, rl.White)
 	mid := float64(sw) / 2
-	plate := boxAt(mid-430, float64(bandY)-14, 860, float64(bandH)+28)
-	armorPlate(plate, shapeCut, paintSteel, 40, 24, rl.White)
-	armorLamp(boxAt(mid-300, plate.Min.Y+16, 600, 7), b.col)
-	armorLamp(boxAt(mid-300, plate.Max.Y-23, 600, 7), b.col)
-	for _, x := range []float64{plate.Min.X + 40, plate.Max.X - 40} {
-		armorBolt(x, plate.Min.Y+26)
-		armorBolt(x, plate.Max.Y-26)
+	band := boxAt(-80, float64(bandY)-14, float64(sw)+160, float64(bandH)+28)
+	drawGlass(glass{soft: 60, inset: 40, fill: 226, tint: glassInk}, band, rl.White)
+	// A line over it and one under it, bent toward the middle like the one over the match.
+	for _, up := range []float64{1, -1} {
+		var pts [33]rl.Vector2
+		for i := range pts {
+			t := float64(i)/16 - 1
+			y := pickF(up > 0, band.Min.Y+4, band.Max.Y-4)
+			pts[i] = rl.NewVector2(float32(mid+t*430), float32(y+up*10*(1-t*t)))
+		}
+		fade := func(i int) float32 { t := float32(i)/16 - 1; return min(1, (1-t*t)*2.5) }
+		softLine(pts[:], 9, rl.Fade(b.col, 0.22), fade)
+		softLine(pts[:], 2.4, mixColor(b.col, rl.White, 0.2), fade)
 	}
 	center := func(f face, text string, y, size int32, col rl.Color) {
 		textMid(f, text, int32(mid), y+2, size, rl.NewColor(0, 0, 0, 190))
@@ -265,9 +272,19 @@ func (a *App) drawVerdict(b gameOverBanner, sw, sh int) {
 	}
 	center(faceBold, strings.ToUpper(b.title), bandY+20, 72, mixColor(b.col, rl.White, 0.25))
 	center(faceBody, b.sub, bandY+104, 22, rl.RayWhite)
-	drawKillTally(gameOverKills(a.curr), int32(mid), bandY+136, 20)
-	center(faceBody, gameOverHint(a.canRestart() && !a.tut.on, a.historyShown(), a.keys), bandY+166, 18, armorDim)
+	kills := gameOverKills(a.curr)
+	if rows := killRows(len(kills)); rows == 1 {
+		drawKillTally(kills, int32(mid), bandY+136, 20)
+	} else {
+		for i := range rows {
+			drawKillTally(kills[i*len(kills)/rows:(i+1)*len(kills)/rows], int32(mid), bandY+130+int32(i)*18, 15)
+		}
+	}
+	center(faceBody, gameOverHint(a.canRestart() && !a.tut.on, a.historyShown(), a.keys), bandY+166, 18, visorDim)
 }
+
+// killRows is how many lines the kills of players take: up to four fit on one.
+func killRows(players int) int { return max(1, (players+3)/4) }
 
 // drawKillTally draws the entries on one line centered on cx, a fixed gap
 // apart.

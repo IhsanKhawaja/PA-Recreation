@@ -5,12 +5,12 @@ from one commander on bots, tanks, aircraft, ships and satellites to titans and 
 computer opponents or your friends over the internet. It is written in Go with
 [raylib-go](https://github.com/gen2brain/raylib-go), and runs on Mac, Windows and Linux.
 
-![A battle on a round planet, by the sea: the blue commander, tanks and fighters hold a meadow against a red army among explosions, with alerts on the left, the build menu and the selection below, and the map of the solar system with the small order buttons in the bottom right corner](docs/screenshots/readme-battle.jpg)
+![A battle around a lake: blue tanks and their commander hold the near shore against a red army on the other side, smoke and burn marks between them, with alerts on the left, the build menu and the selection below, and the round map of the solar system with the small order buttons in the bottom right corner](docs/screenshots/readme-battle.jpg)
 
 <p>
   <img src="docs/screenshots/readme-menu.jpg" width="32%" alt="The main menu: a planet with a map of light running over it, and Play, Multiplayer, Tutorial, Settings and Quit on its orbits">
   <img src="docs/screenshots/readme-colossus.jpg" width="32%" alt="The Colossus, a titan on six legs, towering over the trees">
-  <img src="docs/screenshots/readme-nuke.jpg" width="32%" alt="A missile's trail arcs over the horizon to a mushroom cloud">
+  <img src="docs/screenshots/readme-nuke.jpg" width="32%" alt="A mushroom cloud over the horizon, its dust running outward, and the silo in front">
   <img src="docs/screenshots/readme-sea.jpg" width="32%" alt="A sea battle with missile ships and a battleship">
   <img src="docs/screenshots/readme-orbit.jpg" width="32%" alt="A planet from orbit, with an ice cap, deserts, lava fields, forests and seas">
   <img src="docs/screenshots/readme-designer.jpg" width="32%" alt="The solar system designer: a panel with its pages and the tools of the Place page, beside a planet with metal platforms, seas and an ice cap">
@@ -92,7 +92,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   Choose what circles what, press New landscape until you like one, and shape it with sliders for mountains, ravines, craters, water, climate and metal.
   Then place hills, metal platforms with ramps, trees, metal spots and starts on it with the mouse. It
   says whether everybody could start there, and saved systems also work online.
-- **Multiplayer** for up to four, by join code ([more below](#playing-with-others)).
+- **Multiplayer** for up to eight, on up to eight teams, by join code ([more below](#playing-with-others)).
 - **A computer opponent** that plays by your rules, fog included. It expands to other planets, gathers its waves before they attack,
   retreats when it is losing, brings artillery against turrets and anti-air against bombers, and builds advanced
   factories and titans once it is rich. You choose how good it is, how it plays (balanced, rusher, builder, flyer, or one of
@@ -193,10 +193,12 @@ seconds for each ten minutes of it. So a match can only go on in the version of 
 
 ## Playing with others
 
-Up to four people play in one match. Computer opponents can fill the other places. A computer player can be easy, normal, hard or extreme, which
+Up to eight play in one match, people and computers mixed. A computer player can be easy, normal, hard or extreme, which
 means half, once, one and a half or 2.2 times the usual metal and energy. The easy one also attacks in small groups, and not in the first ten minutes.
-Beside its level you choose how it plays: a rusher comes early with small groups, a builder digs in and comes late with a big army, a flyer sends bombers. The button beside each player puts
-them on a team, also in a match against the computer alone: allies share what they see, don't shoot at each other and win
+Beside its level you choose how it plays: a rusher comes early with small groups, a builder digs in and comes late with a big army, a flyer sends bombers. 
+Every team has a card in the lobby: **+ AI** adds a computer to it, **+ Player** a place for somebody to join, the arrows (or dragging) move a player to another
+team, and the cross takes them out. **Add team** makes another one, up to eight; **Two teams** and **Free for all** sort everybody at once. Guests can take any open place.
+The same cards are there for a match against the computer alone. Allies share what they see, don't shoot at each other and win
 together, but each has their own units, metal and energy. The explosions of nukes and dying commanders hurt allies too.
 
 1. One player: **Multiplayer > Create match**. The lobby shows a join code, and the address for players in the same network.
@@ -276,7 +278,8 @@ scripts/release/try.sh dist/Orbitfall-0.3.0-linux.tar.gz pictures # does it star
 | `-look low\|high\|classic` | Graphics quality for this run, whatever Settings say. Classic is the simple look from before the graphics upgrade. |
 | `-window 1920x1200` | The window's size. |
 | `-fog=false` | Show the whole map. |
-| `-bodies N` | Planets and moons, 1 to 4. |
+| `-bodies N` | The usual planets and moons, 1 to 4. |
+| `-planets N` | A new solar system of 1 to 10 planets and moons, made from the seed. |
 | `-planet FILE` | Play in a designed solar system: a saved file, `docs/planets/highlands.json`, or a premade one by name, like `"Four Worlds"`. |
 | `-meeting-point URL` | How join codes work; see [docs/MEETING-POINT.md](docs/MEETING-POINT.md). |
 
@@ -289,9 +292,9 @@ With `-planet`, and with nearly every flag below, the game skips the main menu a
 |---|---|
 | `-screenshot out.png` | Render a few frames (`-frames`, default 30), save a PNG and exit. |
 | `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
-| `-demo-menu NAME` | With `-screenshot`: show the main menu (`main`), Multiplayer (`online`), match setup (`setup`, `setup-players` and others) or the solar system designer (`designer`, `designer-moon` and others). |
+| `-demo-menu NAME` | With `-screenshot`: show the main menu (`main`), Multiplayer (`online`), match setup (`setup`, `setup-eight` and others), the lobby (`lobby`, `lobby-guest`) or the solar system designer (`designer`, `designer-moon` and others). |
 | `-landing` | Without the menu: start with the landing phase, as after Play. |
-| `-demo-players N` | Players when the game starts without the setup screen, 2 to 4. |
+| `-demo-players N` | Players when the game starts without the setup screen, 2 to 8. |
 | `-demo-colors` | With `-screenshot -demo-players 4 -fog=false`: AI plays every side until all players' units are near one spot, camera aimed at it. |
 | `-demo-stage NAME` | With `-ai=false -fog=false`: a staged scene, such as `titans`, `seabattle`, `nuke`, `storm`, `airlift` or `gate` (`-h` has the whole list). |
 | `-demo-match MIN` | Watch the AI play every side, from this many minutes in; the camera follows the fighting. |

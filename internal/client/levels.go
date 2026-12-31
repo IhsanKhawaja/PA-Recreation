@@ -1,6 +1,10 @@
 package client
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
+)
 
 // How good the computer players are. They all think alike; what sets them apart
 // is how much metal and energy they make from the same buildings.
@@ -19,6 +23,7 @@ var aiLevels = []aiLevel{
 	{"Easy AI", 0.5, 10},
 	{"Hard AI", 1.5, 0},
 	{"Extreme AI", 2.2, 0},
+	{"Casual AI", ai.CasualIncome, 6}, // last, so that saved matches keep theirs
 }
 
 // text is l as the setup screen lists it: with what sets it apart, since a computer that
@@ -31,7 +36,7 @@ func (l aiLevel) text() string {
 }
 
 // levelOrder is the order the lists show them in.
-var levelOrder = []uint8{1, 0, 2, 3}
+var levelOrder = []uint8{easyLevel, casualLevel, 0, 2, 3}
 
 // incomes are the incomes of the players in the slots that filled says are
 // taken, in the order of their IDs, or nil when all are the usual one. ai says

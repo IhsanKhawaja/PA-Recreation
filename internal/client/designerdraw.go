@@ -105,7 +105,7 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	l.page = l.rowY[4] + designRowStep + 4
 	d.seed = wRect{l.left + label, l.page, 190, designRowH}
 	d.random.R = wRect{l.left + label + 198, l.page, inner - label - 198, designRowH}
-	d.around.R = wRect{l.left + label, l.page, inner - label, designRowH}
+	d.around.R = wRect{l.left + label, l.page, inner - label, designRowH - 2} // its list of up to ten just fits the smallest window
 	y := l.page
 	if d.tab == tabOrbit || d.tab == tabLand && !d.spec().Kind.Gas() { // a row of its own over the sliders
 		y += designRowStep + 2
@@ -237,10 +237,19 @@ func (a *App) drawDesigner(sw, sh int32) {
 		if !d.shown(dsBodies + i) {
 			continue
 		}
-		key(&d.bodies[i], dsBodies+i, i == d.body, false)
-		if i <= d.sys.Moons {
-			r := d.bodies[i].R
-			rl.DrawCircleV(rl.NewVector2(r.X+17, r.Y+r.H/2), 7, kindDot(d.sys.Body(i+1)))
+		if i <= d.sys.Moons { // its type's color, then its number
+			r, b := d.bodies[i].R, d.bodies[i]
+			b.Label = ""
+			key(&b, dsBodies+i, i == d.body, false)
+			rl.DrawCircleV(rl.NewVector2(r.X+11, r.Y+r.H/2), 5, kindDot(d.sys.Body(i+1)))
+			col := uiText(false)
+			if i == d.body || wHot(r) {
+				col = rl.White
+			}
+			num := d.bodies[i].Label
+			text(num, r.X+18+(r.W-22-float32(measureText(num, wFontPx)))/2, r.Y+r.H/2-float32(wFontPx*47/100), col)
+		} else {
+			key(&d.bodies[i], dsBodies+i, false, false)
 		}
 		if i == d.body {
 			r := d.bodies[i].R
@@ -403,11 +412,20 @@ func (d *designer) orbitMap(r wRect) []mapBody {
 	var place func(p int)
 	place = func(p int) {
 		out := dot(p)
-		for i, k := range kids(p) {
+		around := kids(p)
+		for i, k := range around {
 			own := reach(k)
 			ring := out + gap + own
 			out += gap + 2*own
 			turn := float64(i)*2.2 - 0.6 + float64(p)*0.9
+			if p == 0 && n > mapMany { // closer together, as on the minimap
+				turn = float64(i)*2.4 - 0.6
+				ring = dot(0) + 2*gap + own
+				for j, o := range around[:i] {
+					ring = math.Max(ring, at[o].ring+2*gap)
+					ring = math.Max(ring, clearOf(at[o].ring, math.Cos(float64(i-j)*2.4), reach(o)+own+2*gap))
+				}
+			}
 			c := circle{at[p].x + ring*math.Cos(turn), at[p].y + ring*math.Sin(turn), dot(k), ring}
 			at[k] = c
 			if p == 0 {
@@ -473,7 +491,12 @@ func (d *designer) drawOrbits(r wRect) {
 		if n == d.body+1 {
 			softRing(b.at, max(b.r, 3)+4, 2, rl.White)
 		}
-		drawText(strconv.Itoa(n), int32(b.at.X+max(b.r, 3))+7, int32(b.at.Y)-8, 16, uiText(n != d.body+1))
+		num := strconv.Itoa(n)
+		x := int32(b.at.X+max(b.r, 3)) + 7
+		if d.sys.Parent(n) > 0 && b.at.X < b.mid.X { // not over its planet
+			x = int32(b.at.X-max(b.r, 3)) - 7 - measureText(num, 16)
+		}
+		drawText(num, x, int32(b.at.Y)-8, 16, uiText(n != d.body+1))
 	}
 }
 

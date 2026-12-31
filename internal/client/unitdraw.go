@@ -114,7 +114,7 @@ func (r *unitRenderer) genWedge() rl.Mesh {
 		r.wedgeVerts = append(r.wedgeVerts, float32(pos[i].X), float32(pos[i].Y), float32(pos[i].Z))
 		r.wedgeNormals = append(r.wedgeNormals, float32(nrm[i].X), float32(nrm[i].Y), float32(nrm[i].Z))
 	}
-	// A standalone Mesh for the same cgo reason as in newPlanetMesh.
+	// A standalone Mesh for the same cgo reason as in planetMesh.upload.
 	mesh := &rl.Mesh{
 		VertexCount:   int32(len(pos)),
 		TriangleCount: int32(len(pos) / 3),

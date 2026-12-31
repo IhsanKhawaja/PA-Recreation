@@ -35,3 +35,46 @@ func TestAlliesAreNoTargets(t *testing.T) {
 		t.Errorf("alone: enemies %+v, friends %+v", p.enemies, p.friends)
 	}
 }
+
+// In a match of five or more, a wave goes to the enemies at an ally's commander close by
+// instead of on to the enemy's.
+func TestAlliesAreHelped(t *testing.T) {
+	cfg := sim.DefaultConfig()
+	cfg.WaterFraction = 0
+	w := sim.New(cfg)
+	td, _ := w.Terrain(1)
+	at := func(deg float64) mathx.Vec3 {
+		return mathx.V3(mathx.Cos(deg*0.0174533), mathx.Sin(deg*0.0174533), 0).Scale(td.Radius)
+	}
+	calls := func(raiders, players int) *Player {
+		p := New(1, td)
+		s := protocol.Snapshot{Tick: 40}
+		for i := range players {
+			s.Players = append(s.Players, protocol.PlayerState{ID: protocol.PlayerID(i + 1), Team: uint8(1 + i/2), Alive: true})
+		}
+		unit := func(owner protocol.PlayerID, def protocol.DefID, pos mathx.Vec3) {
+			s.Units = append(s.Units, protocol.UnitState{ID: protocol.EntityID(len(s.Units) + 1), Owner: owner, Def: def, Body: 1, Pos: pos, Health: 100, MaxHealth: 100, Built: 1, Layer: protocol.LayerLand})
+		}
+		unit(1, defs.Commander, at(0))
+		unit(2, defs.Commander, at(50))
+		unit(3, defs.Commander, at(180))
+		for i := range raiders {
+			unit(3, defs.BotRaider, at(60+float64(i)))
+		}
+		p.observe(s)
+		return p
+	}
+	p := calls(3, 5)
+	if c, ok := p.help(at(0)); !ok || c.id != 4 {
+		t.Errorf("raiders at the ally's: %+v, %v", c, ok)
+	}
+	if _, ok := p.help(at(180)); ok {
+		t.Error("a wave at the other end of the planet turns round")
+	}
+	if _, ok := calls(2, 5).help(at(0)); ok {
+		t.Error("two raiders are no reason to come")
+	}
+	if _, ok := calls(3, 4).help(at(0)); ok {
+		t.Error("four players play as they always did")
+	}
+}

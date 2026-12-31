@@ -50,6 +50,17 @@ func hotkeyLabel(d protocol.DefInfo) string {
 	return string(rune(c))
 }
 
+// keyBox is the corner of tile r that its letter has to itself, for a letter w wide
+// and h tall.
+func keyBox(r screenRect, w, h float64) screenRect {
+	return boxAt(r.Min.X, r.Min.Y+px(4), w+px(6), h+px(2))
+}
+
+// countBox is where tile r has how many are queued, for a count w wide: top right.
+func countBox(r screenRect, w float64) screenRect {
+	return boxAt(r.Max.X-px(5)-w-px(8), r.Min.Y+px(5)+px(2), w+px(6), px(21))
+}
+
 // spare is what is stored of r while the player has more of it than they spend, or
 // something put by: no price is too high then, because building takes it bit by bit.
 // Once it has run out and slows the builds down, it is what there is, about nothing.

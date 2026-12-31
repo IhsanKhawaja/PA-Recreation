@@ -113,7 +113,7 @@ func (e Stamps) With(s Stamp) Stamps {
 		x, y = math.Copysign(1-math.Abs(y), x), math.Copysign(1-math.Abs(x), y)
 	}
 	place := func(v float64) (byte, byte) {
-		q := int(math.Round((mathx.Clamp(v, -1, 1) + 1) * half))
+		q := int(math.Round(float64((mathx.Clamp(v, -1, 1) + 1) * half)))
 		return byte(q >> 8), byte(q)
 	}
 	var b [stampBytes]byte
@@ -121,9 +121,9 @@ func (e Stamps) With(s Stamp) Stamps {
 	b[1], b[2] = place(x)
 	b[3], b[4] = place(y)
 	b[5] = byte(math.Round(mathx.Clamp(s.Size, 0, 255)))
-	b[6] = byte(int8(math.Round(mathx.Clamp(s.Level, -1, 1) * 100)))
+	b[6] = byte(int8(math.Round(float64(mathx.Clamp(s.Level, -1, 1) * 100))))
 	turn := math.Round(s.Turn * 128 / math.Pi)
-	b[7] = byte(int(turn-256*math.Floor(turn/256)) & 255)
+	b[7] = byte(int(turn-float64(256*math.Floor(turn/256))) & 255)
 	return e + Stamps(b[:])
 }
 

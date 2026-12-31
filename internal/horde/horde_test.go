@@ -42,3 +42,41 @@ func TestHordes(t *testing.T) {
 		})
 	}
 }
+
+// Split over eight players, each side is one team, and every one of them has its share.
+func TestHordeOfEight(t *testing.T) {
+	k, _ := Find("tiny")
+	k.Owners = 8
+	cfg := sim.DefaultConfig()
+	cfg.Cliffs = true
+	k.Adjust(&cfg)
+	b, err := Stage(sim.New(cfg), k, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 20 * sim.TickRate {
+		b.Step(nil)
+	}
+	n := make([]int, 9)
+	idle := 0
+	for i := range b.armies {
+		for _, id := range b.armies[i].ids {
+			u := b.World.Unit(id)
+			if n[u.Owner]++; int(u.Owner-1)%2 != i {
+				t.Errorf("a unit of player %d is on side %d", u.Owner, i)
+			}
+			if len(u.Orders) == 0 {
+				idle++
+			}
+		}
+	}
+	for p := 1; p <= 8; p++ {
+		if n[p] < 10 {
+			t.Errorf("the players have %v units", n[1:])
+			break
+		}
+	}
+	if idle > 20 || b.Spawns == 0 {
+		t.Errorf("%d of 200 have no orders, %d died", idle, b.Spawns)
+	}
+}

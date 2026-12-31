@@ -771,6 +771,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (NET-3): teams, in matches with other people and against the computer.
     - [x] Follow-up (NET-3): chat, and showing allies a place.
     - [ ] Follow-up (NET-3): chat in the lobby; shared armies.
+  - [x] **MN-5: eight players, eight teams, ten planets** 👁. The setup screen and the lobby have a card for each team, with + AI, + Player, move and remove; new solar systems of 1 to 10 planets are made from a seed; guests can take any open place.
+    - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: an income per player, shared armies, picking one's color, sudden death, a new host when the host leaves.
+    - [ ] Follow-up (MN-5): everybody starts on the first planet. Titans spreads large matches over several.
+    - [ ] Follow-up (MN-5): single ticks of a match with eight computers can take longer than 50 ms, when many paths are looked for at once. Up to four have the same.
+    - [ ] Follow-up (MN-5): how fast eight colors draw on a real graphics card (`docs/measure/MEASURE.md`).
 - [x] **AI-7: Easy, normal, hard and extreme computer players**, chosen by slot: 0.5, 1, 1.5 and 2.2 times the usual income.
   - [ ] Follow-up (AI-7): an easy one could also react more slowly and attack later.
 - [x] **SV-1: Saved matches.** Save Game, Load Game, going on with a match and watching one again, also those with other people.
@@ -794,7 +799,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Interface** (Ihsan, 2026-12-28: "stray away from the 8 bit style interface to a more sci fi holographic or realistic menu style"; of four styles he picked "2, with 1's menu").
   - [x] 👁 **Menus of light**: main menu with the entries on orbits around the planet, match setup, multiplayer, lobby, designer and Settings.
-  - [x] 👁 **Armor plate in a match**: resources, building and factory panels, orders, selection, alerts, tooltips, pause menu, Settings, dialogs and end screen. New fonts everywhere. A Stop button beside the other orders.
+  - [x] 👁 **Armor plate in a match** (replaced by the visor on 2026-12-31): resources, building and factory panels, orders, selection, alerts, tooltips, pause menu, Settings, dialogs and end screen. New fonts everywhere. A Stop button beside the other orders.
     - [ ] Follow-up: match setup is 1,120 pixels wide whatever the window, so it is cut off in a window narrower than that.
     - [ ] Follow-up: health bars over units and the frame around the unit under the cursor look as before.
 
@@ -912,3 +917,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Less like toys** (Ihsan, 2026-12-30: "the yo and graphics appear still a little toy ish, can you make it seem more realistic?"; of the samples he picked "the current main menu, for ingame use visor, and the field gear shader / look").
   - [x] 👁 **Field gear**: camouflage and worn plates, dusty air, dry ground, thin clouds from orbit (`client/lookshaders.go`). The menus' planets stay clean (`inField`), Low has a plain version.
     - [ ] Follow-up: time High and Low on a real graphics card with 500 small units, 200 large ones and 1,000 titans.
+  - [x] 👁 **Visor in a match** (`client/visor.go`): dark glass with soft edges, thin lines and holograms instead of the armor plate, for everything seen during a match. Setup, lobby and the main menu keep their light.
+    - [x] 👁 Letters in the build and factory menus stand clear of the pictures (`keyBox`, Ihsan: "Approve, fix letters").
+    - [x] 👁 The number of queued units (×10) stands clear of the picture the same way (`countBox`).
+- **A first evening with the game** (Ihsan, 2026-12-30: "put yourself in the mind of a player").
+  - [x] The landing banner names the aim, "Usual (10 min on Easy only)", "No team".
+  - [x] 👁 **Casual**, a level between Easy and Normal ("Build all three"). Somebody new starts on Easy, and beating Easy or Casual suggests the next.
+  - [x] 👁 The full metal warning says what to do: use the idle factories, or build another one.
+  - [x] 👁 The idle line counts the commander.
+  - [ ] Follow-up, his call: an arrow to the nearest free metal spot, the camera keys at the start, a briefing in "Play", a landing mark nearer the metal, one level down after a defeat.

@@ -163,9 +163,7 @@ func (a *App) mendPlanets() {
 		return
 	}
 	a.unloadPlanets()
-	for _, td := range a.terrain {
-		a.addPlanet(td)
-	}
+	a.addPlanets(a.terrain)
 }
 
 // ---------------------------------------------------------------- the camera
@@ -343,7 +341,7 @@ func breakSite(s *protocol.Snapshot, id protocol.BodyID) mathx.Vec3 {
 	return mathx.V3(0, 1, 0)
 }
 
-// breakLine is what the plate at the top says of the Worldbreaker u, and how far along it is,
+// breakLine is what the line at the top says of the Worldbreaker u, and how far along it is,
 // 0..1; urgent once nothing but its destruction stops it.
 func breakLine(s *protocol.Snapshot, u *protocol.UnitState, d protocol.DefInfo, me protocol.PlayerID) (text string, done float64, urgent bool) {
 	on := bodyLabel(u.Body, *s)
@@ -355,7 +353,7 @@ func breakLine(s *protocol.Snapshot, u *protocol.UnitState, d protocol.DefInfo, 
 	return fmt.Sprintf("%s breaks apart in %s", on, breakClock(u.Breaks)), mathx.Clamp(1-float64(u.Breaks)/breakTicks/total, 0, 1), true
 }
 
-// drawBreakLines draws a plate for each Worldbreaker, at the top of the screen for as long as
+// drawBreakLines draws a line of text for each Worldbreaker, at the top of the screen for as long as
 // it stands: a click goes there. It must come after drawAlerts, whose boxes it adds to.
 func (a *App) drawBreakLines() {
 	if a.curr.Landing.On || a.curr.GameOver && a.overShown() {
@@ -371,12 +369,11 @@ func (a *App) drawBreakLines() {
 		}
 		n++
 		text, done, urgent := breakLine(&a.curr, u, d, localPlayer)
-		size := armorSize(26)
-		w := math.Round(float64(faceWidth(faceBold, text, size)) + px(64))
+		size := visorSize(26)
+		w := math.Ceil((float64(faceWidth(faceBold, text, size))+px(64))/16) * 16 // in steps: the clock runs
 		r := boxAt(math.Round((float64(rl.GetScreenWidth())-w)/2), y, w, px(46))
-		p, col := paintDark, armorWarn
+		col := visorWarn
 		if r.contains(mousePt()) {
-			p = paintSteel
 			touch(boxAt(300, float64(200*n), 0, 0))
 		}
 		if urgent {
@@ -385,7 +382,7 @@ func (a *App) drawBreakLines() {
 				col = mixColor(col, rl.White, 0.35+0.35*math.Sin(float64(a.curr.Tick)*0.6))
 			}
 		}
-		armorPlate(r, shapeCut, p, 12, 10, rl.White)
+		visorNote(r, rl.White)
 		bar := boxAt(r.Min.X+px(16), r.Max.Y-px(9), (w-px(32))*done, px(3))
 		rl.DrawRectangleRec(rl.NewRectangle(float32(r.Min.X+px(16)), float32(bar.Min.Y), float32(w-px(32)), float32(px(3))), rl.NewColor(255, 255, 255, 28))
 		rl.DrawRectangleRec(rl.NewRectangle(float32(bar.Min.X), float32(bar.Min.Y), float32(bar.Max.X-bar.Min.X), float32(px(3))), col)
@@ -439,7 +436,7 @@ func (d *mapDraw) rubble() {
 			if u.Body != b.id || d.catalog[u.Def].Breaks <= 0 {
 				continue
 			}
-			beat, col := 0.5+0.5*math.Sin(rl.GetTime()*3), armorWarn
+			beat, col := 0.5+0.5*math.Sin(rl.GetTime()*3), visorWarn
 			if u.Built >= 1 {
 				beat, col = 0.5+0.5*math.Sin(rl.GetTime()*7), alertColor[alertBreaker]
 			}

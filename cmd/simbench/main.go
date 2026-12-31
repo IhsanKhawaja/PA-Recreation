@@ -23,12 +23,12 @@ func main() {
 	seed := flag.Uint64("seed", 1, "world seed")
 	subdiv := flag.Int("subdiv", 0, "icosphere subdivision level instead of the default geodesic frequency (0 = default)")
 	freq := flag.Int("freq", 0, "home planet geodesic frequency, 10·n²+2 cells (0 = default 45)")
-	players := flag.Int("players", 2, "number of players, 1 to 4; add -ai to drive them")
+	players := flag.Int("players", 2, "number of players, 1 to 8; add -ai to drive them")
 	startMetal := flag.Float64("metal", 0, "metal each player starts with (0 = full storage, like the menu's Normal)")
-	aiPlayers := flag.String("ai", "", `comma-separated player IDs driven by the computer opponent, e.g. "2" or "1,2"`)
+	aiPlayers := flag.String("ai", "", `comma-separated player IDs driven by the computer opponent, e.g. "2" or "1,2", or "all"`)
 	scenario := flag.String("scenario", "", `scripted scenario: "build" (commander builds an economy and a bot factory, prints the economy every 10 s)`)
 	stopOnEnd := flag.Bool("stop", false, "stop as soon as the game is over (a commander died and at most one player is left)")
-	teams := flag.String("teams", "", "the players' teams, a digit each, 0 = none: 1122 is two against two")
+	teams := flag.String("teams", "", "the players' teams, a digit each, 0 = none: 1122 or 1,1,2,2 is two against two")
 	income := flag.String("income", "", "what the players make, times the usual, like 1,1.5")
 	styles := flag.String("styles", "", "how the computer players play, in ID order, like rusher,balanced: "+strings.Join(styleNames, ", "))
 	quiet := flag.String("quiet", "", "the minutes before which each computer player doesn't attack, like 0,10")
@@ -44,8 +44,8 @@ func main() {
 
 	cfg := sim.DefaultConfig()
 	cfg.Seed = *seed
-	if *players < 1 || *players > 4 {
-		fmt.Fprintf(os.Stderr, "-players: %d, want 1 to 4\n", *players)
+	if *players < 1 || *players > sim.MaxPlayers {
+		fmt.Fprintf(os.Stderr, "-players: %d, want 1 to %d\n", *players, sim.MaxPlayers)
 		os.Exit(2)
 	}
 	cfg.Players = *players
@@ -65,12 +65,16 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	for _, r := range *teams {
-		if r < '0' || r > '2' {
-			fmt.Fprintf(os.Stderr, "-teams %s: want a digit 0 to 2 for each player\n", *teams)
+	for _, r := range strings.ReplaceAll(*teams, ",", "") {
+		if r < '0' || r > '0'+sim.MaxPlayers {
+			fmt.Fprintf(os.Stderr, "-teams %s: want a digit 0 to %d for each player\n", *teams, sim.MaxPlayers)
 			os.Exit(2)
 		}
 		cfg.Teams = append(cfg.Teams, uint8(r-'0'))
+	}
+	if n := len(cfg.Teams); n > 0 && n != cfg.Players {
+		fmt.Fprintf(os.Stderr, "-teams %s: %d players in teams, but there are %d\n", *teams, n, cfg.Players)
+		os.Exit(2)
 	}
 	cfg.StartMetal = *startMetal
 	cfg.Moon, cfg.Bodies = *moon, *bodies
@@ -82,6 +86,11 @@ func main() {
 	}
 	if *freq > 0 {
 		cfg.Freq = *freq
+	}
+
+	if err := newSystem(&cfg); err != nil { // planets.go
+		fmt.Fprintf(os.Stderr, "-planets %d: %v\n", *newPlanets, err)
+		os.Exit(2)
 	}
 
 	if *planet != "" {
@@ -100,6 +109,13 @@ func main() {
 			os.Exit(2)
 		}
 	}
+
+	stopProfile, err := startProfile()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	defer stopProfile()
 
 	if *hordeKinds != "" {
 		if err := runHordes(os.Stdout, *seed, *ticks, *aiPlayers); err != nil {
@@ -143,6 +159,7 @@ func main() {
 		os.Exit(2)
 	}
 
+	clock := newTickClock(w)
 	start = time.Now()
 	for i := 0; i < *ticks; i++ {
 		if over, _, _ := w.GameOver(); over && *stopOnEnd {
@@ -152,7 +169,9 @@ func main() {
 			stepper.Step(script.commands(w))
 			script.report(w)
 		} else {
+			clock.begin()
 			stepper.Step(nil)
+			clock.end(os.Stdout)
 		}
 	}
 	run := time.Since(start)
@@ -165,6 +184,9 @@ func main() {
 	if run > 0 {
 		fmt.Fprintf(out, "ticks/sec       %.0f\n", float64(w.Tick())/run.Seconds())
 		fmt.Fprintf(out, "avg tick        %v\n", (run / time.Duration(max(w.Tick(), 1))).Round(time.Nanosecond))
+	}
+	if len(clock.ms) > 0 {
+		clock.print(out)
 	}
 	for _, b := range w.Bodies {
 		fmt.Fprintf(out, "body %d          radius %.0f, pos (%.0f, %.0f, %.0f)", b.ID, b.Radius, b.Pos.X, b.Pos.Y, b.Pos.Z)
@@ -193,7 +215,11 @@ func main() {
 	case winner == 0:
 		fmt.Fprintf(out, "game over       tick %d (%.1f s), draw\n", tick, float64(tick)*sim.TickDT)
 	default:
-		fmt.Fprintf(out, "game over       tick %d (%.1f s), winner player %d\n", tick, float64(tick)*sim.TickDT, winner)
+		team := ""
+		if t := w.Player(winner).Team; t != 0 {
+			team = fmt.Sprintf(" of team %d", t)
+		}
+		fmt.Fprintf(out, "game over       tick %d (%.1f s), winner player %d%s\n", tick, float64(tick)*sim.TickDT, winner, team)
 	}
 	fmt.Fprintf(out, "state hash      %016x\n", w.Hash())
 }

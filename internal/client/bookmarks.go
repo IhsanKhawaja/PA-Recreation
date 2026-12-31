@@ -343,15 +343,15 @@ func (a *App) drawMarkNote() {
 	if a.marks.note == "" || left <= 0 {
 		return
 	}
-	col := armorGood
+	col := visorGood
 	if a.marks.bad {
-		col = armorWarn
+		col = visorWarn
 	}
 	tint := rl.Fade(rl.White, float32(min(1, left/0.4)))
-	size := armorSize(24)
+	size := visorSize(24)
 	w := float64(measureText(a.marks.note, size)) + px(56)
 	r := boxAt(math.Round((float64(rl.GetScreenWidth())-w)/2), px(116), math.Round(w), px(46)) // clear of a warning under the metal bar
-	armorPlate(r, shapeCut, paintDark, 12, 10, tint)
+	visorNote(r, tint)
 	col.A = tint.A
 	textMid(faceBold, a.marks.note, int32((r.Min.X+r.Max.X)/2), int32((r.Min.Y+r.Max.Y)/2)-size*47/100, size, col)
 }

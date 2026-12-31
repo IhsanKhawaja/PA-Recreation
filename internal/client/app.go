@@ -319,8 +319,9 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	for _, d := range catalog {
 		a.catalog[d.ID] = d
 	}
-	a.takeWar(sim)          // war.go
-	a.demoWar(cfg.DemoMenu) // warscreen.go
+	a.takeWar(sim)            // war.go
+	a.demoWar(cfg.DemoMenu)   // warscreen.go
+	a.demoLobby(cfg.DemoMenu) // demolobby.go
 	first := a.sim.Snapshot()
 	a.focus = initialFocus(cfg.Focus, first, localPlayer)
 	if td, ok := a.terrainOf(a.focus); ok && cfg.FakeUnits > 0 {
@@ -802,6 +803,10 @@ func (a *App) drawSky(alpha float64) {
 func (a *App) draw(alpha float64) {
 	rl.BeginDrawing()
 	a.perf.lap(perfRest)
+	if tourHand.scene.ID != 0 && a.menuOn() { // toursetup.go
+		a.drawTourMenu()
+		return
+	}
 	a.updateMap(alpha) // minimapdraw.go: a texture, so before the frame itself
 	a.updateOrders()   // commandpaneldraw.go: the same
 	a.perf.lap(perfMap)
@@ -926,6 +931,7 @@ func (a *App) draw(alpha float64) {
 	touched.on = false
 	hudK = a.hudScale()
 	if a.menuOn() {
+		tourHand.keepScene()    // toursetup.go
 		a.drawMainMenu()        // mainmenu.go (G11)
 		zoomed(a.drawTrial)     // firstquality.go
 		zoomed(a.drawPauseMenu) // Settings, opened from the menu

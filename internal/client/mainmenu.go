@@ -1,8 +1,11 @@
 package client
 
 import (
-	rl "github.com/gen2brain/raylib-go/raylib"
+	"math/rand/v2"
+	"strconv"
 	"strings"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
@@ -60,7 +63,9 @@ type mainMenu struct {
 	design    designer   // designer.go
 	online    onlineUI   // onlinemenu.go
 	greeted   bool       // the setup screen has been opened
-	newcomer  bool       // ... by somebody who had played no match yet (styles.go)
+	seeded    bool       // the setup has a seed of its own (freshSeed)
+	tip       string     // ... what it says about the opponent it suggests (greet), and
+	tipLevel  uint8      // that one's level
 	notice    string     // setup: why the match can't start
 	planetMap menuMap    // projection.go
 	lit       [7]float32 // how bright each entry of the main menu is, 0..1
@@ -181,6 +186,7 @@ func (a *App) menuFrame() {
 	case maPlay:
 		a.answerOffer()
 		a.menu.push(mmSetup)
+		a.freshSeed()
 		a.menu.ui = newSetupUI()
 		a.menu.ui.systems = a.systems()
 		a.menu.notice = ""
@@ -202,7 +208,7 @@ func (a *App) menuFrame() {
 		if a.cfg.NewGame == nil {
 			return
 		}
-		st := a.menu.setup.parsed()
+		st := a.menu.setup.chosen()
 		if err := a.checkMatch(st); err != nil {
 			a.menu.notice = sentence(err)
 			return
@@ -259,13 +265,23 @@ func (a *App) menuFrame() {
 	}
 }
 
+// freshSeed gives the first match that is set up a solar system of its own, rather than
+// everybody the same one.
+func (a *App) freshSeed() {
+	if a.menu.seeded || a.cfg.ScreenshotPath != "" || a.cfg.SettingsPath == "" {
+		return
+	}
+	a.menu.seeded = true
+	a.menu.setup.seedText = strconv.FormatUint(rand.Uint64N(1_000_000), 10)
+}
+
 // checkMatch says why a match with st wouldn't work: the seed or the players
 // may have changed since its system was designed.
 func (a *App) checkMatch(st GameSetup) error {
 	if _, err := st.PlayerTeams(); err != nil {
 		return err
 	}
-	if !st.Designed || a.cfg.PreviewPlanet == nil {
+	if st.System() == nil || a.cfg.PreviewPlanet == nil {
 		return nil
 	}
 	_, err := a.cfg.PreviewPlanet(st, 1)()
@@ -327,9 +343,7 @@ func (a *App) loadGame(s Sim, terrain []protocol.TerrainData) {
 	}
 	a.dropBackdrop() // designer.go
 	a.swapGame(s, terrain, func() {
-		for _, td := range terrain {
-			a.addPlanet(td)
-		}
+		a.addPlanets(terrain)
 	})
 }
 
@@ -441,8 +455,15 @@ func (a *App) drawMenuScreen() {
 	rl.DrawRectangle(0, 0, sw+1, sh+1, rl.NewColor(0, 6, 9, 150))
 	k := hudScaleFor(float64(sw), float64(sh))
 	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby", mmTutorial: "Tutorial", mmSaves: "Saved matches", mmWar: "The war"}[a.menu.top()]
-	size := int32(54 * k)
-	glowText(faceWide, head, sw/2-faceWidth(faceWide, head, size)/2, sh/5-int32(26*k), size, lightText, rl.Fade(lightCol, 0.5), max(int32(12*k), 4))
+	size, y := int32(54*k), sh/5-int32(26*k)
+	if t := a.menu.top(); t == mmSetup || t == mmLobby { // their panels need the room
+		size = min(size, 44)
+		y = int32(setupPanel(sw, sh, t == mmLobby).Y) - size - 18
+		if t == mmLobby {
+			y -= 58
+		}
+	}
+	glowText(faceWide, head, sw/2-faceWidth(faceWide, head, size)/2, y, size, lightText, rl.Fade(lightCol, 0.5), max(int32(12*k), 4))
 	switch a.menu.top() {
 	case mmOnline:
 		a.drawOnlineScreen(sw, sh)
@@ -457,6 +478,7 @@ func (a *App) drawMenuScreen() {
 	default:
 		a.drawSetup(sw, sh)
 	}
+	tourHand.draw()
 }
 
 // drawReturnToMenu draws the buttons under the end of a match: the graphs (graphs.go)

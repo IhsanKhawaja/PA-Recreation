@@ -3,6 +3,8 @@ package client
 import (
 	"fmt"
 	"math"
+	"runtime"
+	"sync"
 	"time"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -36,9 +38,7 @@ func (a *App) loadGraphics(q Quality) (Quality, error) {
 		a.atmo = r
 	}
 	a.icons = newIconSet(a.unitR, a.defOrder)
-	for _, td := range a.terrain {
-		a.addPlanet(td)
-	}
+	a.addPlanets(a.terrain)
 	a.updateFog(true) // fog.go (G7)
 	a.applyEffects()  // effectsapply.go
 	return q, why
@@ -101,14 +101,38 @@ func (a *App) unloadGraphics() {
 	}
 }
 
-// addPlanet builds the drawn ground of one body.
-func (a *App) addPlanet(td protocol.TerrainData) {
+// addPlanets builds the drawn ground of a match's bodies: on all cores, since ten
+// planets one after the other would take a while, and then to the graphics card in order.
+func (a *App) addPlanets(tds []protocol.TerrainData) {
 	a.lift = camLift{} // the ground is another one
-	pm := newPlanetMesh(td, a.light)
-	a.planets = append(a.planets, pm)
-	if a.lookOn() {
-		a.look.addBody(pm)
+	pms, bodies := buildPlanets(tds, a.lookOn(), a.quality)
+	for i, pm := range pms {
+		pm.upload(a.light)
+		a.planets = append(a.planets, pm)
+		if a.lookOn() {
+			a.look.uploadBody(pm.body, bodies[i])
+			bodies[i] = builtBody{} // it is on the card now
+		}
 	}
+}
+
+// buildPlanets is the part of addPlanets that needs no window. bodies is only made for a look.
+func buildPlanets(tds []protocol.TerrainData, look bool, q Quality) (pms []*planetMesh, bodies []builtBody) {
+	pms, bodies = make([]*planetMesh, len(tds)), make([]builtBody, len(tds))
+	var wg sync.WaitGroup
+	cores := make(chan struct{}, runtime.GOMAXPROCS(0))
+	for i, td := range tds {
+		cores <- struct{}{} // here, so that the first planet, the largest, is first
+		wg.Go(func() {
+			defer func() { <-cores }()
+			pms[i] = buildPlanetMesh(td)
+			if look {
+				bodies[i] = buildLookBody(pms[i], q)
+			}
+		})
+	}
+	wg.Wait()
+	return pms, bodies
 }
 
 func (a *App) unloadPlanets() {
@@ -182,7 +206,7 @@ func drawLoading(text string) {
 
 func (m *lookMesh) unload() {
 	for i := range m.parts {
-		mesh := m.parts[i] // standalone copy, for the cgo reason in newPlanetMesh
+		mesh := m.parts[i] // standalone copy, for the cgo reason in planetMesh.upload
 		rl.UnloadMesh(&mesh)
 	}
 	*m = lookMesh{}

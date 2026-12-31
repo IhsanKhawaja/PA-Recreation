@@ -131,7 +131,7 @@ func TestGonePlanets(t *testing.T) {
 		t.Errorf("Tab goes to %d", got)
 	}
 	bs := mapLayout(&s, mathx.Vec3{}, false)
-	e := systemEye(bs, 300, 200)
+	e := systemEye(bs, 300)
 	for _, b := range bs {
 		if got, ok := e.pick(bs, e.project(b.at)); ok && got.id == 2 {
 			t.Error("the map still takes a click on the moon")

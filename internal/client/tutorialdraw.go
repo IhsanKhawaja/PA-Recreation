@@ -122,7 +122,7 @@ const (
 // flow writes pieces in lines of width w, words white or in col and keys as key
 // caps, and returns the height it took. Without draw it only measures.
 func flow(ps []piece, x, y, w, v float64, col rl.Color, draw bool) float64 {
-	size := armorSize(v)
+	size := visorSize(v)
 	line, space := math.Round(float64(size)*1.42), float64(faceWidth(faceBody, "n", size))*0.52
 	atX, atY := 0.0, 0.0
 	glued := true // to what is before it: no space, no new line
@@ -192,9 +192,12 @@ func (a *App) drawLessonPanel() {
 	r := t.run
 	wide, pad := px(lessonWide), px(lessonPad)
 	x0, y0 := float64(rl.GetScreenWidth())-wide, px(lessonTop)
+	if a.curr.Landing.On {
+		y0 = px(78) + 120 // below the landing's own words, whose clock it would cover in a small window
+	}
 	x, w := x0+pad+px(8), wide-2*pad-px(14)
 	fade := uint8(255 * mathx.Clamp(t.age*5, 0, 1))
-	white, dim, amber := armorText, armorDim, armorAmber
+	white, dim, amber := visorText, visorDim, visorWarm
 	white.A, dim.A, amber.A = fade, fade, fade
 
 	head := fmt.Sprintf("LESSON %d", r.n+1)
@@ -231,7 +234,7 @@ func (a *App) drawLessonPanel() {
 		}
 	}
 
-	// Heights first: the plate is behind everything.
+	// Heights first: the shade is behind everything.
 	const vTitle, vWhy, vTodo = 42.0, 28.0, 31.0
 	yTitle := y0 + px(70)
 	yWhy := yTitle + px(36)
@@ -257,43 +260,42 @@ func (a *App) drawLessonPanel() {
 	box := screenRect{Min: screenPt{x0, y0}, Max: screenPt{x0 + wide + px(10), yKeys + px(46) + px(24)}}
 	t.panel.box, t.panel.acts = box, acts
 
-	armorPlate(box, shapeLeft, paintSteel, 40, 16, rl.White)
-	armorBolt(box.Min.X+px(20), box.Max.Y-px(20))
-	stamp(faceBold, head, x+px(16), y0+px(28), 23, armorAmber, alignLeft)
+	visorSheet(box)
+	stamp(faceBold, head, x+px(16), y0+px(28), 23, visorWarm, alignLeft)
 	pipX := x0 + wide - pad
 	for i := len(r.lesson().steps) - 1; i >= 0; i-- {
 		if r.lesson().steps[i].given && i != r.step {
 			continue
 		}
-		col := rl.NewColor(20, 26, 33, 255)
+		col := rl.Fade(visorIce, 0.28)
 		switch {
 		case i < r.step && !r.skip[i] || r.state == runDone && !r.skip[i], i == r.step && r.ticked > 0:
-			col = armorGood
+			col = visorGood
 		case i < r.step:
-			col = armorDim
+			col = visorDim
 		case i == r.step && r.state == runOn:
-			col = armorAmber
+			col = visorWarm
 		}
 		pipX -= px(26)
 		rl.DrawRectangleRounded(rl.NewRectangle(float32(pipX), float32(y0+px(24)), float32(px(20)), float32(math.Max(px(9), 4))), 0.8, 4, col)
 	}
 	col := rl.White
 	if r.state == runDone && !r.skip[len(r.skip)-1] {
-		col = armorGood
+		col = visorGood
 	} else if r.state == runLost {
-		col = armorWarn
+		col = visorWarn
 	}
 	col.A = fade
-	stamp(faceBold, fitFace(faceBold, title, armorSize(vTitle), int32(w)), x, yTitle+px(6), vTitle, col, alignLeft)
+	stamp(faceBold, fitFace(faceBold, title, visorSize(vTitle), int32(w)), x, yTitle+px(6), vTitle, col, alignLeft)
 	flow(why, x, yWhy, w, vWhy, dim, true)
 	if s != nil {
 		well := boxAt(x-px(8), yWell, w+px(16), hWell)
-		armorWell(well, false)
+		visorWell(well)
 		mid := yWell + (hWell-pickF(want > 0, px(26), 0))/2
 		c := rl.NewVector2(float32(x+icon/2+px(4)), float32(mid))
 		if r.ticked > 0 {
-			drawTick(c, float32(px(26)), armorGood)
-			stamp(faceBold, "DONE", x+icon+px(20), mid, 34, armorGood, alignLeft)
+			drawTick(c, float32(px(26)), visorGood)
+			stamp(faceBold, "DONE", x+icon+px(20), mid, 34, visorGood, alignLeft)
 		} else {
 			a.drawGesture(c, icon, t.next)
 			h := flow(todo, 0, 0, w-icon-px(34), vTodo, white, false)
@@ -304,12 +306,12 @@ func (a *App) drawLessonPanel() {
 			for i := range want {
 				b := boxAt(x+px(4)+float64(i)*barW, well.Max.Y-px(24), barW-px(5), math.Max(px(9), 4))
 				if i < have {
-					armorLamp(b, armorGood)
+					visorBar(b, visorGood)
 				} else {
-					rl.DrawRectangleRounded(rl.NewRectangle(float32(b.Min.X), float32(b.Min.Y), float32(b.Max.X-b.Min.X), float32(b.Max.Y-b.Min.Y)), 1, 4, rl.NewColor(66, 76, 87, 255))
+					rl.DrawRectangleRounded(rl.NewRectangle(float32(b.Min.X), float32(b.Min.Y), float32(b.Max.X-b.Min.X), float32(b.Max.Y-b.Min.Y)), 1, 4, rl.Fade(visorIce, 0.28))
 				}
 			}
-			stamp(faceBold, fmt.Sprintf("%d / %d", have, want), x+w, well.Max.Y-px(19), 24, armorText, alignRight)
+			stamp(faceBold, fmt.Sprintf("%d / %d", have, want), x+w, well.Max.Y-px(19), 24, visorText, alignRight)
 		}
 		flow(hint, x, yHint, w, vWhy, amber, true)
 	}
@@ -317,7 +319,7 @@ func (a *App) drawLessonPanel() {
 	for i := range t.panel.keys {
 		k := boxAt(x+float64(i)*(each+px(14)), yKeys, each, px(46))
 		t.panel.keys[i] = k
-		uiButton(k, labels[i], armorSize(25), keyState{hot: k.contains(mousePt()), on: s == nil && i == 0})
+		uiButton(k, labels[i], visorSize(25), keyState{hot: k.contains(mousePt()), on: s == nil && i == 0})
 	}
 }
 
@@ -392,7 +394,7 @@ func (a *App) drawGesture(c rl.Vector2, size float64, m move) {
 	beat := math.Mod(now, 1.5) / 1.5
 	press := beat > 0.25 && beat < 0.55
 	swing := float32(math.Sin(now*2.4) * size * 0.16)
-	k := mouseKey{h: int32(size * 0.92), color: armorAmber}
+	k := mouseKey{h: int32(size * 0.92), color: visorWarm}
 	light := func(on bool, b uint8) {
 		if on {
 			k.lit = b
@@ -403,7 +405,7 @@ func (a *App) drawGesture(c rl.Vector2, size float64, m move) {
 	case gWait:
 		for i := range 3 {
 			g := 0.35 + 0.65*math.Max(0, math.Sin(now*3-float64(i)*0.9))
-			rl.DrawCircleV(rl.NewVector2(c.X+float32((float64(i)-1)*size*0.26), c.Y), float32(size*0.085), rl.Fade(armorAmber, float32(g)))
+			rl.DrawCircleV(rl.NewVector2(c.X+float32((float64(i)-1)*size*0.26), c.Y), float32(size*0.085), rl.Fade(visorWarm, float32(g)))
 		}
 		return
 	case gKey:
@@ -412,10 +414,10 @@ func (a *App) drawGesture(c rl.Vector2, size float64, m move) {
 		if press {
 			down = size * 0.05
 		}
-		s := armorSize(34)
+		s := visorSize(34)
 		w := math.Max(size*0.72, float64(faceWidth(faceBold, name, s))+size*0.3)
 		if w > size*1.2 {
-			s = armorSize(22)
+			s = visorSize(22)
 			w = math.Max(size*0.72, float64(faceWidth(faceBold, name, s))+size*0.2)
 		}
 		keyCap(boxAt(float64(c.X)-w/2, float64(c.Y)-size*0.36+down, w, size*0.72-down), name, s, 255)
@@ -450,7 +452,7 @@ func (a *App) drawGesture(c rl.Vector2, size float64, m move) {
 			f := math.Mod(now*1.1+float64(i)*0.5, 1)
 			y := c.Y + float32(chevron*(f-0.5)*size*0.7)
 			d := float32(size * 0.09)
-			softLine([]rl.Vector2{{X: x - d, Y: y - float32(chevron)*d}, {X: x, Y: y}, {X: x + d, Y: y - float32(chevron)*d}}, max(d*0.55, 2.5), rl.Fade(armorAmber, float32(math.Sin(f*math.Pi))), nil)
+			softLine([]rl.Vector2{{X: x - d, Y: y - float32(chevron)*d}, {X: x, Y: y}, {X: x + d, Y: y - float32(chevron)*d}}, max(d*0.55, 2.5), rl.Fade(visorWarm, float32(math.Sin(f*math.Pi))), nil)
 		}
 	}
 }
@@ -495,7 +497,7 @@ func (a *App) drawLessonGround(alpha float64) {
 		}
 		origin := a.bodyPos(p.body, alpha)
 		w := decalWidth(cam.Dist(origin.Add(pos)), 3, 0.8)
-		col := armorAmber
+		col := visorWarm
 		b.ring(a.surfaceOf(p.body), origin, pos, r, w, 56, col)
 		col.A = uint8(150 * (1 - pulse))
 		b.ring(a.surfaceOf(p.body), origin, pos, r*(1+0.35*pulse), w*0.7, 56, col)
@@ -560,8 +562,8 @@ func (a *App) drawLessonMarks() {
 		}
 		ends = append(ends, at)
 		if drag := m.do == gLine || m.do == gPlace; drag && i == 0 { // the way to the other end goes up as often as not
-			size := armorSize(28)
-			shadowText(faceBold, label, int32(at.X)-faceWidth(faceBold, label, size)/2, int32(at.Y+px(48)), size, armorAmber)
+			size := visorSize(28)
+			shadowText(faceBold, label, int32(at.X)-faceWidth(faceBold, label, size)/2, int32(at.Y+px(48)), size, visorWarm)
 		} else if i < 3 {
 			a.drawChevron(at, label)
 		}
@@ -574,15 +576,15 @@ func (a *App) drawLessonMarks() {
 		f := mathx.Clamp(math.Mod(now, 2.2)/1.2, 0, 1)
 		f = f * f * (3 - 2*f)
 		r := screenRect{Min: lo, Max: screenPt{lo.X + (hi.X-lo.X)*f, lo.Y + (hi.Y-lo.Y)*f}}
-		rl.DrawRectangleLinesEx(rl.NewRectangle(float32(r.Min.X), float32(r.Min.Y), float32(r.Max.X-r.Min.X), float32(r.Max.Y-r.Min.Y)), 2, armorAmber)
-		glowDot(rl.NewVector2(float32(r.Max.X), float32(r.Max.Y)), float32(px(26)), armorAmber)
+		rl.DrawRectangleLinesEx(rl.NewRectangle(float32(r.Min.X), float32(r.Min.Y), float32(r.Max.X-r.Min.X), float32(r.Max.Y-r.Min.Y)), 2, visorWarm)
+		glowDot(rl.NewVector2(float32(r.Max.X), float32(r.Max.Y)), float32(px(26)), visorWarm)
 	case (m.do == gLine || m.do == gPlace) && len(ends) == 2 && !a.input.line.shown && !a.input.build.moved:
 		f := mathx.Clamp(math.Mod(now, 2.2)/1.4, 0, 1)
 		p := func(f float64) rl.Vector2 {
 			return rl.NewVector2(float32(ends[0].X+(ends[1].X-ends[0].X)*f), float32(ends[0].Y+(ends[1].Y-ends[0].Y)*f))
 		}
-		softLine([]rl.Vector2{p(0), p(f)}, 5, armorAmber, nil)
-		glowDot(p(f), float32(px(26)), armorAmber)
+		softLine([]rl.Vector2{p(0), p(f)}, 5, visorWarm, nil)
+		glowDot(p(f), float32(px(26)), visorWarm)
 	}
 }
 
@@ -635,8 +637,8 @@ func (a *App) drawFrame(r screenRect) {
 	g := 3 + 3*pulse
 	w := math.Max(px(4), 2.5)
 	b := rl.NewRectangle(float32(r.Min.X-g), float32(r.Min.Y-g), float32(r.Max.X-r.Min.X+2*g), float32(r.Max.Y-r.Min.Y+2*g))
-	rl.DrawRectangleLinesEx(rl.NewRectangle(b.X-2, b.Y-2, b.Width+4, b.Height+4), float32(w+4), rl.Fade(armorAmber, float32(0.12+0.2*pulse)))
-	rl.DrawRectangleLinesEx(b, float32(w), armorAmber)
+	rl.DrawRectangleLinesEx(rl.NewRectangle(b.X-2, b.Y-2, b.Width+4, b.Height+4), float32(w+4), rl.Fade(visorWarm, float32(0.12+0.2*pulse)))
+	rl.DrawRectangleLinesEx(b, float32(w), visorWarm)
 }
 
 // drawChevron draws an arrow that bounces above p, and a name over it.
@@ -648,10 +650,10 @@ func (a *App) drawChevron(p screenPt, label string) {
 		rl.DrawTriangle(l, b, r, col)
 	}
 	tri(3, rl.NewColor(0, 0, 0, 170))
-	tri(0, armorAmber)
+	tri(0, visorWarm)
 	if label != "" {
-		size := armorSize(28)
-		shadowText(faceBold, label, int32(p.X)-faceWidth(faceBold, label, size)/2, int32(y-s)-size-int32(px(16)), size, armorAmber)
+		size := visorSize(28)
+		shadowText(faceBold, label, int32(p.X)-faceWidth(faceBold, label, size)/2, int32(y-s)-size-int32(px(16)), size, visorWarm)
 	}
 }
 
@@ -676,7 +678,7 @@ func (a *App) drawAwayArrow(p pointer, label string) {
 	for _, q := range []struct {
 		grow float64
 		col  rl.Color
-	}{{4, rl.NewColor(0, 0, 0, 170)}, {0, armorAmber}} {
+	}{{4, rl.NewColor(0, 0, 0, 170)}, {0, visorWarm}} {
 		tip, l, rr, in := pt(k*1.5+q.grow*1.5, 0), pt(-k-q.grow, k+q.grow), pt(-k-q.grow, -k-q.grow), pt(-k*0.4, 0)
 		rl.DrawTriangle(tip, rr, in, q.col)
 		rl.DrawTriangle(tip, in, l, q.col)
@@ -684,8 +686,8 @@ func (a *App) drawAwayArrow(p pointer, label string) {
 		rl.DrawTriangle(tip, l, in, q.col)
 	}
 	if label != "" {
-		size := armorSize(28)
+		size := visorSize(28)
 		at := pt(-k*3, 0)
-		shadowText(faceBold, label, int32(at.X)-faceWidth(faceBold, label, size)/2, int32(at.Y)-size/2, size, armorAmber)
+		shadowText(faceBold, label, int32(at.X)-faceWidth(faceBold, label, size)/2, int32(at.Y)-size/2, size, visorWarm)
 	}
 }

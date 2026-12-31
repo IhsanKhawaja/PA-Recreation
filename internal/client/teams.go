@@ -7,9 +7,8 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
-// Teams (NET-3): who plays together. In the setup screen and the lobby a button
-// beside every player says which team they are on; in the match allies are
-// nobody to attack.
+// Teams (NET-3): who plays together. The setup screen and the lobby have a card for each
+// (teamcards.go); in the match allies are nobody to attack.
 
 // playerTeams are everybody's teams in the match, by player, 0 = none.
 var playerTeams [MaxSlots + 1]uint8
@@ -37,18 +36,17 @@ func allied(a, b protocol.PlayerID) bool {
 func hostile(owner, player protocol.PlayerID) bool { return owner != 0 && !allied(owner, player) }
 
 // maxTeams is how many teams there are to be on.
-const maxTeams = 2
+const maxTeams = 8
 
 // teamLabels are the team button's words, by team.
-var teamLabels = [maxTeams + 1]string{"Alone", "Team 1", "Team 2"}
-
-// nextTeam puts slot i on the next team.
-func (st *GameSetup) nextTeam(i int) { st.Teams[i] = (st.Teams[i] + 1) % (maxTeams + 1) }
+var teamLabels = [maxTeams + 1]string{"No team", "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8"}
 
 var errOneTeam = errors.New("everybody is on one team, so there is nobody to fight")
 
+var errNobody = errors.New("there is nobody to play against: add a player")
+
 // teamsOf are the teams of the players in the slots that filled says are
-// taken, in the order of their IDs (nil when nobody is on one), or an error
+// taken, in the order of their IDs (nil when everybody is alone), or an error
 // when nobody has an enemy.
 func (st GameSetup) teamsOf(filled func(i int) bool) ([]uint8, error) {
 	var out []uint8
@@ -60,13 +58,23 @@ func (st GameSetup) teamsOf(filled func(i int) bool) ([]uint8, error) {
 		out = append(out, st.Teams[i])
 		enemies = enemies || out[0] == 0 || st.Teams[i] != out[0]
 	}
-	if !enemies {
+	switch {
+	case len(out) < 2:
+		return nil, errNobody
+	case !enemies:
 		return nil, errOneTeam
 	}
-	if slices.Max(out) == 0 {
-		return nil, nil
+	return Together(out), nil
+}
+
+// Together is teams, by player, or nil when nobody shares one: then nobody is on a team.
+func Together(teams []uint8) []uint8 {
+	for i, t := range teams {
+		if t != 0 && slices.Contains(teams[:i], t) {
+			return teams
+		}
 	}
-	return out, nil
+	return nil
 }
 
 // PlayerTeams are the teams of the setup screen's players, in the order of

@@ -2186,3 +2186,49 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Pictures of the same frame from the old and the new version, for all 117 models, four player colors at three distances, and every kind of planet by day and night. The main menu is the same picture as before, to the pixel. A three-sided texture now skips the sides that hardly show, which pays for most of what the plates cost: with 1,000 titans High costs about 8% more than before on this machine without a graphics card, in place of 20% for the first sample, and Low costs the same. Neither is timed on the Mac yet.
 - **What went wrong:** Low's first version was 18% slower, so it got plain coats and a simple haze of its own. Marks on every fifth plate looked like a chessboard. And some ships had no color at all, because the plates are drawn by lot: hence the band.
 - **How I steered / corrected the agent:** Ihsan: "the yo and graphics appear still a little toy ish, can you make it seem more realistic? Do quick samples", then "keep the current main menu, for ingame use visor, and the field gear shader / look."
+
+## 2026-12-31 01:20 — The match screen is a visor
+- **Session/branch:** client/visor-ui (cloud thread)
+- **What was built:** Everything on screen during a match is drawn as if on the inside of a helmet: dark glass that fades out at its edges, thin lines and small light symbols, no metal plates. Resources stand on an arc, units and buildings in the menus are small holograms, the solar system is a round map with the small order buttons beside it, and warnings are lines of text with a colored bar. Pause menu, Settings, tooltips, lessons, the war's panel, victory, defeat and the graphs follow. Every key, button and place is as it was, and the menus before a match keep their light.
+- **What worked:** One dark, soft shade behind every group of words, made once per size and drawn as one quad. A new test measures the text against bright snow. The new panels take as long to draw as the old ones: about 1.4 ms with 1,000 units selected, on a machine without a graphics card.
+- **What went wrong:** The first shades ended in a hard edge that showed on snow. White holograms of white units lost their shape until they got outlines. The lesson's panel covered the landing clock in a small window. And retaking the README's pictures showed a nuke's burn mark as one flat sheet, cut off by the next hill like a cliff; it is laid on the ground in pieces now.
+- **Pictures:** `docs/screenshots/visor-before-after.jpg`, and the README's battle, Colossus, nuke, sea and orbit in the new look.
+- **How I steered / corrected the agent:** Ihsan picked it from three samples: "keep the current main menu, for ingame use visor".
+
+## 2026-12-31 01:30 — Three texts that misled a first-time player
+- **Session/branch:** play/first-evening (cloud thread)
+- **What was built:** Three texts from a playtest in the shoes of somebody who has never played it. The banner that asks where to land now also says how to win: nothing in "Play" said that the enemy commander is the aim, only the war did. The first attack's "Usual (Easy: after 10 min)" reads "Usual (10 min on Easy only)", because it was read as ten minutes for everyone, and Normal comes at 3:47. A player on no team is "No team" in place of "Alone".
+- **What worked:** Playing with nothing but the mouse and the keys, at a beginner's pace, and writing down what was unclear at the moment it was: Easy won at 15:23 with four extractors, Normal lost at 11:04, the war's first match won at 11:52.
+- **What went wrong:** Most of what stood in the way isn't a text: the metal bar was full nearly all evening, and Normal is a far bigger step up from Easy than it sounds. Those are proposals for Ihsan, since they touch balance and controls.
+- **How I steered / corrected the agent:** Ihsan: "put yourself in the mind of a player. try to emulate how average players would play a rts like this first time around".
+
+## 2026-12-31 02:00 — Three fixes for newcomers: Casual, full metal, the idle commander
+- **Session/branch:** client/newcomer (cloud thread)
+- **What was built:** A level between Easy and Normal: Casual makes three quarters of the usual, waits six minutes and has Easy's limits, only wider. The setup screen opens with the level of the last match, one higher after beating Easy or Casual, and still with Easy for somebody new. "METAL FULL: 57/s wasted" goes on with what to do: "use your idle factory", or "build another factory" when none is idle. The line at the top left also says when the commander has nothing to do.
+- **What worked:** `simbench -beginner`, the computer with slow hands: over the same eight planets it beats Easy 8 times, Casual 3 times and Normal never. Casual beat Easy 6 of 6 and lost to Normal 6 of 6.
+- **What went wrong:** The playtest said that the setup starts on Normal. It doesn't for a new player, who has had Easy suggested since the day before: the tool that plays by mouse and keys ran without a settings file, so the game never took it for a new one. What was missing was the second match, which went back to Normal.
+- **How I steered / corrected the agent:** Ihsan, asked about the three: "Build all three".
+
+## 2026-12-31 02:10 — Letters in the build menus that can be read
+- **Session/branch:** client/readable-build-keys (cloud thread)
+- **What was built:** In the build and factory menus the letter of a tile stood on the unit's picture, and since the pictures are pale holograms, an O or an N got lost in them. Each letter now has the top left corner of its tile, and the picture fades out into the dark glass before it gets there. Pictures, prices and places are as they were.
+- **What worked:** A temporary hook that showed the menu of every builder and factory in one run, over snow, at three window sizes. A new test keeps the letter in its corner and measures its contrast against a white picture.
+- **What went wrong:** Moving the letters alone left the N touching its factory; it needed the shade too. Seen on the way and not changed: the number of queued units (×10) has the same trouble in the other corner.
+- **Pictures:** `docs/screenshots/build-letters-before-after.jpg`
+- **How I steered / corrected the agent:** Ihsan, on the new look: "Approve, fix letters".
+
+## 2026-12-31 02:00 — Ten planets, eight players, eight teams
+- **Session/branch:** match/setup (cloud thread, with two helpers on planets and on players)
+- **What was built:** A match can have 1 to 10 planets: the setup makes a new solar system from a seed, shows a map of it, and still offers the premade and own ones. Up to eight play, people and computers mixed, on up to eight teams. Teams are cards, after the armies in the lobby of Titans: + AI and, online, + Player add to a team, arrows or dragging move a player, a cross takes them out, and Add team, Two teams and Free for all do the rest. Guests can take any open place. Below that: fair starts for up to eight with allies side by side, enough metal for all of them, eight colors in both sets, and the small map, shadows and designer for ten bodies.
+- **What worked:** Splitting it into three that share four constants, set first. The lobby already could add computers, in a list where nobody would look; the card's button says it. A match of four copies of the game, four computers and ten planets had the same state in all of them for 17 minutes, after one had left too. The sweep over 40 seeds is the same as before to the tick, so matches of two didn't change; 12 matches of eight computers on ten planets all ended, after 19 to 28 minutes.
+- **What went wrong:** The unit shader had room for five owners, and shadows asked only the first four bodies. The search for fair starts tried every group, which for eight players never ends, so more than four have one of their own. A review of the finished branch found three more: a message put into the middle of the list renumbered the later ones, so an older game couldn't be told that it is older; a designed system without moons got the Planets of the hidden list; and a guest's lobby kept a wrong team when two messages came in different frames.
+- **Not known:** how fast eight colors draw on the Mac, and how a match of eight people feels. When the host leaves, the match still ends for everybody.
+- **How I steered / corrected the agent:** Ihsan: "Ensure that it allows for up to 8 players with easy to make teams (up to 8 teams) maybe like an add team button with add or remvoe player buttons. chcek the PAT multiplayer menu", and "Speed up development with more sub agents if needed".
+
+## 2026-12-31 02:20 — Queue counts that can be read
+- **Session/branch:** client/readable-queue-counts (cloud thread)
+- **What was built:** The number of queued units on a factory's tile (×10) is white and stood on a pale picture. The picture now fades out behind it, as it does behind the letters. The number is where it was.
+- **What worked:** The same run through every menu as for the letters, with 2 to 192 units queued. From three digits on, the number comes close to the letter, so both shades are drawn before both texts.
+- **What went wrong:** Nothing; it should have come with the letters.
+- **Pictures:** `docs/screenshots/queue-counts-before-after.jpg`
+- **How I steered / corrected the agent:** Ihsan, on the new look: "Approve, fix letters". The coordinating session took the counts as part of that fix.

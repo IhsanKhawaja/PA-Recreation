@@ -58,7 +58,9 @@ type matchSettings struct {
 	Size    int
 	Planets int
 	Metal   int
+	New     bool            `json:",omitempty"` // Planets of a new system, which is System
 	Teams   [MaxSlots]uint8 // by slot (teams.go)
+	Cards   int             `json:",omitempty"` // how many teams the lobby shows
 	Levels  [MaxSlots]uint8 // the same (levels.go)
 	Styles  [MaxSlots]uint8 // the same (styles.go)
 	Attack  int             // styles.go
@@ -69,7 +71,7 @@ type matchSettings struct {
 // encodeMatch is st for the other players.
 func encodeMatch(st GameSetup) (json.RawMessage, error) {
 	st = st.parsed()
-	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, Teams: st.Teams, Levels: st.Levels, Styles: st.Styles, Attack: st.Attack, War: st.War}
+	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, New: st.New && !st.Designed, Teams: st.Teams, Cards: st.TeamCount, Levels: st.Levels, Styles: st.Styles, Attack: st.Attack, War: st.War}
 	if s := st.System(); s != nil {
 		b, err := s.Encode()
 		if err != nil {
@@ -88,7 +90,7 @@ func decodeMatch(b json.RawMessage) (GameSetup, error) {
 		return GameSetup{}, err
 	}
 	if m.Size < 0 || m.Size >= len(SizeNames) || m.Planets < 1 || m.Planets > MaxPlanets || m.Metal < 0 || m.Metal >= len(StartMetals()) ||
-		slices.Max(m.Teams[:]) > maxTeams || int(slices.Max(m.Levels[:])) >= len(aiLevels) ||
+		slices.Max(m.Teams[:]) > maxTeams || m.Cards < 0 || m.Cards > maxTeams || m.New && len(m.System) == 0 || int(slices.Max(m.Levels[:])) >= len(aiLevels) ||
 		int(slices.Max(m.Styles[:])) >= len(aiStyles) || m.Attack < 0 || m.Attack >= len(attackChoices) {
 		return GameSetup{}, errors.New("a match that can't be")
 	}
@@ -98,13 +100,17 @@ func decodeMatch(b json.RawMessage) (GameSetup, error) {
 		}
 		return warSetup(*m.War), nil
 	}
-	st := GameSetup{Seed: m.Seed, Size: m.Size, Planets: m.Planets, Metal: m.Metal, Teams: m.Teams, Levels: m.Levels, Styles: m.Styles, Attack: m.Attack, seedText: fmt.Sprint(m.Seed)}
+	st := GameSetup{Seed: m.Seed, Size: m.Size, Planets: m.Planets, Metal: m.Metal, New: m.New, Teams: m.Teams, TeamCount: m.Cards, Levels: m.Levels, Styles: m.Styles, Attack: m.Attack, seedText: fmt.Sprint(m.Seed)}
 	if len(m.System) > 0 {
 		s, err := planetspec.Decode(m.System)
 		if err != nil {
 			return GameSetup{}, err
 		}
-		st.Design, st.Designed = &s, true
+		if m.New {
+			st.Made = &s
+		} else {
+			st.Design, st.Designed = &s, true
+		}
 	}
 	return st, nil
 }
@@ -151,6 +157,9 @@ type session struct {
 	chat    chatLine
 	left    string // who left a match that was still on, last
 	broke   string // why the match can't go on
+
+	demoCode string     // shown for a picture (demolobby.go)
+	mine     *GameSetup // the host's: who the setup screen had, for afterwards
 }
 
 type joined struct {
@@ -190,9 +199,19 @@ func (a *App) onlineOptions() connect.Options {
 	return o
 }
 
-// hostMatch opens a match that others can join.
-func (a *App) hostMatch() error {
-	raw, err := encodeMatch(a.menu.setup)
+// hostMatch opens a match that others can join: with a place for one of them against
+// the host, until the host changes that.
+func (a *App) hostMatch() (err error) {
+	mine := a.menu.setup
+	st := &a.menu.setup
+	st.Slots, st.Teams, st.TeamCount = [MaxSlots]SlotKind{SlotYou, SlotAI}, [MaxSlots]uint8{1, 2}, 2
+	st.Levels, st.Styles = [MaxSlots]uint8{}, [MaxSlots]uint8{}
+	defer func() {
+		if err != nil {
+			*st = mine
+		}
+	}()
+	raw, err := encodeMatch(a.menu.setup.chosen())
 	if err != nil {
 		return err
 	}
@@ -203,13 +222,16 @@ func (a *App) hostMatch() error {
 	check := a.cfg.OnlineCheck()
 	h := netplay.NewHost(netplay.HostConfig{Check: check, Settings: raw, Interval: a.cfg.OnlineInterval,
 		Log: func(f string, v ...any) { fmt.Printf("online: "+f+"\n", v...) }})
+	for i := 2; i < MaxSlots; i++ {
+		h.SetSlot(i, netplay.SlotClosed)
+	}
 	go h.Serve(l)
 	c, err := netplay.Join(h.Local(), a.settings.Online.Name, check)
 	if err != nil {
 		h.Close()
 		return err
 	}
-	a.net = &session{host: h, listen: l, net: c, raw: string(raw), setup: a.menu.setup}
+	a.net = &session{host: h, listen: l, net: c, raw: string(raw), setup: a.menu.setup, mine: &mine}
 	return nil
 }
 
@@ -263,6 +285,10 @@ func (s *session) drop() {
 
 // leaveOnline is back to playing alone.
 func (a *App) leaveOnline() {
+	if a.net != nil && a.net.mine != nil { // the rules stay as they were set, the players are its own
+		st, m := &a.menu.setup, a.net.mine
+		st.Slots, st.Teams, st.TeamCount, st.Levels, st.Styles = m.Slots, m.Teams, m.TeamCount, m.Levels, m.Styles
+	}
 	a.net.drop()
 	a.net = nil
 }
