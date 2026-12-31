@@ -126,7 +126,7 @@ const (
 	steerGaveUp              // blocked by terrain for BlockedGiveUp ticks
 )
 
-// updateMovement executes movement orders for one tick, in unit-ID order.
+// updateMovement executes movement orders for one tick.
 //
 // Owned by Lane A (#2, #3, #4). On the first tick of a Move or AttackMove
 // order, land and naval units plan an A* path (once per order, via Body.Nav);
@@ -141,71 +141,104 @@ func (w *World) updateMovement() {
 	w.indexSolids()
 	w.updateMarch()
 	w.findPaths() // the searches this tick's planPath calls need, all at once
+	// What rides a rocket or takes off, and bombers on a pass, go one after the other: a rocket
+	// leaves something behind, and a bomber follows its target. All others move
+	// themselves only, by what stands still, so they can share the processor's cores.
+	w.solo = w.solo[:0]
 	for _, u := range w.Units {
+		if u.takeoff.tick > 0 || u.launching() || u.passing() {
+			w.solo = append(w.solo, soloist{u: u, prey: w.preyOf(u)})
+		}
+	}
+	inChunks(len(w.Units), func(i int) {
+		u := w.Units[i]
 		u.motion.rest()
-		if u.takeoff.tick > 0 {
+		if u.takeoff.tick > 0 || u.launching() || u.passing() {
+			return
+		}
+		w.walk(u)
+	})
+	for _, s := range w.solo {
+		switch u := s.u; {
+		case u.takeoff.tick > 0:
 			w.flyOut(u)
-			continue
-		}
-		if u.launching() {
+		case u.launching():
 			w.ride(u) // liftoff.go
-			continue
-		}
-		if u.passing() {
-			w.flyPass(u)
-			continue
-		}
-		if !u.steers() {
-			w.roll(u)
-			continue
-		}
-		o := u.Orders[0]
-		b := w.Body(u.Body)
-		if b == nil || b.Terrain == nil || o.Body != u.Body {
-			u.popOrder()
-			continue
-		}
-		if !u.move.planned {
-			w.planPath(u, b, o.Pos)
-		} else if u.replans() {
-			u.move.replans++
-			u.move.blocked = 0
-			w.planPath(u, b, o.Pos)
-			u.move.gotOn(b.Radius)
-		}
-		if len(u.move.path) == 0 {
-			u.popOrder() // nowhere reachable to go
-			continue
-		}
-		for {
-			final := u.move.next == len(u.move.path)-1
-			group := o.Group
-			if o.Kind == OrderTeleport {
-				group = 1 // that is for the other side
-			}
-			r := w.steer(u, b, u.move.from, u.move.path[u.move.next], final, group)
-			if r == steerArrived && !final {
-				// Passed an intermediate waypoint: the next segment starts at the
-				// waypoint itself (the planned line), and we steer on this tick.
-				u.move.from = u.move.path[u.move.next]
-				u.move.next++
-				u.move.after -= u.move.from.AngleTo(u.move.path[u.move.next])
-				u.move.best, u.move.stall = 0, 0 // new target: restart progress tracking
-				continue
-			}
-			switch {
-			case r == steerMoving:
-			case o.Kind != OrderTeleport && o.Kind != OrderLoad && o.Kind != OrderUnload:
-				u.popOrder()
-			case r == steerGaveUp:
-				u.move = moveState{} // try another way
-			default: // in line, or the teleporter is closed: press on
-				u.move.best, u.move.stall = 0, 0
-			}
-			break
+		default:
+			w.flyPass(u, s.prey)
 		}
 	}
 	w.separate()
+}
+
+// soloist is a unit that updateMovement moves on its own.
+type soloist struct {
+	u    *Unit
+	prey mathx.Vec3 // preyOf
+}
+
+// preyOf is where the target of bomber u is before anybody has moved, if it moves after u;
+// else zero, and it is where it has got to by then.
+func (w *World) preyOf(u *Unit) mathx.Vec3 {
+	if u.takeoff.tick == 0 && !u.launching() && u.combat.target > u.ID {
+		if t := w.Unit(u.combat.target); t != nil {
+			return t.Pos
+		}
+	}
+	return mathx.Vec3{}
+}
+
+// walk moves u one tick along its orders. It writes nothing but u.
+func (w *World) walk(u *Unit) {
+	if !u.steers() {
+		w.roll(u)
+		return
+	}
+	o := u.Orders[0]
+	b := w.Body(u.Body)
+	if b == nil || b.Terrain == nil || o.Body != u.Body {
+		u.popOrder()
+		return
+	}
+	if !u.move.planned {
+		w.planPath(u, b, o.Pos)
+	} else if u.replans() {
+		u.move.replans++
+		u.move.blocked = 0
+		w.planPath(u, b, o.Pos)
+		u.move.gotOn(b.Radius)
+	}
+	if len(u.move.path) == 0 {
+		u.popOrder() // nowhere reachable to go
+		return
+	}
+	for {
+		final := u.move.next == len(u.move.path)-1
+		group := o.Group
+		if o.Kind == OrderTeleport {
+			group = 1 // that is for the other side
+		}
+		r := w.steer(u, b, u.move.from, u.move.path[u.move.next], final, group)
+		if r == steerArrived && !final {
+			// Passed an intermediate waypoint: the next segment starts at the
+			// waypoint itself (the planned line), and we steer on this tick.
+			u.move.from = u.move.path[u.move.next]
+			u.move.next++
+			u.move.after -= u.move.from.AngleTo(u.move.path[u.move.next])
+			u.move.best, u.move.stall = 0, 0 // new target: restart progress tracking
+			continue
+		}
+		switch {
+		case r == steerMoving:
+		case o.Kind != OrderTeleport && o.Kind != OrderLoad && o.Kind != OrderUnload:
+			u.popOrder()
+		case r == steerGaveUp:
+			u.move = moveState{} // try another way
+		default: // in line, or the teleporter is closed: press on
+			u.move.best, u.move.stall = 0, 0
+		}
+		return
+	}
 }
 
 // gotOn starts the count of fresh paths over if the way left is clearly shorter
@@ -453,7 +486,7 @@ func (w *World) planPath(u *Unit, b *Body, target mathx.Vec3) {
 		u.move.path = []mathx.Vec3{goal}
 		return
 	}
-	w.pathRequests++
+	atomic.AddUint64(&w.pathRequests, 1)
 	way := u.move.way
 	if u.move.way = nil; way == nil {
 		g, _ := w.goalOf(u, b)

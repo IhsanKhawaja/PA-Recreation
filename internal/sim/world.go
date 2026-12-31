@@ -205,6 +205,7 @@ type World struct {
 
 	pathRequests uint64                    // A* searches run so far (movement.go); stats and tests only
 	paths        pathScratch               // this tick's path searches (movement.go)
+	solo         []soloist                 // scratch: who moves on their own (movement.go)
 	marchers     []marcher                 // scratch: armies on the move (march.go)
 	battles      []uint64                  // scratch: the armies that fight, sorted
 	flock        []flyer                   // scratch: a group that flies (flock.go)
