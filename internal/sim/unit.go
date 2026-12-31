@@ -293,13 +293,8 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 	if w.gameOver {
 		return
 	}
-	w.surrenderLate() // gameover.go
 	for i, c := range cmds {
-		if !w.playerAlive(c.Player) {
-			continue
-		}
-		if c.Kind == protocol.CmdSurrender {
-			w.surrender(c.Player) // gameover.go
+		if !w.playerAlive(c.Player) || c.Kind == protocol.CmdSurrender {
 			continue
 		}
 		w.gatesKnown = false // teleport.go
@@ -318,6 +313,13 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 		w.deleted, w.deleting = false, true
 		w.removeDead()
 		w.deleting = false
+	}
+	// After that: updateGameOver has to see these commanders die.
+	w.surrenderLate() // gameover.go
+	for _, c := range cmds {
+		if c.Kind == protocol.CmdSurrender && w.playerAlive(c.Player) {
+			w.surrender(c.Player)
+		}
 	}
 }
 
