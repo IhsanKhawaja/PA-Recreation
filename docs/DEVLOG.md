@@ -2466,3 +2466,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Titans:** its lobby has a list of every single unit to leave out. Seven choices that make a different game each fit on one line and need no explaining; a full list can come when somebody misses it.
 - **Measured:** 36 computer matches, six for each choice: all end, after 14 to 16 minutes on average.
 - **Pictures:** `docs/screenshots/unit-limits.jpg` (`-demo-menu setup-units`)
+
+## 2026-12-31 17:00 — Jumping in a match one watches
+- **Session/branch:** client/replay-jump (cloud thread)
+- **What was built:** The bar of a match being watched has a line for its length. A click on it goes to that time, forward or back. A match is kept as its orders, so it is played up to there unseen, on another core: about two seconds for the first four minutes of a small match on the cloud computer. The line shows how far it is, and the camera stays where it was.
+- **Titans:** a bar to jump back and forth in its recordings too; it keeps whole states of the match, ours plays them again.
+- **What can be better:** far back in a long match with thousands of units it takes a while. Keeping a state every few minutes would need a copy of the whole world.
+- **Pictures:** `docs/screenshots/replay-jump.jpg` (`-demo-menu watch`)

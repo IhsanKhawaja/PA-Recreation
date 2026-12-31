@@ -98,10 +98,15 @@ type replaySim struct {
 	off   atomic.Uint64 // from this tick on it isn't the match any more, 0 = it still is
 
 	rate int // times the game's speed
+
+	all     []savedTurn // every turn, for going back (replayjump.go)
+	setup   GameSetup
+	players []netplay.Player
+	jumping *replayJump // nil = none under way
 }
 
 func newReplay(s Sim, r *recording) *replaySim {
-	return &replaySim{Sim: s, turns: r.turns, sums: r.sums, total: r.about.Ticks, rate: 1}
+	return &replaySim{Sim: s, turns: r.turns, all: r.turns, sums: r.sums, total: r.about.Ticks, rate: 1}
 }
 
 func (p *replaySim) Step([]protocol.Command) {
@@ -136,12 +141,16 @@ func offText(off uint64) string {
 	return "Since about " + clockText(off-sumEvery) + " this goes differently than it did"
 }
 
+// replayBarH is how high the bar is: the clock and the speeds, and the line to jump on.
+const replayBarH = 80
+
 // drawReplay draws the bar of a match being watched, and takes its clicks.
 func (a *App) drawReplay() {
 	p := a.replay
 	if p == nil || a.graphsUp() {
 		return
 	}
+	jumping := p.jumping // a click below may start one
 	text := fmt.Sprintf("Watching   %s of %s", clockText(min(a.curr.Tick, p.total)), clockText(p.total))
 	if a.tempo.held {
 		text = fmt.Sprintf("PAUSED   %s of %s", clockText(min(a.curr.Tick, p.total)), clockText(p.total))
@@ -149,12 +158,15 @@ func (a *App) drawReplay() {
 	if p.over(a.curr.Tick) && !a.curr.GameOver {
 		text = "It was left here, after " + clockText(p.total)
 	}
+	if jumping != nil {
+		text = fmt.Sprintf("Going to %s of %s", clockText(jumping.to), clockText(p.total))
+	}
 	const size, bw, gap = 22, 56, 8
 	tw := measureText(text, size)
 	w := tw + 40 + int32(len(replayRates))*(bw+gap)
 	sw := int32(winW())
 	x, y := sw/2-w/2, int32(px(112))
-	bar := boxAt(float64(x-22), float64(y), float64(w+44), 58)
+	bar := boxAt(float64(x-22), float64(y), float64(w+44), replayBarH)
 	a.banner = bar.scaled(zoom)
 	visorPane(bar, rl.White)
 	drawText(text, x, y+18, size, rl.RayWhite)
@@ -167,8 +179,9 @@ func (a *App) drawReplay() {
 		}
 		x += bw + gap
 	}
+	a.drawJumpLine(wRect{float32(sw/2 - w/2), float32(y + 56), float32(w), jumpLineH})
 	if _, over := a.verdict(); a.graphsOffered() && !(over && a.overShown()) {
-		at := y + 66
+		at := y + replayBarH + 8
 		if p.off.Load() > 0 { // the line below
 			at += 48
 		}
@@ -177,7 +190,7 @@ func (a *App) drawReplay() {
 	if off := p.off.Load(); off > 0 {
 		s := offText(off)
 		w := measureText(s, 20)
-		visorNote(boxAt(float64(sw/2-w/2-22), float64(y+66), float64(w+44), 40), rl.White)
-		drawText(s, sw/2-w/2, y+76, 20, visorWarm)
+		visorNote(boxAt(float64(sw/2-w/2-22), float64(y+replayBarH+8), float64(w+44), 40), rl.White)
+		drawText(s, sw/2-w/2, y+replayBarH+18, 20, visorWarm)
 	}
 }

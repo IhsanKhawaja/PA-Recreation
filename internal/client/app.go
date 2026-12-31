@@ -498,9 +498,11 @@ func (a *App) Run() {
 		a.demoCamera(frameNo)
 		a.demoQuality(frameNo)
 		a.menuKeys() // Esc, Tab and key capture (pausemenudraw.go)
+		a.demoWatch()
+		a.jumpFrame() // replayjump.go
 		modal := a.pause.open()
 		online, isOnline := a.onlineSim()
-		paused := modal && !isOnline || a.replay.over(a.curr.Tick) // the others don't wait for a menu
+		paused := modal && !isOnline || a.replay.over(a.curr.Tick) || a.replay.away() // the others don't wait for a menu
 		pace := 1.0
 		if isOnline {
 			a.takeHost()

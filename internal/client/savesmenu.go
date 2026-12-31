@@ -204,10 +204,16 @@ func (a *App) useSaved(m *savedMatch, key int) {
 		l.busy, l.of, l.file = goOn(s, td, st, r), m.Ticks, m.file
 		return
 	}
+	a.watch(r, st, m, other)
+}
+
+// watch begins to show m, which is r and began as st.
+func (a *App) watch(r *recording, st GameSetup, m *savedMatch, other bool) {
 	s, td := a.cfg.Replay(st, m.Players)
 	localPlayer = m.You
 	nameOthers(m.Players)
 	p := newReplay(s, r)
+	p.setup, p.players = st, m.Players
 	if other {
 		p.off.Store(1)
 	}
