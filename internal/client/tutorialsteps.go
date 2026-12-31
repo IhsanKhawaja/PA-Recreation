@@ -120,6 +120,9 @@ var lessons = []lesson{
 				why:  "The gold spots hold metal. Land close to them.",
 				done: func(v *lessonView) bool { return !v.curr.Landing.On },
 				next: func(v *lessonView) move {
+					if v.curr.Landing.Stage != protocol.LandingChoice {
+						return move{text: "Your commander is on its way down."}
+					}
 					m := move{text: "Click a place inside the ring.", do: gClick}
 					if z, ok := landingZoneOf(v.curr.Landing, localPlayer); ok {
 						m.at = []pointer{{kind: ptGround, body: z.Body, pos: z.Spot, r: 14, label: "Land here"}}

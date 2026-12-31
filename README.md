@@ -317,6 +317,8 @@ With `-planet`, and with nearly every flag below, the game skips the main menu a
 | `-demo-menu NAME` | With `-screenshot`: show the main menu (`main`), Multiplayer (`online`), match setup (`setup`, `setup-eight` and others), the lobby (`lobby`, `lobby-guest`) the list of solar systems (`systems`, `systems-premade`) or their designer (`designer`, `designer-moon` and others). |
 | `-starts 1,3` | With `-planets` or `-planet`: the planets to start on, or `all`. `-landing` lets you choose one, `-start-on 3,1` says who starts where. |
 | `-landing` | Without the menu: start with the landing phase, as after Play. |
+| `-teams 1122` | With `-demo-players`: the players' teams, a digit each. |
+| `-demo-land-at SEC` | With `-landing`: player 1 takes the marked spot after this many seconds and the allies a little before, for a clip of the drop. |
 | `-demo-players N` | Players when the game starts without the setup screen, 2 to 8. |
 | `-demo-colors` | With `-screenshot -demo-players 4 -fog=false`: AI plays every side until all players' units are near one spot, camera aimed at it. |
 | `-demo-stage NAME` | With `-ai=false -fog=false`: a staged scene, such as `titans`, `seabattle`, `nuke`, `storm`, `airlift` or `gate` (`-h` has the whole list). |

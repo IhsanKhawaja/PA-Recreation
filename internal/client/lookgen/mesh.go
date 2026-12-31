@@ -142,7 +142,7 @@ type builder struct {
 	walk                    *Walk
 	plain                   bool    // no chamfers: for the many small links of a track
 	kit                     kitting // unfold.go
-	half                    bool    // only what is on the side of +X
+	half, quarter           bool    // only what is on the side of +X, or within 45 degrees of it
 }
 
 type vkey struct {
@@ -233,7 +233,7 @@ func (b *builder) emit(x, y, z cv, t Xf, mir bool) {
 		return c
 	}
 	x, y, z = tr(x), tr(y), tr(z)
-	if b.half && x.p.X+y.p.X+z.p.X < 0 {
+	if b.half && x.p.X+y.p.X+z.p.X < 0 || b.quarter && math.Abs(x.p.Z+y.p.Z+z.p.Z) > x.p.X+y.p.X+z.p.X {
 		return
 	}
 	// Counter-clockwise seen from outside, whatever the transform did.

@@ -793,7 +793,7 @@ button. Batteries stop an IPBM over the planet it leaves and over the one it com
 | Death explosions (2026-12-28) | They **hurt their own side too**, on purpose unlike PA |
 | Big explosions (2026-12-29) | Nukes, dying commanders, titans, Reckoners and gas rigs send out a **shockwave** that does the damage as it passes: nearly all of it to 85% of the way, then steeply down to nothing. PA's hurt everybody at once |
 | Nukes (2026-12-29) | Both missiles reach **10% farther** than PA's: 165 |
-| Landing phase (2026-12-28) | Everybody sees **only their own zone**: rivals have to be found |
+| Landing phase (2026-12-28, 2026-12-31) | Everybody sees their own zones and, as in PA, **their allies'** with where they land. Enemies' zones stay unknown: rivals have to be found |
 | Build-time formula (R2a) | `metal ÷ build rate` (PA semantics). Energy flows at the item's E/M ratio. |
 | Vehicle factory lineup (R2a) | Skyhook replaces the old Scout |
 | AA Turret hotkey (R2a) | **G** |

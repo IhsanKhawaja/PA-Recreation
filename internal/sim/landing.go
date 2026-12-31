@@ -13,8 +13,10 @@ import (
 // player choosing where its commander lands. Each one gets a zone of its own
 // around the metal cluster next to its start (spawn.go), and one on each other planet
 // where it can start (startplanets.go). CmdLand names a
-// spot in one of them. The game starts once everybody has chosen, or after LandingTime;
-// whoever has not chosen by then lands on the start spawn.go picked, on the first planet.
+// spot in one of them. Once everybody has chosen, or after LandingTime, the choice is over;
+// whoever has not chosen by then lands on the start spawn.go picked, on an ally's planet or the first.
+// Then there is a short countdown, and the commanders drop, as in Titans. The game starts for
+// all of them when they touch the ground. Allies see each other's zones and choices.
 //
 // Until then nothing else happens: no economy, no orders, and the commanders,
 // which exist from New on, are in no snapshot. Zones come from the seed and
@@ -25,6 +27,11 @@ const (
 	LandingTime     = 30 * TickRate
 	LandingTimeMany = 120 * TickRate
 
+	// LandingCountdown is how many ticks there are between the choice and the drop: time to
+	// see where the team lands. LandingDrop is how many the commanders fall.
+	LandingCountdown = protocol.CountdownTicks
+	LandingDrop      = protocol.DropTicks
+
 	// landingRadius is a zone's radius: it holds the metal cluster, the ring
 	// around it that starts are picked from, and a little more. Smaller where
 	// two zones would touch.
@@ -34,7 +41,8 @@ const (
 // landing is the landing phase's state.
 type landing struct {
 	on    bool
-	left  int           // ticks until it ends by itself
+	stage protocol.LandingStage
+	left  int           // ticks until the stage ends by itself
 	zones []landingZone // by player, the one on the first planet first
 }
 
@@ -126,14 +134,14 @@ func groundFor(pl *planet.Planet, c int32) bool {
 }
 
 // stepLanding is Step while the phase lasts. Choices can be changed until the
-// last player has made theirs.
+// last player has made theirs. Giving up works all the time.
 func (w *World) stepLanding(cmds []protocol.Command) {
 	l := &w.landing
 	for _, c := range cmds {
 		if c.Kind == protocol.CmdSurrender {
 			w.surrender(c.Player) // gameover.go
 		}
-		if c.Kind != protocol.CmdLand || c.Pos.Norm() == (mathx.Vec3{}) {
+		if c.Kind != protocol.CmdLand || l.stage != protocol.LandingChoice || c.Pos.Norm() == (mathx.Vec3{}) {
 			continue
 		}
 		for i := range l.zones {
@@ -149,8 +157,22 @@ func (w *World) stepLanding(cmds []protocol.Command) {
 		}
 	}
 	l.left--
-	if l.left <= 0 || !slices.ContainsFunc(w.Players, func(p Player) bool { return !l.zoneOf(p.ID).chosen }) {
-		w.land()
+	switch l.stage {
+	case protocol.LandingChoice:
+		if l.left <= 0 || !slices.ContainsFunc(w.Players, func(p Player) bool { return !l.zoneOf(p.ID).chosen }) {
+			for i := range w.Players {
+				w.lateZone(w.Players[i].ID).chosen = true
+			}
+			l.stage, l.left = protocol.LandingCountdown, LandingCountdown
+		}
+	case protocol.LandingCountdown:
+		if l.left <= 0 {
+			l.stage, l.left = protocol.LandingDrop, LandingDrop
+		}
+	default:
+		if l.left <= 0 {
+			w.land()
+		}
 	}
 	w.tick++
 	w.updateBodies(true)
@@ -185,6 +207,24 @@ func (l *landing) zoneOf(player protocol.PlayerID) *landingZone {
 	return &l.zones[first]
 }
 
+// lateZone is where player lands when the choice is over: as chosen, or else on the planet
+// that an ally has chosen, or on the first.
+func (w *World) lateZone(player protocol.PlayerID) *landingZone {
+	l := &w.landing
+	z := l.zoneOf(player)
+	if z.chosen {
+		return z
+	}
+	for i := range l.zones {
+		if q := &l.zones[i]; q.player == player && slices.ContainsFunc(l.zones, func(o landingZone) bool {
+			return o.chosen && o.body == q.body && w.allied(o.player, player)
+		}) {
+			return q
+		}
+	}
+	return z
+}
+
 // settle puts the commander of player i (index) down at spot, a unit direction, on
 // w.Bodies[body]: that is where the player starts.
 func (w *World) settle(i, body int, spot mathx.Vec3) {
@@ -194,16 +234,16 @@ func (w *World) settle(i, body int, spot mathx.Vec3) {
 	w.starts[i], w.startBodies[i] = u.Pos, b.ID
 }
 
-// landingState is the phase as viewer sees it: its own zones and spots. Where the
-// others land it has to find out (viewer 0 sees them all).
+// landingState is the phase as viewer sees it: its own zones and spots and those of its
+// allies. Where the enemies land it has to find out (viewer 0 sees them all).
 func (w *World) landingState(viewer protocol.PlayerID) protocol.LandingState {
 	l := &w.landing
 	if !l.on {
 		return protocol.LandingState{}
 	}
-	s := protocol.LandingState{On: true, TicksLeft: l.left}
+	s := protocol.LandingState{On: true, Stage: l.stage, TicksLeft: l.left}
 	for _, z := range l.zones {
-		if viewer != 0 && viewer != z.player {
+		if viewer != 0 && !w.allied(viewer, z.player) {
 			continue
 		}
 		pl := w.Bodies[z.body].Terrain
@@ -219,6 +259,7 @@ func (w *World) hashLanding(u64 func(uint64), vec func(mathx.Vec3)) {
 		return // nothing at all, so games without the phase keep their hashes
 	}
 	u64(uint64(w.landing.left))
+	u64(uint64(w.landing.stage))
 	for _, z := range w.landing.zones {
 		vec(z.spot)
 		if z.chosen {

@@ -223,9 +223,22 @@ func (f *camFlight) fly(from OrbitCamera, c *OrbitCamera) {
 		*f = camFlight{}
 		return
 	}
-	c.Up = vec(carry(mvec(from.Up), a, b)) // straight there, without a turn
+	f.start(from, c, 0.2+0.25*ang/math.Pi)
+}
+
+// glide is fly in secs, also for one that only comes closer or goes farther out.
+func (f *camFlight) glide(from OrbitCamera, c *OrbitCamera, secs float64) {
+	if mvec(from.Dir).Dot(mvec(c.Dir)) < -0.999 {
+		*f = camFlight{}
+		return
+	}
+	f.start(from, c, secs)
+}
+
+func (f *camFlight) start(from OrbitCamera, c *OrbitCamera, secs float64) {
+	c.Up = vec(carry(mvec(from.Up), mvec(from.Dir).Norm(), mvec(c.Dir).Norm())) // straight there, without a turn
 	c.orthonormalize()
-	*f = camFlight{on: true, dur: 0.2 + 0.25*ang/math.Pi, from: from, to: *c}
+	*f = camFlight{on: true, dur: secs, from: from, to: *c}
 	*c = from
 	f.last = c.Dir
 }
@@ -239,13 +252,14 @@ func (f *camFlight) frame(c *OrbitCamera, dt float64) {
 		return
 	}
 	if f.t += dt; f.t >= f.dur {
-		c.Dir, c.Up, c.Dist, c.head = f.to.Dir, f.to.Up, f.to.Dist, heading{}
+		c.Dir, c.Up, c.Dist, c.TiltOff, c.head = f.to.Dir, f.to.Up, f.to.Dist, f.to.TiltOff, heading{}
 		f.on = false
 		return
 	}
 	a, b := mvec(f.from.Dir).Norm(), mvec(f.to.Dir).Norm()
 	at := a.Slerp(b, ease(f.t/f.dur)).Norm()
 	c.Dir, c.Up, c.Dist = vec(at), vec(carry(mvec(f.from.Up), a, at)), f.dist()
+	c.TiltOff = f.from.TiltOff + (f.to.TiltOff-f.from.TiltOff)*ease(math.Min(1, f.t/f.dur))
 	c.orthonormalize()
 	f.last = c.Dir
 }

@@ -42,7 +42,8 @@ func gameConfig(seed uint64, moon, sun bool) sim.Config {
 	tightConfig(&cfg)          // demotight.go
 	demoRulesConfig(&cfg)      // demorules.go
 	useSystem(&cfg, flagPlanet)
-	demoStartOn(&cfg) // demostarts.go
+	demoStartOn(&cfg)     // demostarts.go
+	demoTeamsConfig(&cfg) // demolanding.go
 	return cfg
 }
 
@@ -145,8 +146,8 @@ func newMatch(cfg sim.Config, useAI bool) (*sim.World, client.Sim, []protocol.Te
 		var cmds []protocol.Command
 		done := []protocol.PlayerID{localPlayer}
 		for _, z := range zones {
-			if slices.Contains(done, z.Player) {
-				continue // the first zone of each is on the first planet
+			if slices.Contains(done, z.Player) || *demoLandAt > 0 && world.Players[z.Player-1].Team == world.Players[0].Team {
+				continue // the first zone of each is on the first planet; demolanding.go has the allies choose later
 			}
 			done = append(done, z.Player)
 			cmds = append(cmds, protocol.Command{Player: z.Player, Kind: protocol.CmdLand, Body: z.Body, Pos: z.Spot})

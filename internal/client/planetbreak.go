@@ -112,7 +112,7 @@ func (a *App) followBreaks(frame, alpha float64) {
 			a.watchBreak(x, a.sinceBreak(x, alpha), frame)
 		}
 	}
-	a.jolt = a.shake(alpha)
+	a.jolt = a.shake(alpha).Add(a.podJolt(alpha))
 }
 
 // nearBreak is how loud the end of body id is: everybody hears it, those who are there most.

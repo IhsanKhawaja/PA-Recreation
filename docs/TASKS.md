@@ -800,7 +800,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
       (`removeDead` runs twice in that tick, and `updateGameOver` looks at the second only). Older than the rules.
     - [x] 👁 **Starts on several planets** (`sim/startplanets.go`, `ai/planets.go`, `client/starts.go`): the planets marked on the setup's map or in the designer are places to start, each player picks one when landing, and a computer with nobody else on its planet settles it and invades. The usual match still has only the first.
       - [ ] Follow-up: a computer invades by landers and teleporters, missiles and the Worldbreaker. It doesn't throw armies with unit cannons, and its laser satellites stay home while it has its planet to itself.
-      - [ ] Follow-up: in the landing phase nobody sees where the others have chosen, as before. Titans shows allies.
+      - [x] Follow-up: in the landing phase nobody sees where the others have chosen, as before. Titans shows allies. *Done 2026-12-31 with the commander drop (network version 48): allies see each other's zones and spots.*
     - [ ] Follow-up (MN-5): single ticks of a match with eight computers can take longer than 50 ms, when many paths are looked for at once. Up to four have the same.
     - [ ] Follow-up (MN-5): how fast eight colors draw on a real graphics card (`docs/measure/MEASURE.md`).
   - [x] **NET-4: the match goes on without its host** 🔒 (network version 28). Guests connect with each other beforehand; when the host leaves, crashes or stays away for ten seconds, one of them has its place, in the match and in the lobby (docs/ARCHITECTURE.md, "When the host leaves"). Tried between processes with up to 8 players, 80 ms there and back and 2% lost packets.

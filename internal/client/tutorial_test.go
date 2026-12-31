@@ -512,7 +512,7 @@ func TestLessonsSkipped(t *testing.T) {
 func TestLessonsLost(t *testing.T) {
 	for n := range lessons {
 		p := newPupil(t, n)
-		for range 100 {
+		for i := 0; i < 100 || p.snap.Landing.On; i++ {
 			if m := p.tick(); m.text != "" {
 				p.do(m)
 			}
@@ -520,7 +520,7 @@ func TestLessonsLost(t *testing.T) {
 		if c := p.g.Unit(p.g.Player(localPlayer).Commander); c != nil {
 			c.Health = 0
 		} else {
-			t.Fatalf("%s: no commander after 100 ticks", lessons[n].id)
+			t.Fatalf("%s: no commander after some seconds", lessons[n].id)
 		}
 		for range 5 {
 			p.tick()

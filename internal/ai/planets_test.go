@@ -86,11 +86,11 @@ func TestAIChoosesAPlanet(t *testing.T) {
 		if c.person > 0 {
 			i := slices.IndexFunc(zones, func(z protocol.LandingZone) bool { return z.Player == 1 && z.Body == c.person })
 			d.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdLand, Body: c.person, Pos: zones[i].Spot}})
-			for range 2 * ThinkEvery {
+			for range 2*ThinkEvery + sim.LandingCountdown + sim.LandingDrop {
 				d.Step(nil)
 			}
 		} else {
-			for range sim.LandingTimeMany {
+			for range sim.LandingTimeMany + sim.LandingCountdown + sim.LandingDrop {
 				d.Step(nil)
 			}
 		}

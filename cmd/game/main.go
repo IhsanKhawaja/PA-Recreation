@@ -285,6 +285,7 @@ func main() {
 	}
 
 	view = stageRules(world, view) // demorules.go
+	landLater(world)               // demolanding.go
 
 	// G11: a plain `go run ./cmd/game` starts on the main menu, over an
 	// AI-vs-AI battle; demo and screenshot runs skip it.

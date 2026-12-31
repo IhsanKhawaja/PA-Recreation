@@ -19,6 +19,8 @@ const (
 	RocketCore = iota
 	RocketBooster
 	RocketShroud // the half on the side of +X
+	PodShield    // of a commander's drop pod (pod.go)
+	PodPetal
 	NumRocket
 )
 
@@ -35,6 +37,10 @@ func RocketMid(i int) mathx.Vec3 {
 		return V(0, 0.8, 0)
 	case RocketBooster:
 		return V(0, 0.28, 0)
+	case PodShield:
+		return V(0, 0.2, 0)
+	case PodPetal:
+		return V(0.95, 1.3, 0)
 	}
 	return V(0.17, 1.74, 0)
 }
@@ -54,6 +60,11 @@ func RocketPart(i, lod int) *Model {
 		b.rocketCore()
 	case RocketBooster:
 		b.booster()
+	case PodShield:
+		b.podShield()
+	case PodPetal:
+		b.quarter = true
+		b.podPetal()
 	default:
 		b.half = true
 		b.fairing()

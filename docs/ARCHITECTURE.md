@@ -204,11 +204,17 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   Client: the order buttons (commandpanel.go) or their keys arm an order mode; patrol is a
   press-and-drag circle painted with the surface decal ring.
 - **Landing phase (landing.go, G12):** with `Config.Landing` (setup screen, not in simbench or the demos) `Step` runs
-  only `stepLanding` until every player has sent `CmdLand` or `LandingTime` is over. Zones come from the seed: the metal
+  only `stepLanding`, in three stages (`protocol.LandingStage`): the choice, until every player has sent `CmdLand` or `LandingTime` is
+  over; `CountdownTicks` (5 s), when nothing can be changed any more; and `DropTicks` (4 s), while the pods fall. The match begins as
+  they touch down. The stage is in `Hash`. Zones come from the seed: the metal
   cluster beside the player's start, with the cells one can land on (`LandingZone.Cells`, shared by snapshots). The
   commanders exist from `New` on, on the starts `spawn.go` picked, but are in no snapshot; `land` moves them and
-  `StartPositions`. AIs take the spot they are offered (`ai.Driver`). A viewer is told of its own zone only. `Snapshot.Landing` is all the client needs
+  `StartPositions`. AIs take the spot they are offered (`ai.Driver`). A viewer is told of its own zones and its allies'; whoever watches, of all.
+  Who hasn't chosen in time lands on the planet of an ally who has, if there is a zone (`lateZone`). `Snapshot.Landing` is all the client needs
   (client/landing.go); `FocusOwnCommander` centers on the zone first and on the commander once it is down.
+  **The drop** (client/drop.go) is only drawn: `noteDrop` keeps a `fall` for each pod the viewer may see, the camera glides to its own,
+  looks up after it (`podGaze`) and comes back down with it. The pod is `lookgen` parts like the rockets', its petals fly off as falling
+  pieces of `stage`, and nothing of it is left to draw once the match has begun.
 - **Formation lines (client/formation.go, G15):** a right-drag in the planet view collects points under the cursor
   (`formationDrag`). `formationSpots` cuts the line into short pieces, leaves out those the layer can't stand on (sea,
   cliffs) and spreads the units evenly over the rest; rows that don't fit stand behind, toward where the army comes
@@ -628,6 +634,12 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   starts at 0.7 of the best possible spacing (84° for 3, 77° for 4) and narrows by 10% at a time, down to
   34° (the areas within 150 don't overlap), until a group scores within 0.75. 5 or more players keep the old
   greedy farthest rule.
+  **Since 2026-12-31** all of that holds for two enemies alone (`fairPair`). Everybody else, and any match with allies, goes through
+  `teamStarts` (`spawnteams.go`): 256 places are sampled, and an `arrangement` of who starts where is improved by exchanging one place at a
+  time from 48 beginnings. What it is worth: how far the closest enemies are, how far enemies are on average, less how far allies are
+  from each other (`mateW`), less a little for unequal and poor ground. A score gap over 0.75 or two starts closer than the smallest
+  distance costs so much that it is taken only when nothing else is left. Premade planets do the same with their marked places, and
+  `placesFor` with the other planets, team by team.
 - **Orbital layer** (Phase 3, T6): orbital units live on `LayerOrbital` on the same body at a constant
   radius `OrbitRadiusFactor` (1.3) × body radius: 650 on the default planet, at least ~120 above the highest
   ground and far above air. Only `surfaceRadius` knows about it. Everything else already worked by layer:

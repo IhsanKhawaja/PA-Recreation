@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
@@ -82,6 +83,47 @@ func landCommand(player protocol.PlayerID, body protocol.BodyID, pos mathx.Vec3)
 
 // landingSeconds is what the countdown shows: whole seconds, rounded up.
 func landingSeconds(ticks, rate int) int { return (ticks + rate - 1) / rate }
+
+// landingLeft is how much of the time from the last choice to the ground is left, 1 to 0.
+func landingLeft(s *protocol.LandingState, alpha float64) float64 {
+	left := float64(s.TicksLeft) + 1 - alpha
+	if s.Stage == protocol.LandingCountdown {
+		left += protocol.DropTicks
+	}
+	return mathx.Clamp(left/(protocol.CountdownTicks+protocol.DropTicks), 0, 1)
+}
+
+// teamView is where the camera shows zone z of a player together with those of the allies
+// among zones on that planet, and how far out, in body radii: between the middle of all and
+// the player's own, which must be easy to click.
+func teamView(z protocol.LandingZone, zones []protocol.LandingZone, radius float64) (over mathx.Vec3, dist float64) {
+	sum := z.Center.Norm()
+	near := []protocol.LandingZone{z}
+	for _, q := range zones {
+		if q.Body == z.Body && q.Player != z.Player && allied(q.Player, z.Player) {
+			near, sum = append(near, q), sum.Add(q.Center.Norm())
+		}
+	}
+	if len(near) == 1 || sum.Len() < 0.5*float64(len(near)) { // alone, or all around the planet
+		return z.Center, landingView
+	}
+	over = sum.Norm().Lerp(z.Center.Norm(), 0.4).Norm()
+	wide := 0.0
+	for _, q := range near {
+		wide = math.Max(wide, over.AngleTo(q.Center.Norm())+q.Radius/radius)
+	}
+	return over, mathx.Clamp(1+wide/0.4, landingView, teamViewMost)
+}
+
+// alliesOn is who of me's team has chosen a place on body.
+func alliesOn(s protocol.LandingState, body protocol.BodyID, me protocol.PlayerID) (out []protocol.PlayerID) {
+	for _, z := range s.Zones {
+		if z.Body == body && z.Chosen && z.Player != me && allied(z.Player, me) {
+			out = append(out, z.Player)
+		}
+	}
+	return out
+}
 
 // landingText is the banner: a title, and who the player waits for. z is the zone in view, one of zones.
 func landingText(z protocol.LandingZone, zones []protocol.LandingZone) (title, sub string) {

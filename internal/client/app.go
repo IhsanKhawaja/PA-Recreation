@@ -206,6 +206,8 @@ type App struct {
 	broken     []*brokenBody // planets that are breaking or have broken (planetbreak.go)
 	rough      *roughShader  // planetchunks.go
 	jolt       mathx.Vec3    // how far the camera is shaken off its place this frame
+	podSky     mathx.Vec3    // the side of the sky the commanders' pods come from (drop.go)
+	podAt      uint64        // the tick the own one landed, 0 = it hasn't
 	cam        OrbitCamera
 	sys        systemCam  // free system camera (CAM1, systemcam.go)
 	pull       planetGrab // middle-drag over a planet (camdrag.go)
@@ -759,6 +761,7 @@ func (a *App) begin(s Sim) {
 	}
 	a.combat.shots = a.combat.shots[:0]
 	a.leavers, a.loadings, a.rockets = a.leavers[:0], a.loadings[:0], liftoffs{}
+	a.podAt = 0
 	a.mendPlanets() // planetbreak.go
 	a.resetAlerts()
 	a.updateFog(true)
@@ -904,7 +907,7 @@ func (a *App) draw(alpha float64) {
 	}
 	a.drawRubble(alpha) // planetchunks.go
 	a.perf.lap(perfGround)
-	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil && a.input.placing == "" && !a.mini.over { // a picked structure shows the spot itself
+	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil && a.input.placing == "" && !a.mini.over && a.curr.Landing.Stage == protocol.LandingChoice { // a picked structure shows the spot itself
 		center := a.bodyPos(h.planet.body, alpha)
 		up := h.local.Norm()
 		base := h.local.Add(center)

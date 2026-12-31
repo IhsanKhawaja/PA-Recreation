@@ -6,6 +6,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
@@ -17,7 +18,7 @@ func TestMatchAgain(t *testing.T) {
 	st.Teams = [client.MaxSlots]uint8{1, 1, 2}
 	type hasher interface{ Hash() uint64 }
 	run := func(s client.Sim) (hash uint64) {
-		for i := range 1500 {
+		for i := range 1500 + sim.LandingCountdown + sim.LandingDrop {
 			var orders []protocol.Command
 			if i%200 == 199 {
 				for _, u := range s.Snapshot().Units {
