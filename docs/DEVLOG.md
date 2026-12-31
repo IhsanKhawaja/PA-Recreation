@@ -2311,3 +2311,12 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The first version never landed on a small island, since his AA Turrets reach all of it; the artillery does the work there. On the largest one (814 cells, 321 from the shore) an Absurd computer looked for him on this side for 20 minutes, because every scout was shot before it saw anything: hence the conclusion from a missing scout.
 - **Titans:** its computer has conditions for bases on islands and for teleporters among its build rules (PA wiki, AI Build Conditions); it doesn't say how it uses them.
 - **How I steered / corrected the agent:** Ihsan, told that land armies can't follow to an island: "Close the island gap".
+
+## 2026-12-31 07:00 — Snow and lava without rows
+- **Session/branch:** look/ground-pattern (cloud thread)
+- **What was built:** From far away the ice on cold seas, the crust and cracks of lava and the grey spots on snow stood in rows, and were mirrored where two sides of the planet meet. All of them are read from one small texture that repeats every 40 to 160 world units. Now the place where they are read bends slowly, patches open and close from region to region, and a second, larger copy lies turned over the first. On Low the rock and soil themselves showed rows, so from 140 to 230 units away it changes to the larger, turned copy that High already had. Only `client/lookshaders.go` changed. Classic is untouched.
+- **What worked:** The bending is worked out for each corner of the ground, not for each pixel, and sides of a three-sided texture that hardly show are skipped. So it costs nothing: on this machine without a graphics card, old and new side by side, Low takes 9% less time over lava, 5% less over ice and 1% less with 1,000 small units fighting; High 4% less over lava and 3% over ice.
+- **What went wrong:** Bending alone drew the ice out into streaks, and a smaller second copy still showed rows.
+- **Not known:** the speed on the Mac, and High with 1,000 units (its timing was cut short because Ihsan was waiting).
+- **Pictures:** `docs/screenshots/ground-pattern-snow.jpg`, `ground-pattern-lava.jpg`, `ground-pattern-lava-low.jpg`
+- **How I steered / corrected the agent:** Ihsan, asked whether to start the 0.5.0 build: "Fix the pattern first", then "speed it up however you can".
