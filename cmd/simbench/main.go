@@ -30,7 +30,7 @@ func main() {
 	stopOnEnd := flag.Bool("stop", false, "stop as soon as the game is over (a commander died and at most one player is left)")
 	teams := flag.String("teams", "", "the players' teams, a digit each, 0 = none: 1122 is two against two")
 	income := flag.String("income", "", "what the players make, times the usual, like 1,1.5")
-	styles := flag.String("styles", "", "how the computer players play, in ID order: balanced, rusher, builder or flyer, like rusher,balanced")
+	styles := flag.String("styles", "", "how the computer players play, in ID order, like rusher,balanced: "+strings.Join(styleNames, ", "))
 	quiet := flag.String("quiet", "", "the minutes before which each computer player doesn't attack, like 0,10")
 	beginner := flag.String("beginner", "", "sweep: comma-separated player IDs that a beginner plays (beginner.go), instead of the computer")
 	seeds := flag.String("seeds", "", `sweep: play AI vs AI (players from -ai, default all of them) on each seed, e.g. "1-16", up to -ticks each; prints one line per game, win counts, game lengths and health checks (NaN, stuck units, panics)`)
@@ -111,7 +111,9 @@ func main() {
 
 	if *seeds != "" {
 		list, err := parseSeeds(*seeds)
-		if err == nil {
+		if err == nil && *matrixFlag != "" {
+			err = runMatrix(os.Stdout, list, *ticks, cfg, *matrixFlag)
+		} else if err == nil {
 			err = runSweep(os.Stdout, list, *ticks, cfg, *aiPlayers, *beginner)
 		}
 		if err != nil {

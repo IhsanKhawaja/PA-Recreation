@@ -9,8 +9,9 @@ import (
 
 // The names on the setup screen are the styles that the computer player knows.
 func TestStylesAreTheAIs(t *testing.T) {
-	want := map[string]ai.Style{"Balanced": ai.Balanced, "Rusher": ai.Rusher, "Builder": ai.Builder, "Flyer": ai.Flyer}
-	if len(aiStyles) != int(ai.NumStyles)+1 {
+	want := map[string]ai.Style{"Balanced": ai.Balanced, "Rusher": ai.Rusher, "Builder": ai.Builder, "Flyer": ai.Flyer,
+		"Turtle": ai.Turtle, "Artillery": ai.Artillery, "Swarm": ai.Swarm, "Nuker": ai.Nuker, "Titan": ai.Titan}
+	if len(aiStyles) != int(ai.NumStyles)+1 || aiStyles[ai.NumStyles].style != styleAny {
 		t.Fatalf("%d choices for %d styles", len(aiStyles), ai.NumStyles)
 	}
 	for _, s := range aiStyles {
@@ -50,7 +51,7 @@ func TestRandomStyle(t *testing.T) {
 		}
 	}
 	for s := range uint8(ai.NumStyles) {
-		if seen[s] < 200 || seen[s] > 400 {
+		if n := 1200 / int(ai.NumStyles); seen[s] < n*2/3 || seen[s] > n*4/3 {
 			t.Errorf("style %d came up %d times of 1200", s, seen[s])
 		}
 	}

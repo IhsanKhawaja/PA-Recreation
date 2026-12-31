@@ -19,6 +19,11 @@ var aiStyles = []aiStyle{
 	{"Rusher", "Small groups, early and often", 1},
 	{"Builder", "Digs in, then comes with a big army", 2},
 	{"Flyer", "Bombers from an early airfield", 3},
+	{"Turtle", "A fortress, then big guns and a titan", 4},
+	{"Artillery", "Guns that creep closer and closer", 5},
+	{"Swarm", "Cheap units without end", 6},
+	{"Nuker", "Races to a nuclear missile", 7},
+	{"Titan", "Races to a titan", 8},
 	{"Random", "One of these, you find out which", styleAny},
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -72,14 +73,14 @@ func playerList(list string, players int) (out []protocol.PlayerID, err error) {
 	return out, nil
 }
 
-// styleNames are the -styles.
-var styleNames = map[string]ai.Style{"balanced": ai.Balanced, "rusher": ai.Rusher, "builder": ai.Builder, "flyer": ai.Flyer}
+// styleNames are the -styles, in the order of ai.Style.
+var styleNames = []string{"balanced", "rusher", "builder", "flyer", "turtle", "artillery", "swarm", "nuker", "titan"}
 
 // parseStyles reads "balanced,rusher": what each player is, in ID order.
 func parseStyles(list string) (out []uint8, err error) {
 	for _, f := range strings.FieldsFunc(list, func(r rune) bool { return r == ',' }) {
-		s, ok := styleNames[strings.TrimSpace(f)]
-		if !ok {
+		s := slices.Index(styleNames, strings.TrimSpace(f))
+		if s < 0 {
 			return nil, fmt.Errorf("-styles: no style %q", f)
 		}
 		out = append(out, uint8(s))

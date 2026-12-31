@@ -862,6 +862,9 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			def = defs.Teleporter
 			dir, ok = p.baseSite(def)
 		}
+		if w := p.how().works; !ok && w != nil {
+			def, dir, ok = w(p, &b)
+		}
 		if !ok {
 			def, dir, ok = p.lookout(&b)
 		}
@@ -1198,9 +1201,9 @@ func (p *Player) nextFactory() protocol.DefID {
 // factory is a Scrapper. They win early raids and die in a battle line (AI-6).
 // The basic units that have to get close to do anything are for variety, every
 // closeEvery-th: Lobbers and tanks kill more for their metal.
-func (p *Player) pick(combat []protocol.DefID) protocol.DefID {
-	if p.style == Rusher {
-		if id, ok := p.quickPick(combat); ok {
+func (p *Player) pick(f protocol.DefID, combat []protocol.DefID) protocol.DefID {
+	if own := p.how().picks; own != nil {
+		if id, ok := own(p, f, combat); ok {
 			return id
 		}
 	}
@@ -1416,7 +1419,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			if len(combat) == 0 {
 				continue
 			}
-			item = p.pick(combat)
+			item = p.pick(f.Def, combat)
 			p.produced++
 		case p.hold:
 			item = ao // the counter itself is urgent
@@ -1460,7 +1463,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			p.shipsMade++
 			p.produced++
 		case len(combat) > 0:
-			item = p.pick(combat)
+			item = p.pick(f.Def, combat)
 			p.produced++
 			if isStrike(item) {
 				p.myStrike++

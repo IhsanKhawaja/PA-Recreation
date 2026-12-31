@@ -673,7 +673,7 @@ func (m *mainMenu) demoSetup(demo string) {
 		m.setup.SetSlot(3, SlotAI)
 		m.setup.Metal = 1
 		m.setup.Teams = [MaxSlots]uint8{1, 1, 2, 2}
-		m.setup.Levels, m.setup.Styles = [MaxSlots]uint8{0, 1, 0, 2}, [MaxSlots]uint8{0, 2, 1, 4}
+		m.setup.Levels, m.setup.Styles = [MaxSlots]uint8{0, 1, 0, 2}, [MaxSlots]uint8{0, 2, 1, uint8(len(aiStyles) - 1)}
 	}
 	m.ui.show(&m.setup)
 	switch demo {
