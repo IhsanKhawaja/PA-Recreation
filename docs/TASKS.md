@@ -933,7 +933,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Orbital units go up by rocket** (Ihsan, 2026-12-30: "add a rocket launch animation ... refer to PAT how it does it").
   - [x] 🔒👁 **The ride** (`sim/liftoff.go`, `Def.Rocket`): 5 s up, 3 s to unfold, orders wait, it can be shot down on the way. Network version 29.
   - [x] 👁 **Rocket, flames, smoke, falling stages, seven units that unfold** (`client/liftoff.go`, `lookgen/rocket.go`, `lookgen/unfold.go`) and their sounds.
-  - [x] 🔒👁 **The spent rocket falls and hurts** (Ihsan, 2026-12-30: "Add rocket damage"; and never its own launcher: "if so, delete that"): `sim/rocketfall.go`. Titans' own does no damage today.
+  - [x] 🔒👁 **The spent rocket falls and hurts** (Ihsan, 2026-12-30: "Add rocket damage"; never its own launcher; then "hurt units only", "allied too"): `sim/rocketfall.go`. Titans' own does no damage today.
 - **Launchers are no secret** (Ihsan, 2026-12-30: "orbital fabricator buildings should be seen / alert players of the creation of one. AI should use that and build sky lancers then").
   - [x] 🔒👁 **Every player sees an Orbital Launcher or Orbital Factory** from its first moment (`Def.Announced`), with an alert when it is begun and finished and a
     symbol on the small map (`client/launchalert.go`). Titans does that for Halleys, Catalysts and the Ragnarok, not for launchers.

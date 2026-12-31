@@ -2286,3 +2286,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not changed:** new against old computers win as often as before (37 of 80 between two, 21 of 40 between four): the fix ends matches, it doesn't make them stronger. Seeds 19 and 40 between two take 33.5 and 35.1 minutes with and without it, just past the 40,000 ticks of the check: two even armies that fight all the time, no ships.
 - **Checked:** computers never start where the others can't be walked to (0 of 144 maps). A player who moves the commander to another island is still out of their armies' reach.
 - **How I steered / corrected the agent:** Ihsan, told about the army: "Keep it, fix armies".
+
+## 2026-12-31 05:00 — Falling rockets hurt units only
+- **Session/branch:** sim/rocket-units-only (cloud thread)
+- **What was built:** The spent rocket no longer damages any building, finished or just begun, whoever owns it. Units of every side are hurt as before. Network version 32.
+- **How I steered / corrected the agent:** Asked whether his own units should be spared, since rockets had only ever killed those, Ihsan said "Yes, spare my units", and a minute later "i lied, hurt units only", "allied too".

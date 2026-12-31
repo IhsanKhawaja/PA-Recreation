@@ -390,8 +390,8 @@ type WaveState struct {
 	Force float64    // the share of its damage it still does at Front, 1 to 0
 }
 
-// FallState is the spent rocket of an Orbital Launcher on its way down. It hurts everybody
-// within Reach of To, its owner's side too, but not the launcher it came from. One missing from the next snapshot has landed.
+// FallState is the spent rocket of an Orbital Launcher on its way down. It hurts the units within
+// Reach of To, its owner's side too, and no building. One missing from the next snapshot has landed.
 type FallState struct {
 	ID    EntityID // the unit it took up
 	Owner PlayerID
