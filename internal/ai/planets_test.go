@@ -52,7 +52,7 @@ func TestAIStartsOnAnotherPlanet(t *testing.T) {
 			if u.Owner != p.id {
 				continue
 			}
-			if u.Body != w.StartBodies()[i] && u.Body != 0 && u.Def.Kind == protocol.DefStructure {
+			if away := u.Body != w.StartBodies()[i] && u.Def.Kind == protocol.DefStructure; away && (u.Body != 2 || !u.Def.NeedsMetalSpot) { // planet 2 is empty: there it may take the metal by now
 				t.Errorf("player %d has a %s on planet %d in the opening", p.id, u.Def.ID, u.Body)
 			}
 			if u.Def.ID == defs.MetalExtractor {
