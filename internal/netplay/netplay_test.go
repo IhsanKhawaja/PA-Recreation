@@ -266,9 +266,11 @@ func TestLeaving(t *testing.T) {
 		t.Fatalf("Bo heard %+v", n)
 	}
 	r.Close()
-	eventually(t, "the match ends with the host", func() bool { return b.Err() != nil })
-	if !strings.Contains(b.Err().Error(), "host has left") {
-		t.Fatalf("Bo was told %q", b.Err())
+	if at := mine.tick; play(b, 100, nil, nil).tick != 100 || at != 600 {
+		t.Fatal("the match doesn't go on without the host")
+	}
+	if n := b.News(); b.Err() != nil || len(n) != 1 || n[0].Name != "Host" || n[0].Why != "left" {
+		t.Fatalf("Bo heard %+v, %v", n, b.Err())
 	}
 }
 
