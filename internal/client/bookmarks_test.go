@@ -131,7 +131,7 @@ func TestGroupTwice(t *testing.T) {
 
 	a := markApp()
 	a.setFocus(2)
-	a.cam.Dist = 200
+	a.cam.Dist = 230
 	a.curr.Units = append(a.curr.Units, // two more beside 3, one far off, one in space
 		protocol.UnitState{ID: 5, Owner: 1, Def: "tank", Body: 1, Built: 1, Pos: mathx.V3(10, 0, 500)},
 		protocol.UnitState{ID: 6, Owner: 1, Def: "tank", Body: 1, Built: 1, Pos: mathx.V3(-10, 0, 500)},
@@ -168,7 +168,6 @@ func TestJumpKeepsTheHeight(t *testing.T) {
 	}
 	for _, dist := range []float64{565, 600, 650, 750, 1000, 1600} {
 		a.setFocus(1)
-		a.cam.TiltFar = 900
 		a.lookAt(somewhere(1))
 		a.cam.Dist, a.kept = dist, keptHeight{}
 		want, ground := a.eyeHeight(), 0.0

@@ -13,157 +13,82 @@ import (
 
 const testW, testH = 1280.0, 800.0
 
-// hand drags over a planet with level ground, and a hill under the camera if there
-// is one.
+// hand has the mouse over a planet with level ground.
 type hand struct {
 	c      OrbitCamera
 	g      planetGrab
 	p      screenPt
 	ground float64
-	hill   func(eye rl.Vector3) float64
 }
 
-func newHand(radius, dist, tiltFar float64) *hand {
+func newHand(radius, dist float64) *hand {
 	h := &hand{c: NewOrbitCamera(radius), ground: radius * 1.004}
-	h.c.Dist, h.c.TiltFar = dist*radius, tiltFar*radius
+	h.c.Dist = dist * radius
 	return h
 }
 
-func (h *hand) to(x, y float64) {
-	moved := screenPt{x - h.p.X, y - h.p.Y}
-	h.p = screenPt{x, y}
-	h.g.pullPlanet(&h.c, h.p, moved, testW, testH, h.lift, h.pick)
-}
-
 func (h *hand) pick(eye, dir mathx.Vec3) (mathx.Vec3, bool) {
-	at, _, ok := onBall(eye, dir, h.ground)
+	at, ok := onBall(eye, dir, h.ground)
 	return at.Scale(h.ground), ok
 }
 
 func (h *hand) view() lens { return h.c.lensOver(0, testW, testH) }
 
-func (h *hand) lift() float64 {
-	if h.hill == nil {
-		return 0
-	}
-	return h.hill(h.c.Camera3D().Position)
-}
+func (h *hand) lift() float64 { return 0 }
 
-// off is how many pixels the ground being pulled is from the cursor.
+// off is how many pixels the ground being held is from the cursor.
 func (h *hand) off() float64 {
-	l := lensOf(h.c.Camera3D(), testW, testH)
-	to := h.g.at.Scale(h.g.r).Sub(l.eye)
-	z := to.Dot(l.front) * l.px
-	return math.Hypot(testW/2+to.Dot(l.right)/z-h.p.X, testH/2-to.Dot(l.up)/z-h.p.Y)
+	q := onScreen(h.c, h.g.at.Scale(h.g.r))
+	return math.Hypot(q.X-h.p.X, q.Y-h.p.Y)
 }
 
-// The ground that is pulled stays under the cursor: at every zoom, from every
-// side, across the poles, slowly or in one jerk, and around and back.
-func TestMiddleDragHoldsTheGround(t *testing.T) {
-	rnd := rand.New(rand.NewPCG(1, 2))
+// drag pulls the planet by x, y pixels in frames of dt seconds, and waits.
+func (h *hand) drag(g *camGlide, x, y float64, frames, wait int, dt float64) {
+	px := lensOf(h.c.Camera3D(), testW, testH).px
+	g.grab()
+	for i := range frames + wait {
+		moved := screenPt{}
+		if i < frames {
+			moved = screenPt{x / float64(frames), y / float64(frames)}
+		}
+		h.c.push(g.pull(moved, frictionUsed, dt), px)
+	}
+}
+
+// The ground in the middle of the screen goes 1.3 times as far as the mouse, as in
+// Titans, a moment behind it, at every zoom and frame rate, over the poles as well,
+// without turning the view, and back to where it was.
+func TestMiddleDrag(t *testing.T) {
 	for _, radius := range []float64{150, 500, 900} {
 		for _, dist := range []float64{1.12, 1.3, 1.85, 3.2, 6.9} {
 			for _, at := range [][2]float64{{0.6, 0.35}, {2, 1.55}, {-1, -1.57}, {0.3, 2.6}, {0, 0}} { // the second and third are over the poles
-				h := newHand(radius, dist, 2.4)
-				h.c.SetYawPitch(at[0], at[1])
-				h.p = screenPt{640, 460}
-				h.to(640, 460)
-				if !h.g.on {
-					t.Fatalf("radius %.0f, zoom %.2f: nothing to hold in the middle of the screen", radius, dist)
-				}
-				first := h.g.at
-				step := 25.0 / dist // the planet is smaller then
-				held := 0
-				x, y := 640.0, 460.0
-				for range 300 {
-					x = mathx.Clamp(x+(rnd.Float64()-0.5)*step*4, 640-400/dist, 640+400/dist)
-					y = mathx.Clamp(y+(rnd.Float64()-0.5)*step*4, 430, 430+300/dist)
-					h.to(x, y)
-					if !h.g.on {
-						h.to(x, y)
-						continue
+				for _, dt := range []float64{1.0 / 240, 1.0 / 60, 1.0 / 30} {
+					h := newHand(radius, dist)
+					h.c.SetYawPitch(at[0], at[1])
+					var g camGlide
+					was, spot := h.c, mvec(h.c.Dir).Scale(radius)
+					x, y := 40/dist, -25/dist
+					h.drag(&g, x, y, 6, 0, dt)
+					if g.drag == (screenPt{}) {
+						t.Fatal("not a moment behind")
 					}
-					held++
-					if off := h.off(); off > 0.05 {
-						t.Fatalf("radius %.0f, zoom %.2f, from %v: the ground is %.2f pixels off the cursor", radius, dist, at, off)
+					h.drag(&g, 0, 0, 0, int(0.5/dt), dt) // a new pull ends the old one
+					h.c = was
+					h.drag(&g, x, y, 6, int(0.5/dt), dt)
+					if g.drag != (screenPt{}) {
+						t.Fatal("never gets there")
 					}
-				}
-				orthonormal(t, h.c)
-				if held < 290 {
-					t.Errorf("radius %.0f, zoom %.2f: let go of the ground %d times", radius, dist, 300-held)
-				}
-				if held == 300 && h.g.at != first {
-					t.Errorf("holds other ground than at first")
+					q := onScreen(h.c, spot)
+					if dx, dy := q.X-testW/2-dragPace*x, q.Y-testH/2-dragPace*y; math.Hypot(dx, dy) > 1.5 {
+						t.Fatalf("radius %.0f, zoom %.2f, from %v: %.1f, %.1f pixels off", radius, dist, at, dx, dy)
+					}
+					h.drag(&g, -x, -y, 6, int(0.5/dt), dt)
+					if d := mvec(h.c.Dir).AngleTo(mvec(was.Dir)); d > 0.004 || math.Abs(turned(was, h.c)) > 0.5 {
+						t.Fatalf("there and back is %.4f away and %.2f degrees turned", d, turned(was, h.c))
+					}
+					orthonormal(t, h.c)
 				}
 			}
-		}
-	}
-}
-
-// Pulling along the middle of the view slides the planet past without rolling it.
-func TestMiddleDragDoesNotRoll(t *testing.T) {
-	for _, dist := range []float64{1.12, 1.85, 3.2} {
-		h := newHand(500, dist, 2.4)
-		h.c.SetYawPitch(1, 0)
-		h.p = screenPt{640, 420}
-		h.to(640, 420)
-		up := h.c.Up
-		for x := 640.0; x <= 760; x += 5 {
-			h.to(x, 420)
-		}
-		if d := rl.Vector3DotProduct(up, h.c.Up); d < 0.9999 {
-			t.Errorf("zoom %.2f: up turned by %.2f degrees", dist, math.Acos(float64(d))*180/math.Pi)
-		}
-	}
-}
-
-// Off the planet the drag goes on turning it, the same way and without a jump,
-// and takes hold of the ground again on coming back.
-func TestMiddleDragOffThePlanet(t *testing.T) {
-	for _, dist := range []float64{1.12, 1.85, 3.2, 6.9} {
-		h := newHand(500, dist, 2.4)
-		h.p = screenPt{640, 420}
-		h.to(640, 420)
-		let, most, usual := false, 0.0, 0.0
-		for y := 418.0; y > 2; y -= 2 {
-			before := h.c
-			h.to(640, y)
-			went := rl.Vector3Subtract(h.c.Dir, before.Dir)
-			if let = let || !h.g.on; rl.Vector3DotProduct(went, before.Up) >= 0 {
-				t.Fatalf("zoom %.2f: pulled up at %.0f, the camera didn't go down", dist, y)
-			}
-			most = max(most, float64(rl.Vector3Length(went)))
-			if usual == 0 {
-				usual = most
-			}
-		}
-		if !let {
-			t.Errorf("zoom %.2f: still held at the top of the screen", dist)
-		}
-		if most > 7*usual {
-			t.Errorf("zoom %.2f: %.1f times the turn of the middle of the screen in one step", dist, most/usual)
-		}
-		for y := 2.0; y < 470; y += 2 {
-			h.to(640, y)
-		}
-		if !h.g.on || h.off() > 0.05 {
-			t.Errorf("zoom %.2f: back over the ground and not holding it", dist)
-		}
-	}
-}
-
-// Coming down from a hill the camera doesn't leap, though the view does sink.
-func TestMiddleDragOverHills(t *testing.T) {
-	h := newHand(500, 1.12, 2.4)
-	h.c.SetYawPitch(0, 0)
-	h.hill = func(eye rl.Vector3) float64 { return 60 * math.Exp(-math.Pow(float64(eye.Y)/20, 2)) }
-	h.p = screenPt{640, 440}
-	h.to(640, 440)
-	for y := 440.0; y < 800; y += 8 {
-		before := h.c.Dir
-		h.to(640, y)
-		if went := 500 * float64(rl.Vector3Distance(h.c.Dir, before)); went > 25 {
-			t.Fatalf("at %.0f: %.0f units in one step", y, went)
 		}
 	}
 }
@@ -383,13 +308,13 @@ func TestSystemNear(t *testing.T) {
 }
 
 // Zooming in goes to the ground under the mouse, over the poles too: that stays under
-// the mouse until the view tilts, and on the screen all the way down. Zooming out goes
+// the mouse until the view leans (the test's ground is above the point it leans about), and close to it all the way down. Zooming out goes
 // straight back, and nothing turns where the zoom stops.
 func TestZoomGoesToTheMouse(t *testing.T) {
 	for _, radius := range []float64{150, 500, 900} {
 		for _, at := range [][2]float64{{0.6, 0.35}, {2, 1.55}, {-1, -1.57}, {0.3, 2.6}} { // the second and third are over the poles
 			for _, p := range []screenPt{{640, 400}, {760, 330}, {520, 300}, {560, 500}, {400, 600}, {900, 500}, {420, 260}} {
-				h := newHand(radius, 3.2, 2.4)
+				h := newHand(radius, 3.2)
 				h.c.SetYawPitch(at[0], at[1])
 				h.p = p
 				in := func(wheel float64) { h.g.zoomIn(&h.c, wheel, h.p, testW, testH, h.lift, h.pick) }
@@ -409,7 +334,7 @@ func TestZoomGoesToTheMouse(t *testing.T) {
 						t.Fatalf("a quarter notch turned the planet by %.2f", turn)
 					}
 					off, tilt := h.off(), h.c.EffectiveTilt()*180/math.Pi
-					if tilt < 6 && off > 1 && far < 0.8 || tilt < 45 && off > 30 || off > 340 {
+					if off > 1 && far < 0.8 && tilt < 3 || off > 25 && far < 0.8 || off > 60 {
 						t.Fatalf("radius %.0f from %v, mouse %v: %.0f pixels off the mouse at a tilt of %.0f degrees", radius, at, p, off, tilt)
 					}
 				}

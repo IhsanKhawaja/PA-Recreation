@@ -209,9 +209,8 @@ type App struct {
 	podSky     mathx.Vec3    // the side of the sky the commanders' pods come from (drop.go)
 	podAt      uint64        // the tick the own one landed, 0 = it hasn't
 	cam        OrbitCamera
-	sys        systemCam  // free system camera (CAM1, systemcam.go)
-	pull       planetGrab // middle-drag over a planet (camdrag.go)
-	glide      camGlide   // what the camera still has to do (camglide.go)
+	sys        systemCam // free system camera (CAM1, systemcam.go)
+	glide      camGlide  // what the camera still has to do (camglide.go)
 	flight     camFlight
 	wheel      wheelSense
 	zoomOn     planetGrab      // the ground that zooming in goes to
@@ -599,7 +598,7 @@ func (a *App) Run() {
 		a.followBreaks(frame, alpha) // planetbreak.go
 		a.trackMap(frame)            // minimapdraw.go: before anything reads the mouse
 		if a.menuOn() {
-			a.updateSystemCam(frame, alpha, camControls{rotate: 1, zoom: 1})
+			a.updateSystemCam(frame, alpha, camControls{drag: 1, rotate: 1, zoom: 1, friction: frictionUsed})
 			a.turnMenuPlanet(frame) // the background battle slowly turns (designer.go)
 		} else {
 			a.updateSystemCam(frame, alpha, a.camControls(modal || a.graphsUp() || a.net != nil && a.net.chat.on))

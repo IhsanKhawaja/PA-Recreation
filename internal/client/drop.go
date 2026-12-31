@@ -19,10 +19,10 @@ import (
 const (
 	dropHeight = 1.0 // where a pod is first seen: over the ground, and to the side, in body radii
 	dropSide   = 2.4
-	dropBend   = 1.7  // it comes in flat and falls straight down in the end: the side goes with this power of the height
-	dropView   = 1.36 // the camera over the own pod, in body radii
-	dropLean   = 0.45 // and how much more it leans towards the horizon than usual, radians: the pods come out of the sky
-	catchAt    = 0.16 // of the way left when the engines come on
+	dropBend   = 1.7                // it comes in flat and falls straight down in the end: the side goes with this power of the height
+	dropView   = 1.36               // the camera over the own pod, in body radii
+	dropLean   = 72 * math.Pi / 180 // and how far it leans towards the horizon there: the pods come out of the sky
+	catchAt    = 0.16               // of the way left when the engines come on
 )
 
 // fall is a commander on its way down.
@@ -101,7 +101,7 @@ func (a *App) showPod() {
 	if a.flight.on {
 		to = &a.flight.to
 	}
-	to.TiltOff += dropLean
+	to.TiltOff = dropLean - leanAt(to.Dist-to.Radius)
 	a.podSky = mvec(to.Up).Add(mvec(to.Right()).Scale(-0.32)) // a little from the left, so that the trail shows
 }
 

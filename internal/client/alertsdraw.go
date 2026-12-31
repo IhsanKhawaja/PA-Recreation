@@ -94,7 +94,20 @@ func (a *App) clickAlert(al alert) {
 		}
 		return
 	}
-	a.flyTo(al.Body, al.Pos)
+	if al.Kind.fight() { // Titans flies to a fight on the planet in view and cuts to everything else
+		a.flyTo(al.Body, al.Pos)
+		return
+	}
+	a.jumpTo(al.Body, al.Pos)
+}
+
+// fight reports whether k is about shooting that goes on.
+func (k alertKind) fight() bool {
+	switch k {
+	case alertDamage, alertLost, alertArmy, alertOwnCommander, alertFleet, alertAlly, alertAllyCommander, alertPush:
+		return true
+	}
+	return false
 }
 
 // alertBox is a banner on screen.

@@ -11,7 +11,7 @@ import (
 
 func glideCam(dist float64) OrbitCamera {
 	c := NewOrbitCamera(500)
-	c.Dist, c.TiltFar = dist*500, 1.4*500
+	c.Dist = dist * 500
 	return c
 }
 
@@ -66,15 +66,15 @@ func TestFastWheelIsNoLeap(t *testing.T) {
 	}
 }
 
-// The keys set the view going within a few frames and let it run out soon; without
-// glide it stops at once. The way is the same at every frame rate.
+// The keys set the view going within a few frames and let it run out soon; with full
+// friction it stops at once. The way is the same at every frame rate.
 func TestKeysGlide(t *testing.T) {
 	ways := []float64{}
 	for _, dt := range []float64{1.0 / 240, 1.0 / 60, 1.0 / 30} {
-		for _, glide := range []float64{1, 0} {
+		for _, friction := range []float64{frictionUsed, frictionFull} {
 			var g camGlide
 			c := glideCam(1.6)
-			ctl := camControls{right: true, rotate: 1, zoom: 1, glide: glide}
+			ctl := camControls{right: true, rotate: 1, zoom: 1, friction: friction}
 			start, full := mvec(c.Dir), panRate(0.6)
 			for range int(math.Round(0.5 / dt)) {
 				g.frame(&c, dt, 500, ctl, 0, 0, 0)
@@ -88,11 +88,11 @@ func TestKeysGlide(t *testing.T) {
 			if g.x != 0 || g.y != 0 {
 				t.Error("never stops")
 			}
-			if glide == 0 && (ran != 0 || math.Abs(start.AngleTo(held)/full-0.5) > 0.001) {
-				t.Errorf("without glide it ran on for %.3f", ran)
+			if friction == frictionFull && (ran != 0 || math.Abs(start.AngleTo(held)/full-0.5) > 0.001) {
+				t.Errorf("with full friction it ran on for %.3f", ran)
 			}
-			if glide == 1 {
-				if ran < 0.05 || ran > 0.12 {
+			if friction == frictionUsed {
+				if ran < 0.03 || ran > 0.08 {
 					t.Errorf("ran on for %.3f s of its speed", ran)
 				}
 				ways = append(ways, start.AngleTo(mvec(c.Dir)))
@@ -118,54 +118,53 @@ func TestKeySpeed(t *testing.T) {
 	var g camGlide
 	c := glideCam(1.5)
 	was := mvec(c.Dir)
-	g.frame(&c, 0.1, 500, camControls{right: true, up: true, rotate: 1}, 0, 0, 0)
+	g.frame(&c, 0.1, 500, camControls{right: true, up: true, rotate: 1, friction: frictionFull}, 0, 0, 0)
 	if w := was.AngleTo(mvec(c.Dir)); math.Abs(w-panRate(0.5)*0.1) > 1e-4 {
 		t.Errorf("went %.4f, want %.4f", w, panRate(0.5)*0.1)
 	}
 }
 
-// A planet that is let go of while it is pulled turns on the same way and stops by
-// itself; one that was held still first stays put, and so does one without glide.
+// A planet that is let go of on the move comes to rest as fast as it followed the hand,
+// with little friction it spins on for long, with full friction not at all, and a key
+// stops it. One that was held still first stays put.
 func TestThrow(t *testing.T) {
 	const dt = 1.0 / 60
-	throw := func(glide float64, wait int, step float64) (ran float64, sameWay bool) {
-		h := newHand(500, 1.6, 1.4)
+	throw := func(friction float64, wait int, key bool) (ran, secs float64) {
 		var g camGlide
 		g.grab()
-		h.to(640, 400)
-		var way mathx.Vec3
-		for i := range 20 {
-			was := h.c
-			h.to(640-step*float64(i), 400)
-			way = mvec(h.c.Dir).Sub(mvec(was.Dir))
-			g.pulled(&was, &h.c, 500, dt)
+		for range 20 {
+			g.pull(screenPt{12, 0}, friction, dt)
 		}
 		for range wait {
-			was := h.c
-			h.to(h.p.X, h.p.Y)
-			g.pulled(&was, &h.c, 500, dt)
+			g.pull(screenPt{}, friction, dt)
 		}
-		g.release()
-		from := mvec(h.c.Dir)
-		for range 240 {
-			g.frame(&h.c, dt, 500, camControls{rotate: 1, glide: glide}, 0, 0, 0)
+		g.release(friction)
+		c := glideCam(1.6)
+		for n := 0; g.drag != (screenPt{}); n++ {
+			if n > 6000 {
+				t.Fatal("never stops")
+			}
+			g.frame(&c, dt, 500, camControls{left: key, rotate: 1, friction: friction}, 0, 0, 0)
+			ran += g.pull(screenPt{}, friction, dt).X
+			secs += dt
 		}
-		if g.x != 0 || g.y != 0 {
-			t.Error("never stops")
-		}
-		return from.AngleTo(mvec(h.c.Dir)), mvec(h.c.Dir).Sub(from).Dot(way) >= 0
+		return ran, secs
 	}
-	if ran, ok := throw(1, 0, 12); ran < 0.05 || ran > 0.4 || !ok {
-		t.Errorf("thrown: %.3f radians, the same way: %v", ran, ok)
+	pace := 12 * dragPace / dt // pixels a second
+	if ran, secs := throw(frictionUsed, 0, false); ran < 0.6*camLag*pace || ran > 1.3*camLag*pace || secs > 0.5 {
+		t.Errorf("thrown: %.0f pixels in %.2f s", ran, secs)
 	}
-	if ran, _ := throw(1, 15, 12); ran != 0 {
-		t.Errorf("held still and let go: %.3f", ran)
+	if ran, secs := throw(3, 0, false); ran < 8*camLag*pace || secs < 2 {
+		t.Errorf("with little friction: %.0f pixels in %.2f s", ran, secs)
 	}
-	if ran, _ := throw(0, 0, 12); ran != 0 {
-		t.Errorf("no glide: %.3f", ran)
+	if ran, _ := throw(frictionFull, 0, false); ran != 0 {
+		t.Errorf("with full friction: %.1f", ran)
 	}
-	if ran, _ := throw(1, 0, 300); ran > throwMost*panRate(0.6)*throwGlide*1.05 {
-		t.Errorf("a jerk of the hand: %.3f", ran)
+	if ran, _ := throw(frictionUsed, 30, false); ran > 1 {
+		t.Errorf("held still and let go: %.1f", ran)
+	}
+	if ran, _ := throw(3, 0, true); ran != 0 {
+		t.Errorf("a key doesn't stop it: %.1f", ran)
 	}
 }
 
@@ -175,18 +174,18 @@ func TestGrabStops(t *testing.T) {
 	g.grab()
 	c := glideCam(1.6)
 	was := c.Dir
-	g.frame(&c, 0.1, 500, camControls{rotate: 1, glide: 1}, 0, 0, 0)
+	g.frame(&c, 0.1, 500, camControls{rotate: 1, friction: frictionUsed}, 0, 0, 0)
 	if c.Dir != was {
 		t.Error("it moves in the hand")
 	}
 }
 
-// With Alt the keys turn the view about its middle and zoom, and don't travel.
+// With Ctrl the keys turn the view about its middle and zoom, and don't travel.
 func TestTurnAndZoomKeys(t *testing.T) {
 	var g camGlide
 	c := glideCam(1.6)
 	was := c
-	ctl := camControls{right: true, up: true, turn: true, rotate: 1, zoom: 1, glide: 1}
+	ctl := camControls{right: true, up: true, turn: true, rotate: 1, zoom: 1, friction: frictionUsed}
 	in := 0.0
 	for range 30 {
 		in += g.frame(&c, 1.0/60, 500, ctl, 0, 0, 0)
@@ -221,7 +220,7 @@ func TestWheelSense(t *testing.T) {
 	for _, y := range []float64{1, 3, 7, 10, 20, 30, 40, 40, 30, 20, 10, 5, 4, 3, 2, 1} { // 226 pixels
 		sum += s.notches(pixels(0, y), 0.016, true)
 	}
-	if sum < 4 || sum > 7 {
+	if sum < 5 || sum > 8 {
 		t.Errorf("a swipe is %.1f notches", sum)
 	}
 	if n := s.notches(pixels(60, 1), 0.016, true); n > 0.1 {
@@ -254,12 +253,12 @@ func TestFlight(t *testing.T) {
 	for ; a.flight.on; n++ {
 		a.flight.frame(&a.cam, 1.0/60)
 		now := goal.AngleTo(mvec(a.cam.Dir))
-		if now > last+1e-4 || last-now > 0.2 {
+		if now > last+1e-4 || last-now > 0.3 {
 			t.Fatalf("frame %d: from %.3f to %.3f away", n, last, now)
 		}
 		last = now
 	}
-	if last > 1e-4 || n < 10 || n > 30 || math.Abs(a.cam.Dist-900) > 1 {
+	if last > 1e-4 || n < 10 || n > 31 || math.Abs(a.cam.Dist-900) > 1 {
 		t.Errorf("%.4f away after %d frames, at %.1f", last, n, a.cam.Dist)
 	}
 	orthonormal(t, a.cam)

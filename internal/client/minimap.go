@@ -411,7 +411,7 @@ func viewOutline(dst []mathx.Vec3, l lens, r float64, n int) []mathx.Vec3 {
 	s0 := math.Sqrt(1 - c0*c0)
 	at := func(p screenPt) mathx.Vec3 {
 		dir := l.ray(p)
-		if q, _, ok := onBall(l.eye, dir, r); ok {
+		if q, ok := onBall(l.eye, dir, r); ok {
 			return q
 		}
 		return over.Scale(c0).Add(dir.ProjectOnPlane(over).Norm().Scale(s0))

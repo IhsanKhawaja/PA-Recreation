@@ -78,15 +78,16 @@
 
 ## The camera as in Titans (Ihsan, 2026-12-31: "the camera feels really akward, look how pat does it")
 - [x] 👁 What is under the mouse stays there while zooming in; the wheel glides instead of jumping, and in and out are the same size.
-- [x] 👁 The view runs on for a moment after the arrows, and a planet that is let go of while it is pulled turns on. Settings > General > Camera glide, 0 = off.
+- [x] 👁 The view runs on for a moment after the arrows, and a planet that is let go of while it is pulled turns on.
 - [x] The arrows no longer whirl the planet past from far out. Two at once are no faster than one.
-- [x] The tilt comes later on the way down; it begins and ends where it did (CAM6).
-- [x] Alt + middle-drag and Alt + left or right turn the view, Alt + up or down zoom.
-- [x] An alert on the planet in view is flown to. Other jumps stay cuts.
+- [x] Alt + middle-drag and Ctrl or Command + left or right turn the view, Ctrl or Command + up or down zoom, as in Titans.
+- [x] An alert about a fight on the planet in view is flown to. Other jumps are cuts.
 - [x] A Mac's slow wheel notches count in full and its quick ones don't leap; a trackpad is four times calmer, and sideways swipes don't zoom.
   - [ ] Follow-up: try the wheel and the trackpad on a real Mac. The numbers are from what macOS is documented to send (`wheelSense`).
   - [ ] Follow-up: pinching does nothing. raylib doesn't pass it on, so it takes a little Mac code of our own, which has to be built and tried on a Mac.
-  - [ ] Follow-up, his call: Titans follows a group whose number is pressed twice, and what is selected with T. Here the view goes there once.
+- [x] 👁 Second round (Ihsan: "mimic the camera with how it looks and functions exactly like PAT"): measured in his recording of Titans and in a streamed match. The lean by height (instead of CAM6's 4.5 to 85 degrees), the drag, the wheel's step, the lag, one zoom from the planet to the system, a second press of a group's number follows it, and Titans' settings: mouse pan speed, key pan speed, zoom speed, friction. The numbers and what is still a guess: `ASKS.md`, "The camera".
+  - [ ] Follow-up: a recording of Titans with the arrow keys held, a planet flicked, the closest zoom and a click on an alert would settle what is left.
+  - [ ] Follow-up: `CamAirAltitude` and `CamOrbitAltitude` in the protocol have no reader any more. Take them out with the next change of the network version.
 
 ## The rest of the playtest and of the practice match (Ihsan, 2026-12-29: "fix whatever needs fixing")
 - [x] 👁 Ctrl + Shift + number adds to the group; Shift + number saves the view, as before (Ihsan). On a Mac groups are Command + number (Control is macOS's own).

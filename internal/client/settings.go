@@ -30,12 +30,13 @@ type Settings struct {
 
 // GeneralSettings: camera and UI.
 type GeneralSettings struct {
-	CamRotateSpeed float64 `json:"cam_rotate_speed"` // multiplier on orbit speed
+	CamDragSpeed   float64 `json:"cam_drag_speed"`   // multiplier on the middle button's pull
+	CamRotateSpeed float64 `json:"cam_rotate_speed"` // and on the arrow keys'
 	ZoomSpeed      float64 `json:"zoom_speed"`       // multiplier on wheel zoom
 	InvertZoom     bool    `json:"invert_zoom"`
-	EdgePan        bool    `json:"edge_pan"`  // orbit when the cursor touches the window edge
-	CamGlide       float64 `json:"cam_glide"` // how long the view runs on; 0 = stops at once
-	UIScale        float64 `json:"ui_scale"`  // of the panels in a match
+	EdgePan        bool    `json:"edge_pan"`     // orbit when the cursor touches the window edge
+	CamFriction    float64 `json:"cam_friction"` // how soon the view stops: 25 as in Titans, 50 = at once (camglide.go)
+	UIScale        float64 `json:"ui_scale"`     // of the panels in a match
 }
 
 // GraphicsSettings: window and rendering.
@@ -111,11 +112,11 @@ var (
 	resolutions     = []string{"1280x800", "1440x900", "1600x1000", "1920x1080", "2560x1440"}
 	fpsCaps         = []int{30, 60, 120, 144, 240, 0}
 	speedRange      = [2]float64{0.25, 3}
-	glideRange      = [2]float64{0, 3}
+	frictionRange   = [2]float64{1, frictionFull}
 	uiScaleRange    = [2]float64{0.75, 1.25}
 	defaultSettings = Settings{
 		Version:  settingsVersion,
-		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, CamGlide: 1, UIScale: 1},
+		General:  GeneralSettings{CamDragSpeed: 1, CamRotateSpeed: 1, ZoomSpeed: 1, CamFriction: frictionUsed, UIScale: 1},
 		Graphics: GraphicsSettings{WindowMode: windowed, Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String()},
 		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8, Alerts: 1},
 		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard, UnitIcons: unitIconsDistance, IconDistance: 1, IconSize: 1},
@@ -147,7 +148,8 @@ func (s *Settings) normalize() {
 	}
 	clamp(&s.General.CamRotateSpeed, speedRange[0], speedRange[1], d.General.CamRotateSpeed)
 	clamp(&s.General.ZoomSpeed, speedRange[0], speedRange[1], d.General.ZoomSpeed)
-	clamp(&s.General.CamGlide, glideRange[0], glideRange[1], d.General.CamGlide)
+	clamp(&s.General.CamFriction, frictionRange[0], frictionRange[1], d.General.CamFriction)
+	clamp(&s.General.CamDragSpeed, speedRange[0], speedRange[1], d.General.CamDragSpeed)
 	clamp(&s.General.UIScale, uiScaleRange[0], uiScaleRange[1], d.General.UIScale)
 	clamp(&s.Gameplay.IconDistance, iconDistRange[0], iconDistRange[1], d.Gameplay.IconDistance)
 	clamp(&s.Gameplay.IconSize, iconSizeRange[0], iconSizeRange[1], d.Gameplay.IconSize)

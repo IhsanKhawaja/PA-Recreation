@@ -13,7 +13,6 @@ import (
 func TestAircraftStayInView(t *testing.T) {
 	const real, radius = 81.0, 500.0
 	c := NewOrbitCamera(radius)
-	c.TiltFar = radius + 180 + 450
 	last := 0.0
 	for c.Dist = c.MinDist; c.Dist < 5*radius; c.Dist *= 1.01 {
 		cam := c.Camera3D()

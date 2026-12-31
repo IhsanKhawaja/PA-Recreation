@@ -152,5 +152,6 @@ func (a *App) pick(kind pickKind, screen bool) {
 	in.setMode(modeNone)
 	if u := unitWith(a.curr.Units, sel[0]); jump && u != nil && u.Body != 0 {
 		a.jumpTo(u.Body, u.Pos)
+		a.track(sel)
 	}
 }

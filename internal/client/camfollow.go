@@ -12,7 +12,7 @@ import (
 )
 
 // The camera goes along with units, as Titans' does since its later versions: a key
-// with some selected, and their middle stays where it is in the picture while they
+// with some selected, or a second press of a group's number, and their middle stays where it is in the picture while they
 // drive, fly or fight, for this many of them as are left. Only the place under the
 // camera moves: how high it is, how it is tilted and which way is up stay the
 // player's, and so does the selection. The key again ends it, and so does whatever
@@ -64,6 +64,22 @@ func middle(ids []protocol.EntityID, units []unitView, body protocol.BodyID, pos
 	return at.Norm(), n
 }
 
+// track goes along with those of sel that are on the planet in view and can move, as
+// Titans does after a second press of a group's number. The camera is there already.
+func (a *App) track(sel selection) {
+	f := camFollow{body: a.focus}
+	forSelected(sel, a.curr.Units, func(u *protocol.UnitState) {
+		if u.Body == f.body && a.catalog[u.Def].Speed > 0 {
+			f.ids = append(f.ids, u.ID)
+		}
+	})
+	slices.Sort(f.ids)
+	f.at, _ = middle(f.ids, a.units, f.body, func(v *unitView) mathx.Vec3 { return v.state.Pos })
+	if f.at != (mathx.Vec3{}) {
+		a.follow = f
+	}
+}
+
 // followKey begins to follow the selection, or stops.
 func (a *App) followKey() {
 	f, m := &a.follow, &a.marks
@@ -112,7 +128,7 @@ func (a *App) followFrame(alpha, dt float64, ctl camControls) {
 	if !f.on() {
 		return
 	}
-	keys := !ctl.turn && (ctl.left || ctl.right || ctl.up || ctl.down || ctl.mouse && middleDown()) // with Alt they only turn the view
+	keys := !ctl.turn && (ctl.left || ctl.right || ctl.up || ctl.down) || !ctl.roll && ctl.mouse && middleDown() // those only turn the view
 	if keys || a.glide.edge > 0 || a.sys.on || a.focus != f.body || a.flight.on && !f.coming || f.moved(&a.cam) {
 		*f = camFollow{}
 		return
