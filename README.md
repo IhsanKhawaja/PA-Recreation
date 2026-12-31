@@ -1,7 +1,7 @@
 # Orbitfall
 
 A 3D real-time strategy game where armies fight over small round planets, inspired by *Planetary Annihilation*. Build up
-from one commander on bots, tanks, aircraft, ships and satellites to titans and nuclear missiles, against up to three
+from one commander on bots, tanks, aircraft, ships and satellites to titans and nuclear missiles, against up to seven
 computer opponents or your friends over the internet. It is written in Go with
 [raylib-go](https://github.com/gen2brain/raylib-go), and runs on Mac, Windows and Linux.
 
@@ -18,16 +18,16 @@ computer opponents or your friends over the internet. It is written in Go with
 
 ## Download
 
-Version 0.4.0, ready to play, with nothing to install:
+Version 0.5.0, ready to play, with nothing to install:
 
 | System | File | Needs |
 |---|---|---|
-| Mac, Apple silicon and Intel | [Orbitfall-0.4.0-mac.zip](https://github.com/IhsanKhawaja/PA-Recreation/releases/download/v0.4.0/Orbitfall-0.4.0-mac.zip) (48 MB) | macOS 13 or newer |
-| Windows | [Orbitfall-0.4.0-windows.zip](https://github.com/IhsanKhawaja/PA-Recreation/releases/download/v0.4.0/Orbitfall-0.4.0-windows.zip) (24 MB) | 64-bit Windows 10 or 11 |
-| Linux | [Orbitfall-0.4.0-linux.tar.gz](https://github.com/IhsanKhawaja/PA-Recreation/releases/download/v0.4.0/Orbitfall-0.4.0-linux.tar.gz) (24 MB) | 64-bit Intel or AMD, glibc 2.35 or newer |
+| Mac, Apple silicon and Intel | [Orbitfall-0.5.0-mac.zip](https://github.com/IhsanKhawaja/PA-Recreation/releases/download/v0.5.0/Orbitfall-0.5.0-mac.zip) (49 MB) | macOS 13 or newer |
+| Windows | [Orbitfall-0.5.0-windows.zip](https://github.com/IhsanKhawaja/PA-Recreation/releases/download/v0.5.0/Orbitfall-0.5.0-windows.zip) (24 MB) | 64-bit Windows 10 or 11 |
+| Linux | [Orbitfall-0.5.0-linux.tar.gz](https://github.com/IhsanKhawaja/PA-Recreation/releases/download/v0.5.0/Orbitfall-0.5.0-linux.tar.gz) (24 MB) | 64-bit Intel or AMD, glibc 2.35 or newer |
 
 All of them need a graphics card and driver with OpenGL 3.3. The downloads aren't signed, so Mac and Windows warn you the
-first time: [how to open them](https://github.com/IhsanKhawaja/PA-Recreation/releases/tag/v0.4.0). Everybody in a match needs
+first time: [how to open them](https://github.com/IhsanKhawaja/PA-Recreation/releases/tag/v0.5.0). Everybody in a match needs
 the same version. The code here, and so this page, can be ahead of the download.
 
 ## Quick start
@@ -49,7 +49,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 
 ## The game
 
-- **Round worlds.** Matches are played on whole planets with seas, plateaus, ravines and up to three moons, which all
+- **Round worlds.** Matches are played on whole planets with seas, plateaus and ravines, up to ten of them in a system, which all
   circle a sun, so there is day and night. Nine biomes from ice cap to jungle and lava fields run into each other.
   Buildings clear the trees and rocks off their site.
 - **An economy that flows.** Metal comes from extractors on metal spots and energy from plants, and both are spent
@@ -82,13 +82,13 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Your commander** builds, fights, and fires the Uber Cannon. If it dies you are out, in an explosion that takes
   everything near it along.
 - **Fog of war and radar.** You see what your units see. Radar shows what is beyond that as blips.
-- **Match setup:** 2 to 4 players, each a person or the computer, a planet of three sizes with up to three moons, one of eight
+- **Match setup:** 2 to 8 players on up to eight teams, each a person or the computer, a new solar system of 1 to 10 planets, one of eight
   premade solar systems or your own, and how much metal everybody starts with. Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
 - **A war to play alone** (**War** in the main menu): seven linked matches against the computer, each with a situation of its own, from bots on a small
   world to two enemies at once. You begin with bots only. Every match you win opens more units and brings one of two upgrades that stay for the rest of the war.
 - **A tutorial** in six short lessons, from the camera to a first win, that you play with the real controls (**Tutorial** in the main menu).
-- **A solar system designer** (Play > Design) for up to six planets of nine types, from forest and ocean to volcanoes, metal worlds and gas giants.
+- **A solar system designer** (Play > Design) for up to ten planets of nine types, from forest and ocean to volcanoes, metal worlds and gas giants.
   Choose what circles what, press New landscape until you like one, and shape it with sliders for mountains, ravines, craters, water, climate and metal.
   Then place hills, metal platforms with ramps, trees, metal spots and starts on it with the mouse. It
   says whether everybody could start there, and saved systems also work online.

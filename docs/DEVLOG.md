@@ -2320,3 +2320,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** the speed on the Mac. High with 1,000 units was timed only once: 1% less.
 - **Pictures:** `docs/screenshots/ground-pattern-snow.jpg`, `ground-pattern-lava.jpg`, `ground-pattern-lava-low.jpg`
 - **How I steered / corrected the agent:** Ihsan, asked whether to start the 0.5.0 build: "Fix the pattern first", then "speed it up however you can", and with the pictures "Merge and build 0.5.0".
+
+## 2026-12-31 02:10 — Version 0.5.0 is out
+- **Session/branch:** docs/downloads-0.5.0 (cloud thread)
+- **What was built:** The downloads of 0.5.0 for Mac, Windows and Linux, from 222ffd3, and their links in the README. The README's numbers of players and planets are those of the new match setup now.
+- **What worked:** The release run went through on the first try, in 18 minutes, 15 of them for trying the Mac download. All three systems played the same match to the bit. The public files have the checksums of the build.
+- **What went wrong:** The release text first said that Easy waits ten minutes before it attacks, which ended with the new levels (#296); it was corrected before the release was public. The Linux download crashed in one trial after the release: Mesa's software renderer used an instruction (`vmovw`) that this cloud machine doesn't have. With `GALLIUM_OVERRIDE_CPU_CAPS=avx` it starts and draws a menu and a battle.
+- **Not known:** whether the download opens on a Mac with Apple silicon; GitHub tried it on Intel.
+- **How I steered / corrected the agent:** Ihsan: "Merge and build 0.5.0", then "try to build it as fast as possible, teh start the workflow on github. proved me a link to publish the release after". The agent started the run this time; Ihsan published the release.
