@@ -857,7 +857,7 @@ func (c *Client) tryBack(ctx context.Context, s *searching) bool {
 		if bye := (byeError{}); c.search == s && errors.As(err, &bye) {
 			if own != nil && s.why == nil {
 				own.mu.Lock()
-				if own.vain {
+				if own.vain || own.view > 0 && own.standing().Here < 2 { // alone, while the match goes on there
 					s.why = bye
 				}
 				own.mu.Unlock()
