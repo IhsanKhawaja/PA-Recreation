@@ -61,6 +61,7 @@ func (w *World) muster(cmds []protocol.Command, i int) uint64 {
 		return w.mustered // done with the first of them
 	}
 	w.mustered = 0
+	w.flocks(cmds, i) // flock.go
 	s := w.marchers[:0]
 	mid := mathx.Vec3{}
 	for j := i; j < len(cmds) && (j == i || gesture(&cmds[j-1], &cmds[j])); j++ {

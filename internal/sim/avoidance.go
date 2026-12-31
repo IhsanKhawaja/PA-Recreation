@@ -79,6 +79,8 @@ type sepEntry struct {
 	key        uint64
 	u          *Unit
 	cx, cy, cz int32 // grid cell
+
+	room float64 // what flies: how far others keep from it (flock.go)
 }
 
 // separation is reusable scratch for the separation pass.
@@ -266,7 +268,7 @@ func inFootprint(u, o *Unit, b *Body, dir mathx.Vec3) bool {
 // separate pushes overlapping units apart, once per tick after steering.
 //
 // The neighbor search is a uniform 3D grid whose cell size is the largest
-// interaction distance (twice the largest radius), so each unit only checks
+// interaction distance (twice the largest radius, or room where things fly), so each unit only checks
 // the 27 cells around it, never all pairs. Entries are sorted by (cell, ID)
 // and looked up by binary search: no maps, fully deterministic.
 //
@@ -279,20 +281,29 @@ func (w *World) separate() {
 	s := &w.sep
 	s.entries = s.entries[:0]
 	maxR := 0.0
+	var most [protocol.LayerOrbital + 1]float64 // the largest room on each layer that is flown on
 	for _, u := range w.Units {
 		if b := w.Body(u.Body); b == nil || b.Terrain == nil || u.Def.Hidden {
 			continue
 		}
 		maxR = math.Max(maxR, u.Def.Radius)
-		s.entries = append(s.entries, sepEntry{u: u})
+		e := sepEntry{u: u}
+		if flies(u.Layer) {
+			e.room = u.roomNow()
+			most[u.Layer] = math.Max(most[u.Layer], math.Max(e.room, float64(u.Def.Radius*(1+TouchMargin))))
+		}
+		s.entries = append(s.entries, e)
 	}
 	if len(s.entries) < 2 || maxR <= 0 {
 		return
 	}
-	cell := float64(2 * maxR)
 	for i := range s.entries {
 		e := &s.entries[i]
 		u := e.u
+		cell := float64(2 * maxR)
+		if flies(u.Layer) {
+			cell = float64(2 * most[u.Layer])
+		}
 		e.cx = int32(math.Floor(u.Pos.X / cell))
 		e.cy = int32(math.Floor(u.Pos.Y / cell))
 		e.cz = int32(math.Floor(u.Pos.Z / cell))
@@ -374,6 +385,9 @@ func (s *separation) interact(i, j int) {
 	delta := a.Pos.Sub(b.Pos).ProjectOnPlane(up) // tangent offset from b to a
 	d := delta.Len()
 	sum := a.Def.Radius + b.Def.Radius
+	if flies(a.Layer) {
+		s.drift(i, j, up, delta.Scale(1/math.Max(d, 1e-9)), d)
+	}
 	if d >= sum*(1+TouchMargin) || a.entering(b) {
 		return
 	}
@@ -405,7 +419,7 @@ func (s *separation) interact(i, j int) {
 	// where it stops).
 	if a.moving() && (b.Def.Speed <= 0 || yield || !b.moving() && !a.nearGoal()) {
 		s.push[i] = s.push[i].Add(slideDir(up, a.Forward, dir).Scale(float64(overlap * SlideStiffness)))
-	} else if a.moving() && b.moving() && a.Forward.Dot(dir) < 0 && a.Forward.Dot(b.Forward) < -headOn {
+	} else if !flies(a.Layer) && a.moving() && b.moving() && a.Forward.Dot(dir) < 0 && a.Forward.Dot(b.Forward) < -headOn {
 		// Two that meet pass each other on the right, so that two crowds that meet in a
 		// narrow place walk past each other in lanes.
 		s.push[i] = s.push[i].Add(a.Forward.Cross(up).Norm().Scale(float64(overlap * share * PassStiffness)))

@@ -32,7 +32,7 @@ type spotTaken struct {
 func (w *World) rallySpot(f *Unit, d *defs.Def, rally mathx.Vec3) mathx.Vec3 {
 	b := w.Body(f.Body)
 	at := rally.Norm()
-	step := float64(2*d.Radius) + spotGap
+	step := float64(2*d.Room()) + spotGap
 	taken := w.spotsNear(f, d, at, float64(step*math.Sqrt(rallySpots)))
 	goal := b.Terrain.CellAt(at)
 	if nav.Paths(moves(d)) && b.Nav != nil && !b.Nav.Passable(moves(d), goal) {
@@ -44,7 +44,7 @@ func (w *World) rallySpot(f *Unit, d *defs.Def, rally mathx.Vec3) mathx.Vec3 {
 		// A sunflower's seeds: evenly spread, farther out one by one.
 		a, r := float64(float64(k)*2.399963229728653), float64(step*math.Sqrt(float64(k)))
 		dir, _ := advance(at, ahead.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a))), r/b.Radius)
-		if free(taken, dir, d.Radius, b.Radius) && w.canWait(b, d, dir, goal) {
+		if free(taken, dir, d.Room(), b.Radius) && w.canWait(b, d, dir, goal) {
 			if k == 0 {
 				return rally
 			}
@@ -102,7 +102,7 @@ func (w *World) spotsNear(f *Unit, d *defs.Def, dir mathx.Vec3, r float64) []spo
 		if !w.unitVisibleTo(f.Owner, u) {
 			continue
 		}
-		at, size := u.Pos.Norm(), u.Def.Radius
+		at, size := u.Pos.Norm(), u.Def.Room()
 		if u.Def.Speed <= 0 {
 			if !solidLayer(d.Layer) {
 				continue
