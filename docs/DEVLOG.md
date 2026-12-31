@@ -2340,6 +2340,16 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/player-list.jpg`, `docs/screenshots/ping.jpg`
 - **How I steered / corrected the agent:** Ihsan, playtest notes: "add pings in multiplayer", "i cant tell who’s on my team, who’s still in the game, who’s what color, imdicators top left liek PAT if possible".
 
+## 2026-12-31 11:00 — Bounty and sudden death
+- **Session/branch:** sim/match-rules (cloud thread, built by a helper)
+- **What was built:** A Rules list in the match setup and the lobby: Normal, Bounty, Sudden death, or both. Whoever destroys a commander makes 25% more metal and energy for the rest of the match, for each one, added to their income; if no enemy did it, the enemy who last damaged something of that player's gets it. With sudden death a team is out in the tick in which its first commander dies. A line under the panel says what the rule does. In the match an alert says who earned a bounty, the list of players shows "+25%", and the end says that it was sudden death. Saved matches and the lobby keep the rule. `simbench -bounty 0.25 -sudden` plays them.
+- **Titans:** both are options of its lobby, with 0.25 as the usual bounty. What it does with a commander that no enemy destroyed wasn't looked up; that part is ours.
+- **What worked:** With both off the matches are the same to the last bit (two matches of computers over 16,000 ticks, with two players and with two teams, have the hashes of main).
+- **Numbers:** 10 matches with each, all to the end: bounty between four, mean 18.1 minutes, the longest 34.7; sudden death with two teams of two, mean 8.2. Both together between two teams is the same as sudden death alone, since the first commander ends the match. Both between three teams of two: mean 10.6.
+- **What went wrong:** The seventh row didn't fit in the lobby of a 960x600 window, so the rows are a little lower there.
+- **Not known:** how much a bounty decides a match between people, and a real match over the network with a rule on.
+- **Pictures:** `docs/screenshots/match-rules.jpg`, `docs/screenshots/match-rules-bounty.jpg`
+- **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
 ## 2026-12-31 10:30 — Icons by each unit's distance
 - **Session/branch:** client/icon-distance (cloud thread)
 - **What was built:** Icons came on for the whole planet at once, at a certain zoom. Now each unit becomes one by its own distance from the camera: in one view the near ones are models and the far ones icons, on land, at sea, in the air, in orbit and for buildings. All ordinary units change at 620 units, so an army does it together; larger ones later, a titan at about 1,090. Icons are 16 pixels wide near the ground and 26 from far up (they used to shrink from 28 to 9), more in a larger window. Settings > Graphics has Icon distance, 0.5x to 2x, beside Icons at all times.

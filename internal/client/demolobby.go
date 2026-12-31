@@ -2,6 +2,7 @@ package client
 
 import (
 	"net"
+	"strings"
 	"time"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
@@ -10,13 +11,17 @@ import (
 // demoLobby opens a lobby for a screenshot (Config.DemoMenu): "lobby" the host's, with
 // three others who joined, three computers and a place that is open; "lobby-new" as it is
 // when it opens; "lobby-guest" the first one as one of the others sees it. The others are
-// in it for real, over this computer's own network.
+// in it for real, over this computer's own network. With "-rules" behind it bounties and
+// sudden death are on.
 func (a *App) demoLobby(demo string) {
+	demo, ruled := strings.CutSuffix(demo, "-rules")
 	if demo != "lobby" && demo != "lobby-new" && demo != "lobby-guest" {
 		return
 	}
 	st := &a.menu.setup
-	st.Teams, st.TeamCount = [MaxSlots]uint8{1, 2}, 2
+	if st.Teams, st.TeamCount = [MaxSlots]uint8{1, 2}, 2; ruled {
+		st.Rules = len(matchRules) - 1
+	}
 	n := 2 // slots in use
 	if demo != "lobby-new" {
 		n = MaxSlots

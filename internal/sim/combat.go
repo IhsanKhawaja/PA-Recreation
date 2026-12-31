@@ -962,6 +962,7 @@ func (w *World) damage(t *Unit, amount float64, by protocol.PlayerID) {
 		t.combat.killedBy = by
 	}
 	t.Health -= amount
+	w.noteFoe(t.Owner, by) // rules.go
 }
 
 // removeDead deletes every unit with Health <= 0, at the end of Step, and
@@ -979,6 +980,7 @@ func (w *World) removeDead() {
 		if u.Health <= 0 {
 			dead = append(dead, u.ID) // Units is sorted, so dead is too
 			w.noteLost(u)
+			w.noteSlayer(u) // rules.go
 			if u.Def.Lifetime == 0 || u.combat.killedBy != 0 {
 				w.countLoss(u.Owner)
 			}

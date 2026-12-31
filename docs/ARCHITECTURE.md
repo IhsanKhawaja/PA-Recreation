@@ -1736,6 +1736,17 @@ In the client `hostile(owner, player)` is the same question, from the last snaps
 The setup screen and the lobby keep teams by slot (`GameSetup.Teams`). In a match with other people they travel in the
 settings, and `netplay.Player.Slot` says which slot each player had.
 
+### Bounty and sudden death (`sim/rules.go`, `client/rules.go`)
+
+Two rules of Titans' lobby, both off unless `Config.Bounty` and `Config.SuddenDeath` say so. `updateGameOver` asks for both once
+it knows whose commanders have died. `suddenDeath` adds their allies, who are eliminated in the same tick, and `Player.fell` says with whom.
+`payBounties` adds `Config.Bounty` to the income factor of whoever destroyed each commander (`slayer`, noted by `removeDead`), or,
+if no enemy did, of the enemy who last damaged anything of that player's (`lastFoe`, noted by `damage`). Somebody who is
+out earns nothing. The new state is hashed only while a rule is on. `PlayerState.Bounty` and `Fell` are there for everybody to see.
+
+`GameSetup.Rules` is an index into `matchRules`; it travels in the lobby's settings and in saved matches, where it is left out for the normal
+match. The war and the lessons make their own `sim.Config` and never have a rule. `game -demo-rules` shows them.
+
 ### Chat and pings (`client/chat.go`, `client/ping.go`, `netplay.Say`, NET-3)
 
 Neither is an order: they go beside the turns, so they never touch the simulation. `Client.Say` sends a `Say` to the
