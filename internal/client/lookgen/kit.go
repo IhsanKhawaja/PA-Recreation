@@ -109,10 +109,17 @@ func (b *builder) whip(x, y, z, h float64) {
 		return
 	}
 	old := b.mat
-	b.mat = black
-	b.rod(6, 0.012, V(x, y, z), V(x, y+0.06, z))
-	b.rod(5, 0.0048, V(x, y+0.06, z), V(x+0.015*sign(x), y+h, z-h*0.22))
+	b.fold(Joint{At: V(x, y+0.02, z), Axis: V(1, 0, 0), Fold: -86, From: 0.72, Till: 0.9}, func() {
+		b.mat = black
+		b.rod(6, 0.012, V(x, y, z), V(x, y+0.06, z))
+		b.rod(5, 0.0048, V(x, y+0.06, z), V(x+0.015*sign(x), y+h, z-h*0.22))
+	})
 	b.mat = old
+}
+
+// umbrella is a dish that is folded to the share k of its width until it opens.
+func (b *builder) umbrella(r, k, from, till float64) {
+	b.fold(Joint{Shrink: V(k, 1.5, k), From: from, Till: till}, func() { b.dish(r) })
 }
 
 func sign(x float64) float64 {

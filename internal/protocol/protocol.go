@@ -471,6 +471,7 @@ type UnitState struct {
 	Fire      FireMode   // when it shoots by itself (CmdFire), own units only
 	Off       bool       // switched off (CmdPower), own units only
 	Hold      bool       // it stays where it is (CmdHold), own units only
+	Launch    float64    // on its way into orbit: up to 1 on its rocket, up to 2 putting itself together there; 0 = it isn't
 	Left      BodyID     // where it came from, 0 = it is on Body
 	Bound     BodyID     // the body it is flying to (CmdTransfer), for everybody to see; 0 = none
 	Eta       int        // and about how many ticks it still takes
@@ -542,6 +543,13 @@ type UnitState struct {
 	Cargo  EntityID
 	Aboard EntityID
 }
+
+// A rocket takes LiftTicks from its pad to orbit (UnitState.Launch), and what was on it then
+// UnfoldTicks to put itself together.
+const (
+	LiftTicks   = 100
+	UnfoldTicks = 60
+)
 
 // PlayerState is one player's economy and status.
 type PlayerState struct {

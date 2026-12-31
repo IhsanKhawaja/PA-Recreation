@@ -797,34 +797,11 @@ func Launcher(lod int) *Model {
 			}
 		})
 	})
-	// The rocket.
-	b.at(0, 0.34, 0, func() {
-		b.mat = hullGrey
-		b.lathe(30, [2]float64{0.17, 0}, [2]float64{0.2, 0.05}, [2]float64{0.2, 0.66}, [2]float64{0.17, 0.72}, [2]float64{0.17, 1.02})
-		b.mat = paint
-		b.lathe(30, [2]float64{0.17, 1.02}, [2]float64{0.21, 1.06}, [2]float64{0.205, 1.2}, [2]float64{0.15, 1.4}, [2]float64{0.07, 1.54}, [2]float64{0, 1.6})
-		if b.some() {
-			b.mat = black
-			b.band(30, 0.2, 0.18, 0.07, 0.003)
-			b.mat = paint
-			b.band(30, 0.2, 0.5, 0.1, 0.004)
-			b.mat = glow
-			b.band(30, 0.17, 0.86, 0.02, 0.004)
-			b.with(rotX(180), func() { b.engine(0.13, 0.13, engineHot) })
-		}
-		b.round(4, func(int) { // strap-on boosters and fins
-			b.at(0, 0, 0.27, func() {
-				b.mat = hullGrey
-				b.lathe(18, [2]float64{0.055, 0}, [2]float64{0.07, 0.03}, [2]float64{0.07, 0.46}, [2]float64{0.035, 0.58}, [2]float64{0, 0.61})
-				if b.some() {
-					b.mat = hazard
-					b.band(18, 0.07, 0.36, 0.03, 0.002)
-					b.mat = paintDark
-					b.slab(-0.008, 0.008, [2]float64{0.06, 0.0}, [2]float64{0.17, -0.02}, [2]float64{0.16, 0.06}, [2]float64{0.06, 0.2})
-				}
-			})
-		})
-	})
+	b.group = Rocket // liftoff.go in the client sends it up
+	b.rocketCore()
+	b.round(4, func(int) { b.at(0, rocketFoot, boosterOut, b.booster) })
+	b.fairing()
+	b.group = Body
 	// Service tower with swing arms.
 	b.at(0.56, 0.14, -0.1, func() {
 		n := 7
@@ -855,9 +832,10 @@ func Launcher(lod int) *Model {
 			}
 		}
 		b.mat = hazard
-		for _, y := range []float64{0.62, 1.18, 1.5} {
+		for _, y := range []float64{0.62, 1.05} {
 			b.taper(-0.22, y, 0.06, 0.26, 0.06, 0.09, 0.96, 0.8, 0)
 		}
+		b.taper(-0.17, 1.5, 0.06, 0.16, 0.06, 0.09, 0.96, 0.8, 0) // clear of the shroud
 		b.mat = paint
 		b.box(0, h+0.05, 0, 0.28, 0.08, 0.28)
 		if b.some() {

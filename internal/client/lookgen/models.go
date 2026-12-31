@@ -19,6 +19,8 @@ type Model struct {
 	BeltLink float64 // length of one track link, 0 = no tracks
 	Legs     *Legs   // six of them, nil = none
 	Walk     *Walk   // two that step, nil = none
+
+	kit *kitting // Packed's, nil = none
 }
 
 // Mark is a point that rides along with a group.
@@ -63,6 +65,9 @@ var (
 
 func (b *builder) finish(rays int, reach float64) *Model {
 	m := &Model{Groups: b.out, Pivot: b.pivot, Muzzles: b.muzzle, Nozzles: b.nozzle, Exhausts: b.exhaust, BeltLink: b.beltLink, Legs: b.legSet, Walk: b.walk}
+	if b.kit.on {
+		m.kit = &b.kit
+	}
 	if m.Legs != nil {
 		m.bakeLegs(rays, reach)
 		return m
@@ -71,9 +76,10 @@ func (b *builder) finish(rays int, reach float64) *Model {
 	for g := range Belt {
 		still = append(still, &m.Groups[g])
 	}
+	still = append(still, &m.Groups[Rocket])
 	occ := append(append([]*Mesh{}, still...), &m.Groups[Belt], &m.Groups[BeltL])
 	bakeAO(still, occ, rays, reach, true)
-	for g := Belt; g < NumGroups; g++ { // each belt position sees itself, not the others
+	for g := Belt; g < Rocket; g++ { // each belt position sees itself, not the others
 		if len(m.Groups[g].I) > 0 {
 			bakeAO([]*Mesh{&m.Groups[g]}, append(append([]*Mesh{}, still...), &m.Groups[g], &m.Groups[otherBelt(g)]), max(rays/2, 8), reach, true)
 		}
@@ -81,7 +87,7 @@ func (b *builder) finish(rays int, reach float64) *Model {
 	return m
 }
 
-func aoRays(lod int) int { return [NumLODs]int{40, 24, 12}[lod] }
+func aoRays(lod int) int { return [NumLODs]int{40, 24, 12}[lod&^kitFlag] }
 
 // stadium is a point on a belt around two wheels: s in [0, 1) runs along the
 // loop. It returns the (z, y) position and the outward direction.

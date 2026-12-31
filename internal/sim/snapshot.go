@@ -86,7 +86,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	total := 0
 	for _, u := range w.Units {
 		if viewer == 0 || u.Owner == viewer {
-			total += len(u.Orders) + len(u.transit.then)
+			total += len(u.Orders) + len(u.transit.then) + len(u.launch.then)
 		}
 	}
 	orders := make([]protocol.OrderState, 0, total)
@@ -102,7 +102,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			WeaponTarget: u.combat.target,
 			Open:         u.gate.open,
 			Bound:        u.transit.to, Left: u.transit.from, Eta: w.arrivesIn(u),
-			Breaks: w.breaksIn(u),
+			Breaks: w.breaksIn(u), Launch: u.launchShare(),
 		}
 		if us.Made = u.queueProgress(); us.Made > 0 {
 			us.Making = u.Queue[0]
@@ -131,7 +131,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			us.Queue = slices.Clone(u.Queue) // a copy: snapshots share no memory with the World
 			us.Repeat, us.Fire, us.Off, us.Hold = u.repeat, u.fire, u.off, u.hold
 			us.BoundAt = u.transit.dest
-			us.Orders = len(u.Orders) + len(u.transit.then)
+			us.Orders = len(u.Orders) + len(u.transit.then) + len(u.launch.then)
 			us.QueueProgress = u.queueProgress()
 			us.Ammo = u.Ammo
 			if u.Ammo > 0 {
@@ -247,6 +247,8 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer pro
 	list := u.Orders
 	if u.transit.to != 0 {
 		list = u.transit.then
+	} else if u.launching() {
+		list = u.launch.then
 	}
 	for i, o := range list {
 		if int(o.Kind) >= len(orderKinds) || orderKinds[o.Kind] == protocol.OrderNone {
@@ -470,6 +472,10 @@ func (w *World) Hash() uint64 {
 		if u.takeoff.tick > 0 {
 			u64(uint64(u.takeoff.tick))
 			f64(u.takeoff.from)
+		}
+		u.launch.hashInto(u64, f64, vec, order) // liftoff.go
+		if u.pad > 0 {
+			u64(uint64(u.pad) | 1<<35)
 		}
 		if u.motion != (inertia{}) {
 			f64(u.motion.pace)

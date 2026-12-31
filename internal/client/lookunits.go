@@ -31,6 +31,8 @@ import (
 type lookUnit struct {
 	def                        protocol.DefID
 	make                       func(int) *lookgen.Model
+	kit                        func(int) *lookgen.Kit // instead of make: in pieces (liftoff.go)
+	packed                     *lookgen.Kit
 	lod                        [numUnitLODs]lookLOD
 	pivot                      [lookgen.NumGroups]mathx.Vec3
 	muzzles, nozzles, exhausts []lookgen.Mark
@@ -66,11 +68,14 @@ func unitLOD(px float64, q Quality, wreck bool) int {
 type lookLOD struct {
 	ready, asked bool
 	groups       []lookGroup
+	kit          *lookgen.Kit // what groups are pieces of
 }
 
 type lookGroup struct {
-	g      lookgen.Group
+	g      lookgen.Group // a kit's: the piece
 	mesh   lookMesh
+	low    float32 // a kit's: how far down and up it reaches
+	high   float32
 	mats   []rl.Matrix
 	shadow [2][]rl.Matrix // per shadow map; Low has only the first
 }
@@ -86,6 +91,7 @@ type packedModel struct {
 	groups []lookgen.Group
 	mesh   []packedMesh
 	src    *lookgen.Model
+	kit    *lookgen.Kit
 }
 
 // lookGroups maps the generator's groups to the animation rig's.
@@ -209,9 +215,39 @@ func lookDefOrder() []protocol.DefID {
 	return out
 }
 
+// pack makes detail level lod, on any goroutine.
+func (u *lookUnit) pack(lod int) packedModel {
+	if u.kit == nil {
+		return packModel(u.make(lod))
+	}
+	k := u.kit(lod)
+	out := packedModel{kit: k}
+	for i := range k.Pieces {
+		if len(k.Pieces[i].Mesh.I) > 0 {
+			out.groups = append(out.groups, lookgen.Group(i))
+			out.mesh = append(out.mesh, packLook(&k.Pieces[i].Mesh))
+		}
+	}
+	return out
+}
+
 // install uploads a finished detail level.
 func (r *lookRenderer) install(j *lookJob) {
 	l := &j.u.lod[j.lod]
+	if k := j.model.kit; k != nil {
+		for i, g := range j.model.groups {
+			lo, hi := math.Inf(1), math.Inf(-1)
+			for _, v := range k.Pieces[g].Mesh.V {
+				lo, hi = math.Min(lo, v.P.Y), math.Max(hi, v.P.Y)
+			}
+			l.groups = append(l.groups, lookGroup{g: g, mesh: j.model.mesh[i].upload(), low: float32(lo), high: float32(hi)})
+		}
+		l.ready, l.kit = true, k
+		if j.u.packed == nil || j.lod == lookgen.LOD1 {
+			j.u.packed = k
+		}
+		return
+	}
 	for i, g := range j.model.groups {
 		l.groups = append(l.groups, lookGroup{g: g, mesh: j.model.mesh[i].upload()})
 	}
@@ -258,12 +294,12 @@ func (r *lookRenderer) level(u *lookUnit, lod int) *lookLOD {
 		if r.wait {
 			from := time.Now()
 			defer func() { r.waited += time.Since(from).Seconds() }()
-			j := lookJob{u: u, lod: lod, model: packModel(u.make(lod))}
+			j := lookJob{u: u, lod: lod, model: u.pack(lod)}
 			r.install(&j)
 		} else {
 			want := lod // lod itself changes below
 			go func() {
-				j := lookJob{u: u, lod: want, model: packModel(u.make(want))}
+				j := lookJob{u: u, lod: want, model: u.pack(want)}
 				select {
 				case r.built <- j:
 				case <-r.gone:
@@ -293,7 +329,9 @@ const kneeBend = 52 * math.Pi / 180
 
 // stillGroup reports whether group g shows on a model that stands still: of the
 // tracks' positions only the first.
-func stillGroup(g lookgen.Group) bool { return g <= lookgen.Belt || g == lookgen.BeltL }
+func stillGroup(g lookgen.Group) bool {
+	return g <= lookgen.Belt || g == lookgen.BeltL || g == lookgen.Rocket
+}
 
 // frame places one group of u for this frame; ok is false for a track
 // position that does not show.
@@ -323,7 +361,7 @@ func (u *lookUnit) frame(g lookgen.Group, base affine, pose *animPose) (affine, 
 	case g >= lookgen.Rotor && g <= lookgen.Rotor3:
 		a := pose.spinA * [4]float64{1, -1, -1, 1}[g-lookgen.Rotor]
 		f = f.then(rotateAbout(u.pivot[g], mathx.V3(0, 1, 0), a))
-	case g >= lookgen.Belt:
+	case g >= lookgen.Belt && g < lookgen.Rocket:
 		if u.belt <= 0 {
 			return f, stillGroup(g)
 		}
@@ -436,6 +474,9 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.
 	}
 	var once [lookgen.NumGroups]rl.Matrix // where each group is: the shadow maps want the same as the picture
 	var known, hides [lookgen.NumGroups]bool
+	if v.bare {
+		known[lookgen.Rocket], hides[lookgen.Rocket] = true, true // liftoff.go draws it
+	}
 	put := func(l *lookLOD, shadow int) { // the picture, or shadow map 1 or 2
 		for i := range l.groups {
 			lg := &l.groups[i]

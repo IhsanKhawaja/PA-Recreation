@@ -36,12 +36,14 @@ func (b *builder) drum(r, y0, y1 float64, n int) {
 // wings are a pair of solar wings on a boom, from x0 out to x1, w deep.
 func (b *builder) wings(x0, x1, y, z, w float64, n int) {
 	b.both(func() {
-		b.mat = gunmetal
-		b.rod(10, 0.03, V(x0*0.4, y, z), V(x0+0.06, y, z))
-		if b.some() {
-			b.cylX(14, x0-0.02, y, z, 0.05, 0.05)
-		}
-		b.with(move(V(x0, y, z)).mul(rotX(8)), func() { b.panels(0, x1-x0, 0, 0, w, n) })
+		b.fold(Joint{Slide: V(-0.4*x0, 0, 0), From: 0.08, Till: 0.3}, func() {
+			b.mat = gunmetal
+			b.rod(10, 0.03, V(x0*0.4, y, z), V(x0+0.06, y, z))
+			if b.some() {
+				b.cylX(14, x0-0.02, y, z, 0.05, 0.05)
+			}
+			b.with(move(V(x0, y, z)).mul(rotX(8)), func() { b.leaf(0, x1-x0, 0, 0, w, n, 0.18, 0.66) })
+		})
 	})
 }
 
@@ -50,6 +52,7 @@ func Probe(lod int) *Model {
 	b := newBuilder(lod, 0.012)
 	b.maxLen = 0.14
 	b.group = Body
+	b.noseUp()
 	b.ahead(0, satY, -0.5, func() { // +Y forward
 		b.mat = paint
 		b.lathe(28, [2]float64{0, 0}, [2]float64{0.16, 0}, [2]float64{0.26, 0.12}, [2]float64{0.26, 0.6}, [2]float64{0.2, 0.7}, [2]float64{0, 0.7})
@@ -87,11 +90,15 @@ func Watcher(lod int) *Model {
 	b.with(move(V(0, satY+0.02, 0)).mul(rotX(180)), func() {
 		b.mat = gunmetal
 		b.lathe(20, [2]float64{0.16, 0}, [2]float64{0.1, 0.08}, [2]float64{0, 0.08})
-		b.at(0, 0.05, 0, func() { b.dish(0.62) })
+		b.at(0, 0.05, 0, func() { b.umbrella(0.62, 0.5, 0.45, 0.8) })
 	})
-	b.mat = gunmetal
-	b.rod(12, 0.04, V(0, satY+0.38, 0), V(0, satY+0.62, 0))
-	b.with(move(V(0, satY+0.6, 0.02)).mul(rotX(62)), func() { b.dish(0.3) })
+	b.fold(Joint{Slide: V(0, -0.2, 0), From: 0.5, Till: 0.7}, func() {
+		b.mat = gunmetal
+		b.rod(12, 0.04, V(0, satY+0.38, 0), V(0, satY+0.62, 0))
+		b.fold(Joint{At: V(0, satY+0.6, 0.02), Axis: V(1, 0, 0), Fold: -62, From: 0.62, Till: 0.92}, func() {
+			b.with(move(V(0, satY+0.6, 0.02)).mul(rotX(62)), func() { b.umbrella(0.3, 0.6, 0.66, 0.88) })
+		})
+	})
 	b.wings(0.5, 1.5, satY+0.22, 0, 0.44, 5)
 	b.astern(0, satY+0.2, -0.34, func() { b.engine(0.1, 0.16, engineIon) })
 	return b.finish(aoRays(lod), 0.45)
@@ -193,12 +200,17 @@ func Orbitwright(lod int) *Model {
 	}
 	b.both(func() { // arms, out in front and down
 		sh, el, wr := V(0.26, y-0.12, 0.3), V(0.36, y+0.1, 0.72), V(0.2, y-0.2, 0.98)
-		b.mat = gunmetal
-		b.rod(12, 0.045, sh, el)
-		b.rod(12, 0.036, el, wr)
-		b.mat = hazard
-		b.at(el.X, el.Y, el.Z, func() { b.ball(16, 0.06) })
-		b.with(move(wr).mul(rotX(150)), func() { b.emitter(0.055) })
+		b.fold(Joint{At: sh, Axis: V(1, 0, 0), Fold: -128, From: 0.5, Till: 0.8}, func() {
+			b.mat = gunmetal
+			b.rod(12, 0.045, sh, el)
+			b.mat = hazard
+			b.at(el.X, el.Y, el.Z, func() { b.ball(16, 0.06) })
+			b.fold(Joint{At: el, Axis: V(1, 0, 0), Fold: 100, From: 0.66, Till: 0.95}, func() {
+				b.mat = gunmetal
+				b.rod(12, 0.036, el, wr)
+				b.with(move(wr).mul(rotX(150)), func() { b.emitter(0.055) })
+			})
+		})
 	})
 	b.wings(0.62, 1.3, y+0.08, -0.12, 0.42, 4)
 	b.astern(0, y, -0.4, func() { b.engine(0.13, 0.2, engineIon) })
