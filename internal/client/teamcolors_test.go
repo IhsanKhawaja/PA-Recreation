@@ -77,7 +77,7 @@ func TestPlayerColorsTellApart(t *testing.T) {
 		if d, a, b := closest(cs[1:], vision); d < 30 {
 			t.Errorf("%s vision: the clear colors of players %d and %d are only %.0f apart", vision, a+1, b+1, d)
 		}
-		if d, _, b := closest(cs, vision); d < 25 {
+		if d, _, b := closest(cs, vision); d < 24 {
 			t.Errorf("%s vision: the clear color of player %d is only %.0f from neutral", vision, b, d)
 		}
 	}

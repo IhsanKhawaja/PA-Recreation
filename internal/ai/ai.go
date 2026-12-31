@@ -339,6 +339,7 @@ type Player struct {
 	healers     []protocol.UnitState // own Welders here that are finished (healers.go)
 	healersMade int                  // and all of them, those in a queue too
 	friends     []known              // allies' units on the ground here (nukes.go)
+	calls       []contact            // enemies at the bases of allies (allies.go)
 	td          protocol.TerrainData
 	loc         *geo.Locator
 
@@ -723,6 +724,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.rememberFoes()
 	p.rememberTurrets(s)
 	p.gatherIntel(&s)
+	p.watchAllies(&s)
 	p.watchSky(&s)
 	p.watchSea()
 	if commander == nil {
@@ -1872,6 +1874,10 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 	if harass == 0 && h.harass > 0 {
 		h = &styles[Balanced]
 	}
+	ally, called := p.help(p.base.Scale(p.td.Radius))
+	if called && !stop {
+		t, harass = ally, 0
+	}
 	want := min(h.firstWave+float64(h.waveStep*float64(p.waves)), max(h.waveCap, float64(h.waveIncome*p.metal.Income)))
 	most := math.Inf(1)
 	if p.easy {
@@ -1907,6 +1913,8 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 			return cmds
 		}
 		want = 0
+	} else if called {
+		want = float64(want * 0.5)
 	}
 	if metal < want && (p.tick < p.lastWave+h.waveWait || metal < float64(want*0.5)) {
 		return cmds
@@ -1920,7 +1928,7 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 		}
 	}
 	p.plan(&w)
-	if w.raid {
+	if w.raid && !called {
 		t, _ = p.enemy(w.target)
 	}
 	if harass > 0 {
@@ -1963,6 +1971,9 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 		n, power, center := p.members(w.n)
 		if n == 0 {
 			continue
+		}
+		if ally, ok := p.help(center); ok && !p.mustStop() && dist(center, ally.pos) < dist(center, t.pos) {
+			t = ally
 		}
 		if turret, ok := p.siegeTarget(w, power, center, t.pos); ok {
 			if w.siege != turret.id || p.tick < w.siegeAt+siegeMax {

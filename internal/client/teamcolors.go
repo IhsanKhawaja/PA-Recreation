@@ -8,8 +8,8 @@ import (
 
 // Player colors. Red and green look alike to people with red-green color
 // blindness (about 1 in 12 men), so Settings > Gameplay has a second set in
-// which player 3 is white. The later colors of that set differ in how light
-// they are more than in hue, as there are few hues left to tell eight players apart.
+// which player 3 is white and 5 to 8 differ in how light they are as well as in
+// hue: there are too few hues that everybody can tell apart for eight players.
 
 // Values of GameplaySettings.PlayerColors.
 const (
@@ -40,10 +40,10 @@ func teamColorSet(set string) []rl.Color {
 	}
 	if set == playerColorsClear {
 		cs[3] = rl.NewColor(255, 255, 255, 255) // white
-		cs[5] = rl.NewColor(39, 33, 255, 255)   // deep blue
-		cs[6] = rl.NewColor(163, 32, 67, 255)   // dark red
-		cs[7] = rl.NewColor(176, 202, 253, 255) // pale blue
-		cs[8] = rl.NewColor(121, 21, 107, 255)  // plum
+		cs[5] = rl.NewColor(69, 32, 216, 255)   // indigo
+		cs[6] = rl.NewColor(132, 33, 57, 255)   // maroon
+		cs[7] = rl.NewColor(241, 185, 255, 255) // light pink
+		cs[8] = rl.NewColor(0, 129, 143, 255)   // teal
 	}
 	return cs
 }
