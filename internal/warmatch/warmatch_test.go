@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/war"
@@ -219,5 +220,18 @@ func TestFirstMatchIsEasy(t *testing.T) {
 	}
 	if who != 1 {
 		t.Errorf("player %d wins at tick %d", who, at)
+	}
+}
+
+// The war's slow enemies are easy ones, as it was tuned with, and never the setup screen's Casual.
+func TestNoEnemyIsCasual(t *testing.T) {
+	for _, m := range war.Missions {
+		for _, e := range m.Enemies {
+			for _, l := range war.Levels {
+				if float64(e.Income*l.Income) == ai.CasualIncome && (e.Easy || l.Easy) {
+					t.Errorf("%s at %s makes %g", m.ID, l.Name, ai.CasualIncome)
+				}
+			}
+		}
 	}
 }

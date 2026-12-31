@@ -2202,6 +2202,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Most of what stood in the way isn't a text: the metal bar was full nearly all evening, and Normal is a far bigger step up from Easy than it sounds. Those are proposals for Ihsan, since they touch balance and controls.
 - **How I steered / corrected the agent:** Ihsan: "put yourself in the mind of a player. try to emulate how average players would play a rts like this first time around".
 
+## 2026-12-31 02:00 — Three fixes for newcomers: Casual, full metal, the idle commander
+- **Session/branch:** client/newcomer (cloud thread)
+- **What was built:** A level between Easy and Normal: Casual makes three quarters of the usual, waits six minutes and has Easy's limits, only wider. The setup screen opens with the level of the last match, one higher after beating Easy or Casual, and still with Easy for somebody new. "METAL FULL: 57/s wasted" goes on with what to do: "use your idle factory", or "build another factory" when none is idle. The line at the top left also says when the commander has nothing to do.
+- **What worked:** `simbench -beginner`, the computer with slow hands: over the same eight planets it beats Easy 8 times, Casual 3 times and Normal never. Casual beat Easy 6 of 6 and lost to Normal 6 of 6.
+- **What went wrong:** The playtest said that the setup starts on Normal. It doesn't for a new player, who has had Easy suggested since the day before: the tool that plays by mouse and keys ran without a settings file, so the game never took it for a new one. What was missing was the second match, which went back to Normal.
+- **How I steered / corrected the agent:** Ihsan, asked about the three: "Build all three".
+
 ## 2026-12-31 02:00 — Ten planets, eight players, eight teams
 - **Session/branch:** match/setup (cloud thread, with two helpers on planets and on players)
 - **What was built:** A match can have 1 to 10 planets: the setup makes a new solar system from a seed, shows a map of it, and still offers the premade and own ones. Up to eight play, people and computers mixed, on up to eight teams. Teams are cards, after the armies in the lobby of Titans: + AI and, online, + Player add to a team, arrows or dragging move a player, a cross takes them out, and Add team, Two teams and Free for all do the rest. Guests can take any open place. Below that: fair starts for up to eight with allies side by side, enough metal for all of them, eight colors in both sets, and the small map, shadows and designer for ten bodies.

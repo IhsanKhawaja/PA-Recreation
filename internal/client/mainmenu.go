@@ -64,7 +64,8 @@ type mainMenu struct {
 	online    onlineUI   // onlinemenu.go
 	greeted   bool       // the setup screen has been opened
 	seeded    bool       // the setup has a seed of its own (freshSeed)
-	newcomer  bool       // ... by somebody who had played no match yet (styles.go)
+	tip       string     // ... what it says about the opponent it suggests (greet), and
+	tipLevel  uint8      // that one's level
 	notice    string     // setup: why the match can't start
 	planetMap menuMap    // projection.go
 	lit       [7]float32 // how bright each entry of the main menu is, 0..1
