@@ -84,6 +84,11 @@ func main() {
 		cfg.Freq = *freq
 	}
 
+	if err := newSystem(&cfg); err != nil { // planets.go
+		fmt.Fprintf(os.Stderr, "-planets %d: %v\n", *newPlanets, err)
+		os.Exit(2)
+	}
+
 	if *planet != "" {
 		s, err := planetspec.Find(*planet)
 		if err == nil {
@@ -99,11 +104,6 @@ func main() {
 			fmt.Fprintf(os.Stderr, "-planet %s: %v\n", *planet, err)
 			os.Exit(2)
 		}
-	}
-
-	if err := newSystem(&cfg); err != nil { // planets.go
-		fmt.Fprintf(os.Stderr, "-planets %d: %v\n", *newPlanets, err)
-		os.Exit(2)
 	}
 
 	if *hordeKinds != "" {
