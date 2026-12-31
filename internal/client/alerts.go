@@ -35,12 +35,13 @@ const (
 	alertOut                            // somebody else is out of the match
 	alertComing                         // enemy ships fly to a planet of the player's (trips.go)
 	alertBreaker                        // a Worldbreaker, and what it does to a planet (planetbreak.go)
+	alertLaunch                         // an enemy builds what sends up satellites, or has finished it (launchalert.go)
 	alertKinds
 )
 
 // alertCooldown is the minimum ticks between two alerts of one kind, so a big
 // fight does not spam. Indexed by alertKind (20 ticks = 1 second).
-var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0, alertComing: 60, alertBreaker: 0}
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0, alertComing: 60, alertBreaker: 0, alertLaunch: 0}
 
 // Damage and losses are counted apart for units, structures and factories, as
 // StarCraft keeps "forces" and "base" apart: a lost scout must not be why nobody
@@ -109,6 +110,7 @@ type alert struct {
 
 	missile protocol.ProjectileID // the missile it is about, 0 for none: its banner stays until that is down
 	bound   protocol.BodyID       // the planet that the enemy flies to (alertComing)
+	more    int                   // how many others of its kind the banner stands for (alertLaunch)
 
 	class alertClass // of what was hit or lost
 	slot  int        // its place on the screen, 0 at the top: it never moves
@@ -123,7 +125,7 @@ func (a *alert) weight() int {
 	switch a.Kind {
 	case alertNuke, alertOwnCommander, alertBreaker:
 		return 3
-	case alertArmy, alertFleet, alertOrbit, alertAllyCommander, alertOut, alertComing:
+	case alertArmy, alertFleet, alertOrbit, alertAllyCommander, alertOut, alertComing, alertLaunch:
 		return 2
 	case alertDamage, alertLost:
 		if a.class != classUnit {
@@ -145,7 +147,8 @@ type alertTracker struct {
 	warned    uint64  // the tick of the last look for what is coming (warnings.go)
 	army      spotted // the army and the ships that were last announced
 	fleet     spotted
-	coming    []coming // enemy ships between the planets, as last announced (trips.go)
+	coming    []coming                           // enemy ships between the planets, as last announced (trips.go)
+	pads      map[protocol.PlayerID]*launchHeard // launchalert.go (lookup only)
 
 	active []alert // banners, newest last
 	gone   []alert // banners that went in the last alertLate ticks
@@ -176,6 +179,10 @@ func (t *alertTracker) add(a alert) {
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && b.class == a.class && same(b) })
 	case alertOwnCommander, alertAllyCommander, alertPush: // one banner, wherever it runs to
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind })
+	case alertLaunch: // one for all of them, and the last-alert key goes to each
+		if i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind }); i >= 0 && t.active[i].Unit != a.Unit {
+			a.more = t.active[i].more + 1
+		}
 	case alertBreaker: // one for each planet: what it says is the latest
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && (b.Body == a.Body || a.Body == 0) })
 	case alertNuke: // one for each missile, on its way up and down
@@ -253,11 +260,12 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 		t.add(a)
 	}
 	t.breakers(&prev, &curr, me, catalog, raise)
+	t.launchers(&prev, &curr, me, catalog, raise)
 	friends := alliesOf(&curr, me)
 	cmdr := false
 	var cmdrUnit protocol.UnitState
 	see := func(u protocol.UnitState) {
-		if !hostile(u.Owner, me) || travels(&u) { // arrivals tells of those
+		if !hostile(u.Owner, me) || travels(&u) || catalog[u.Def].Announced { // arrivals and launchers tell of those
 			return
 		}
 		if u.Def == commanderDef {

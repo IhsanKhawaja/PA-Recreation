@@ -588,6 +588,7 @@ func (d *mapDraw) units(alpha float64) {
 			rl.DrawPoly(p, 4, 2.7*k, 0, rl.Fade(blipColor, beat))
 		}
 	}
+	d.pads(spot) // launchalert.go
 	for i := range d.curr.Units {
 		if u := &d.curr.Units[i]; u.Def == commanderDef {
 			if p, k, ok := spot(u.Body, u.Pos); ok {

@@ -148,6 +148,7 @@ func TestAICountersEnemyOrbit(t *testing.T) {
 	far := sc.at(900, 2) // far from the base: a threat anyway
 	sc.addOrbital(1, 50, defs.OrbitalLaser, far, 1)
 	sc.addOrbital(1, 51, defs.OrbitalLaser, sc.at(950, 2), 1)
+	sc.add(2, 131, defs.OrbitTurret, sc.at(60, 2), 0) // skylance.go: that comes first
 	p.observe(incomeSnap(sc, 0, 5))
 	if def, _, ok := p.nextBuild(p.base, spotRadius); !ok || def != launcher {
 		t.Fatalf("enemy lasers: next build %q (ok %v), want %q", def, ok, launcher)

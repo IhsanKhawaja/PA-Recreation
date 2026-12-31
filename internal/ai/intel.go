@@ -115,6 +115,9 @@ func (p *Player) gatherIntel(s *protocol.Snapshot) {
 func (p *Player) setAside(s *protocol.Snapshot) {
 	p.scouted, p.spiedOn, p.ghosts = p.scouted[:0], p.spiedOn[:0], p.ghosts[:0]
 	p.enemies = slices.DeleteFunc(p.enemies, func(e contact) bool {
+		if p.unseenPad(e) {
+			return true
+		}
 		if p.saw[e.id] == byArmy {
 			return false
 		}

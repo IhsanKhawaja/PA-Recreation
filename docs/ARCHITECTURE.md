@@ -870,8 +870,14 @@ without the client importing the sim.
   - *Escorts (T19, `wantEscort`):* with the economy gate (`orbitReady`) the launcher builds an orbital fighter after
     each of its first satellites, up to 2 orbit-capable units (finished + queued, counter fighters included): laser,
     fighter, laser, fighter, laser. Before, fighters existed only against enemy orbit, so `escort` rarely had anyone.
-  - *Guards (AI-5, `guard.go`):* once the AI has found an enemy launcher it keeps one orbital fighter at home, and
-    two for every enemy satellite it has seen in the last 5 minutes (6 at most). It builds its own launcher for
+  - *Skylances (`skylance.go`):* every player is shown an enemy's Orbital Launcher or Orbital Factory from its first moment (`Def.Announced`,
+    `World.unitVisibleTo`), and so is the AI. It answers with one Skylance at its base; an easy or casual one waits until the launcher is
+    finished. From minute 12 (`skyUntil`) one that is lost isn't replaced. Its army takes the announcement for nothing: a launcher that nobody of its
+    own has seen isn't among its enemies (`unseenPad`). Its own satellites stay clear of Skylances it knows of and of places where one was
+    lost in the last 5 minutes, and raid the extractors that nothing guards (`stayClear`). From minute 15 its bombers stay out of the waves while a
+    Skylance stands beside the enemy commander, and go at it together, 6 the first time and 3 more after each that failed (`openSky`).
+  - *Guards (AI-5, `guard.go`):* the AI keeps two orbital fighters at home for every enemy satellite it has seen in the last 5 minutes (6 at
+    most), and one against a launcher where Skylances are locked (the war). It builds its own launcher for
     them before its economy would ask for one, and `escort` never sends them out. Two fighters (600 metal) kill a
     satellite (4,000) in 14 s. Guards answer only satellites within 500 of the base and walk home after a chase. From
     minute 18 (`guardsUntil`) none are kept: with guards on both sides 1 game in 40 never ended. Before, the AI had as many fighters as armed enemies in sight, and they came late.
@@ -1016,6 +1022,11 @@ opens the solar-system view.
 **Warnings (`warnings.go`)** are alerts of what is still on its way: an armed satellite within `orbitMargin` of having something of the player's in range, and
 `armyLeast` or more armed enemies in one crowd within `armyNear` of a building or the commander, seen or on the radar. The same army is news again when it
 has grown by `armyMore`, or after a minute.
+
+**Launchers (`launchalert.go`).** An enemy's Orbital Launcher or Orbital Factory is an alert when its site is marked out and when it is finished, with
+the name of what stops satellites if the player has nothing that does. Not an ally's, and not those that stand when a match begins. More from one
+player within a minute is no news, and all of them share one banner ("and 2 more"); Space goes to each. On the map they are symbols, with a ring
+until they are finished (`mapDraw.pads`).
 
 **Jumps (`jumpTo`)** to alerts, groups, the commander and idle fabricators keep the camera's height above the ground (`eyeHeight`), not
 its distance from the planet's middle: hills, the sea and another planet's size would change the first. What a jump couldn't reach (a

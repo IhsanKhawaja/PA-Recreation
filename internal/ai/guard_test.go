@@ -8,38 +8,35 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
-// An enemy launcher in sight, or only remembered, is enough to want a guard:
-// a launcher first, then a fighter, and no more while nothing flies.
-func TestAIGuardsOnceItFindsALauncher(t *testing.T) {
+// Without Skylances to build, an enemy's launcher is enough to want a guard: a launcher
+// first, then a fighter, and no more while nothing flies.
+func TestAIGuardsAgainstALauncher(t *testing.T) {
 	sc := newScene(t)
-	p := New(2, sc.td)
+	p := New(2, sc.td).Without([]protocol.DefID{defs.OrbitTurret})
 	sc.add(2, 6, defs.BotFactory, sc.at(60, 1), 0)
 	sc.add(2, 7, defs.VehicleFactory, sc.at(60, 2), 0)
 	sc.add(2, 130, launcher, sc.at(60, 0), 0)
-	ghosts := func(s protocol.Snapshot, owner protocol.PlayerID) protocol.Snapshot {
-		s.Ghosts = []protocol.GhostState{{ID: 99, Def: launcher, Owner: owner, Body: sc.td.Body, Pos: sc.at(900, 3), Built: 1}}
-		return s
-	}
 	if got := queued(p.Think(sc.snap(0))); slices.Contains(got, defs.OrbitalFighter) {
-		t.Fatalf("nothing seen: queued %v", got)
+		t.Fatalf("nobody has a launcher: queued %v", got)
 	}
-	if got := queued(p.Think(ghosts(sc.snap(20), 1))); !slices.Contains(got, defs.OrbitalFighter) {
-		t.Fatalf("an enemy launcher is remembered: want a fighter queued, got %v", got)
+	sc.add(1, 99, launcher, sc.at(900, 3), 0)
+	if got := queued(p.Think(sc.snap(20))); !slices.Contains(got, defs.OrbitalFighter) {
+		t.Fatalf("an enemy has a launcher: want a fighter queued, got %v", got)
 	}
-	out := ghosts(sc.snap(40), 1)
+	out := sc.snap(40)
 	out.Players[0].Alive = false
 	if got := queued(p.Think(out)); slices.Contains(got, defs.OrbitalFighter) {
 		t.Fatalf("its owner is out of the game: queued %v", got)
 	}
 	sc.addOrbital(2, 11, defs.OrbitalFighter, sc.at(40, 0), 0)
-	if got := queued(p.Think(ghosts(sc.snap(60), 1))); slices.Contains(got, defs.OrbitalFighter) {
+	if got := queued(p.Think(sc.snap(60))); slices.Contains(got, defs.OrbitalFighter) {
 		t.Fatalf("a guard is up: queued another, %v", got)
 	}
 	// Without a launcher of its own it wants to build one, though its
 	// economy isn't there yet.
 	sc.remove(130)
 	sc.remove(11)
-	p.Think(ghosts(sc.snap(80), 1))
+	p.Think(sc.snap(80))
 	if !p.wantGuard() {
 		t.Error("no launcher, no fighter: want a guard")
 	}

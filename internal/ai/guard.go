@@ -1,8 +1,6 @@
 package ai
 
 import (
-	"slices"
-
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -13,10 +11,10 @@ import (
 // and nothing on the ground can shoot back. Two orbital fighters, at a
 // seventh of the price, kill a satellite in 14. The AI only built fighters
 // once an armed enemy was in orbit in sight, one for each, and sent them out
-// with its own satellites. Now it starts when it finds an enemy launcher, and
-// some fighters always stay home.
+// with its own satellites. Now some fighters always stay home,
+// and against a launcher there are Skylances (skylance.go).
 const (
-	launcherGuards = 1            // fighters kept at home once an enemy launcher has been seen
+	launcherGuards = 1            // fighters kept at home once an enemy has a launcher, for want of Skylances
 	guardsPerSat   = 2            // ... and per enemy satellite seen
 	maxGuards      = 6            // ... at most
 	guardsUntil    = 18 * 60 * 20 // from here on nobody is kept home: with guards on both sides 1 game in 40 never ended
@@ -24,8 +22,9 @@ const (
 	satMemory      = 5 * 60 * 20  // satellites count for this many ticks after the last sighting: they rarely die
 )
 
-// watchOrbit notes enemy launchers and satellites, after observe's unit pass.
+// watchOrbit notes enemy satellites, after observe's unit pass.
 func (p *Player) watchOrbit() {
+	p.countSats()
 	if p.enemyStrike > 0 && p.enemyStrike >= p.satsSeen {
 		p.satsSeen, p.satsSeenAt = p.enemyStrike, p.tick
 	} else if p.enemyStrike > 0 && p.tick < p.satsSeenAt+satMemory {
@@ -33,8 +32,6 @@ func (p *Player) watchOrbit() {
 	} else if p.tick >= p.satsSeenAt+satMemory {
 		p.satsSeen, p.satsSeenAt = p.enemyStrike, p.tick
 	}
-	isLauncher := func(c contact) bool { return c.def == launcher }
-	p.launcherSeen = slices.ContainsFunc(p.enemies, isLauncher) || slices.ContainsFunc(p.ghosts, isLauncher)
 }
 
 // postGuards picks the guards for this Think: the first guardsWanted units
@@ -63,7 +60,7 @@ func (p *Player) guardsWanted() int {
 		return 0
 	}
 	n := min(maxGuards, guardsPerSat*p.satsSeen)
-	if p.launcherSeen {
+	if p.pads > 0 && p.barred(defs.OrbitTurret) {
 		n = max(n, launcherGuards)
 	}
 	return n

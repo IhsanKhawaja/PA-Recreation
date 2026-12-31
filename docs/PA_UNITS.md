@@ -492,6 +492,13 @@ bigger and slower (11, not 13) and walks up to 90 before it stomps (PA's range i
 out (one weapon a unit), and the Thunderhead's bolt flies at 240 instead of striking at once, so that it can be seen.
 Helios (orbital) and the Colonel are not in.
 
+### Who is told of a launcher (2026-12-30)
+
+In Titans nobody is told of an Orbital Launcher or an Orbital Factory: their files have no `observable` entry, as the Ragnarok has (`"always_visible": true`,
+palobby.com/units/json/orbital_launcher, orbital_factory and titan_structure). What every player there is told of, with the place, is a Halley and a Catalyst
+(the guide "User Interface and Controls", steamcommunity.com/sharedfiles/filedetails/?id=970590327). Ours does that for whatever makes satellites, because
+Ihsan wants it: an early Laser Satellite beat a computer opponent in half of the matches.
+
 ### The Worldbreaker, our Ragnarok (2026-12-30)
 
 | Ours | PA (page id) | Metal | HP | Radius | Built by | What it does |
