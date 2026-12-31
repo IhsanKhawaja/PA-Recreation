@@ -26,6 +26,9 @@ const TickRate = 20
 // TickDT is the simulated time in seconds that one Step advances.
 const TickDT = 1.0 / TickRate
 
+// MaxPlayers is the most players a World can have.
+const MaxPlayers = 8
+
 // Config sets up a new World.
 type Config struct {
 	Seed          uint64
@@ -34,7 +37,7 @@ type Config struct {
 	Freq          int       // home planet's geodesic frequency: 10·Freq²+2 cells (T1); 0 = use Subdiv. The satellites use less (satFreq).
 	WaterFraction float64   // fraction of cells below sea level, 0..1
 	MetalSpots    int       // number of metal spots on the home planet; with 3 or more players at least this many (minClusters)
-	Players       int       // number of players (IDs 1..Players)
+	Players       int       // number of players (IDs 1..Players), at most MaxPlayers
 	Teams         []uint8   // the players' teams in ID order, 0 = none (teams.go); nil = everybody for themselves
 	Tech          []Tech    // what sets the players' units apart, in ID order (tech.go); nil = nothing
 	Income        []float64 // what the players' metal and energy makers make, times the usual, in ID order; nil = 1 for all
@@ -173,34 +176,35 @@ type World struct {
 	waves       []shockwave           // shockwaves under way, by ID (shockwave.go)
 	nextWaveID  protocol.WaveID
 
-	Wrecks    []Wreck                             // sorted by ID (wreck.go, R6)
-	wreckNews [maxTeams + 1]bool                  // per viewer: wreckList is out of date
-	wreckList [maxTeams + 1][]protocol.WreckState // what snapshots show, shared by them and never written again
-	reclaims  []reclaimJob                        // this tick's reclaiming, by unit ID
+	Wrecks    []Wreck                               // sorted by ID (wreck.go, R6)
+	wreckNews [MaxPlayers + 1]bool                  // per viewer: wreckList is out of date
+	wreckList [MaxPlayers + 1][]protocol.WreckState // what snapshots show, shared by them and never written again
+	reclaims  []reclaimJob                          // this tick's reclaiming, by unit ID
 
 	gameOver     bool              // at most one player left (gameover.go); commands are ignored from then on
 	winner       protocol.PlayerID // the survivor; 0 = draw (or not over)
 	inDoubt      bool              // the game is over unless a shockwave gets the last commander too (gameover.go)
 	gameOverTick uint64            // Tick() right after the Step that ended the game
 
-	pathRequests uint64                  // A* searches run so far (movement.go); stats and tests only
-	paths        pathScratch             // this tick's path searches (movement.go)
-	marchers     []marcher               // scratch: armies on the move (march.go)
-	battles      []uint64                // scratch: the armies that fight, sorted
-	mustered     uint64                  // the army that the command being applied sends off
-	sep          separation              // separation scratch, reused every tick (avoidance.go)
-	builds       []BuildJob              // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
-	eyes         [maxTeams + 1]radarView // each player's radars, made once a tick when a weapon needs them (radar.go, spotted)
-	jams         jamView                 // the working jammers this tick (radar.go)
-	sweepers     sweepView               // units that find mines (throw.go)
-	thrown       []thrown                // units that have come down this tick
-	cgrid        combatGrid              // target-search scratch, rebuilt every tick (combat.go)
-	deadScratch  []protocol.EntityID     // removeDead scratch (combat.go)
-	vis          []bodyVision            // fog of war: per body, per team visibility grids (visibility.go, G7)
-	visTick      uint64                  // tick of the last visibility update
-	ghosts       [][]ghost               // per player (index ID-1): enemy structures it has seen, sorted by ID (ghosts.go, G8)
-	starts       []mathx.Vec3            // per player (index ID-1): planet-local start position on body 1 (known map info)
-	linkedGates  []*Unit                 // the linked teleporters of the player whose command is applied, while gatesKnown (teleport.go)
+	pathRequests uint64                    // A* searches run so far (movement.go); stats and tests only
+	paths        pathScratch               // this tick's path searches (movement.go)
+	marchers     []marcher                 // scratch: armies on the move (march.go)
+	battles      []uint64                  // scratch: the armies that fight, sorted
+	mustered     uint64                    // the army that the command being applied sends off
+	sep          separation                // separation scratch, reused every tick (avoidance.go)
+	builds       []BuildJob                // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
+	eyes         [MaxPlayers + 1]radarView // each player's radars, made once a tick when a weapon needs them (radar.go, spotted)
+	jams         jamView                   // the working jammers this tick (radar.go)
+	sweepers     sweepView                 // units that find mines (throw.go)
+	thrown       []thrown                  // units that have come down this tick
+	cgrid        combatGrid                // target-search scratch, rebuilt every tick (combat.go)
+	deadScratch  []protocol.EntityID       // removeDead scratch (combat.go)
+	vis          []bodyVision              // fog of war: per body, per team visibility grids (visibility.go, G7)
+	looks        []look                    // scratch: what an update of vis has to work out
+	visTick      uint64                    // tick of the last visibility update
+	ghosts       [][]ghost                 // per player (index ID-1): enemy structures it has seen, sorted by ID (ghosts.go, G8)
+	starts       []mathx.Vec3              // per player (index ID-1): planet-local start position on body 1 (known map info)
+	linkedGates  []*Unit                   // the linked teleporters of the player whose command is applied, while gatesKnown (teleport.go)
 	gatesKnown   bool
 	landing      landing                  // the landing phase (landing.go, G12)
 	deleting     bool                     // removeDead is sweeping up deleted structures (unit.go)
@@ -240,8 +244,8 @@ func New(cfg Config) *World {
 	}
 	b.Nav = nav.FromPlanet(home)
 	w.Bodies = append(w.Bodies, b)
-	starts := startCells(w.rng, home, cfg.Players)
 	teams := checkTeams(cfg.Teams, cfg.Players)
+	starts := startCells(w.rng, home, cfg.Players, teams)
 	for i := 1; i <= cfg.Players; i++ {
 		p := Player{ID: protocol.PlayerID(i), Alive: true}
 		if teams != nil {

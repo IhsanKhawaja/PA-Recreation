@@ -35,7 +35,7 @@ func farCell(w *World, z protocol.LandingZone) mathx.Vec3 {
 // Every player gets a zone around metal of its own, with room to choose, and
 // the zones don't overlap.
 func TestLandingZones(t *testing.T) {
-	for _, c := range []struct{ players, freq int }{{2, 45}, {2, 80}, {3, 45}, {4, 45}, {4, 64}} {
+	for _, c := range []struct{ players, freq int }{{2, 45}, {2, 80}, {3, 45}, {4, 45}, {4, 64}, {8, 45}} {
 		for seed := uint64(1); seed <= 8; seed++ {
 			w := New(landingConfig(seed, c.players, c.freq))
 			pl := w.Bodies[0].Terrain

@@ -165,7 +165,7 @@ type lookFX struct {
 	chunks   []chunk
 	lamps    []lamp
 	chunkM   [4]lookMesh // three bits of machine, and a stone
-	chunkMat [4][len5][]rl.Matrix
+	chunkMat [4][numOwners][]rl.Matrix
 	shots    map[protocol.ProjectileID]shotInfo
 	mats     []rl.Matrix
 	order    []fxOrder
@@ -402,7 +402,7 @@ func (f *lookFX) explode(body protocol.BodyID, p mathx.Vec3, r, floor float64, s
 	}
 	for range f.count(5 * big) {
 		f.chunks = append(f.chunks, chunk{body: body, p: at(0.5), v: lift(11).Add(up.Scale(7)), axis: f.ball().Norm(), w: f.span(-14, 14),
-			size: r * f.span(0.12, 0.3), life: f.span(3, 6), floor: floor, mesh: int(f.rnd() * 3), owner: int(owner) % len5, seed: float32(f.rnd())})
+			size: r * f.span(0.12, 0.3), life: f.span(3, 6), floor: floor, mesh: int(f.rnd() * 3), owner: int(owner) % numOwners, seed: float32(f.rnd())})
 	}
 	if !grounded || !full {
 		return

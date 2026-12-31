@@ -306,7 +306,7 @@ flat out float fragHurt;
 flat out float fragBuild; // 0 = finished
 flat out vec3 fragOwner; // paint
 uniform vec4 colDiffuse;
-uniform vec3 teams[5];
+uniform vec3 teams[9]; // numOwners
 out float fragOver;  // height above what is built so far, model units
 void main() {
     // The bottom row of the matrix is per-unit data (lookunits.go).
