@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/vision"
 )
 
@@ -29,6 +30,7 @@ import (
 // bodyVision is the visibility of every team on one body.
 type bodyVision struct {
 	body protocol.BodyID
+	land *planet.Planet
 	st   []*vision.Stamper // per player, made when first needed: the teams' grids are worked out side by side
 	seen [][]uint64        // per player (index ID-1), per cell: 1 + tick last in vision, 0 = never
 	eyes [][]vision.Eye    // per player: updateVision's scratch
@@ -45,7 +47,7 @@ func (w *World) initVision() {
 			continue
 		}
 		t := b.Terrain
-		bv := bodyVision{body: b.ID}
+		bv := bodyVision{body: b.ID, land: t}
 		for range w.Players {
 			bv.st = append(bv.st, nil)
 			bv.seen = append(bv.seen, make([]uint64, len(t.Cells)))
@@ -94,8 +96,7 @@ func (w *World) updateVision() {
 	parallel(len(w.looks), func(k int) { // a look only writes the grids of its own team
 		bv, team := &w.vis[w.looks[k].vis], w.looks[k].team
 		if bv.st[team] == nil {
-			t := w.anyBody(bv.body).Terrain
-			bv.st[team] = vision.NewStamper(t.Cells, t.Neighbors, t.Radius)
+			bv.st[team] = vision.NewStamper(bv.land.Cells, bv.land.Neighbors, bv.land.Radius)
 		}
 		cells := bv.st[team].Union(bv.eyes[team])
 		for p := range bv.seen {
