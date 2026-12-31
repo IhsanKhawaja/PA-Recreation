@@ -101,7 +101,13 @@ func (w *wave) heading(t mathx.Vec3) mathx.Vec3 {
 
 // plotRoute gives wave w the stops of its way to goal.
 func (p *Player) plotRoute(w *wave, from, goal mathx.Vec3) {
-	w.stops, w.stop, w.stopAt, w.holdAt, w.goal = nil, 0, 0, 0, goal
+	w.stops, w.stop, w.stopAt, w.holdAt, w.goal, w.ferry = nil, 0, 0, 0, goal, false
+	if p.exiled != 0 {
+		if w.stops = p.ferryRoute(from, goal); w.stops != nil {
+			w.ferry = true
+			return
+		}
+	}
 	if w.harass == 0 { // the others make no stops
 		w.stops = p.route(from, goal)
 	}
@@ -165,7 +171,11 @@ func (p *Player) march(cmds []protocol.Command) []protocol.Command {
 		if w.stopAt == 0 {
 			w.stopAt = p.tick
 		}
-		if here < float64(stopShare*all) && p.tick < w.stopAt+stopWait {
+		wait := uint64(stopWait)
+		if w.ferry && w.stop == 0 {
+			wait = ferryGather
+		}
+		if here < float64(stopShare*all) && p.tick < w.stopAt+wait {
 			continue
 		}
 		if p.join(w, at, r) {

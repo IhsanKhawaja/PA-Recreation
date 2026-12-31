@@ -131,6 +131,7 @@ func TestAIScouts(t *testing.T) {
 // the range of an enemy turret, and nowhere without a target.
 func TestAIPlacesArtillery(t *testing.T) {
 	sc := newScene(t)
+	sc.walkable()
 	p := New(2, sc.td)
 	sc.town(p, gunAfter)
 	sc.add(2, 201, defs.Radar, sc.at(80, 2), 0)

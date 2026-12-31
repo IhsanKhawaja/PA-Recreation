@@ -17,14 +17,17 @@ var apartFlag = flag.Bool("apart", false, "player 2 starts on the first moon ins
 
 const apartBody protocol.BodyID = 2
 
-var fortFlag = flag.Bool("fort", false, "with -apart: player 2 is a fortress there that does nothing by itself; use it with -ai 1")
+var fortFlag = flag.Bool("fort", false, "with -apart or -island: player 2 is a fortress there that does nothing by itself; use it with -ai 1")
 
-// fort is what stands in rings around player 2's commander with -fort.
-var fort = []struct {
+// ring is so many buildings around a commander.
+type ring struct {
 	def   protocol.DefID
 	n     int
 	reach float64
-}{
+}
+
+// fort is what stands in rings around player 2's commander with -fort.
+var fort = []ring{
 	{defs.AdvTurret, 6, 70}, {defs.AdvAATurret, 4, 45}, {defs.AntiNuke, 2, 100}, {defs.DefenseTurret, 12, 130},
 	{defs.AATurret, 6, 110}, {defs.Artillery, 4, 90},
 }

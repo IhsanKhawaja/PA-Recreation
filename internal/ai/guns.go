@@ -127,6 +127,9 @@ func (p *Player) guns(b *protocol.UnitState) (protocol.DefID, mathx.Vec3, bool) 
 			}
 		}
 	}
+	if site, ok := p.shoreGun(); ok {
+		return defs.Artillery, site, true
+	}
 	if p.extractors() >= gunAfter && p.budget() >= gunIncome+float64(gunMore*float64(p.count(defs.Artillery))) {
 		if site, ok := p.gunSite(defs.Artillery, gunWorth); ok {
 			return defs.Artillery, site, true

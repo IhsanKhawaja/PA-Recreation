@@ -109,7 +109,7 @@ func (p *Player) pair(o *outpost) (near, far gate, ok bool) {
 			far = f
 		}
 		for _, n := range p.gates {
-			if n.body == p.td.Body && n.built && (n.link == f.id || n.link == 0 && f.link == 0 && !ok) {
+			if n.body == p.td.Body && n.built && !p.abroad(&n) && (n.link == f.id || n.link == 0 && f.link == 0 && !ok) {
 				near, far, ok = n, f, true
 				if n.link == f.id {
 					return near, far, true
@@ -165,7 +165,24 @@ func (p *Player) wantHomeGate() bool {
 	if n == 0 && p.doomed() != nil { // ready for the crew's (breaker.go)
 		n = 1
 	}
-	return n > p.count(defs.Teleporter) && p.threats().atBase == 0
+	have := p.count(defs.Teleporter)
+	if p.exiled != 0 {
+		have = 0
+		for i := range p.gates {
+			if g := &p.gates[i]; g.body == p.td.Body && !p.abroad(g) {
+				have++
+			}
+		}
+		for _, r := range p.reserved {
+			if r.def == defs.Teleporter && !p.apart(r.dir) {
+				have++
+			}
+		}
+		if p.isleGate(p.exiled) != nil {
+			n++
+		}
+	}
+	return n > have && p.threats().atBase == 0
 }
 
 // finishGate sends builder b to a teleporter on body that somebody has left
@@ -173,7 +190,7 @@ func (p *Player) wantHomeGate() bool {
 func (p *Player) finishGate(b *protocol.UnitState, body protocol.BodyID, reserved *[]reservation) (protocol.Command, bool) {
 	for _, g := range p.gates {
 		dir := g.pos.Norm()
-		if g.body != body || g.built || !buildsGates(b.Def) || slices.ContainsFunc(*reserved, func(r reservation) bool { return r.def == defs.Teleporter && r.dir.Dot(dir) > 0.9999 }) {
+		if g.body != body || p.abroad(&g) || g.built || !buildsGates(b.Def) || slices.ContainsFunc(*reserved, func(r reservation) bool { return r.def == defs.Teleporter && r.dir.Dot(dir) > 0.9999 }) {
 			continue
 		}
 		*reserved = append(*reserved, reservation{defs.Teleporter, dir, p.tick + reserveTicks})

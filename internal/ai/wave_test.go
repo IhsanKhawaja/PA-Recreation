@@ -115,6 +115,7 @@ func TestAIWaveRetreatsAndMerges(t *testing.T) {
 func TestAIRaidsOutlyingExtractor(t *testing.T) {
 	setup := func(defended bool) (*scene, *Player) {
 		sc := newScene(t)
+		sc.walkable()
 		far := math.Pi * sc.td.Radius                               // the enemy commander is at the antipode
 		sc.add(1, 60, defs.MetalExtractor, sc.at(far-400, 6.25), 0) // outlying, unguarded: the raid target
 		sc.add(1, 63, defs.MetalExtractor, sc.at(far-420, 0), 0)    // outlying and unguarded too, but water is in between
@@ -132,9 +133,9 @@ func TestAIRaidsOutlyingExtractor(t *testing.T) {
 	}
 
 	sc, p := setup(false)
-	_, cmd := launch(t, sc, p, 10, firstWave)
-	if cmd.Pos != sc.unit(1).Pos {
-		t.Fatalf("undefended: want attack on the commander at %v, got %v", sc.unit(1).Pos, cmd.Pos)
+	launch(t, sc, p, 10, firstWave)
+	if w := p.active[0]; w.raid || w.goal != sc.unit(1).Pos {
+		t.Fatalf("undefended: want attack on the commander at %v, got %+v", sc.unit(1).Pos, w)
 	}
 
 	sc, p = setup(true)
