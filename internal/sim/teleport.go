@@ -19,7 +19,9 @@ import (
 //
 // Units use it with CmdTeleport, or by themselves: a move, attack-move, patrol,
 // attack or build order on another body goes through the nearest pairs that lead
-// there (reach). An end in orbit (the Corona) is a way out only: what goes in at
+// there, their own and their allies' (reach). Who walks into a teleporter
+// comes out at the other end, whoever built it: an enemy's takes them too, but
+// only on an order of its own. An end in orbit (the Corona) is a way out only: what goes in at
 // the other end comes out on the ground below it. Either way it is an OrderTeleport with the orders for the other
 // side behind it.
 
@@ -134,7 +136,7 @@ func (w *World) updateTeleports() {
 			continue
 		}
 		g := w.Unit(u.Orders[0].Target)
-		if g == nil || g.Owner != u.Owner || g.Body != u.Body || !g.entrance() {
+		if g == nil || g.Body != u.Body || !g.entrance() {
 			u.cutOrders(0)
 			continue
 		}
@@ -210,10 +212,10 @@ func (u *Unit) walks() bool {
 // orderTeleport handles CmdTeleport for u.
 func (w *World) orderTeleport(u *Unit, c protocol.Command) {
 	g := w.Unit(c.Target)
-	if g == nil || g.Owner != u.Owner || g.gate.link == 0 || !u.walks() {
+	if g == nil || g.gate.link == 0 || !u.walks() || !w.unitVisibleTo(u.Owner, g) {
 		return
 	}
-	if far := w.Unit(g.gate.link); far != nil && far.Body == u.Body && (g.Body != u.Body && !c.Append || !g.entrance()) {
+	if far := w.Unit(g.gate.link); far != nil && w.allied(g.Owner, u.Owner) && far.Body == u.Body && (g.Body != u.Body && !c.Append || !g.entrance()) {
 		g = far // clicked at its other end: go there
 	}
 	body, pos := u.Body, u.Pos
@@ -282,7 +284,7 @@ func (w *World) reach(u *Unit, to protocol.BodyID, appendIt *bool, group int) bo
 	if !w.gatesKnown {
 		w.gatesKnown, w.linkedGates = true, w.linkedGates[:0]
 		for _, g := range w.Units {
-			if g.Def.Teleporter && g.Owner == u.Owner && g.gate.link != 0 {
+			if g.Def.Teleporter && w.allied(g.Owner, u.Owner) && g.gate.link != 0 {
 				w.linkedGates = append(w.linkedGates, g)
 			}
 		}

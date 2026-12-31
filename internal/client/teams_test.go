@@ -55,3 +55,39 @@ func TestAllies(t *testing.T) {
 		t.Error(b.sub)
 	}
 }
+
+// An ally's things are helped, healed, followed and walked through; an enemy's
+// teleporter takes units on a move order only.
+func TestOrdersOnAlliedThings(t *testing.T) {
+	was := playerTeams
+	defer func() { playerTeams = was }()
+	cat := testCatalog()
+	fab := cat["fab"]
+	fab.BuildRate = 10
+	cat["fab"] = fab
+	cat["gate"] = protocol.DefInfo{ID: "gate", Kind: protocol.DefStructure, Layer: protocol.LayerLand, Radius: 10, Teleporter: true}
+	units := []protocol.UnitState{
+		{ID: 1, Def: "fab", Owner: 1, Built: 1, Body: 1, Health: 1, MaxHealth: 1},
+		{ID: 2, Def: "plant", Owner: 2, Built: 0.5, Body: 1},
+		{ID: 3, Def: "plant", Owner: 2, Built: 1, Body: 1, Health: 1, MaxHealth: 2},
+		{ID: 4, Def: "raider", Owner: 2, Built: 1, Body: 1, Health: 1, MaxHealth: 1},
+		{ID: 5, Def: "gate", Owner: 2, Built: 1, Body: 1, Health: 1, MaxHealth: 1, Link: 9, Open: true},
+	}
+	for _, friends := range []bool{true, false} {
+		playerTeams = [MaxSlots + 1]uint8{}
+		if friends {
+			playerTeams[1], playerTeams[2] = 1, 1
+		}
+		for i, want := range map[int]rcKind{1: rcAssist, 2: rcRepair, 3: rcFollow, 4: rcTeleport} {
+			if !friends {
+				want = rcAttack
+			}
+			if kind, cmds := rightClickCommands(1, selection{1}, units, cat, rightClickTarget{unit: &units[i], ground: true, body: 1}, false, false); kind != want {
+				t.Errorf("allies %v, %s: %v %+v", friends, units[i].Def, kind, cmds)
+			}
+		}
+		if n := len(enemyGateCommands(1, selection{1}, units, cat, &units[4], false)); (n == 0) != friends {
+			t.Errorf("allies %v: %d orders into the teleporter with a move", friends, n)
+		}
+	}
+}

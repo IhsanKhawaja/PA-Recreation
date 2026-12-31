@@ -152,11 +152,6 @@ func TestTeleportWalksThrough(t *testing.T) {
 			t.Errorf("%s took the order", id)
 		}
 	}
-	enemy := spawn(t, w, defs.VehicleTank, 2, at(w, base, 0, 150))
-	give(w, enemy, protocol.Command{Kind: protocol.CmdTeleport, Target: a.ID})
-	if len(enemy.Orders) != 0 {
-		t.Error("an enemy may use it")
-	}
 }
 
 // An order on another body goes through the teleporters by itself, also at the

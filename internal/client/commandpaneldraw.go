@@ -219,6 +219,13 @@ func (a *App) modeClick(mouse screenPt, shift bool) {
 		in.patrol = patrolDrag{on: true, body: body, center: pos, start: mouse}
 	case modeMove:
 		tgt := rightClickTarget{ground: true, body: body, pos: pos}
+		if a.hoverUnit >= 0 {
+			if cmds := enemyGateCommands(localPlayer, in.sel, a.curr.Units, a.catalog, &a.units[a.hoverUnit].state, shift); len(cmds) > 0 {
+				a.pending = append(a.pending, cmds...)
+				in.orderGiven(shift)
+				return
+			}
+		}
 		kind, cmds := rightClickCommands(localPlayer, in.sel, a.curr.Units, a.catalog, tgt, false, shift)
 		a.pending = append(a.pending, a.paced(cmds)...)
 		if kind != rcNone {

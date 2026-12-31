@@ -43,11 +43,11 @@ func walkers(sel selection, units []protocol.UnitState, catalog map[protocol.Def
 	return out
 }
 
-// gateCommands is what a right-click on own teleporter h means, rcNone if
-// nothing special.
+// gateCommands is what a right-click on teleporter h, an own one or an ally's,
+// means, rcNone if nothing special.
 func gateCommands(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, h *protocol.UnitState, tgt rightClickTarget, appendIt bool) (rcKind, []protocol.Command) {
 	if g := soleGate(sel, units, catalog); g != nil {
-		if g.Layer == protocol.LayerOrbital && h.Layer == protocol.LayerOrbital && g.ID != h.ID || g.ID == h.ID && g.Link == 0 || g.ID != h.ID && g.Link == h.ID {
+		if h.Owner != player || g.Layer == protocol.LayerOrbital && h.Layer == protocol.LayerOrbital && g.ID != h.ID || g.ID == h.ID && g.Link == 0 || g.ID != h.ID && g.Link == h.ID {
 			return rcNone, nil
 		}
 		kind := rcLink
@@ -69,7 +69,20 @@ func gateCommands(player protocol.PlayerID, sel selection, units []protocol.Unit
 	return rcTeleport, cmds
 }
 
-// gateHint is the cursor text over own teleporter h.
+// enemyGateCommands sends the selected land units through an enemy's teleporter
+// that is open, as Titans lets them: on a move order, for a right click attacks it.
+func enemyGateCommands(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, h *protocol.UnitState, appendIt bool) []protocol.Command {
+	if h == nil || !hostile(h.Owner, player) || !catalog[h.Def].Teleporter || h.Layer == protocol.LayerOrbital || !h.Open {
+		return nil
+	}
+	ws := walkers(sel, units, catalog, h)
+	if len(ws) == 0 {
+		return nil
+	}
+	return []protocol.Command{{Player: player, Kind: protocol.CmdTeleport, Units: ws, Target: h.ID, Append: appendIt}}
+}
+
+// gateHint is the cursor text over teleporter h, an own one or an ally's.
 func gateHint(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, h *protocol.UnitState) string {
 	kind, _ := gateCommands(localPlayer, sel, units, catalog, h, rightClickTarget{}, false)
 	switch {
@@ -146,7 +159,7 @@ func wayHint(sel selection, units []protocol.UnitState, catalog map[protocol.Def
 func leadsTo(units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, from, to protocol.BodyID) bool {
 	at := map[protocol.EntityID]protocol.BodyID{}
 	for i := range units {
-		if u := &units[i]; u.Link != 0 && u.Owner == localPlayer {
+		if u := &units[i]; u.Link != 0 && allied(u.Owner, localPlayer) {
 			at[u.ID] = u.Body
 		}
 	}
@@ -156,7 +169,7 @@ func leadsTo(units []protocol.UnitState, catalog map[protocol.DefID]protocol.Def
 			return true
 		}
 		for k := range units {
-			if u := &units[k]; u.Link != 0 && u.Owner == localPlayer && u.Body == seen[i] {
+			if u := &units[k]; u.Link != 0 && allied(u.Owner, localPlayer) && u.Body == seen[i] {
 				if b := at[u.Link]; b != 0 && !slices.Contains(seen, b) {
 					seen = append(seen, b)
 				}
