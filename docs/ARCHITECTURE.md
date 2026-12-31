@@ -306,7 +306,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
   `updateProjectiles` (projectile.go, C1) → `updateBlasts` (special.go, R3) → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → `noteHistory` (history.go) → `updateShotRates` (special.go, R4) → tick++ → `updateBodies` (bodies.go) → `maybeUpdateVision` (visibility.go, G7).
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and
-  naval units plan **one** A* path (`Body.Nav.FindPath`); air goes straight. If the target is
+  naval units plan **one** A* path (`Body.Nav.Plan`, see Streets below); air goes straight. If the target is
   unreachable, the path ends at the closest reachable cell. Units follow the waypoints by pure pursuit
   (aiming `Lookahead` ahead on the planned segment, so they stay on the line the planner proved
   passable). Heading turns at the def's `TurnRate` (rad/s), and speed scales with cos(heading error). A final target counts as reached within the def's `ArriveDist`. Both are per-def fields in `sim/defs` (every unit has 2π and 0.5 for now); `DefaultTurnRate`/`DefaultArriveDist` only cover test defs that leave them zero. Each step is an exact
@@ -314,8 +314,19 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   cell and naval never a land cell; land units also never enter a cliff cell (T2: `passableStep` asks `Body.Nav.Passable`). A blocked unit slides along the boundary (sliding counts as blocked).
   After 0.5 s blocked it replans from where it is (at most 3 times per order), and after 2 s it gives up.
   Bookkeeping is in the unexported `Unit.move`, which `Hash()` includes (`moveState.hashInto`).
+- **Streets** (`nav/streets.go`): cells are about 12 world units wide, and so are the gaps in a base, so near buildings every triangle between three cells is split into smaller
+  ones with corners about 2.5 apart (the lattice). Each corner knows the room to the next building (`Room` = 34 at most). A* goes over cells in the open and over the lattice near
+  buildings, in one search. A step costs its length times `toll(room, size)`: 1 with enough room for the unit, more the more it would have to squeeze, 30 inside a building or where
+  there is less than 1 to each side (a row of walls), which is a cost and not a wall, so someone walled in still gets a way. `roomFor` is the size: the unit's radius, and up to 18
+  for a crowd, so an army takes a wide street rather than a short one. String-pulling only cuts a corner if that passes no building more closely than the unit needs or its way goes anyway.
+  `World.updateStreets` hands over the structures when their set changes; only the cells near the new and the gone ones are worked out again (0.07 ms), and units whose path a
+  new one stands on plan again. Slots of the lattice are reused, so ties are broken by `rank`, which doesn't depend on them: the ways follow from the buildings, not from their history.
+- **One search for an army** (`nav.Mesh.Plan`): it runs from the goal outward until it has reached every unit that goes there, as Titans' flow fields do, and each unit reads its own way out of it
+  (`Plan.Way`, `Plan.Lane`). `findPaths` makes one plan per goal and size of unit, before anybody moves.
+- **Turning off early:** within 60 of a waypoint a unit looks every 8 ticks whether it can go straight to the one after it (`cuts`), so a crowd doesn't press for one point. One that pressed
+  into structures for 0.5 s on its path plans again. Sent onto a building, or right beside one, it stops next to it (`goalOf`).
 - **Armies on the move** (`march.go`, `nav/lanes.go`): the units one command, or a run of commands of one gesture (a formation line),
-  sends off are an army (`Order.March`). `muster` ranks them left to right by where they stand (`Order.Side`), and `nav.Lane` moves each one's
+  sends off are an army (`Order.March`). `muster` ranks them left to right by where they stand (`Order.Side`), and `Plan.Lane` moves each one's
   waypoints out from the corners by up to `Order.Lanes` cells (at most 5), as far as the ground is open and the waypoint still sees its neighbors, so an army
   takes a corner or a ramp side by side. On an attack-move with a `Pace` (`Command.Pace`; the client sends the slowest unit's speed, unless Control is held) `updateMarch`
   sorts each army by the way left every tick. Who is more than `marchSpread` × the radius of the army's packed disc ahead of its 80% mark slows down
@@ -323,14 +334,14 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   sends no pace: its waves gather at stops of their own (`ai/march.go`).
 - **Where new units wait** (`rally.go`): a new unit's order goes to a free spot of its own: around the rally point in a sunflower pattern, or, without one, in rows in front of
   the factory with a way out in the middle. Places count as taken by who stands there or is on a move there, as far as the owner can see.
-- **Approaches** (`Order.Within`, `nav.FindPathNear`): a builder's, healer's or special weapon's way to its work ends at the cell in reach that is the shortest walk away, not at
+- **Approaches** (`Order.Within`, `nav.Goal.Reach`): a builder's, healer's or special weapon's way to its work ends at the cell in reach that is the shortest walk away, not at
   the thing itself, so nobody walks round a ledge to what is right above it.
 - **Separation** (`avoidance.go`, Lane A, runs at the end of `updateMovement`): units on the same body
   and layer push apart by def `Radius` (air only meets air). The neighbor search is a uniform 3D grid
   with cell size = 2 × the largest radius. Each entry has a packed `uint64` key (body|layer|x|y|z) and
   entries are sorted by (key, ID), so a unit checks 9 key ranges (z-neighbors are contiguous) by binary
   search. No maps, and not all-pairs. All pushes are computed from the same positions, then applied, so the
-  result is order-independent. Structures never move. Two mobile units split an overlap. Pushes are capped at
+  result is order-independent. Structures never move. Two mobile units split an overlap by weight (radius squared), so a titan wades through bots, and two that meet head-on each step to their right (`PassStiffness`), so two crowds pass each other in lanes. Pushes are capped at
   the unit's speed per tick, never enter impassable terrain, and ignore overlaps under 2% (no jitter).
   **Sliding (Phase 2 playtest):** a moving unit pressing into a structure, or into a settled unit while it
   isn't near its goal (final leg and within 2 × its crowded-arrival radius), also gets a sideways push
@@ -360,11 +371,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
     `PressGiveUp` (10 s) drops the order.
   - *Separation* (write phase): a push that would go deeper loses its component toward that
     structure. If it still would go deeper, it is dropped. Units stay soft against each other.
-  - *Paths:* `nav.Mesh.SetAvoid` marks the cells within structure radius + `AvoidMargin` (9) of each
-    structure, per body and layer, refreshed when the structure set changes (`updateAvoid`). Entering
-    an avoided cell costs `nav.AvoidPenalty` (10) times more, and smoothing never shortcuts across one.
-    It's a cost, not a wall: components and passability don't change, and a goal inside a structure or
-    behind a wall of them still gets a path.
+  - *Paths* go around structures and through the gaps between them: see Streets above.
   - *Exceptions, both found by the sweep:* a unit pinned between a **coastline and a structure**
     (every slide heading within ±90° is water or a core) squeezes past the structure, soft as before
     T18. AI factories sit against the coast, and their exits sealed units in. A unit on its final leg
