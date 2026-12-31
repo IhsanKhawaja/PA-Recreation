@@ -120,8 +120,8 @@ func TestMarkersClearOfTheGauges(t *testing.T) {
 		for _, own := range []float64{0.75, 1, 1.25} {
 			w, h := size[0], size[1]
 			hudK = hudScaleFor(w, h) * own
-			list := boxAt(0, infoLine(3), px(420), px(330)) // eight players in teams
-			taken := []screenRect{resourceBarArea(w), {Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(3)}}, list,
+			list := boxAt(0, 0, resourceBarArea(w).Min.X, px(boxTop+boxSide+24)) // eight players
+			taken := []screenRect{resourceBarArea(w), {Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(infoLines)}}, list,
 				{Min: screenPt{-px(10), h - px(330)}, Max: screenPt{podWidth(), h}}, cornerPlate(w, h)}
 			shade := []screenRect{{Min: screenPt{resourceBarRects(w)[0].Min.X - px(54), 0}, Max: screenPt{resourceBarRects(w)[1].Max.X + px(54), px(108)}}, list}
 			bottom, tw, high := h-24-float64(lineSize(helpSize)), 9*float64(lineSize(16)), float64(lineSize(16))

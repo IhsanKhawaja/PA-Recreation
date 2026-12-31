@@ -175,6 +175,7 @@ Each take is one file here, `<name>.ogg`, made from these recordings:
 | `info1` | 20 |
 | `warn1` | 20 |
 | `lost1` | 20 |
+| `ping1` | 42, 27 |
 
 ## Music
 

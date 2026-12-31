@@ -674,7 +674,7 @@ func (d *mapDraw) marks(alpha float64) {
 	for i := range d.alerts.active {
 		al := &d.alerts.active[i]
 		b, ok := findMiniBody(m.bodies, al.Body)
-		if !ok || d.size(b) < 3 || al.Kind == alertPoint {
+		if !ok || d.size(b) < 3 {
 			continue
 		}
 		c, r := d.at(b.at), float32(d.size(b))

@@ -354,7 +354,7 @@ func (a *App) drawMarkNote() {
 	tint := rl.Fade(rl.White, float32(min(1, left/0.4)))
 	size := visorSize(24)
 	w := float64(measureText(a.marks.note, size)) + px(56)
-	r := boxAt(math.Round((float64(rl.GetScreenWidth())-w)/2), px(116), math.Round(w), px(46)) // clear of a warning under the metal bar
+	r := boxAt(math.Round((float64(rl.GetScreenWidth())-w)/2), px(116)+a.tilesDown(), math.Round(w), px(46)) // clear of a warning under the metal bar
 	visorNote(r, tint)
 	col.A = tint.A
 	textMid(faceBold, a.marks.note, int32((r.Min.X+r.Max.X)/2), int32((r.Min.Y+r.Max.Y)/2)-size*47/100, size, col)
