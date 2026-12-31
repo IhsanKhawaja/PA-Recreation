@@ -66,6 +66,20 @@ var titansScenes = []scene{
 		g.Sel, g.Place = []protocol.EntityID{id}, defs.MetalExtractor
 		g.At, g.To = at.Scale(td.Radius), s.dir(270, 0).Scale(td.Radius)
 	}},
+	// Builders take an enemy's factory and an own plant apart.
+	{"take-apart", func(s *stage) {
+		a, b := s.put(defs.BotFabricator, s.me, -30, -20, 0, 0), s.put(defs.VehicleFabricator, s.me, -34, 18, 0, 0)
+		c := s.put(defs.BotFabricator, s.me, 60, -34, 30, -30)
+		enemy, own := s.put(defs.BotFactory, s.enemy, 0, 0, -30, 0), s.put(defs.EnergyPlant, s.me, 40, -50, 0, 0)
+		p := s.w.Player(s.me)
+		p.Metal.Stored, p.Energy.Stored = 0, 1e6
+		s.look(-60, 50, -75, 6, -8)
+		s.play(1)
+		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdReclaim, Units: []protocol.EntityID{a, b}, Target: enemy},
+			{Player: s.me, Kind: protocol.CmdReclaim, Units: []protocol.EntityID{c}, Target: own}})
+		s.play(9)
+		client.DemoGesture.Sel = []protocol.EntityID{a, b, c}
+	}},
 }
 
 // give is an order at (x, z), behind the others with more.

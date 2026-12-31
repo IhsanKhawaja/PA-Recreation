@@ -309,14 +309,14 @@ func (w *World) updateConstruction() {
 			continue
 		}
 		if j.Repair {
-			if t := w.Unit(j.Target); t != nil {
+			if t := w.Unit(j.Target); t != nil && !t.taken {
 				t.Health = min(t.Def.MaxHealth, t.Health+float64(p*t.Def.MaxHealth))
 				w.markBuilding(j.Builder, t.ID, p)
 			}
 			continue
 		}
 		if j.Target != 0 && !j.Assist {
-			if t := w.Unit(j.Target); t != nil && t.Built < 1 {
+			if t := w.Unit(j.Target); t != nil && t.Built < 1 && !t.taken {
 				grow(t, p)
 				if t.Built >= 1 && t.Def.Upgrades != "" {
 					w.dropUpgraded(t)

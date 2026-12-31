@@ -171,7 +171,7 @@ func TestWrecksInTheFog(t *testing.T) {
 	if len(fab.Orders) != 0 {
 		t.Error("accepted an order on a wreck its team never saw")
 	}
-	w.takeMetal(seen.ID, 1e9)
+	w.takeMetal(seen.ID, 1e9, 1)
 	see(w)
 	if l := list(1); len(l) != 1 || l[0].Metal != defs.Get(defs.VehicleTank).Cost.Metal/2 {
 		t.Errorf("player 1 learned about the fog: %+v", l)
@@ -262,7 +262,7 @@ func TestReclaimGoneWreck(t *testing.T) {
 		see(w)
 		w.removeUnit(scout.ID)
 		see(w)
-		w.takeMetal(dead.ID, 1e9)
+		w.takeMetal(dead.ID, 1e9, 1)
 		see(w)
 		if n := len(w.SnapshotFor(1).Wrecks); n != 1 {
 			t.Fatalf("setup: player 1 remembers %d wrecks, want 1", n)

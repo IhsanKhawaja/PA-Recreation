@@ -131,7 +131,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Any circle dragged past the planet's edge | The whole planet: patrol, reclaim, repair or clear all of it |
 | B (a fabricator selected) | Its advanced factory, the way to the second tier |
 | W (an advanced fabricator selected) | Its titan |
-| C, then left-press and drag | Builders: reclaim the metal of every wreck in the circle (a click: 40 units). Right click on a wreck reclaims that one |
+| C, then left-press and drag | Builders: reclaim the metal of every wreck in the circle (a click: 40 units). Right click on a wreck reclaims that one. A click on a unit or a building, their own or an enemy's, has them take that apart for half its metal |
 | Comma, then left-press and drag | Builders: heal every damaged unit and building in the circle, for the metal and energy that building that much would cost. Right click on a damaged building heals that one |
 | Right click a unit with builders selected | They follow it, heal it and help it build |
 | P with builders selected | On patrol they heal, finish and reclaim whatever they pass |

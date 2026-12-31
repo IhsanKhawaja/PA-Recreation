@@ -70,10 +70,11 @@ type inputState struct {
 type patrolDrag struct {
 	on     bool
 	body   protocol.BodyID
-	center mathx.Vec3 // planet-local
-	radius float64    // surface distance, planet units
-	whole  bool       // the cursor is past the planet's edge: all of it
-	start  screenPt   // where the press was, to tell a click from a drag
+	center mathx.Vec3        // planet-local
+	radius float64           // surface distance, planet units
+	whole  bool              // the cursor is past the planet's edge: all of it
+	start  screenPt          // where the press was, to tell a click from a drag
+	unit   protocol.EntityID // reclaiming: the unit or building the press was on, 0 = none
 }
 
 // hintsAtCursor reports whether the text beside the cursor says what a right-click does:
@@ -398,7 +399,9 @@ func (a *App) handleInput(alpha float64) {
 		case in.placing != "":
 			in.placing = ""
 		case in.patrolMode, in.reclaimMode, in.repairMode:
-			if a.hover.ok { // G14: a right click patrols (or reclaims, R6) the click-radius circle
+			if h := a.hoveredTakeable(); in.reclaimMode && h != nil {
+				a.dismantle(h.ID, shift)
+			} else if a.hover.ok { // G14: a right click patrols (or reclaims, R6) the click-radius circle
 				a.givePatrol(a.hover.planet.body, a.hover.local, patrolClickRadius, shift)
 			}
 		case in.specialMode:
@@ -755,6 +758,8 @@ func (a *App) drawSelectionOverlay() {
 			col = nukeColor
 		} else if m == modeSpecial && a.specialTooFar() {
 			hint, col = "UBER CANNON: too far, your commander walks closer first (Esc cancels)", visorWarm
+		} else if h := a.hoveredTakeable(); m == modeReclaim && h != nil {
+			hint = takeHint(h, a.catalog)
 		}
 		a.cursorText(hint, mouse, col)
 	}
