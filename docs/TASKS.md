@@ -576,7 +576,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Follow-up: AI waves die to enemy bombers on the way in some even games (seed 3 probe: 85 tanks vs 4, no kill for 15 min); waves bring no AA cover. Done (ai/anti-air): a wave takes 1 Skyhook per 6 enemy air seen (max 2); AA Turrets at the base and beside extractors. Follow-up: seed 78 (41-80 sweep) still ends in a 40000-tick stalemate, on main too.
   - [x] **G12: landing phase** 🔒👁: random unique spawn zones near metal clusters, click to land (needs M3). *Done in `sim/landing.go` and `client/landing.go`; additive `CmdLand` and `Snapshot.Landing`. simbench and the demos start at once as before; `-landing` turns it on without the menu.*
     - [x] Follow-up (G12): the commander simply appears. PA drops it from orbit in a pod; an entry with a dust cloud would fit. *Done for Low and High: a trail, a flash and dust (`touchdown`). No pod model.*
-    - [ ] Follow-up (G12): a zone on the night side is hard to read; the phase could light it.
+    - [x] Follow-up (G12): a zone on the night side is hard to read; the phase could light it. *Done: every match begins in daylight (`openingLight`, `client/sun.go`).*
   - [x] **G13: start on your commander**, selected. `FocusOwnCommander(sel)` is reusable for G12 (call it after landing).
   - [x] **G14: patrol** 🔒: right-side Move/Attack/Patrol buttons, P hotkey (move Energy Storage's hotkey), drag a circle, units wander inside it. Energy Storage is now Y, Move is Q. Factories take a patrol as a patrol rally point.
     - Follow-up: the bottom help line (app.go) does not list Q move / P patrol yet (app.go was G13's file). *Done: `helpline.go` names the keys that work right now.*
@@ -961,3 +961,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Spacing** (Ihsan, 2026-12-31: "unit distanfcing for Air and Orbital is really akward", "planet distance for the auto generated ones are really akward").
   - [x] 🔒👁 **Aircraft and satellites get a place each** (`sim/flock.go`, `Def.Room`). Network version 35.
   - [x] 🔒👁 **Even orbits** in new systems (`planetspec/generate.go`), on the small map too (`client/minimap.go`), and faster long flights (`farOff`).
+- **Found while working** (Ihsan, 2026-12-31, for the night: "do any changes needed / find tasks that can be done").
+  - [x] The panels of a match cost the processor a sixth of what they did (`client/panelbatch.go`), with the same picture.
+    - [ ] Follow-up: time it on the Mac against 060e654 (`docs/measure/MEASURE.md`, "Cheaper panels").
+  - [x] 👁 Every match begins in daylight, and night falls on the dark side between minutes 3 and 6 (`openingLight`, `client/sun.go`).
+  - [x] 👁 The arrows to other planets stay clear of the gauges, the player list and all panels (`App.covered`, `client/bodymarkerdraw.go`).

@@ -151,3 +151,17 @@ for q in low high; do for k in tiny titans; do
   /tmp/B -mute -settings S -seed 5 -horde $k -horde-dist 2.6 -look $q -fog=false -horde-warm 8 -perf 15 -perf-out R/icons-far-$k-$q.txt
 done; done
 ```
+
+## Cheaper panels
+
+The panels go to the graphics card in one piece now. `A` is main at 060e654, `B` is main with that change; both as above (`S`: vsync off, no FPS
+cap, MSAA on, 1280x800). Compare `panels` and `present` together: raylib sent the last of the panels in `present`, and now all of it is in `panels`.
+12 runs of 15 s. Target: the two together at least 0.12 ms less than `A`.
+
+```sh
+for r in 1 2; do for g in A B; do
+  /tmp/$g -mute -settings S -seed 5 -horde titans -horde-cam army -look low -fog=false -horde-warm 8 -perf 15 -perf-out R/panels-$g-low-$r.txt
+  /tmp/$g -mute -settings S -seed 5 -horde titans -horde-cam army -look low -fog=false -horde-warm 8 -horde-select -perf 15 -perf-out R/panels-$g-selected-$r.txt
+  /tmp/$g -mute -settings S -seed 5 -horde titans -horde-cam army -look high -fog=false -horde-warm 8 -horde-select -perf 15 -perf-out R/panels-$g-high-$r.txt
+done; done
+```
