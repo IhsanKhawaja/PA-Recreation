@@ -33,7 +33,11 @@ type tileLook struct {
 	on    bool // being placed, or in the queue
 }
 
-// drawTile draws one tile: the unit's picture, its hotkey top left, a
+// keyFill is how dark the shade is between a tile's picture and its letter: the
+// picture fades out there, however bright it is.
+const keyFill = 208
+
+// drawTile draws one tile: the unit's picture, its hotkey in the corner top left, a
 // count badge (queued items) top right, and its cost below (red where stored
 // resources fall short). A progress bar per producing factory runs along the
 // foot of the picture.
@@ -50,7 +54,10 @@ func (a *App) drawTile(r screenRect, look tileLook, d protocol.DefInfo, count in
 		stamp(faceBody, fitFace(faceBody, d.Name, visorSize(15), int32(well.Max.X-well.Min.X)-4), (r.Min.X+r.Max.X)/2, (well.Min.Y+well.Max.Y)/2, 15, visorText, alignMid)
 	}
 	if k := hotkeyLabel(d); k != "" {
-		shadowText(faceBold, k, int32(well.Min.X+px(4)), int32(well.Min.Y+px(2)), visorSize(20), visorWarm)
+		size := visorSize(20)
+		at := keyBox(r, float64(faceWidth(faceBold, k, size)), float64(size))
+		drawGlass(glass{soft: int32(px(7)), inset: int32(px(1)), fill: keyFill, tint: glassInk}, at, rl.White)
+		shadowText(faceBold, k, int32(at.Min.X+px(3)), int32(at.Min.Y+px(2)), size, visorWarm)
 	}
 	if count > 0 {
 		s := fmt.Sprintf("×%d", count)

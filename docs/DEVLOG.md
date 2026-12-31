@@ -2209,6 +2209,14 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The playtest said that the setup starts on Normal. It doesn't for a new player, who has had Easy suggested since the day before: the tool that plays by mouse and keys ran without a settings file, so the game never took it for a new one. What was missing was the second match, which went back to Normal.
 - **How I steered / corrected the agent:** Ihsan, asked about the three: "Build all three".
 
+## 2026-12-31 02:10 — Letters in the build menus that can be read
+- **Session/branch:** client/readable-build-keys (cloud thread)
+- **What was built:** In the build and factory menus the letter of a tile stood on the unit's picture, and since the pictures are pale holograms, an O or an N got lost in them. Each letter now has the top left corner of its tile, and the picture fades out into the dark glass before it gets there. Pictures, prices and places are as they were.
+- **What worked:** A temporary hook that showed the menu of every builder and factory in one run, over snow, at three window sizes. A new test keeps the letter in its corner and measures its contrast against a white picture.
+- **What went wrong:** Moving the letters alone left the N touching its factory; it needed the shade too. Seen on the way and not changed: the number of queued units (×10) has the same trouble in the other corner.
+- **Pictures:** `docs/screenshots/build-letters-before-after.jpg`
+- **How I steered / corrected the agent:** Ihsan, on the new look: "Approve, fix letters".
+
 ## 2026-12-31 02:00 — Ten planets, eight players, eight teams
 - **Session/branch:** match/setup (cloud thread, with two helpers on planets and on players)
 - **What was built:** A match can have 1 to 10 planets: the setup makes a new solar system from a seed, shows a map of it, and still offers the premade and own ones. Up to eight play, people and computers mixed, on up to eight teams. Teams are cards, after the armies in the lobby of Titans: + AI and, online, + Player add to a team, arrows or dragging move a player, a cross takes them out, and Add team, Two teams and Free for all do the rest. Guests can take any open place. Below that: fair starts for up to eight with allies side by side, enough metal for all of them, eight colors in both sets, and the small map, shadows and designer for ten bodies.
