@@ -733,7 +733,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - R3: the commander's death explosion hurts its own side too. The AI uses its cannon on groups, keeping 10,000 energy in reserve.
   - R5: the "sight ranges, all units" ask is settled with PA's vision radii now that radar exists. With `VisionScale` everything still sees farther than it shoots, artillery excepted.
   - T2: names are ours (Foreman, Gantry, Mauler, Longshot, Warhammer, Siegebreaker, Juggernaut), numbers PA's. The basic extractor works until the advanced one on top of it is done. One weapon a unit, so PA's second weapons (torpedoes, missile defence) are left out. Weapons that shoot farther than their unit sees (the Siegebreaker, and now the Artillery Turret) aim by themselves only at what somebody sees or radar finds.
-  - R6: a builder waits by the wreck while the metal storage is full, instead of wasting it as PA does. Building over wrecks is allowed; they stay reclaimable underneath. At most 4,000 wrecks lie around, the smallest go first.
+  - R6: a builder waits by the wreck while the metal storage is full, instead of wasting it as PA does. What still stands comes down all the same (2026-12-31). Building over wrecks is allowed; they stay reclaimable underneath. At most 4,000 wrecks lie around, the smallest go first.
   - R5: the Artillery Turret (PA's Pelter) came along, since radar and artillery belong together.
 
 - **Armies between planets** (overnight, 2026-12-28; technical changes pre-approved by Ihsan). Facts come from palobby.com and the PA forums.

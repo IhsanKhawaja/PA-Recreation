@@ -118,3 +118,25 @@ func blastingDef(d *defs.Def) *defs.Def {
 	c.Blast = defs.Get(defs.Commander).Blast
 	return &c
 }
+
+// With the metal storage full a building comes down all the same, as fast as ever: a
+// player whose metal is full, which it is most of the first minutes, clicked and nothing
+// happened. A wreck still waits for room.
+func TestTakeApartWithFullStorage(t *testing.T) {
+	w, fab, base := wreckWorld(t)
+	u := spawn(t, w, defs.EnergyPlant, 1, at(w, base, 40, 0))
+	see(w)
+	p := &w.Players[0]
+	p.Metal.Stored = p.Metal.Capacity
+	reclaim(w, fab, u.ID, mathx.Vec3{}, 0)
+	secs := u.Def.Cost.Metal/2/fab.Def.BuildRate + 5 // and the way there
+	for range int(secs * TickRate) {
+		w.Step(nil)
+		if p.Metal.Stored > p.Metal.Capacity {
+			t.Fatalf("%.1f metal in a storage of %.1f", p.Metal.Stored, p.Metal.Capacity)
+		}
+	}
+	if w.Unit(u.ID) != nil {
+		t.Errorf("it still stands with %.0f health", u.Health)
+	}
+}

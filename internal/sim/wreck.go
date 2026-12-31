@@ -52,8 +52,9 @@ type Wreck struct {
 
 // reclaimJob is one builder at work on one wreck, or standing unit, this tick.
 type reclaimJob struct {
-	unit  *Unit
-	wreck protocol.EntityID
+	unit   *Unit
+	wreck  protocol.EntityID
+	stands bool // a standing unit
 }
 
 // Wreck returns the wreck with the given ID, or nil if its metal is gone.
@@ -251,7 +252,7 @@ func (w *World) updateReclaim() {
 			p := w.player(u.Owner)
 			if p != nil && p.reclaimRoom > 0 { // else it waits: the storage is full
 				u.reclaiming = k.ID
-				w.reclaims = append(w.reclaims, reclaimJob{u, k.ID})
+				w.reclaims = append(w.reclaims, reclaimJob{u, k.ID, false})
 			} else if o.Auto { // a builder on patrol goes on instead
 				u.popOrder()
 			}
