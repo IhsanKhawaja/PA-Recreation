@@ -2340,6 +2340,16 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/player-list.jpg`, `docs/screenshots/ping.jpg`
 - **How I steered / corrected the agent:** Ihsan, playtest notes: "add pings in multiplayer", "i cant tell who’s on my team, who’s still in the game, who’s what color, imdicators top left liek PAT if possible".
 
+## 2026-12-31 11:00 — Bounty and sudden death
+- **Session/branch:** sim/match-rules (cloud thread, built by a helper)
+- **What was built:** A Rules list in the match setup and the lobby: Normal, Bounty, Sudden death, or both. Whoever destroys a commander makes 25% more metal and energy for the rest of the match, for each one, added to their income; if no enemy did it, the enemy who last damaged something of that player's gets it. With sudden death a team is out in the tick in which its first commander dies. A line under the panel says what the rule does. In the match an alert says who earned a bounty, the list of players shows "+25%", and the end says that it was sudden death. Saved matches and the lobby keep the rule. `simbench -bounty 0.25 -sudden` plays them.
+- **Titans:** both are options of its lobby, with 0.25 as the usual bounty. What it does with a commander that no enemy destroyed wasn't looked up; that part is ours.
+- **What worked:** With both off the matches are the same to the last bit (two matches of computers over 16,000 ticks, with two players and with two teams, have the hashes of main).
+- **Numbers:** 10 matches with each, all to the end: bounty between four, mean 18.1 minutes, the longest 34.7; sudden death with two teams of two, mean 8.2. Both together between two teams is the same as sudden death alone, since the first commander ends the match. Both between three teams of two: mean 10.6.
+- **What went wrong:** The seventh row didn't fit in the lobby of a 960x600 window, so the rows are a little lower there.
+- **Not known:** how much a bounty decides a match between people, and a real match over the network with a rule on.
+- **Pictures:** `docs/screenshots/match-rules.jpg`, `docs/screenshots/match-rules-bounty.jpg`
+- **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
 ## 2026-12-31 10:30 — Icons by each unit's distance
 - **Session/branch:** client/icon-distance (cloud thread)
 - **What was built:** Icons came on for the whole planet at once, at a certain zoom. Now each unit becomes one by its own distance from the camera: in one view the near ones are models and the far ones icons, on land, at sea, in the air, in orbit and for buildings. All ordinary units change at 620 units, so an army does it together; larger ones later, a titan at about 1,090. Icons are 16 pixels wide near the ground and 26 from far up (they used to shrink from 28 to 9), more in a larger window. Settings > Graphics has Icon distance, 0.5x to 2x, beside Icons at all times.
@@ -2382,3 +2392,15 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how the lines read with many factories selected.
 - **Pictures:** `-demo-stage factory-orders` and `patrol-route`
 - **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
+## 2026-12-31 06:50 — Units find the streets between buildings
+- **Session/branch:** fix/pathfinding-streets (cloud thread)
+- **What went wrong before:** paths knew the ground only in cells 12 world units wide and closed every cell within 9 of a building, so a base was one single obstacle. Bots walked round it though the streets in it are wide enough for them; who had to go in was led through buildings and slid along their walls; a wall of blocks was no wall; and a large unit or a group took a building it touched for a crowd at its goal and stopped up to 30 short. Crowds that met in a gap pushed against each other, a small bot pushed a titan as hard as the titan pushed it, and half of the computers' tank factories had a building in front of the door, in which their tanks came out.
+- **What was built:** a finer map of the ground around buildings (`sim/nav/streets.go`), on which every unit looks for a way with room for its size; an army looks for wider streets. One search from the goal outward for everybody sent there, as in Titans' flow fields. Paths are looked for again when a building goes up on them. Units pass each other on the right, push by weight, and turn off early at corners. Sent onto a building they stop next to it. Computers keep the ground in front of factory doors free, and a blocked factory lets its units out at the side. Ships no longer circle the spot they were sent to. Attacks still keep together, and Control still gives the Titans way.
+- **How it was measured:** `simbench -tight all -seeds 1-6` plays 13 tight places (`internal/tight`) and follows every unit; `cmd/game -tight film` shows one.
+- **Numbers:** how much longer than the straight way at full speed a trip takes, before → after: single bots across a base 28 → 5%, tanks 27 → 21%, into and out of one 34 → 13%, in bases that computers built 29 → 20%, out of factories 28 → 6%, 300 bots 20 → 10%, two groups that meet in a street 81 → 14%, a strait with a titan 39 → 23%. 3 of 4,980 trips ended far from the goal, now none. Two got longer because nobody walks through things any more: out of a ring of walls 23 → 70%, a titan in a computer's base 11 → 41%, as it goes round now. 1,000 titans fighting: longest tick 42 → 17 ms, mean 5.2 → 5.6. 500 bots a side: 4.9 → 4.8.
+- **Pictures:** `docs/screenshots/streets-before-after.jpg`: the ways 41 units take through one base, seen from above.
+- **Matches:** two computers on 80 maps, with the new spacing (#309) in: 79 end within 33 minutes, the last after 37 (both sides kept up a war); mean 17 minutes; player 1 wins 33, player 2 46. Units that got stuck: 2 in 80 matches, 7 in 40 before. The network version is 36.
+- **What went wrong:** four tests of the computer's styles played a single match each, and any change to movement plays another one; they now play several maps.
+- **Not known:** how it feels by hand, the speed on the Mac, and an online match between two homes.
+- **Titans:** the leads were forum posts about its flow fields and a write-up of Supreme Commander 2's; its own numbers for how close units pass buildings aren't public.
+- **How I steered / corrected the agent:** Ihsan: "Pathfinding in bases is really bad and in tight spaces. fix that".

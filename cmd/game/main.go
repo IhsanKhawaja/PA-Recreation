@@ -277,6 +277,8 @@ func main() {
 		}
 	}
 
+	view = stageRules(world, view) // demorules.go
+
 	// G11: a plain `go run ./cmd/game` starts on the main menu, over an
 	// AI-vs-AI battle; demo and screenshot runs skip it.
 	match, spectate := gameConfig(*seed, *moon, *sun), false
@@ -307,6 +309,9 @@ func main() {
 	}
 	if *hordeKind != "" {
 		view = stageHorde(world, terrain, *fog) // demohorde.go
+	}
+	if *tightFlag != "" {
+		view = stageTight(world, terrain, *fog) // demotight.go
 	}
 	winW, winH := openSize() // demosize.go
 	cfg := client.Config{
@@ -367,6 +372,7 @@ func main() {
 	}
 	setupOnline(&cfg) // online.go
 	setupLook(&cfg)   // demolook.go
+	lookAtTight(&cfg) // demotight.go
 	defer setupPerf(&cfg)()
 	app := client.New(cfg, view, terrain, hordeCatalog(world.DefCatalog()))
 	app.Run()

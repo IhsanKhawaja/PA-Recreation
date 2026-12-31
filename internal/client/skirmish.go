@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -55,6 +56,7 @@ type GameSetup struct {
 	Styles [MaxSlots]uint8 // and how it plays (styles.go)
 	Rates  [MaxSlots]int8  // how much each player makes: tenths more or less than the usual (levels.go)
 	Attack int             // index into FirstAttackChoices: when the computers may first attack
+	Rules  int             // index into matchRules: bounties, sudden death (rules.go)
 
 	TeamCount int // how many teams the setup screen shows, those without players too
 
@@ -219,6 +221,7 @@ const (
 	suRandom
 	suMetal
 	suAttack
+	suRules
 	suBack
 	suStart
 	suAlone
@@ -237,6 +240,8 @@ type setupUI struct {
 	design              Button
 	system, size, metal Dropdown
 	attack              Dropdown // when the computers may first attack (styles.go)
+	rules               Dropdown // rules.go
+	rulesRow            wRect    // its whole line, with the name
 	planets             Strip
 	teams               teamUI   // teamcards.go
 	orbits              designer // shows the system's map, no more
@@ -263,6 +268,9 @@ func newSetupUI() setupUI {
 	for _, c := range attackChoices {
 		u.attack.Options = append(u.attack.Options, c.name)
 	}
+	for _, r := range matchRules {
+		u.rules.Options = append(u.rules.Options, r.name)
+	}
 	return u
 }
 
@@ -283,7 +291,7 @@ type setupDropdown struct {
 
 // dropdowns lists the dropdowns, the match's first.
 func (u *setupUI) dropdowns() []setupDropdown {
-	out := []setupDropdown{{&u.system, suSystem}, {&u.size, suSize}, {&u.metal, suMetal}, {&u.attack, suAttack}}
+	out := []setupDropdown{{&u.system, suSystem}, {&u.size, suSize}, {&u.metal, suMetal}, {&u.attack, suAttack}, {&u.rules, suRules}}
 	for i := range MaxSlots {
 		out = append(out, setupDropdown{&u.teams.levels[i], suRow(i, rowLevel)}, setupDropdown{&u.teams.styles[i], suRow(i, rowStyle)})
 	}
@@ -291,12 +299,12 @@ func (u *setupUI) dropdowns() []setupDropdown {
 }
 
 // matchDropdowns is how many of them are the match's, in the left column.
-const matchDropdowns = 4
+const matchDropdowns = 5
 
 // order is the widgets that are there, as Tab goes through them: the left column, then
 // the teams one after the other.
 func (u *setupUI) order(st *GameSetup) []int {
-	all := []int{suSystem, suDesign, suPlanets, suSize, suSeed, suRandom, suMetal, suAttack, suAlone, suTwo, suAddTeam}
+	all := []int{suSystem, suDesign, suPlanets, suSize, suSeed, suRandom, suMetal, suAttack, suRules, suAlone, suTwo, suAddTeam}
 	for t := 1; t <= st.TeamCount; t++ {
 		all = append(all, suCard(t, cardPerson), suCard(t, cardAI), suCard(t, cardRemove))
 		for _, i := range st.members(&u.teams.seats, t) {
@@ -352,7 +360,7 @@ func (u *setupUI) show(st *GameSetup) {
 	showSystems(&u.system, u.systems, st)
 	u.size.Sel, u.planets.Sel = st.Size, st.Planets-1
 	u.metal.Sel = st.Metal
-	u.attack.Sel = st.Attack
+	u.attack.Sel, u.rules.Sel = st.Attack, st.Rules
 	u.look(st)
 	u.teams.show(st)
 }
@@ -441,6 +449,8 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 			st.Metal = w.d.Sel
 		case f == suAttack:
 			st.Attack = w.d.Sel
+		case f == suRules:
+			st.Rules = w.d.Sel
 		default:
 			i := (f - suRows) / rowWidgets
 			switch {
@@ -487,7 +497,7 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 const (
 	setupRowH    = 40
 	setupRowStep = setupRowH + 7
-	setupRows    = 6
+	setupRows    = 7
 	setupHead    = 46 // from the panel's top to the first row
 	setupLeftW   = 410
 	setupLabelW  = 108
@@ -501,6 +511,7 @@ type setupLayout struct {
 	left, right float32 // x of the two columns
 	headY       float32
 	rowY        [setupRows]float32
+	rowH        float32 // less than setupRowH in the lobby of a small window
 	seed        wRect
 	orbits      wRect // the map of the system
 	cards       wRect // the teams
@@ -524,24 +535,29 @@ func (u *setupUI) layout(st *GameSetup, sw, sh int32) setupLayout {
 	l.panel = setupPanel(sw, sh, u.lobby != nil)
 	l.headY = l.panel.Y + 13
 	l.left, l.right = l.panel.X+22, l.panel.X+22+setupLeftW+26
+	by := l.panel.Y + l.panel.H - setupButtonH - 14
+	first := l.panel.Y + setupHead
+	step := min(setupRowStep, float32(math.Floor(float64(by-10-first)/setupRows)))
+	l.rowH = step - (setupRowStep - setupRowH)
 	for i := range l.rowY {
-		l.rowY[i] = l.panel.Y + setupHead + float32(i)*setupRowStep
+		l.rowY[i] = first + float32(i)*step
 	}
 	x, w := l.left+setupLabelW, float32(setupLeftW-setupLabelW)
 	const side = 92
-	u.system.R = wRect{x, l.rowY[0], w - side - 7, setupRowH}
-	u.design.R = wRect{x + w - side, l.rowY[0], side, setupRowH}
-	u.planets.R = wRect{x, l.rowY[1], w, setupRowH}
-	u.size.R = wRect{x, l.rowY[2], w, setupRowH}
-	l.seed = wRect{x, l.rowY[3], w - side - 7, setupRowH}
-	u.random.R = wRect{x + w - side, l.rowY[3], side, setupRowH}
-	u.metal.R = wRect{x, l.rowY[4], w, setupRowH}
-	u.attack.R = wRect{x, l.rowY[5], w, setupRowH}
-	by := l.panel.Y + l.panel.H - setupButtonH - 14
+	u.system.R = wRect{x, l.rowY[0], w - side - 7, l.rowH}
+	u.design.R = wRect{x + w - side, l.rowY[0], side, l.rowH}
+	u.planets.R = wRect{x, l.rowY[1], w, l.rowH}
+	u.size.R = wRect{x, l.rowY[2], w, l.rowH}
+	l.seed = wRect{x, l.rowY[3], w - side - 7, l.rowH}
+	u.random.R = wRect{x + w - side, l.rowY[3], side, l.rowH}
+	u.metal.R = wRect{x, l.rowY[4], w, l.rowH}
+	u.attack.R = wRect{x, l.rowY[5], w, l.rowH}
+	u.rules.R = wRect{x, l.rowY[6], w, l.rowH}
+	u.rulesRow = wRect{l.left, l.rowY[6], setupLeftW, l.rowH}
 	mid := l.panel.X + l.panel.W/2
 	u.back.R = wRect{mid - 270, by, 260, setupButtonH}
 	u.start.R = wRect{mid + 10, by, 260, setupButtonH}
-	top := l.rowY[setupRows-1] + setupRowH + 9
+	top := l.rowY[setupRows-1] + l.rowH + 9
 	l.orbits = wRect{l.left, top, setupLeftW, by - 12 - top}
 
 	right := l.panel.X + l.panel.W - 22
@@ -587,6 +603,10 @@ func (a *App) drawSetup(sw, sh int32) {
 		a.drawNotice(l.panel, s, designBad, "")
 	} else if s := u.teamHint(st); s != "" {
 		a.drawNotice(l.panel, s, lightDim, "")
+	} else if s := u.rulesSay(st); s != "" {
+		a.drawNotice(l.panel, s, lightDim, "")
+	} else if st.Rules > 0 {
+		a.drawNotice(l.panel, st.rulesHint(st.Rules), lightDim, "")
 	} else if a.menu.tip != "" && st.Levels[1] == a.menu.tipLevel {
 		a.drawNotice(l.panel, a.menu.tip, lightDim, "")
 	}
@@ -613,9 +633,10 @@ func (a *App) drawTeamColumn(u *setupUI, l setupLayout, st *GameSetup, lobby *ne
 // or with fixed as plain text.
 func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bool) {
 	text := func(s string, x, y float32, col rl.Color) { drawText(s, int32(x), int32(y), wFontPx, col) }
+	down := (l.rowH - float32(wFontPx)) / 2
 	drawHead("Match", l.left, l.headY)
-	for i, s := range []string{"Solar system", "Planets", "Start planet", "Seed", "Start metal", "First attack"} {
-		text(s, l.left, l.rowY[i]+9, lightDim)
+	for i, s := range []string{"Solar system", "Planets", "Start planet", "Seed", "Start metal", "First attack", "Rules"} {
+		text(s, l.left, l.rowY[i]+down, lightDim)
 	}
 	name, planets, size := "New system", fmt.Sprint(st.Planets), SizeNames[st.Size]
 	if s := st.System(); s != nil && st.Designed {
@@ -623,8 +644,8 @@ func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bo
 	}
 	x := l.seed.X
 	if fixed {
-		for i, s := range []string{name, planets, size, st.seedText, u.metal.Options[st.Metal], u.attack.Options[st.Attack]} {
-			text(fitText(s, wFontPx, setupLeftW-setupLabelW), x, l.rowY[i]+9, lightText)
+		for i, s := range []string{name, planets, size, st.seedText, u.metal.Options[st.Metal], u.attack.Options[st.Attack], u.rules.Options[st.Rules]} {
+			text(fitText(s, wFontPx, setupLeftW-setupLabelW), x, l.rowY[i]+down, lightText)
 		}
 	} else {
 		drawField(l.seed, st.seedText, "", a.menu.seedFocus, a.frameNo)
@@ -634,13 +655,13 @@ func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bo
 			if u.has(st, w.focus) {
 				drawDropdown(w.d, u.focus.Cur == w.focus)
 			} else {
-				text(size, x+14, w.d.R.Y+9, lightDim)
+				text(size, x+14, w.d.R.Y+down, lightDim)
 			}
 		}
 		if u.has(st, suPlanets) {
 			drawStrip(&u.planets, u.focus.Cur == suPlanets)
 		} else {
-			text(planets, x+14, l.rowY[1]+9, lightDim)
+			text(planets, x+14, l.rowY[1]+down, lightDim)
 		}
 	}
 	if s := st.System(); s != nil && l.orbits.H > 60 {
@@ -658,7 +679,7 @@ func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bo
 // "setup", "setup-open" (Solar system list open), "setup-players" (four players on two
 // teams, double metal), "setup-eight" (eight players and ten planets), "setup-alone" (eight
 // players on eight teams), "online" (Multiplayer), "setup-slot" (a computer's levels open) or
-// "setup-metal" (the Starting metal list open), "setup-style" or "setup-attack" (those lists open). Anything else stays on the
+// "setup-metal" (the Starting metal list open), "setup-style", "setup-attack" or "setup-rules" (those lists open). Anything else stays on the
 // main menu. The lobby's are in demolobby.go.
 func (m *mainMenu) demoSetup(demo string) {
 	m.demoDesign(demo)
@@ -667,12 +688,12 @@ func (m *mainMenu) demoSetup(demo string) {
 		m.push(mmOnline)
 	}
 	switch demo {
-	case "setup", "setup-open", "setup-players", "setup-eight", "setup-alone", "setup-slot", "setup-metal", "setup-style", "setup-attack":
+	case "setup", "setup-open", "setup-players", "setup-eight", "setup-alone", "setup-slot", "setup-metal", "setup-style", "setup-attack", "setup-rules":
 		m.push(mmSetup)
 	}
 	st := &m.setup
 	switch demo {
-	case "setup-players", "setup-slot", "setup-style":
+	case "setup-players", "setup-slot", "setup-style", "setup-rules":
 		st.SetSlot(3, SlotAI)
 		st.Metal, st.Planets = 1, 4
 		st.Teams, st.TeamCount = [MaxSlots]uint8{1, 1, 2, 2}, 2
@@ -697,6 +718,9 @@ func (m *mainMenu) demoSetup(demo string) {
 		m.ui.metal.open()
 	case "setup-attack":
 		m.ui.attack.open()
+	case "setup-rules":
+		m.ui.rules.open()
+		m.ui.rules.Cursor = len(matchRules) - 1
 	case "setup-style":
 		m.ui.teams.styles[1].open()
 	}

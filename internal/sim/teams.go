@@ -9,7 +9,8 @@ import (
 // Teams (NET-3). Players of a team (Config.Teams) don't shoot at each other,
 // their shots fly through each other's units, and they share what they see and
 // what their radars find. Each keeps their own units, metal and energy, and
-// loses with their own commander. The match is over when everybody who is left
+// loses with their own commander, or with the first of the team's (sudden death,
+// rules.go). The match is over when everybody who is left
 // is on one team, or alone. Deaths with a bang and nukes hurt everybody, as
 // they hurt their own side.
 

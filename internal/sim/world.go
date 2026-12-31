@@ -45,6 +45,8 @@ type Config struct {
 	FirstAttacks  []uint64  // the same: the tick before which each doesn't attack; nil = 0 for all
 	Levels        []uint8   // the same: how good each is, an ai.Level; nil = 0 for all
 	StartMetal    float64   // metal each player starts with (MN-2), also above the storage capacity; 0 = full storage
+	Bounty        float64   // what destroying a player's commander adds to the income, as a share of the usual (rules.go); 0 = nothing
+	SuddenDeath   bool      // a team is out with its first commander (rules.go)
 
 	// Moon adds a second body (ID 2, see bodies.go): half the home radius,
 	// its own terrain from a seed-derived RNG, in a circular orbit around
@@ -129,6 +131,12 @@ type Player struct {
 	Team      uint8             // 0 = none (teams.go)
 	Lost      int               // units and structures of this player destroyed so far (stats)
 	Kills     int               // enemy units and structures this player destroyed (its hit was the lethal one; T15)
+
+	// The match's rules (rules.go). With both off they are 0 and not hashed.
+	bounty  float64           // what its bounties add to its income
+	lastFoe protocol.PlayerID // the enemy who last damaged something of its
+	slayer  protocol.PlayerID // who destroyed its commander, between removeDead and updateGameOver; not hashed
+	fell    protocol.PlayerID // the ally whose commander took it out of the match
 
 	tech table // its own defs, nil = the usual ones (tech.go)
 	quit bool  // gave up during the landing phase (gameover.go)

@@ -577,6 +577,9 @@ type PlayerState struct {
 	Team   uint8 // players with the same one are allies, 0 = none
 	Alive  bool  // false once the player's commander has died
 	Kills  int   // enemy units and structures this player destroyed (the lethal hit was theirs; T15)
+
+	Bounty float64  // what destroying commanders has added to this player's income, as a share of the usual (0.25 = 25% more)
+	Fell   PlayerID // sudden death: the ally whose commander's end took this player out of the match, 0 = none
 }
 
 // Resource is the flow-economy state for one resource type. Rates are per second.
