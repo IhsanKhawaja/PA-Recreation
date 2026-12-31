@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"slices"
 	"time"
@@ -28,7 +29,7 @@ import (
 // Orders that no turn had yet are sent again.
 
 // pace is how long everything takes. Only tests change it.
-var pace = struct{ beat, alive, quiet, gather, patience, giveUp, again time.Duration }{
+var pace = struct{ beat, alive, quiet, gather, patience, giveUp, again, search time.Duration }{
 	beat:     time.Second,      // between two words to the other guests
 	alive:    5 * time.Second,  // one who hasn't said anything for so long isn't counted on
 	quiet:    10 * time.Second, // from the host: it is gone, if all the guests say the same. Alone a guest waits for idleTimeout.
@@ -36,6 +37,7 @@ var pace = struct{ beat, alive, quiet, gather, patience, giveUp, again time.Dura
 	patience: 20 * time.Second, // while one of them still hears the old host
 	giveUp:   30 * time.Second, // without a new host
 	again:    15 * time.Second, // before a connection between two guests is tried again
+	search:   3 * time.Second,  // from one try to find the match's host to the next
 }
 
 // heirs is who takes the host's place, first the first, by member.
@@ -174,6 +176,10 @@ func (c *Client) lose(bye bool) {
 		c.finish(errLostHost)
 		return
 	}
+	if c.behind || c.watching && c.begun != nil { // it can't take over, nor wait for who does
+		c.strand(errLostHost)
+		return
+	}
 	c.cfg.Log("netplay: %s is gone at tick %d, goodbye %v, last heard %v ago", c.names[c.host], c.next-1, bye, time.Since(c.heardAt).Round(time.Millisecond))
 	c.line.end()
 	c.line = nil
@@ -233,10 +239,10 @@ func (c *Client) settle(now time.Time) {
 	}
 	switch {
 	case !s.moved.IsZero() && now.Sub(s.moved) > 3*pace.beat:
-		c.finish(errNoWay)
+		c.strand(errNoWay)
 		return
 	case since > pace.giveUp:
-		c.finish(errLostHost)
+		c.strand(errLostHost)
 		return
 	case first == 0:
 		return
@@ -264,7 +270,7 @@ func (c *Client) settle(now time.Time) {
 		case !l.knows, t.Follow != c.me, t.Have > have, t.Begun && c.begun == nil:
 			waiting = true
 			hears = hears || l.knows && !t.Lost
-		case t.Have+uint64(len(c.past)) < have: // more turns ago than there are
+		case t.Have+uint64(len(c.past.turns)) < have: // more turns ago than there are
 		default:
 			group = append(group, l)
 			s.bye = s.bye || t.Bye
@@ -274,7 +280,7 @@ func (c *Client) settle(now time.Time) {
 		return
 	}
 	if hears && !s.bye {
-		c.finish(errLostHost)
+		c.strand(errLostHost)
 		return
 	}
 	n := 1 + len(group)
@@ -285,11 +291,11 @@ func (c *Client) settle(now time.Time) {
 	case len(in) == 1: // there is nobody else
 	case s.bye && (n > 1 || len(c.heirs.Order) > 0 && c.heirs.Order[0] == c.me):
 	case s.bye:
-		c.finish(errNobody)
+		c.strand(errNobody)
 		return
 	case n > 1 && (2*n > len(in) || 2*n == len(in) && len(c.heirs.Order) > 0 && c.heirs.Order[0] == c.me):
 	default: // fewer than half: it is more likely this computer that has lost the others
-		c.finish(errLostHost)
+		c.strand(errLostHost)
 		return
 	}
 	c.lead(group, now)
@@ -315,28 +321,27 @@ func (c *Client) supply(l *link) {
 }
 
 // turn is a turn from before, as it came, or nil.
-func (c *Client) turn(tick uint64) []byte {
-	if back := c.next - tick; tick < c.next && back <= uint64(len(c.past)) {
-		return c.past[uint64(len(c.past))-back]
-	}
-	return nil
-}
+func (c *Client) turn(tick uint64) []byte { return c.past.at(tick) }
 
-// keptTurns is how many turns a computer keeps for others who haven't got them:
-// more than the clock lets anybody fall behind.
+// keptTurns is how many turns a computer keeps for others who haven't got them
+// even when all of them are too much (maxPast): more than the clock lets anybody fall behind.
 const keptTurns = 4 * maxLead
 
 // lead makes this computer the host of the group.
 func (c *Client) lead(group []*link, now time.Time) {
 	a, b := net.Pipe()
-	h := &Host{cfg: HostConfig{Check: c.cfg.Check, Settings: c.lobby.Settings, Interval: c.cfg.Interval, Log: c.cfg.Log}, done: make(chan struct{}),
-		hashes: map[uint64]uint64{}, settings: c.lobby.Settings, code: c.lobby.Code, members: (c.view + 1) << 10, view: c.view + 1, started: now}
+	h := &Host{cfg: HostConfig{Check: c.cfg.Check, Settings: c.lobby.Settings, Interval: c.cfg.Interval, Log: c.cfg.Log,
+		Keep: c.cfg.Keep, Wait: c.cfg.Wait, Watchers: c.cfg.Watchers}, done: make(chan struct{}),
+		hashes: map[uint64]uint64{}, over: maps.Clone(c.over), spent: map[int]time.Duration{}, looked: now, beaten: c.beaten, settings: c.lobby.Settings, code: c.lobby.Code, members: (c.view + 1) << 10, view: c.view + 1, started: now}
 	if h.cfg.Interval <= 0 {
 		h.cfg.Interval = DefaultInterval
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	peers := map[int]*peer{c.me: newPeer(newWriter(a), c.names[c.me])}
+	if c.cfg.Dial == nil {
+		h.cfg.Keep = 0 // nobody can find this computer either
+	}
 	me := peers[c.me]
 	me.local, me.ready, me.member, me.at, me.moved = true, true, c.me, c.at, now
 	for _, l := range group {
@@ -347,7 +352,9 @@ func (c *Client) lead(group []*link, now time.Time) {
 	t := takeover{View: c.view + 1, Host: c.me, Tick: c.next - 1, Begun: c.begun != nil}
 	var left []Left
 	if t.Begun {
-		h.phase, h.tick, h.settings = inMatch, t.Tick, c.begun.Settings
+		start := *c.begun
+		h.phase, h.tick, h.settings, h.start, h.past = inMatch, t.Tick, c.begun.Settings, &start, c.past
+		h.past.turns = slices.Clone(c.past.turns)
 		for i := range h.slots {
 			h.slots[i].kind = SlotClosed
 		}
@@ -357,12 +364,18 @@ func (c *Client) lead(group []*link, now time.Time) {
 			case p.AI:
 				h.slots[p.Slot].kind = SlotAI
 			case who != nil:
-				who.player = p.ID
+				who.player, who.key = p.ID, p.Key
 				h.slots[p.Slot] = slot{kind: SlotPlayer, who: who}
 				if c.status.Paused == who.name {
 					h.paused = who.name
 				}
+			case h.cfg.Keep > 0 && !h.over[p.Member] && !(p.Member == c.host && c.lost.bye) && h.beaten&1 == 0:
+				h.away = append(h.away, &absent{member: p.Member, player: p.ID, name: p.Name, since: now})
+				if !c.out[p.Member] {
+					left = append(left, Left{Player: p.ID, Name: p.Name, Why: whyCut, Away: true})
+				}
 			default: // also those who left before: the old host may not have got to it
+				h.over[p.Member] = true
 				h.gone = append(h.gone, protocol.Command{Player: p.ID, Kind: protocol.CmdSurrender})
 				if !c.out[p.Member] {
 					why := "couldn't be reached by the new host"
@@ -373,6 +386,11 @@ func (c *Client) lead(group []*link, now time.Time) {
 					}
 					left = append(left, Left{Player: p.ID, Name: p.Name, Why: why})
 				}
+			}
+		}
+		for _, w := range c.begun.Watchers { // they have a connection with nobody else
+			if h.cfg.Keep > 0 && !h.over[w.Member] {
+				h.away = append(h.away, &absent{member: w.Member, name: w.Name, since: now})
 			}
 		}
 	} else {
@@ -457,6 +475,7 @@ func (c *Client) takenOver(w *writer, from int, b []byte) error {
 	c.owing, c.owed = true, t.Tick
 	c.settleOrders()
 	c.tellLinks()
+	c.tellBeaten()
 	return nil
 }
 
@@ -481,7 +500,7 @@ func (h *Host) inherit() {
 	n := map[int]int{}
 	var order []int
 	for _, s := range h.slots {
-		if p := s.who; p != nil && !p.local {
+		if p := s.who; p != nil && !p.local && !p.behind {
 			order = append(order, p.member)
 			for _, m := range p.links {
 				if h.linked(p, h.member(m)) {

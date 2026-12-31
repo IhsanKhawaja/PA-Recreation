@@ -378,7 +378,7 @@ func TestSay(t *testing.T) {
 func TestHostileGuests(t *testing.T) {
 	r := openRoom(t, time.Millisecond)
 	a := r.join(t, "Ann")
-	hi := jsonMessage(msgHello, hello{Version, testCheck, "Eve"})
+	hi := jsonMessage(msgHello, hello{Version: Version, Check: testCheck, Name: "Eve"})
 	var idle []net.Conn
 	send := func(parts ...[]byte) {
 		c := r.dial(t)
@@ -397,7 +397,7 @@ func TestHostileGuests(t *testing.T) {
 	send(message(msgHello, make([]byte, maxHello+1)))
 	send(message(msgOrders, nil))
 	send(message(msgHello, []byte("null")))
-	send(jsonMessage(msgHello, hello{Version + 1, testCheck, "Eve"}))
+	send(jsonMessage(msgHello, hello{Version: Version + 1, Check: testCheck, Name: "Eve"}))
 	for _, bad := range [][]byte{
 		message(msgOrders, noise), message(msgLobby, nil), message(99, nil), message(msgReady, []byte{7}), message(msgReady, nil),
 		message(msgHash, []byte{1}), message(msgAt, []byte{200, 1}), message(msgPong, []byte{1, 2}), {0, 0, 0, 0, 1}, {0xff, 0, 0, 0, 1},

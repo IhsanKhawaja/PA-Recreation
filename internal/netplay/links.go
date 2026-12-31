@@ -69,10 +69,13 @@ func (c *Client) watch() {
 		if c.lost != nil {
 			c.settle(now)
 		}
+		if s := c.search; s != nil && s.why != nil && now.Sub(s.since) > c.cfg.Keep {
+			c.finish(s.why)
+		}
 		if now.Sub(c.beat) >= pace.beat {
 			c.tellPeers(now)
 		}
-		if c.line != nil && c.me != c.host && c.cfg.Reach != nil {
+		if c.line != nil && c.me != c.host && c.cfg.Reach != nil && !c.watching && !c.behind {
 			c.reachOut(now)
 		}
 		c.mu.Unlock()
@@ -154,7 +157,7 @@ func (c *Client) noted(b []byte) error {
 	if err := json.Unmarshal(b, &n); err != nil {
 		return err
 	}
-	if c.cfg.Reach == nil || c.me == c.host || n.Member == c.me || !slices.Contains(c.guests(), n.Member) {
+	if c.cfg.Reach == nil || c.watching || c.behind || c.line == nil || c.me == c.host || n.Member == c.me || !slices.Contains(c.guests(), n.Member) {
 		return nil
 	}
 	t := c.tries[n.Member]

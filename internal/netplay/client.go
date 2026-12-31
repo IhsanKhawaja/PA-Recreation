@@ -2,6 +2,8 @@ package netplay
 
 import (
 	"bufio"
+	"context"
+	"crypto/ed25519"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -46,7 +48,7 @@ type Client struct {
 	pending  []protocol.Command // orders of this player that no turn has had yet
 	owing    bool               // they have to be sent again, once the turn owed is there
 	owed     uint64
-	past     [][]byte // the last turns, as they came
+	past     history
 	states   [][]byte // the last two msgHash
 	links    map[int]*link
 	tries    map[int]*try
@@ -56,6 +58,15 @@ type Client struct {
 	lost     *loss // set while there is no host
 	leads    *Host // this computer is the host now
 	moved    *Successor
+
+	// Coming back (back.go).
+	over     map[int]bool // who can't
+	search   *searching   // for a host; nil while there is no need
+	behind   bool         // this player has come back, and still catches up
+	replay   bool         // with all of the match's turns: what it orders now came back long ago
+	rewound  bool         // and hasn't begun with that
+	watching bool
+	beaten   uint16
 }
 
 // JoinConfig is what a Client needs to know. Name and Check are for the host.
@@ -71,6 +82,17 @@ type JoinConfig struct {
 	// Moved is the lobby's settings after the player in slot from has moved to
 	// the host's place, slot 0, which leaves theirs open.
 	Moved func(settings json.RawMessage, from int) json.RawMessage
+
+	// Key proves who this player is when they come back (back.go). nil makes one.
+	Key ed25519.PrivateKey
+	// Dial finds the match's host again, whoever that is by then. code is the lobby's.
+	// Without it a connection that breaks is the end of the match here.
+	Dial func(ctx context.Context, code string) (net.Conn, error)
+	// Keep, Wait and Watchers are HostConfig's. Without Keep nobody comes back.
+	Keep, Wait time.Duration
+	Watchers   int
+	// Own is the host on this computer, for its own player.
+	Own *Host
 }
 
 // Join introduces a player on c, a connection to a host, and waits until they
@@ -81,17 +103,14 @@ func Join(c net.Conn, name, check string) (*Client, error) {
 
 // JoinWith is Join for somebody who can take the host's place.
 func JoinWith(c net.Conn, cfg JoinConfig) (*Client, error) {
-	if cfg.Log == nil {
-		cfg.Log = func(string, ...any) {}
-	}
+	cl := newClient(cfg)
 	c.SetDeadline(time.Now().Add(idleTimeout))
-	if _, err := c.Write(jsonMessage(msgHello, hello{Version: Version, Check: cfg.Check, Name: cfg.Name})); err != nil {
+	pub, _ := cl.cfg.Key.Public().(ed25519.PublicKey)
+	if _, err := c.Write(jsonMessage(msgHello, hello{Version: Version, Check: cfg.Check, Name: cfg.Name, Key: pub})); err != nil {
 		c.Close()
 		return nil, errors.New("the connection to the host was lost")
 	}
 	in := bufio.NewReader(c)
-	cl := &Client{cfg: cfg, next: 1, ended: make(chan struct{}), heardAt: time.Now(), names: map[int]string{}, out: map[int]bool{},
-		links: map[int]*link{}, tries: map[int]*try{}, again: map[int]time.Time{}}
 	kind, b, err := readMessage(in, maxFromHost)
 	if err == nil && kind != msgLobby && kind != msgBye {
 		err = errors.New("neither in nor out")
@@ -115,6 +134,20 @@ func JoinWith(c net.Conn, cfg JoinConfig) (*Client, error) {
 	go cl.watch()
 	return cl, nil
 }
+
+func newClient(cfg JoinConfig) *Client {
+	if cfg.Log == nil {
+		cfg.Log = func(string, ...any) {}
+	}
+	if len(cfg.Key) != ed25519.PrivateKeySize {
+		_, cfg.Key, _ = ed25519.GenerateKey(nil)
+	}
+	return &Client{cfg: cfg, next: 1, ended: make(chan struct{}), heardAt: time.Now(), names: map[int]string{}, out: map[int]bool{}, over: map[int]bool{},
+		links: map[int]*link{}, tries: map[int]*try{}, again: map[int]time.Time{}}
+}
+
+// Key is what this player can come back with, also after a crash (Rejoin).
+func (c *Client) Key() ed25519.PrivateKey { return c.cfg.Key }
 
 // byeError is the host's word on why it is over.
 type byeError struct{ why string }
@@ -218,10 +251,7 @@ func (c *Client) start(b []byte) error {
 func (c *Client) addTurn(b []byte, cmds []protocol.Command) {
 	c.next++
 	c.turns = append(c.turns, cmds)
-	c.past = append(c.past, b)
-	if len(c.past) > keptTurns {
-		c.past = slices.Delete(c.past, 0, len(c.past)-keptTurns)
-	}
+	c.past.add(c.next-1, b)
 	mine := 0
 	for i := range cmds {
 		if cmds[i].Player == c.begun.You {
@@ -240,7 +270,7 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		if err := json.Unmarshal(b, &l); err != nil {
 			return err
 		}
-		if l.You < 0 || l.You >= MaxPlayers || len(l.Settings) > maxSettings {
+		if l.You < 0 || l.You >= MaxPlayers+len(l.Watchers) || len(l.Watchers) > MaxWatchers || len(l.Settings) > maxSettings {
 			return errors.New("a lobby that can't be")
 		}
 		for i := range l.Slots {
@@ -253,8 +283,14 @@ func (c *Client) take(kind msgKind, b []byte) error {
 				c.names[s.Member] = s.Name
 			}
 		}
+		for i := range l.Watchers {
+			w := &l.Watchers[i]
+			w.Name = CleanName(w.Name)
+			c.names[w.Member] = w.Name
+		}
 		c.lobby = l
-		c.me, c.host, c.view = l.Slots[l.You].Member, l.Slots[0].Member, l.View
+		c.me, c.watching = l.Me()
+		c.host, c.view = l.Slots[0].Member, l.View
 		c.tidyLinks()
 	case msgStart:
 		return c.start(b)
@@ -266,13 +302,13 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		if c.begun != nil && tick < c.next { // another guest gave it already, while there was no host
 			return nil
 		}
-		if c.begun == nil || tick != c.next || len(c.turns) >= maxWaiting {
+		if c.begun == nil || tick != c.next || len(c.turns) >= maxWaiting && !c.behind && !c.watching {
 			return errors.New("a turn out of turn")
 		}
 		c.addTurn(b, cmds)
 	case msgStatus:
 		var s Status
-		if err := json.Unmarshal(b, &s); err != nil || len(s.Waiting) > MaxPlayers {
+		if err := json.Unmarshal(b, &s); err != nil || len(s.Waiting) > MaxPlayers || len(s.Away) > MaxPlayers {
 			return errors.New("a status that can't be")
 		}
 		if s.Paused != "" {
@@ -281,17 +317,33 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		for i := range s.Waiting {
 			s.Waiting[i] = CleanName(s.Waiting[i])
 		}
+		for i := range s.Away {
+			s.Away[i].Name = CleanName(s.Away[i].Name)
+		}
 		c.status = s
+		if alone := s.Alone && c.me == c.host; alone && c.search == nil {
+			c.search = &searching{since: time.Now()}
+			c.look()
+		} else if !alone && c.search != nil && c.search.why == nil {
+			c.search = nil
+		}
+	case msgPast:
+		return c.tookPast(b)
 	case msgLeft:
 		var l Left
 		if err := json.Unmarshal(b, &l); err != nil {
 			return err
 		}
-		if l.Name, l.Why = CleanName(l.Name), cleanText(l.Why); len(c.left) < MaxPlayers {
+		if l.Name, l.Why = CleanName(l.Name), cleanText(l.Why); len(c.left) < 2*MaxPlayers && l.Player != 0 {
 			c.left = append(c.left, l)
 		}
+		if l.Back && c.begun != nil && l.Player == c.begun.You {
+			c.behind, c.replay = false, false
+		}
 		if c.begun != nil && l.Player >= 1 && int(l.Player) <= len(c.begun.Players) {
-			c.out[c.begun.Players[l.Player-1].Member] = true
+			m := c.begun.Players[l.Player-1].Member
+			c.out[m] = !l.Back
+			c.over[m] = !l.Back && !l.Away
 			c.tidyLinks()
 		}
 	case msgHeirs:
@@ -349,6 +401,15 @@ func (s *Start) Check() error {
 		}) {
 			return errors.New("two players in one place")
 		}
+	}
+	if len(s.Watchers) > MaxWatchers {
+		return errors.New("too many watchers")
+	}
+	for i := range s.Watchers {
+		s.Watchers[i].Name = CleanName(s.Watchers[i].Name)
+	}
+	if s.You == 0 && len(s.Watchers) > 0 {
+		return nil
 	}
 	if s.You < 1 || int(s.You) > len(s.Players) || s.Players[s.You-1].AI {
 		return errors.New("a match without this player")
@@ -410,9 +471,9 @@ func (c *Client) Lobby() Lobby {
 func (c *Client) Ready(on bool) { c.send(message(msgReady, flag(on))) }
 
 // Take asks for slot i of the lobby in place of the player's own. The host gives it if
-// it is open.
+// it is open. MaxPlayers is a watcher's.
 func (c *Client) Take(i int) {
-	if i > 0 && i < MaxPlayers {
+	if i > 0 && i <= MaxPlayers {
 		c.send(message(msgTake, binary.AppendUvarint(nil, uint64(i))))
 	}
 }
@@ -442,7 +503,7 @@ func (c *Client) Loaded() {
 func (c *Client) Send(cmds []protocol.Command) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.begun == nil {
+	if c.begun == nil || c.begun.You == 0 || c.replay {
 		return
 	}
 	from := len(c.pending)
@@ -466,6 +527,9 @@ func (c *Client) Send(cmds []protocol.Command) {
 func (c *Client) Waiting() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.rewound {
+		return 0
+	}
 	return len(c.turns)
 }
 
@@ -474,7 +538,7 @@ func (c *Client) Waiting() int {
 func (c *Client) Turn() (cmds []protocol.Command, ok bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if len(c.turns) == 0 {
+	if len(c.turns) == 0 || c.rewound {
 		return nil, false
 	}
 	cmds, c.turns[0] = c.turns[0], nil
@@ -486,6 +550,10 @@ func (c *Client) Turn() (cmds []protocol.Command, ok bool) {
 // now and then what state it is in.
 func (c *Client) Stepped(hash func() uint64) {
 	c.mu.Lock()
+	if c.rewound { // that was the world before
+		c.mu.Unlock()
+		return
+	}
 	c.at++
 	at := c.at
 	c.mu.Unlock()
@@ -513,7 +581,7 @@ func (c *Client) Status() Status {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := c.status
-	s.Waiting = slices.Clone(s.Waiting)
+	s.Waiting, s.Away = slices.Clone(s.Waiting), slices.Clone(s.Away)
 	return s
 }
 

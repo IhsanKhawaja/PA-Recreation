@@ -61,6 +61,15 @@ const (
 	msgLeaving  // from the host: it leaves, the others go on without it
 	msgPeer     // peerState: between guests
 	msgTakeover // takeover: from the guest who is the host now
+
+	// Coming back (back.go).
+	msgAsk     // from the host: 32 bytes to sign
+	msgProof   // to the host: the signature
+	msgWelcome // welcome: from the host, the player has their place again
+	msgNotNow  // from the host: why the connection ends, though it may work later
+	msgPast    // from the host: many turns, as they were
+	msgLooked  // to the host on this computer: there is no other one
+	msgBeaten  // to the same: the players whose armies are gone, a bit for each
 )
 
 const (
@@ -84,6 +93,9 @@ type hello struct {
 	Version int
 	Check   string // the same for two games that play alike (HostConfig.Check)
 	Name    string
+
+	Key  []byte    `json:",omitempty"` // to know this player by when they come back
+	Back *comeback `json:",omitempty"` // they do
 }
 
 // SlotKind is who a slot of the lobby is for.
@@ -112,10 +124,32 @@ type Slot struct {
 type Lobby struct {
 	Settings json.RawMessage // the application's
 	Slots    [MaxPlayers]Slot
-	You      int    // the receiver's slot; slot 0 is the host's
+	You      int    // the receiver's slot; slot 0 is the host's. From MaxPlayers on: a watcher
 	Code     string `json:",omitempty"` // what others can join by (Host.SetCode)
 	View     int    `json:",omitempty"` // how many hosts it had before this one
+
+	Watchers []Watcher `json:",omitempty"`
+	Seats    int       `json:",omitempty"` // for watchers, taken or not
 }
+
+// Me is the receiver's member number, and whether they only watch.
+func (l *Lobby) Me() (member int, watching bool) {
+	if i := l.You - MaxPlayers; i >= 0 {
+		return l.Watchers[i].Member, true
+	}
+	return l.Slots[l.You].Member, false
+}
+
+// Watcher is somebody who sees the match and has no part in it.
+type Watcher struct {
+	Name   string
+	Ping   int `json:",omitempty"`
+	Member int
+	Key    []byte `json:",omitempty"` // Player.Key, once the match has begun
+}
+
+// MaxWatchers is how many can watch a match.
+const MaxWatchers = 3
 
 // Player is one player of a match that starts.
 type Player struct {
@@ -124,7 +158,8 @@ type Player struct {
 	AI   bool
 	Slot int // of the lobby
 
-	Member int `json:",omitempty"` // Slot.Member
+	Member int    `json:",omitempty"` // Slot.Member
+	Key    []byte `json:",omitempty"` // the public one that they come back with (back.go)
 }
 
 // Start is what every computer makes the match from. IDs run from 1 without
@@ -132,20 +167,25 @@ type Player struct {
 type Start struct {
 	Settings json.RawMessage
 	Players  []Player
-	You      protocol.PlayerID
+	You      protocol.PlayerID // 0 for a watcher
+	Watchers []Watcher         `json:",omitempty"`
 }
 
 // Status is why the clock stands still, if it does.
 type Status struct {
 	Paused  string   // the name of who paused the match
 	Waiting []string // whose computers the others wait for
+	Away    []Away   `json:",omitempty"` // whose connections broke
+	Alone   bool     `json:",omitempty"` // all the others', and the match waits
 }
 
-// Left says that somebody is gone from a match under way.
+// Left says that somebody is gone from a match under way, or there again.
 type Left struct {
 	Player protocol.PlayerID
 	Name   string
 	Why    string
+	Away   bool `json:",omitempty"` // their place is kept
+	Back   bool `json:",omitempty"` // they are there again
 }
 
 // MaxText is the longest line of chat, in characters.
@@ -158,6 +198,7 @@ type Say struct {
 	Player protocol.PlayerID `json:",omitempty"`
 	Name   string            `json:",omitempty"`
 	Allies bool              `json:",omitempty"`
+	Watch  bool              `json:",omitempty"` // it is from a watcher, and only other watchers hear it
 	Text   string            `json:",omitempty"`
 	Body   protocol.BodyID   `json:",omitempty"`
 	Pos    mathx.Vec3        `json:",omitzero"` // planet-local
