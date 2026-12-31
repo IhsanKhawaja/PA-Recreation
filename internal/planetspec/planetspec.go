@@ -72,6 +72,7 @@ type Spec struct {
 	Kind   Kind
 	Knobs  Knobs
 	Stamps Stamps // what was placed on it by hand (PD-5)
+	Start  bool   // players can start here too (Room): for a Moon, since everybody can on the first planet
 
 	// Where it is.
 	Around int     // what it circles: 0 = the usual (the first planet the sun, the others the first planet), AroundSun, or a body's number: 1 = the first planet, 2 = Moon[0] ...
@@ -145,7 +146,7 @@ func (s Spec) Typical(k Kind) Spec {
 	}
 	s.Knobs.Clumps = clumps
 	if k == Gas {
-		s.Knobs, s.Stamps = Knobs{}, ""
+		s.Knobs, s.Stamps, s.Start = Knobs{}, "", false
 	}
 	return s
 }
@@ -163,6 +164,23 @@ func (s Spec) Check() error {
 		return errors.New("nobody can land on a gas giant: start on another planet")
 	}
 	return s.checkNumbers(true)
+}
+
+// startLand is how much land a player needs for a start, square world units: about
+// what each of eight has on the smallest first planet.
+const startLand = 300_000
+
+// MostStarts is how many players a planet can have room for: all that a match can have.
+const MostStarts = mostPlayers
+
+// Room is how many players can start on s, by the ground it has. It is 0 where nobody can.
+// The ground itself can turn out to have less.
+func (s *Spec) Room() int {
+	if s.Kind.Gas() {
+		return 0
+	}
+	land := float64(4*math.Pi*s.Radius) * float64(s.Radius*(1-s.Water))
+	return min(max(int(land/startLand), 1), MostStarts)
 }
 
 // limits is what the numbers of a body can be. home is the first planet.
@@ -187,6 +205,9 @@ func (s Spec) checkNumbers(home bool) error {
 	}
 	if err := inRange(fs); err != nil {
 		return err
+	}
+	if s.Start && (home || s.Kind.Gas()) {
+		return errors.New("a planet is marked as a place to start that can't be")
 	}
 	return s.Stamps.check(s.Kind)
 }
@@ -227,6 +248,7 @@ func (s Spec) fit(home bool) Spec {
 		*k.v = k.r.Clamp(*k.v)
 	}
 	s.Stamps = s.Stamps.fit(s.Kind)
+	s.Start = s.Start && !home && !s.Kind.Gas()
 	s.Tilt = TiltRange.Clamp(s.Tilt)
 	if home && s.Orbit == 0 {
 		return s
@@ -271,6 +293,9 @@ func (s *Spec) hashMore(h uint64) uint64 {
 		for _, k := range s.Knobs.each() {
 			h = fold(h, math.Float64bits(*k.v+0))
 		}
+	}
+	if s.Start {
+		h = fold(h, 0x7374617274) // "start"
 	}
 	if s.Stamps != "" {
 		h = fold(h, 0x7374616d7073) // "stamps"

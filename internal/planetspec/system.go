@@ -20,15 +20,16 @@ import (
 
 // Version is the newest file format: 1 is a planet alone, 2 one with moons of
 // its own, 3 has types of planets, knobs and orbits around any body, 4 has things placed by hand,
-// 5 has more than five moons or more metal on the first planet than fitted before. A file from
+// 5 has more than five moons or more metal on the first planet than fitted before, 6 has more
+// than one planet to start on. A file from
 // a newer game than this one is refused, because it would come out as something else.
-const Version = 5
+const Version = 6
 
 // MaxMoons is how many bodies a system can have besides the first planet
 // (sim.MaxBodies - 1).
 const MaxMoons = 9
 
-// System is a designed solar system: the planet everybody starts on (Home) and
+// System is a designed solar system: the planet everybody can start on (Home) and
 // the other bodies, called moons here whatever they circle. Its name is the first planet's.
 // Without moons a match adds as many of the usual ones as the players choose.
 // Two systems are the same when they are ==: Moon beyond Moons is all zero.
@@ -138,6 +139,31 @@ func (s *Spec) orbitRange(home bool) Range {
 // OrbitRangeOf is where body n can circle what it does.
 func (s *System) OrbitRangeOf(n int) Range { return s.Body(n).orbitRange(n == 1) }
 
+// CanStart reports whether players can start on body n.
+func (s *System) CanStart(n int) bool { return n == 1 || n > 1 && n <= s.Bodies() && s.Body(n).Start }
+
+// SetStart says whether players can start on body n, one that isn't the first, and
+// reports whether that is so now: nobody can on a gas giant.
+func (s *System) SetStart(n int, on bool) bool {
+	if n < 2 || n > s.Bodies() {
+		return false
+	}
+	b := s.Body(n)
+	b.Start = on && !b.Kind.Gas()
+	return b.Start == on
+}
+
+// Starts is how many planets players can start on.
+func (s *System) Starts() int {
+	n := 0
+	for b := 1; b <= s.Bodies(); b++ {
+		if s.CanStart(b) {
+			n++
+		}
+	}
+	return n
+}
+
 // Within reports whether body n is other, or circles it, or circles something that does.
 func (s *System) Within(n, other int) bool {
 	for range MaxMoons + 1 {
@@ -235,6 +261,7 @@ func (s *System) StartOn(i int) bool {
 	s.Home.Orbit = s.OrbitOf(1)
 	s.Home, s.Moon[i] = s.Moon[i], s.Home
 	s.Home.Name, s.Moon[i].Name = s.Moon[i].Name, s.Home.Name
+	s.Home.Start = false // that goes without saying
 	for b := 1; b <= s.Bodies(); b++ {
 		s.Body(b).Around = around(b, parents[b])
 	}
@@ -472,6 +499,7 @@ type bodyFile struct {
 	Around string             `json:"around,omitempty"` // "sun" or a body's number
 	Knobs  map[string]float64 `json:"knobs,omitempty"`
 	Stamps string             `json:"stamps,omitempty"`
+	Start  bool               `json:"start,omitempty"` // players can start here too
 }
 
 // usualKind is the kind of a body that doesn't say: what all of them were
@@ -509,7 +537,7 @@ func (s *System) encode(n int) (bodyFile, bool) {
 			f.Knobs[k.name], more = *k.v, true
 		}
 	}
-	f.Stamps = b.Stamps.text()
+	f.Stamps, f.Start = b.Stamps.text(), b.Start
 	if !home { // what a moon could be in version 2
 		more = more || b.Radius > 400 || b.Metal > 40 || b.Orbit < 1500 || b.Orbit > 7000
 	}
@@ -520,7 +548,7 @@ func (f *bodyFile) decode(home bool) (Spec, error) {
 	if f.Seed == nil || f.Radius == nil || f.Water == nil || f.Relief == nil || f.Metal == nil || !home && (f.Orbit == nil || f.Tilt == nil) {
 		return Spec{}, errMissing
 	}
-	b := Spec{Seed: *f.Seed, Radius: *f.Radius, Water: *f.Water, Relief: *f.Relief, Metal: *f.Metal, Kind: usualKind(home)}
+	b := Spec{Seed: *f.Seed, Radius: *f.Radius, Water: *f.Water, Relief: *f.Relief, Metal: *f.Metal, Kind: usualKind(home), Start: f.Start}
 	if f.Orbit != nil {
 		b.Orbit = *f.Orbit
 	}
@@ -583,6 +611,9 @@ func (s System) Encode() ([]byte, error) {
 		}
 		if b.Stamps != "" {
 			f.Version = max(f.Version, 4)
+		}
+		if b.Start {
+			f.Version = 6
 		}
 		if n == 1 {
 			f.bodyFile = b
