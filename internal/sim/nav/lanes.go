@@ -27,7 +27,7 @@ func (p *Plan) Lane(i int, side float64, wide int) Way {
 		here, next := spot{way.Points[k], way.Cells[k]}, spot{way.Points[k+1], way.Cells[k+1]}
 		open, n := p.m.aside(p.g, prev, here, next, side, min(wide, MaxLanes), p.goal.Size)
 		for ; n > 0; n-- { // the farthest out that still sees both
-			if p.m.lineOfSight(p.g, prev, open[n], p.goal.Size, []spot{prev, here}) && p.m.lineOfSight(p.g, open[n], next, p.goal.Size, []spot{here, next}) {
+			if p.sees(i, k, prev, here, open[n], next) {
 				here = open[n]
 				way.Points[k], way.Cells[k] = here.At, here.Cell
 				break
