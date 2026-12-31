@@ -106,13 +106,16 @@ func drawIconShape(sh iconShape, adv bool, cx, cy float32) {
 			rl.DrawRectangleRounded(rl.NewRectangle(cx-r, cy-r*0.8, r*2, r*1.6), 0.3, 6, col)
 		}
 	}
+	// A bright line around dark glass, both in the side's color once tinted.
+	glassy, line := rl.NewColor(92, 92, 92, 255), rl.White
 	fill(31, iconOutline)
+	fill(28, line)
 	if adv {
-		fill(28.5, rl.White)
 		fill(24.5, iconOutline)
-		fill(21, rl.White)
+		fill(21.5, line)
+		fill(18.5, glassy)
 	} else {
-		fill(24.5, rl.White)
+		fill(23, glassy)
 	}
 	if sh == shapeRing {
 		rl.DrawRing(c, 26, 29, 0, 360, 32, rl.White)

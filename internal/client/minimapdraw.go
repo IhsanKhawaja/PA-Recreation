@@ -1,6 +1,7 @@
 package client
 
 import (
+	"image"
 	"math"
 	"strings"
 	"sync"
@@ -233,7 +234,7 @@ func (a *App) trackMap(dt float64) {
 	} else {
 		m.ready = false
 	}
-	on := m.shown && m.box.contains(mousePt()) && !m.compass.contains(mousePt())
+	on := m.shown && m.holds(mousePt()) && !m.compass.contains(mousePt())
 	down := rl.IsMouseButtonDown(rl.MouseButtonLeft) || rl.IsMouseButtonDown(rl.MouseButtonRight) || rl.IsMouseButtonDown(rl.MouseButtonMiddle)
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) || rl.IsMouseButtonPressed(rl.MouseButtonRight) || rl.IsMouseButtonPressed(rl.MouseButtonMiddle) || !down {
 		m.inside = on
@@ -319,7 +320,7 @@ func mapDue(q Quality, mouse bool, frames int, seconds float64) bool {
 }
 
 // mapPicture draws a picture into rt that can be seen through nowhere, whatever the
-// shapes in it are blended with. It then goes on the screen like any other texture:
+// shapes in it are blended with (mapRound cuts out its circle). It then goes on the screen like any other texture:
 // one whose colors are mixed already needs another blend mode, and each change of that
 // makes raylib send what it has collected to the graphics card on its own.
 func mapPicture(rt rl.RenderTexture2D, draw func()) {
@@ -329,6 +330,27 @@ func mapPicture(rt rl.RenderTexture2D, draw func()) {
 	draw()
 	rl.EndTextureMode()
 	rl.ColorMask(true, true, true, true)
+}
+
+// mapRound makes the picture, w wide, see-through outside of its circle.
+func mapRound(w float64) {
+	rl.DrawRenderBatchActive()
+	n := int(w)
+	t := cachedTexture(struct{ mapMask int }{n}, func() *image.RGBA {
+		img := image.NewRGBA(image.Rect(0, 0, n, n))
+		for y := range n {
+			for x := range n {
+				in := w/2 - math.Hypot(float64(x)+0.5-w/2, float64(y)+0.5-w/2)
+				putWhite(img, x, y, 0.94*smoothstep(0, 4, in))
+			}
+		}
+		return img
+	})
+	rl.ColorMask(false, false, false, true)
+	rl.DisableColorBlend()
+	rl.DrawTexturePro(t, rl.NewRectangle(0, 0, float32(n), float32(n)), rl.NewRectangle(0, 0, float32(w), float32(w)), rl.Vector2{}, 0, rl.White)
+	rl.DrawRenderBatchActive()
+	rl.EnableColorBlend()
 }
 
 // updateMap draws the map's picture into its texture. It must run before
@@ -351,6 +373,7 @@ func (a *App) updateMap(alpha float64) {
 
 // drawMap draws the map's picture, w x h large.
 func (a *App) drawMap(alpha, w, h float64) {
+	defer mapRound(w)
 	near, far := rl.GetCullDistanceNear(), rl.GetCullDistanceFar()
 	d := mapDraw{App: a, e: a.mini.eye, w: w, h: h, s: mapPixel()}
 	back := a.mapPaint.back.Texture
@@ -641,7 +664,7 @@ func (d *mapDraw) marks(alpha float64) {
 		for i, t := range w.match.Targets {
 			if b, ok := findMiniBody(m.bodies, t.Body); ok && w.sim.Stands(i) && d.size(b) >= 3 {
 				if at, ok := d.e.spot(b, t.Pos.Norm()); ok {
-					softRing(d.at(at), 5*d.s, 1.8*d.s, armorAmber)
+					softRing(d.at(at), 5*d.s, 1.8*d.s, visorWarm)
 				}
 			}
 		}
@@ -657,7 +680,7 @@ func (d *mapDraw) marks(alpha float64) {
 			c, r = d.at(at), 0
 		}
 		f := float32(math.Mod(rl.GetTime()*1.4+float64(i)*0.3, 1))
-		softRing(c, r+(2+11*f)*d.s, 1.8*d.s, rl.Fade(armorWarn, 1-f*f))
+		softRing(c, r+(2+11*f)*d.s, 1.8*d.s, rl.Fade(visorWarn, 1-f*f))
 	}
 }
 
@@ -684,15 +707,15 @@ func (d *mapDraw) outline(b miniBody, r float32, alpha float64) {
 	pt.points = run
 }
 
-// drawCorner draws the plate in the bottom right corner with the map and the
-// order buttons.
+// drawCorner draws the map and the order buttons in the bottom right corner.
 func (a *App) drawCorner() {
 	m := &a.mini
 	if !m.shown {
 		return
 	}
 	pod := cornerPlate(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
-	armorPlate(pod, shapeLeft, paintSteel, 24, 16, backPlate)
+	visorShade(screenRect{Min: screenPt{pod.Min.X + px(20), pod.Min.Y + px(14)}, Max: screenPt{pod.Max.X + px(50), pod.Max.Y + px(50)}})
+	podRule(pod.Min.X, pod.Max.X, pod.Min.Y+px(1), true)
 	where := "SOLAR SYSTEM"
 	if m.globe {
 		where = strings.ToUpper(bodyLabel(m.body, a.curr))
@@ -705,17 +728,14 @@ func (a *App) drawCorner() {
 		where += ", FAR SIDE"
 	}
 	mid := (m.buttons[0].Min.Y + m.buttons[0].Max.Y) / 2
-	where = fitFace(faceBold, where, armorSize(21), int32(m.buttons[0].Min.X-m.box.Min.X-px(20)))
-	stamp(faceBold, where, m.box.Min.X+px(14), mid, 21, armorText, alignLeft)
+	where = fitFace(faceBold, where, visorSize(21), int32(m.buttons[0].Min.X-m.box.Min.X-px(20)))
+	stamp(faceBold, where, m.box.Min.X+px(6), mid, 21, visorText, alignLeft)
 	mouse := mousePt()
 	for i, r := range m.buttons {
 		on := i == 1 && m.globe || i == 2 && m.far
-		p, col := paintDark, armorDim
-		switch {
-		case on:
-			p, col = paintHot, rl.White
-		case r.contains(mouse):
-			p, col = paintSteel, rl.White
+		col := visorIce
+		if on {
+			col = visorWarm
 		}
 		if r.contains(mouse) {
 			touch(r)
@@ -726,20 +746,34 @@ func (a *App) drawCorner() {
 			}
 			a.cornerTip(tip, r)
 		}
-		armorPlate(r, shapeCut, p, 5, 3, rl.White)
+		visorPick(r, r.contains(mouse), on)
 		mapButtonIcon(i, m.globe, rl.NewVector2(float32(r.Min.X+r.Max.X)/2, float32(r.Min.Y+r.Max.Y)/2), float32(px(9)), col)
 	}
-	g := px(3)
-	armorWell(screenRect{Min: screenPt{m.box.Min.X - g, m.box.Min.Y - g}, Max: screenPt{m.box.Max.X + g, m.box.Max.Y + g}}, false)
 	if t := a.mapPaint.rt.Texture; t.ID != 0 {
 		rl.DrawTexturePro(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)),
 			rl.NewRectangle(float32(m.box.Min.X), float32(m.box.Min.Y), float32(m.box.Max.X-m.box.Min.X), float32(m.box.Max.Y-m.box.Min.Y)), rl.Vector2{}, 0, rl.White)
 	}
+	drawTickRing(rl.NewVector2(float32(m.box.Min.X+m.box.Max.X)/2, float32(m.box.Min.Y+m.box.Max.Y)/2), float32(m.box.Max.X-m.box.Min.X)/2)
 	a.drawCompass()
 	a.drawOrders()
 }
 
-// cornerTip queues the tooltip of the button r, to come up over the plate: the map
+// drawTickRing draws the map's rim: a circle with a mark every few degrees.
+func drawTickRing(c rl.Vector2, r float32) {
+	softRing(c, r, hairline()*3, rl.Fade(visorIce, 0.13))
+	softRing(c, r, hairline(), rl.Fade(visorIce, 0.85))
+	for i := range 48 {
+		long := float32(px(5))
+		if i%4 == 0 {
+			long = float32(px(10))
+		}
+		s, k := math.Sincos(float64(i) * math.Pi / 24)
+		x, y := float32(k), float32(s)
+		softLine([]rl.Vector2{{X: c.X + x*r, Y: c.Y + y*r}, {X: c.X + x*(r-long), Y: c.Y + y*(r-long)}}, 1, rl.Fade(visorIce, 0.55), nil)
+	}
+}
+
+// cornerTip queues the tooltip of the button r, to come up over the corner: the map
 // stays free.
 func (a *App) cornerTip(c tipContent, r screenRect) {
 	r.Min.Y = cornerPlate(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())).Min.Y

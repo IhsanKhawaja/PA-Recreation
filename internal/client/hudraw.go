@@ -36,12 +36,9 @@ func infoLine(n int) float64 { return px(12) + float64(n)*float64(lineSize(15)+5
 // panelBottom is where the lowest row of tiles and buttons ends.
 func panelBottom() float64 { return float64(rl.GetScreenHeight()) - px(10) }
 
-// panelEdge is how far a plate reaches above its first row of tiles.
-const panelEdge = 11.0
-
-// backPlate is the tint of the plates that tiles and buttons stand on. What is
-// behind them shows through, as a click between the buttons goes through.
-var backPlate = rl.NewColor(255, 255, 255, 150)
+// panelEdge is how far a panel reaches above its first row of tiles, to the line of
+// light that they hang from.
+const panelEdge = 13.0
 
 // factoryLine is the height of a line above a factory's tiles.
 const factoryLine = 24.0
@@ -60,8 +57,8 @@ func (a *App) layoutPanels() {
 	in.selRows = selectionPanelRects(len(in.selGroups), sw, sh-px(29))
 	if len(in.selRows) > 0 {
 		// As wide as what is on it, up to the plates beside it.
-		in.help = fitText(helpText(a.helpState(), a.keys), armorSize(20), int32(sw-2*pod-px(60)))
-		wide := math.Max(float64(measureText(in.help, armorSize(20)))+px(90), sw-2*in.selRows[0].Min.X+px(60))
+		in.help = fitText(helpText(a.helpState(), a.keys), visorSize(20), int32(sw-2*pod-px(60)))
+		wide := math.Max(float64(measureText(in.help, visorSize(20)))+px(90), sw-2*in.selRows[0].Min.X+px(60))
 		half := math.Min(math.Round(wide/16)*8, sw/2-pod+px(20))
 		in.pods = append(in.pods, screenRect{Min: screenPt{sw/2 - half, in.selRows[0].Min.Y - px(10)}, Max: screenPt{sw/2 + half, sh + px(12)}})
 	}
@@ -182,10 +179,38 @@ func (a *App) drawArrival() {
 	rl.EndBlendMode()
 }
 
-// drawBuildMenu draws the builders' tabs and tiles on the left plate.
+// podRule is the line of light over a panel in a corner of the screen. It runs
+// down a little toward the middle, as on curved glass, and fades out there.
+func podRule(x0, x1, y float64, right bool) {
+	const n = 12
+	var pts [n + 1]rl.Vector2
+	for i := range pts {
+		t := float64(i) / n
+		bend := t
+		if right {
+			bend = 1 - t
+		}
+		pts[i] = rl.NewVector2(float32(x0+(x1-x0)*t), float32(y+px(7)*bend*bend))
+	}
+	fade := func(i int) float32 {
+		t := float32(i) / n
+		if right {
+			t = 1 - t
+		}
+		return min(1, (1-t)*4)
+	}
+	softLine(pts[:], hairline()+3, rl.Fade(rl.NewColor(3, 11, 17, 255), 0.35), fade)
+	softLine(pts[:], hairline()*3.2, rl.Fade(visorIce, 0.12), fade)
+	softLine(pts[:], hairline(), rl.Fade(visorIce, 0.75), fade)
+}
+
+// drawBuildMenu draws the builders' tabs and tiles at the left.
 func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
 	in := &a.input
-	pod := screenRect{Min: screenPt{-px(10), in.buildRows[0].Min.Y - px(panelEdge)}, Max: screenPt{podWidth(), float64(rl.GetScreenHeight()) + px(12)}}
+	top := in.buildRows[0].Min.Y - px(panelEdge)
+	pod := screenRect{Min: screenPt{-px(60), top - px(30)}, Max: screenPt{podWidth() - px(20), float64(rl.GetScreenHeight()) + px(60)}}
+	visorShade(pod)
+	podRule(0, podWidth()+px(20), top, false)
 	for i, t := range in.roles.tabs {
 		if i >= len(in.tabRows) {
 			break
@@ -194,19 +219,10 @@ func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
 		if r.contains(mouse) {
 			touch(r)
 		}
-		p, col := paintDark, armorDim
-		switch {
-		case i == in.tab:
-			p, col = paintTeam, armorText
-		case r.contains(mouse):
-			p, col = paintSteel, armorText
+		col := visorDim
+		if i == in.tab || r.contains(mouse) {
+			col = visorText
 		}
-		plate := r
-		if i == 0 {
-			plate.Min.X -= px(10)
-		}
-		plate.Max.Y += px(6) // its foot is behind the plate
-		armorPlate(plate, shapeRight, p, 14, 8, rl.White)
 		name := t.def.Name
 		if n := len(t.builders); n > 1 {
 			name = fmt.Sprintf("%s  %d", name, n)
@@ -215,12 +231,12 @@ func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
 		if len(in.roles.tabs) > 3 {
 			x, v = r.Min.X+px(9), 19
 		}
-		name = fitFace(faceBold, name, armorSize(v), int32(r.Max.X-x-px(6)))
-		stamp(faceBold, name, x, r.Min.Y+px(20), v, col, alignLeft)
+		name = fitFace(faceBold, name, visorSize(v), int32(r.Max.X-x-px(6)))
+		w := stamp(faceBold, name, x, r.Min.Y+px(20), v, col, alignLeft)
+		if i == in.tab {
+			visorBar(boxAt(x, top-px(3), w, math.Max(px(3), 2)), visorText)
+		}
 	}
-	armorPlate(pod, shapeRight, paintSteel, 32, 16, backPlate)
-	armorBolt(pod.Max.X-px(11), pod.Min.Y+px(46))
-	armorBolt(pod.Max.X-px(12), float64(rl.GetScreenHeight())-px(16))
 	for i, d := range in.roles.tabs[in.tab].menu {
 		if i >= len(in.buildRows) {
 			break
@@ -232,28 +248,25 @@ func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
 	n := len(in.buildRows)
 	if info, ok := a.catalog[in.placing]; ok && n%tileCols != 0 && n%tileCols <= tileCols-2 {
 		r := in.buildRows[n-1]
-		x := r.Max.X + px(12)
-		w := pod.Max.X - px(16) - x
-		armorHazard(boxAt(x, r.Min.Y+px(6), w, px(12)))
-		stamp(faceBold, fitFace(faceBold, info.Name, armorSize(21), int32(w)), x, r.Min.Y+px(42), 21, armorText, alignLeft)
-		stamp(faceBody, fmt.Sprintf("%.0f metal", info.Cost.Metal), x, r.Min.Y+px(66), 20, metalPaint, alignLeft)
+		x := r.Max.X + px(14)
+		w := podWidth() - px(16) - x
+		visorBar(boxAt(x-px(6), r.Min.Y+px(26), math.Max(px(3), 2), px(52)), visorWarm)
+		stamp(faceBold, fitFace(faceBold, info.Name, visorSize(21), int32(w)), x+px(4), r.Min.Y+px(40), 21, visorText, alignLeft)
+		stamp(faceBody, fmt.Sprintf("%.0f metal", info.Cost.Metal), x+px(4), r.Min.Y+px(65), 20, metalPaint, alignLeft)
 	}
 }
 
-// drawFactoryPanel draws the selected factories' queue on a plate at the left.
+// drawFactoryPanel draws the selected factories' queue at the left.
 func (a *App) drawFactoryPanel(mouse screenPt, metal, energy float64) {
 	in, ro := &a.input, &a.input.roles
 	head, pod := in.factoryHead, in.factoryPod
-	tab := screenRect{Min: screenPt{-px(10), pod.Min.Y - px(38)}, Max: screenPt{pod.Max.X - px(40), pod.Min.Y + px(6)}}
-	armorPlate(tab, shapeRight, paintTeam, 14, 8, rl.White)
-	size := armorSize(23)
-	stamp(faceBold, fitFace(faceBold, head[0], size, int32(tab.Max.X-px(34))), px(14), tab.Min.Y+px(20), 23, armorText, alignLeft)
-	armorPlate(pod, shapeRight, paintSteel, 32, 16, backPlate)
-	armorBolt(pod.Max.X-px(11), pod.Min.Y+px(46))
-	armorBolt(pod.Max.X-px(12), pod.Max.Y-px(28))
+	visorShade(screenRect{Min: screenPt{-px(60), pod.Min.Y - px(30)}, Max: screenPt{pod.Max.X - px(20), pod.Max.Y + pickF(len(in.buildRows) > 0, -px(20), px(48))}})
+	podRule(0, pod.Max.X+px(20), pod.Min.Y, false)
+	w := stamp(faceBold, fitFace(faceBold, head[0], visorSize(23), int32(pod.Max.X-px(74))), px(14), pod.Min.Y-px(18), 23, visorText, alignLeft)
+	visorBar(boxAt(px(14), pod.Min.Y-px(3), w, math.Max(px(3), 2)), visorText)
 	x := in.factoryRows[0].Min.X
 	for i, l := range head[1:] {
-		stamp(faceBody, fitFace(faceBody, l, armorSize(19), int32(pod.Max.X-x-px(44))), x, pod.Min.Y+px(20)+float64(i)*px(factoryLine), 19, armorDim, alignLeft)
+		stamp(faceBody, fitFace(faceBody, l, visorSize(19), int32(pod.Max.X-x-px(44))), x, pod.Min.Y+px(20)+float64(i)*px(factoryLine), 19, visorDim, alignLeft)
 	}
 	for i, d := range ro.factoryMenu {
 		r := in.factoryRows[i]
@@ -265,8 +278,28 @@ func (a *App) drawFactoryPanel(mouse screenPt, metal, energy float64) {
 // fitText shortens s with ".." until it is at most width pixels wide.
 func fitText(s string, size, width int32) string { return fitFace(faceBody, s, size, width) }
 
-// drawResourceBar draws metal and energy for the local player on a plate that
-// hangs from the top.
+// arcDrop is how much lower the arc under the resources is in the middle than dx
+// pixels from there: a piece of a very large circle.
+func arcDrop(dx float64) float64 { return dx * dx / math.Max(16000*hudK, 1) }
+
+// arcY is the height of that arc at x.
+func arcY(x float64) float64 {
+	return px(69) - arcDrop(x-float64(rl.GetScreenWidth())/2)
+}
+
+// onArc are points along the arc from x0 to x1, up higher.
+func onArc(x0, x1, up float64) []rl.Vector2 {
+	n := max(int((x1-x0)/24), 2)
+	pts := make([]rl.Vector2, n+1)
+	for i := range pts {
+		x := x0 + (x1-x0)*float64(i)/float64(n)
+		pts[i] = rl.NewVector2(float32(x), float32(arcY(x)-up))
+	}
+	return pts
+}
+
+// drawResourceBar draws metal and energy for the local player, on an arc of light
+// at the top.
 func (a *App) drawResourceBar() {
 	p, ok := findPlayer(a.curr, localPlayer)
 	if !ok {
@@ -274,11 +307,8 @@ func (a *App) drawResourceBar() {
 	}
 	rects := resourceBarRects(float64(rl.GetScreenWidth()))
 	m, e := rects[0], rects[1]
-	plate := screenRect{Min: screenPt{m.Min.X - px(46), -px(10)}, Max: screenPt{e.Max.X + px(46), px(80)}}
-	armorPlate(plate, shapeHang, paintSteel, 34, 14, rl.White)
-	armorBolt(plate.Min.X+px(24), px(22))
-	armorBolt(plate.Max.X-px(24), px(22))
-	armorHazard(screenRect{Min: screenPt{m.Max.X + px(10), 0}, Max: screenPt{e.Min.X - px(10), px(76)}})
+	visorShade(screenRect{Min: screenPt{m.Min.X - px(20), -px(60)}, Max: screenPt{e.Max.X + px(20), px(58)}})
+	visorRule(onArc(m.Min.X-px(34), e.Max.X+px(34), 0), hairline(), rl.Fade(visorIce, 0.8))
 	names := [2]string{"METAL", "ENERGY"}
 	res := [2]protocol.Resource{p.Metal, p.Energy}
 	for i, r := range rects {
@@ -306,55 +336,49 @@ func amount(v float64) string {
 	return thousands(math.Max(v, 0))
 }
 
-// drawResource draws one gauge: the name, what is stored and how it changes,
-// over a glass tube that is as full as the storage. A plate below warns while
-// builds are throttled or metal is wasted.
+// drawResource draws one gauge: the name, what is stored and how it changes, over
+// a stretch of the arc that is lit as far as the storage is full. A line below
+// warns while builds are throttled or metal is wasted.
 func drawResource(rect screenRect, name string, r protocol.Resource, col rl.Color, warn string) {
 	x, w := rect.Min.X+px(6), rect.Max.X-rect.Min.X-px(12)
 	mid := px(26)
-	stamp(faceBold, name, x, mid, 23, col, alignLeft)
+	stamp(faceBold, name, x, mid, 23, mixColor(col, visorDim, 0.4), alignLeft)
 	net := netRate(r)
-	rate := armorText
+	rate := visorText
 	switch rateSign(net) {
 	case 1:
-		rate = armorGood
+		rate = visorGood
 	case -1:
-		rate = armorWarn
+		rate = visorWarn
 	}
 	flow := formatRate(net)
 	fw := stamp(faceBold, flow, x+w, mid, 24, rate, alignRight)
 	stored, whole := amount(r.Stored), "/ "+amount(r.Capacity)
-	big, small := armorSize(36), armorSize(20)
+	big, small := visorSize(36), visorSize(20)
 	sw := float64(faceWidth(faceBold, stored, big))
-	left, right := x+float64(faceWidth(faceBold, name, armorSize(23)))+px(12), x+w-fw-px(12)
+	left, right := x+float64(faceWidth(faceBold, name, visorSize(23)))+px(12), x+w-fw-px(12)
 	total := sw + px(7) + float64(faceWidth(faceBody, whole, small))
 	if total > right-left {
 		whole, total = "", sw
 	}
 	at := right - total
 	stamp(faceBold, stored, at, mid, 36, rl.White, alignLeft)
-	stamp(faceBody, whole, at+sw+px(7), mid+px(3), 20, armorDim, alignLeft)
+	stamp(faceBody, whole, at+sw+px(7), mid+px(3), 20, visorDim, alignLeft)
 
-	tube := boxAt(x, px(46), w, px(21))
-	armorWell(tube, false)
+	softLine(onArc(x, x+w, px(9)), float32(math.Max(px(5), 3)), rl.Fade(visorIce, 0.22), nil)
 	if r.Capacity > 0 {
-		full := mathx.Clamp(r.Stored/r.Capacity, 0, 1)
-		pad := math.Max(2, px(3))
-		h := tube.Max.Y - tube.Min.Y - 2*pad
-		if fill := (w - 2*pad) * full; fill >= h {
-			b := rl.NewRectangle(float32(tube.Min.X+pad), float32(tube.Min.Y+pad), float32(fill), float32(h))
-			rl.DrawRectangleRounded(b, 1, 8, col)
-			low := rl.NewRectangle(b.X+b.Height/2, b.Y+b.Height*0.55, b.Width-b.Height, b.Height*0.45)
-			rl.DrawRectangleRec(low, rl.NewColor(0, 0, 0, 46))
+		if fill := w * mathx.Clamp(r.Stored/r.Capacity, 0, 1); fill >= 2 {
+			lit := onArc(x, x+fill, px(9))
+			softLine(lit, float32(px(16)), rl.Fade(col, 0.16), nil)
+			softLine(lit, float32(math.Max(px(5), 3)), col, nil)
 		}
-		rl.DrawRectangleRec(rl.NewRectangle(float32(tube.Min.X+pad+h/2), float32(tube.Min.Y+pad), float32(w-2*pad-h), float32(max(h*0.3, 1))), rl.NewColor(255, 255, 255, 62))
 	}
 	if warn != "" {
-		size := armorSize(21)
+		size := visorSize(21)
 		tw := float64(faceWidth(faceBody, warn, size))
-		b := boxAt(rect.Min.X+(rect.Max.X-rect.Min.X-tw)/2-px(18), px(76), tw+px(36), px(34))
-		armorPlate(b, shapeHang, paintDark, 9, 6, rl.White)
-		stamp(faceBody, warn, b.Min.X+px(18), (b.Min.Y+b.Max.Y)/2, 21, armorAmber, alignLeft)
+		b := boxAt(rect.Min.X+(rect.Max.X-rect.Min.X-tw)/2-px(10), px(80), tw+px(20), px(28))
+		visorNote(b, rl.White)
+		stamp(faceBody, warn, b.Min.X+px(10), (b.Min.Y+b.Max.Y)/2, 21, visorWarm, alignLeft)
 	}
 }
 
@@ -371,17 +395,17 @@ func drawResourceTooltip(bar screenRect, title string, lines []tipLine) {
 	x := int32((bar.Min.X+bar.Max.X)/2) - w/2
 	y := int32(px(116))
 	hgt := int32(len(lines)+1)*lineH + 2*pad - 2
-	armorPlate(boxAt(float64(x), float64(y), float64(w), float64(hgt)), shapeCut, paintDark, 10, 12, rl.White)
+	visorPane(boxAt(float64(x), float64(y), float64(w), float64(hgt)), rl.White)
 	faceText(faceBold, title, x+pad, y+pad, size, rl.White)
 	for i, l := range lines {
 		ly := y + pad + int32(i+1)*lineH
-		drawText(l.label, x+pad, ly, size, armorDim)
-		col := armorText
+		drawText(l.label, x+pad, ly, size, visorDim)
+		col := visorText
 		switch {
 		case l.warn, l.sign < 0:
-			col = armorWarn
+			col = visorWarn
 		case l.sign > 0:
-			col = armorGood
+			col = visorGood
 		}
 		drawText(l.value, x+w-pad-measureText(l.value, size), ly, size, col)
 	}
@@ -408,7 +432,6 @@ func (a *App) drawInfo() {
 			where += fmt.Sprintf("   %d FPS", rl.GetFPS())
 		}
 	}
-	line(where, top, armorText)
 	what := ""
 	if a.hoverUnit >= 0 {
 		what = a.units[a.hoverUnit].describe(&a.curr)
@@ -417,14 +440,24 @@ func (a *App) drawInfo() {
 	} else if a.hoverWreck != nil {
 		what = a.describeWreck(a.hoverWreck)
 	}
+	where = capital(where)
+	rows, wide := 1, measureText(where, lineSize(15))
+	if what != "" {
+		rows, wide = 2, max(wide, measureText(what, lineSize(15)))
+	}
+	if a.idle.text != "" && !a.idle.covered && !a.curr.GameOver {
+		rows, wide = 3, max(wide, measureText(a.idle.text, lineSize(15)))
+	}
+	visorShade(screenRect{Min: screenPt{-px(60), -px(60)}, Max: screenPt{math.Ceil(float64(wide)/32)*32 - px(4), infoLine(rows) - px(14)}}) // in steps, or every new number would need a picture
+	line(where, top, visorText)
 	if what != "" {
 		line(what, infoLine(1), rl.White)
 	}
 	if a.idle.text != "" && !a.idle.covered && !a.curr.GameOver {
-		line(a.idle.text, infoLine(2), armorAmber)
+		line(a.idle.text, infoLine(2), visorWarm)
 	}
 	if b, ok := a.verdict(); ok && !a.curr.GameOver && a.overFor > overWait && !a.overShown() {
-		line(b.sub, infoLine(2), armorAmber) // out of the match, and watching the rest of it
+		line(b.sub, infoLine(2), visorWarm) // out of the match, and watching the rest of it
 	}
 }
 

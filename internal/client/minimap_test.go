@@ -30,7 +30,7 @@ func mapSystem(turn float64) protocol.Snapshot {
 // The whole system is always on the map, and no planet, moon or sun hides another
 // or gets too small to click, all the way around their orbits.
 func TestMapShowsTheWholeSystem(t *testing.T) {
-	const w, h = 197.0, 141.0 // the map in a 1280 x 800 window
+	const w = 175.0 // across the map in a 1280 x 800 window
 	for _, tc := range []struct {
 		name  string
 		take  []int // of mapSystem's
@@ -51,10 +51,10 @@ func TestMapShowsTheWholeSystem(t *testing.T) {
 			if len(bs) != bodies+1 {
 				t.Fatalf("%d bodies and the sun: %d on the map", bodies, len(bs))
 			}
-			e := systemEye(bs, w, h)
+			e := systemEye(bs, w)
 			for i, b := range bs {
 				p, r := e.project(b.at), b.r*e.scale
-				if math.Abs(p.X)+r > w/2 || math.Abs(p.Y)+r > h/2 {
+				if math.Hypot(p.X, p.Y)+r > w/2 {
 					t.Fatalf("%d bodies, step %d: body %d is at %+v, %.0f large, off the map", bodies, step, b.id, p, r)
 				}
 				for _, o := range bs[:i] {

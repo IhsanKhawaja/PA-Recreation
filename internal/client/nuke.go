@@ -275,7 +275,7 @@ func (f *lookFX) mushroom(body protocol.BodyID, p mathx.Vec3, reach, floor float
 	f.light(lamp{body: body, p: up.Scale(floor + reach*0.4), col: [3]float32{160, 110, 60}, reach: reach * 3, life: 3.5})
 	f.add(puff{kind: fxFlash, body: body, p: c, s0: reach * 1.6, s1: reach * 2.6, life: 0.4, col: white3, a: 1})
 	f.add(puff{kind: fxGlow, body: body, p: c, s0: reach * 2.4, s1: reach * 1.6, life: 3, col: colFireLight, a: 0.9})
-	f.add(puff{kind: fxScorch, body: body, p: up.Scale(floor + 0.2), axis: slope, s0: reach * 0.75, s1: reach * 0.75, life: 90, a: 1})
+	f.burn(body, p, reach*0.7, floor, 90, slope)
 	side := up.AnyPerp().Norm()
 	out := func() mathx.Vec3 { return rotateAbout(mathx.Vec3{}, up, f.rnd()*2*math.Pi).applyDir(side) }
 	for range f.count(110) { // dust, running outward

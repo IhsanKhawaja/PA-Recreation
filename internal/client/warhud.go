@@ -115,7 +115,7 @@ func (a *App) drawWarPanel() {
 	const vAim, vText = 29.0, 25.0
 	left, what, clock := a.warClock()
 	yAim := y0 + px(50)
-	hAim := flow(text(m.Aim), 0, 0, w, vAim, armorText, false)
+	hAim := flow(text(m.Aim), 0, 0, w, vAim, visorText, false)
 	y := yAim + hAim + px(6)
 	yClock := y
 	if clock {
@@ -128,48 +128,48 @@ func (a *App) drawWarPanel() {
 	yText := y + px(4)
 	about := m.Story + " " + m.Rule
 	if h.open {
-		y = yText + flow(text(about), 0, 0, w, vText, armorDim, false)
+		y = yText + flow(text(about), 0, 0, w, vText, visorDim, false)
 	}
 	h.box = screenRect{Min: screenPt{x0, y0}, Max: screenPt{x0 + wide + px(10), y + px(16)}}
-	armorPlate(h.box, shapeLeft, paintSteel, 32, 14, rl.White)
-	stamp(faceBold, fmt.Sprintf("MATCH %d OF %d   %s", plan.Mission+1, len(war.Missions), strings.ToUpper(m.Title)), x+px(8), y0+px(27), 21, armorAmber, alignLeft)
+	visorSheet(h.box)
+	stamp(faceBold, fmt.Sprintf("MATCH %d OF %d   %s", plan.Mission+1, len(war.Missions), strings.ToUpper(m.Title)), x+px(8), y0+px(27), 21, visorWarm, alignLeft)
 	hot := h.box.contains(mousePt())
-	col := armorDim
+	col := visorDim
 	if hot {
 		touch(h.box)
 		col = rl.White
 	}
 	stamp(faceBold, pickS(h.open, "Less", "More"), x+w, y0+px(27), 21, col, alignRight)
-	flow(text(m.Aim), x, yAim, w, vAim, armorText, true)
+	flow(text(m.Aim), x, yAim, w, vAim, visorText, true)
 	if clock {
-		c := armorGood
+		c := visorGood
 		if left < clockUrgent == (m.Goal == war.Targets) {
-			c = armorAmber
+			c = visorWarm
 		}
 		if left < clockUrgent && m.Goal == war.Targets {
-			c = armorWarn
+			c = visorWarn
 		}
-		size := armorSize(38)
+		size := visorSize(38)
 		t := secondsText(left)
 		shadowText(faceBold, t, int32(x), int32(yClock), size, c)
-		shadowText(faceBody, what, int32(x)+faceWidth(faceBold, t, size)+int32(px(12)), int32(yClock+px(11)), armorSize(24), armorDim)
+		shadowText(faceBody, what, int32(x)+faceWidth(faceBold, t, size)+int32(px(12)), int32(yClock+px(11)), visorSize(24), visorDim)
 	}
 	if m.Goal == war.Targets && len(a.war.match.Targets) > 1 {
 		for i, t := range a.war.match.Targets {
 			at := yTargets + float64(i)*px(30)
 			c := rl.NewVector2(float32(x+px(11)), float32(at+px(12)))
-			col := armorDim
+			col := visorDim
 			if a.war.sim.Stands(i) {
-				softRing(c, float32(px(8)), 1.6, armorAmber)
-				col = armorText
+				softRing(c, float32(px(8)), 1.6, visorWarm)
+				col = visorText
 			} else {
-				drawTick(c, float32(px(9)), armorGood)
+				drawTick(c, float32(px(9)), visorGood)
 			}
-			shadowText(faceBody, t.Name, int32(x+px(30)), int32(at), armorSize(24), col)
+			shadowText(faceBody, t.Name, int32(x+px(30)), int32(at), visorSize(24), col)
 		}
 	}
 	if h.open {
-		flow(text(about), x, yText, w, vText, armorDim, true)
+		flow(text(about), x, yText, w, vText, visorDim, true)
 	}
 }
 
@@ -197,7 +197,7 @@ func (a *App) drawWarGround(alpha float64) {
 			continue
 		}
 		origin := a.bodyPos(t.Body, alpha)
-		b.ring(a.surfaceOf(t.Body), origin, t.Pos, 27, decalWidth(cam.Dist(origin.Add(t.Pos)), 3, 0.8), 56, armorAmber)
+		b.ring(a.surfaceOf(t.Body), origin, t.Pos, 27, decalWidth(cam.Dist(origin.Add(t.Pos)), 3, 0.8), 56, visorWarm)
 	}
 	b.draw(cam)
 }
@@ -220,9 +220,12 @@ func (a *App) drawWarMarks() {
 			at.Y -= px(24)
 			c := rl.NewVector2(float32(at.X), float32(at.Y))
 			rl.DrawPoly(c, 4, float32(s)+2.5, 0, rl.NewColor(0, 0, 0, 170))
-			rl.DrawPoly(c, 4, float32(s), 0, armorAmber)
-			size := armorSize(25)
-			shadowText(faceBold, t.Name, int32(at.X)-faceWidth(faceBold, t.Name, size)/2, int32(at.Y-s)-size-int32(px(8)), size, armorAmber)
+			rl.DrawPoly(c, 4, float32(s), 0, visorWarm)
+			size := visorSize(25)
+			w := faceWidth(faceBold, t.Name, size)
+			x, y := int32(at.X)-w/2, int32(at.Y-s)-size-int32(px(8))
+			visorNote(boxAt(float64(x), float64(y), float64(w), float64(size)), rl.White) // over lava too
+			shadowText(faceBold, t.Name, x, y, size, visorWarm)
 		} else if a.war.hud.open && !away && !a.curr.Landing.On {
 			a.drawAwayArrow(p, t.Name)
 			away = true
