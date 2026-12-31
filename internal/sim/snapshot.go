@@ -172,6 +172,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		})
 	}
 	s.Waves = w.waveStates(viewer)
+	s.Falls = w.fallStates(viewer)
 	s.Ghosts = w.ghostStates(viewer)
 	s.Blips = w.blips(viewer, s.Ghosts)
 	s.Wrecks = w.wreckStates(viewer)
@@ -581,6 +582,9 @@ func (w *World) Hash() uint64 {
 	}
 	for i := range w.waves {
 		w.waves[i].hashInto(u64, f64, vec) // shockwave.go
+	}
+	for i := range w.falls {
+		w.falls[i].hashInto(u64, vec) // rocketfall.go
 	}
 	return h.Sum64()
 }
