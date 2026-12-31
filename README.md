@@ -142,7 +142,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | H | Hold position: they stay where they are and shoot only what comes within reach, until their next order. For everything that has no H of its own in the build menu or a factory's panel |
 | Backspace or Delete | Delete the selected buildings (it asks first) |
 | Select a builder | The build menu opens by itself (one tab per builder type, and all selected builders who can build it go there; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
-| Left-press and drag with a structure picked | Turn it: its front follows the mouse. Drag farther than one building and it becomes a line of them toward the mouse, built one after the other. Spots where one can't stand show red and are left out; extractors take the metal spots along the way. Right click or Esc takes the drag back |
+| Left-press and drag with a structure picked | Turn it: its front follows the mouse. Drag farther than one building and it becomes a line of them toward the mouse, built one after the other. Spots where one can't stand show red and are left out; With an extractor it is a circle: one on every free metal spot inside, the nearest first, and past the planet's edge on all of them. Right click or Esc takes the drag back |
 | Letter keys with a factory selected | Queue units (shown in the factory panel; C is its fabricator); with Shift five |
 | Ctrl or Command + click or letter, with factories selected | That unit is next, and doesn't go round when the queue repeats |
 | W, or the Repeat button, with factories selected | Repeat: what a factory finishes goes to the back of its queue again, until it is switched off |

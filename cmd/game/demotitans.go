@@ -42,6 +42,28 @@ var titansScenes = []scene{
 		s.play(9)
 		client.DemoGesture.Sel = ids
 	}},
+	// An extractor picked and dragged: a circle, and one on every metal spot inside.
+	{"extractor-area", func(s *stage) {
+		id := s.put(defs.BotFabricator, s.me, -30, -20, 0, 0)
+		s.look(-60, 330, -190, 0, 0)
+		s.play(0.5)
+		td, _ := s.w.Terrain(1)
+		at, best := s.dir(0, 0), 0
+		for _, c := range td.MetalSpots { // where they are close together, near the middle
+			n := 0
+			for _, o := range td.MetalSpots {
+				if td.Cells[c].AngleTo(td.Cells[o])*td.Radius < 150 {
+					n++
+				}
+			}
+			if td.Cells[c].AngleTo(s.dir(0, 0))*td.Radius < 120 && n > best {
+				at, best = td.Cells[c], n
+			}
+		}
+		g := &client.DemoGesture
+		g.Sel, g.Place = []protocol.EntityID{id}, defs.MetalExtractor
+		g.At, g.To = at.Scale(td.Radius), at.Add(at.AnyPerp().Norm().Scale(150/td.Radius)).Norm().Scale(td.Radius)
+	}},
 }
 
 // give is an order at (x, z), behind the others with more.

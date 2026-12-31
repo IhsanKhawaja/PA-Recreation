@@ -1,7 +1,6 @@
 package client
 
 import (
-	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -15,7 +14,8 @@ import (
 // picked structure goes. While it is held and the cursor stays close, the
 // structure's front follows the cursor. Once the cursor is far enough for a
 // second one to fit beside the first, a line of them reaches toward it, each
-// with its front toward it. Letting go gives the orders. Everything here is
+// with its front toward it. Extractors take every metal spot in the circle
+// around the press instead, and past the planet's edge all of them. Letting go gives the orders. Everything here is
 // pure (no raylib calls); buildlinedraw.go follows the mouse and paints it.
 
 const (
@@ -34,6 +34,8 @@ type buildDrag struct {
 	body   protocol.BodyID
 	at     mathx.Vec3 // where the button went down, planet-local on the ground
 	to     mathx.Vec3 // the cursor on the ground, or where it last was
+	whole  bool       // the cursor is past the planet's edge
+	area   float64    // extractors: the circle whose metal spots they take, an angle; 0 = none
 	start  screenPt   // the press on the screen
 	facing mathx.Vec3 // the way the first structure's front points; zero = not turned
 }
@@ -77,8 +79,7 @@ func turnTo(pos, to mathx.Vec3, radius float64, was mathx.Vec3) mathx.Vec3 {
 // builders already have orders for.
 //
 // The line follows the shortest way over the ground. Structures that need a
-// metal spot take the spots along it instead, as near to it as a click would
-// find them. A spot where one can't be built stays in the list with OK off, and
+// metal spot take those in the circle around the first instead (buildArea). A spot where one can't be built stays in the list with OK off, and
 // gets no order.
 func (e placeEnv) buildLine(info protocol.DefInfo, first buildSite, to mathx.Vec3, far float64, body protocol.BodyID, owner protocol.PlayerID,
 	units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, queued []rules.Structure) []buildSite {
@@ -88,8 +89,11 @@ func (e placeEnv) buildLine(info protocol.DefInfo, first buildSite, to mathx.Vec
 	if angle < step || far < buildLineMinPx || axis == (mathx.Vec3{}) {
 		return []buildSite{first}
 	}
+	if info.NeedsMetalSpot {
+		return e.buildArea(info, first, angle, body, owner, units, catalog, queued)
+	}
 	var near []rules.Structure // what can be in the way
-	mid, reach := a.Add(b).Norm(), angle/2+step+metalSnapDist(info.Radius)/e.td.Radius
+	mid, reach := a.Add(b).Norm(), angle/2+step
 	for s := range e.structures(body, units, catalog) {
 		if s.Dir.AngleTo(mid) < reach+s.Radius/e.td.Radius {
 			near = append(near, s)
@@ -103,14 +107,10 @@ func (e placeEnv) buildLine(info protocol.DefInfo, first buildSite, to mathx.Vec
 	}
 	first.facing = axis.Cross(a).Norm()
 	out := []buildSite{first}
-	if info.NeedsMetalSpot {
-		out = e.spotsAlong(info, first, axis, angle, site)
-	} else {
-		side := axis.Cross(a)
-		for i := 1; i < buildLineMax && float64(i)*step <= angle; i++ {
-			sin, cos := math.Sincos(float64(i) * step)
-			out = append(out, site(a.Scale(cos).Add(side.Scale(sin)).Norm()))
-		}
+	side := axis.Cross(a)
+	for i := 1; i < buildLineMax && float64(i)*step <= angle; i++ {
+		sin, cos := math.Sincos(float64(i) * step)
+		out = append(out, site(a.Scale(cos).Add(side.Scale(sin)).Norm()))
 	}
 	for i := range out {
 		if s := &out[i]; s.OK && len(out) > 1 && slices.ContainsFunc(queued, func(q rules.Structure) bool {
@@ -122,42 +122,49 @@ func (e placeEnv) buildLine(info protocol.DefInfo, first buildSite, to mathx.Vec
 	return out
 }
 
-// spotsAlong is the sites on the metal spots along the way of angle around axis
-// from first, in the order they are passed.
-func (e placeEnv) spotsAlong(info protocol.DefInfo, first buildSite, axis mathx.Vec3, angle float64, site func(dir mathx.Vec3) buildSite) []buildSite {
-	a := first.Pos.Norm()
-	side := axis.Cross(a)
-	type passed struct {
-		at  float64
-		dir mathx.Vec3
-	}
-	var spots []passed
+// buildArea is one structure for every free metal spot within angle of first, in
+// the order a builder at e.from passes them: always the nearest next. Like
+// Titans' area build. Spots that are taken, wet or in the queue are left out.
+func (e placeEnv) buildArea(info protocol.DefInfo, first buildSite, angle float64, body protocol.BodyID, owner protocol.PlayerID,
+	units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, queued []rules.Structure) []buildSite {
+	center := first.Pos.Norm()
+	terrain, def := e.terrain(), rules.FromInfo(info)
+	near := slices.Collect(e.structures(body, units, catalog))
+	var out []buildSite
 	for _, c := range e.td.MetalSpots {
 		dir := e.td.Cells[c]
-		at := math.Atan2(dir.Dot(side), dir.Dot(a))
-		if off := math.Asin(mathx.Clamp(dir.Dot(axis), -1, 1)); math.Abs(off)*e.td.Radius <= metalSnapDist(info.Radius) &&
-			at*e.td.Radius > -info.Radius && (at-angle)*e.td.Radius <= info.Radius {
-			spots = append(spots, passed{at, dir})
+		if dir.AngleTo(center) > angle+1e-9 || slices.ContainsFunc(queued, func(q rules.Structure) bool {
+			return !q.Orbit && q.Dir.AngleTo(dir)*e.td.Radius < q.Radius+info.Radius
+		}) || slices.ContainsFunc(out, func(s buildSite) bool { return s.Pos.Norm().AngleTo(dir)*e.td.Radius < 2*info.Radius }) {
+			continue
 		}
-	}
-	slices.SortStableFunc(spots, func(p, q passed) int { return cmp.Compare(p.at, q.at) })
-	var out []buildSite
-	if first.Reason != rules.NeedsMetalSpot.String() {
-		out = append(out, first)
-	}
-	for _, p := range spots {
-		if len(out) == buildLineMax {
-			break
-		}
-		if !slices.ContainsFunc(out, func(s buildSite) bool { return s.Pos.Norm().AngleTo(p.dir)*e.td.Radius < 2*info.Radius }) {
-			out = append(out, site(p.dir))
+		s := buildSite{placement: placement{Pos: dir.Scale(e.loc.Interpolate(dir, e.surface))}}
+		if s.judge(rules.Check(terrain, def, owner, dir, slices.Values(near)), info, owner, catalog); s.OK {
+			out = append(out, s)
 		}
 	}
 	if len(out) == 0 {
+		first.OK, first.Assist, first.Reason = false, false, noMetalInside
 		return []buildSite{first}
 	}
-	return out
+	at := e.from.Norm()
+	if at == (mathx.Vec3{}) {
+		at = center
+	}
+	for i := range out {
+		next := i
+		for k := i + 1; k < len(out); k++ {
+			if out[k].Pos.Norm().Dot(at) > out[next].Pos.Norm().Dot(at) {
+				next = k
+			}
+		}
+		out[i], out[next] = out[next], out[i]
+		at = out[i].Pos.Norm()
+	}
+	return out[:min(len(out), buildLineMax)]
 }
+
+const noMetalInside = "no free metal spot in the circle"
 
 // queuedSites is what the builders already have orders to build on body.
 func queuedSites(builders []protocol.EntityID, units []protocol.UnitState, body protocol.BodyID, catalog map[protocol.DefID]protocol.DefInfo) []rules.Structure {
@@ -207,8 +214,11 @@ func goodSites(sites []buildSite) int {
 
 // buildDragText is the tag at the cursor while the button is held: what letting
 // go does, and what is in the way. bad says that the second line is about that.
-func buildDragText(name string, sites []buildSite, queue bool) (title, note string, bad bool) {
-	n := goodSites(sites)
+func buildDragText(name string, sites []buildSite, queue, metal bool) (title, note string, bad bool) {
+	n, more := goodSites(sites), "drag on for a line"
+	if metal {
+		more = "drag on for all metal in a circle"
+	}
 	if len(sites) == 1 {
 		switch {
 		case n == 0:
@@ -216,9 +226,9 @@ func buildDragText(name string, sites []buildSite, queue bool) (title, note stri
 		case sites[0].Assist:
 			return name, "let go to help build it", false
 		case queue:
-			return name, "let go to queue it, or drag on for a line", false
+			return name, "let go to queue it, or " + more, false
 		}
-		return name, "let go to build, or drag on for a line", false
+		return name, "let go to build, or " + more, false
 	}
 	title = fmt.Sprintf("%d × %s", n, name)
 	if k := len(sites) - n; k > 0 {

@@ -285,6 +285,7 @@ type placeEnv struct {
 	loc     *geo.Locator
 	surface []float64             // max(height, sea level) per cell
 	ghosts  []protocol.GhostState // enemy structures seen before and out of sight now
+	from    mathx.Vec3            // where the builder sets out from, for the order in an area; zero = the press
 }
 
 // placement is where a structure ghost goes and whether it may be built there.
