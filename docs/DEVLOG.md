@@ -2339,3 +2339,15 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how it feels to play with, the speed on the Mac, a match between two homes. A person alone on their side has nobody to ping: alliances made during a match, as in Titans' free-for-all, aren't built.
 - **Pictures:** `docs/screenshots/player-list.jpg`, `docs/screenshots/ping.jpg`
 - **How I steered / corrected the agent:** Ihsan, playtest notes: "add pings in multiplayer", "i cant tell who’s on my team, who’s still in the game, who’s what color, imdicators top left liek PAT if possible".
+
+## 2026-12-31 10:30 — Icons by each unit's distance
+- **Session/branch:** client/icon-distance (cloud thread)
+- **What was built:** Icons came on for the whole planet at once, at a certain zoom. Now each unit becomes one by its own distance from the camera: in one view the near ones are models and the far ones icons, on land, at sea, in the air, in orbit and for buildings. All ordinary units change at 620 units, so an army does it together; larger ones later, a titan at about 1,090. Icons are 16 pixels wide near the ground and 26 from far up (they used to shrink from 28 to 9), more in a larger window. Settings > Graphics has Icon distance, 0.5x to 2x, beside Icons at all times.
+- **Titans:** it has the same setting ("Icon Display Distance": how far out you must zoom before unit icons are shown), and players write that its icons grow and shrink with the zoom. No numbers were found, and nothing on whether larger units change later: that is ours.
+- **Fixed on the way:** the green circles of a selected crowd covered its icons, and now lie under them. Those who only watch, or are out of the match, had no icons or ones that stood still, because the places on the screen were only worked out for a player who can give orders. An order to attack takes an enemy's whole icon now, not only the small model under it; friends are still aimed at by the model, or an army could hardly be sent anywhere near them.
+- **Flicker:** a unit is a model again only at 94% of the distance, and icons fade in 0.18 s; a test sways a unit at the limit.
+- **Numbers** (1,000 units fighting, no graphics card, so only the comparison counts): small units Low 559 → 534 ms, High 1,904 → 1,877; titans Low 551 → 553, High 1,691 → 1,704.
+- **What went wrong:** The first version let every unit's size decide. In an army of two kinds of bots one kind was icons and the other models. Now all up to the size of a tank change together.
+- **Not known:** the speed on the Mac (commands in `docs/measure/MEASURE.md`), and how the distance feels to a person.
+- **Pictures:** `docs/screenshots/icon-distance-army.jpg`, `icon-distance-planet.jpg`
+- **How I steered / corrected the agent:** Ihsan: "the distance icons appear instead of being based on height the camera is from the ground as a percent, it should be based on units and how far the units are from the camera" and "icon size should change slightly up to a bigger max as the camera gets further."

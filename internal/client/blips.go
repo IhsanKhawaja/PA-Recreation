@@ -16,6 +16,7 @@ import (
 const (
 	blipJump  = 6.0 // farther than this in one tick is another contact, not the same one moving
 	blipPulse = 1.6 // seconds between two pulses
+	blipShare = 0.5 // a blip's radius, of a unit's icon
 )
 
 var (
@@ -58,6 +59,7 @@ func (a *App) drawBlips(alpha float64) {
 	a.blipPos = blipPositions(a.blipPos[:0], a.prev.Blips, a.curr.Blips, a.focus, alpha)
 	cam, camera := a.camView(), a.camera3D()
 	center, radius := a.bodyPos(a.focus, alpha), a.bodyRadius(a.focus)
+	px := float32(blipShare * a.unitIconPx(cam.Pos, alpha))
 	beat := math.Mod(rl.GetTime(), blipPulse) / blipPulse
 	for _, local := range a.blipPos {
 		p := center.Add(a.liftLocal(a.focus, local))
@@ -65,7 +67,6 @@ func (a *App) drawBlips(alpha float64) {
 			continue
 		}
 		at := rl.GetWorldToScreen(vec(p), camera)
-		px := float32(mathx.Clamp(0.42*iconScreenPx(protocol.DefInfo{}, cam.Pos.Dist(p)), 5, 14))
 		ring := blipColor
 		ring.A = uint8(150 * (1 - beat))
 		rl.DrawPolyLinesEx(at, 4, px*(1+1.1*float32(beat)), 0, 1.5, ring)
