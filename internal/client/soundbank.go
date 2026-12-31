@@ -22,6 +22,7 @@ const (
 	sfxAlertInfo // AL1 cues
 	sfxAlertWarn
 	sfxAlertLost
+	sfxPing // an ally shows a place
 	sfxPlaced
 	sfxFinished
 
@@ -68,6 +69,7 @@ var soundSpecs = [sfxCount]soundSpec{
 	sfxAlertInfo: {"info", 1, 1, 2, 0, 0},
 	sfxAlertWarn: {"warn", 1, 1, 2, 0, 0},
 	sfxAlertLost: {"lost", 1, 1, 2, 0, 0},
+	sfxPing:      {"ping", 1, 2, 1.5, 0, 0},
 	sfxPlaced:    {"placed", 4, 2, 4, 0.06, 0},
 	sfxFinished:  {"finished", 2, 2, 2, 0.05, 0},
 

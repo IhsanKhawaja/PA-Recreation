@@ -65,7 +65,7 @@ func TestTakes(t *testing.T) {
 				t.Fatalf("%s: %d channels, %d samples", name, w.Channels, w.FrameCount)
 			}
 			sec := float64(w.FrameCount) / float64(w.SampleRate)
-			if sec > 7.1 || id < sfxPlaced && sec > 0.7 {
+			if sec > 7.1 || id < sfxPlaced && id != sfxPing && sec > 0.7 { // a ping may ring on
 				t.Errorf("%s lasts %.1f s", name, sec)
 			}
 			x := rl.LoadWaveSamples(w)

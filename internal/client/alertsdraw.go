@@ -13,7 +13,7 @@ import (
 )
 
 // alertSound is the cue for each alert kind (soft, quieter than combat).
-var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxAlertInfo, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo, alertFleet: sfxAlertLost, alertAlly: sfxAlertInfo, alertAllyCommander: sfxAlertWarn, alertPush: sfxAlertInfo, alertOut: sfxAlertInfo, alertComing: sfxAlertWarn, alertBreaker: sfxAlertLost, alertLaunch: sfxAlertWarn, alertBounty: sfxAlertInfo}
+var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxPing, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo, alertFleet: sfxAlertLost, alertAlly: sfxAlertInfo, alertAllyCommander: sfxAlertWarn, alertPush: sfxAlertInfo, alertOut: sfxAlertInfo, alertComing: sfxAlertWarn, alertBreaker: sfxAlertLost, alertLaunch: sfxAlertWarn, alertBounty: sfxAlertInfo}
 
 var alertColor = [alertKinds]rl.Color{
 	alertSighted:   rl.NewColor(240, 200, 90, 255),
@@ -58,7 +58,7 @@ func (a *App) noteAlerts(prev, curr protocol.Snapshot) {
 // resetAlerts forgets the last match: its banners, what was seen in it and the
 // rings of its last orders.
 func (a *App) resetAlerts() {
-	a.alerts, a.alertBoxes, a.pulses, a.points = alertTracker{}, nil, nil, nil
+	a.alerts, a.alertBoxes, a.pulses, a.points, a.ping.tiles = alertTracker{}, nil, nil, nil, nil
 }
 
 // lastAlert is the last-alert key: the camera goes to the newest alert, and when
@@ -206,9 +206,6 @@ func (a *App) drawAlerts() {
 			touch(boxAt(0, float64(100*(1+al.slot)), 0, 0)) // it slides and fades
 		}
 		see, hue := rl.Fade(visorText, float32(fade)), alertColor[al.Kind]
-		if al.from != 0 {
-			hue = teamColors[int(al.from)%len(teamColors)]
-		}
 		col := rl.Fade(mixColor(hue, rl.White, 0.12), float32(fade))
 		shade := glass{soft: int32(px(54)), inset: int32(px(6)), fill: 206, tint: glassInk}
 		if box.contains(mouse) {

@@ -3,18 +3,20 @@ package client
 import (
 	"fmt"
 	"math"
+	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// Who plays, at the top left as in Titans: everybody's color and name, the own team
-// first, and whoever is out in red. The line over it counts who is still
-// in the match; a click on it leaves only that and the colors.
+// Who plays: a row of boxes in the players' colors at the top left, the own team first and
+// a gap between teams. Whoever is out is crossed out. The name comes up under the cursor,
+// and a click takes the camera to that player's commander, as far as the reader has seen it.
 
-// playerKinds says what plays each side, for the list: "Hard AI", or "" for a person.
+// playerKinds says what plays each side, for the boxes: "Hard AI", or "" for a person.
 // A player who is missing is one nobody has told of (a demo, a lesson).
 var playerKinds map[protocol.PlayerID]string
 
@@ -45,386 +47,287 @@ func noteKinds(st GameSetup, players []netplay.Player) {
 	}
 }
 
-// listRow is a line of the list: a team's head, or a player.
-type listRow struct {
-	head  string
-	side  int8 // of a head: 1 = the reader's team, -1 = enemies, 0 = neither
+// playerBox is one player's.
+type playerBox struct {
+	gap   bool // the first of another team
 	id    protocol.PlayerID
 	name  string
-	note  string // what plays it, or that it is the reader
+	note  string // what plays it, that it is out, or for how long it has been away
 	you   bool
 	alive bool
-	noteX float64
-
-	bounty  string // what it makes more, "+25%", or "" (rules.go)
-	bountyX float64
+	away  bool // the connection is gone (rejoin.go)
+	r     screenRect
 }
 
-// playerRows are the list for me, 0 for somebody who only watches: the own team before
-// the others, and the reader before their allies. Without teams there are no heads.
-func playerRows(dst []listRow, s *protocol.Snapshot, me protocol.PlayerID) []listRow {
+// playerBoxes are those for me, 0 for somebody who only watches: the own team before the
+// others, and the reader before their allies.
+func playerBoxes(dst []playerBox, s *protocol.Snapshot, me protocol.PlayerID) []playerBox {
 	dst = dst[:0]
-	add := func(p *protocol.PlayerState) {
-		r := listRow{id: p.ID, name: playerName(p.ID), alive: p.Alive, you: p.ID == me}
-		kind, known := playerKinds[p.ID]
-		switch {
-		case r.you && playerNames[p.ID] == "":
-			r.name = "You"
-		case r.you:
-			r.note = "you"
-		case known:
-			r.note = kind
+	add := func(p *protocol.PlayerState, gap bool) {
+		b := playerBox{gap: gap && len(dst) > 0, id: p.ID, name: playerName(p.ID), alive: p.Alive, you: p.ID == me}
+		if b.you && playerNames[p.ID] == "" {
+			b.name = "You"
+		} else if !b.you {
+			b.note = playerKinds[p.ID]
+			if strings.HasPrefix(b.name, "AI ") {
+				b.note = strings.TrimSuffix(b.note, " AI")
+			}
 		}
-		if r.bounty = bountyText(p.Bounty); !r.alive {
-			r.note, r.bounty = "out", ""
+		if n := bountyText(p.Bounty); n != "" {
+			b.note = strings.TrimSpace(b.note + "  " + n)
 		}
-		dst = append(dst, r)
+		if !b.alive {
+			b.note = "out"
+		}
+		dst = append(dst, b)
 	}
-	teams, foes := false, map[uint8]bool{}
 	for i := range s.Players {
-		p := &s.Players[i]
-		if me != 0 && allied(p.ID, me) {
-			teams = teams || p.ID != me
-			continue
-		}
-		teams = teams || foes[p.Team] && p.Team != 0
-		foes[p.Team] = true
-	}
-	first := func(want bool) { // the reader
-		for i := range s.Players {
-			if p := &s.Players[i]; p.ID == me && want {
-				add(p)
-			}
+		if p := &s.Players[i]; me != 0 && p.ID == me {
+			add(p, false)
 		}
 	}
-	if !teams {
-		first(true)
-		for i := range s.Players {
-			if p := &s.Players[i]; p.ID != me {
-				add(p)
-			}
-		}
-		return dst
-	}
-	own := uint8(0)
-	if p, ok := findPlayer(*s, me); ok {
-		own = p.Team
-		dst = append(dst, listRow{head: "YOUR TEAM", side: 1})
-		first(true)
-		for i := range s.Players {
-			if p := &s.Players[i]; p.ID != me && allied(p.ID, me) {
-				add(p)
-			}
+	for i := range s.Players {
+		if p := &s.Players[i]; me != 0 && p.ID != me && allied(p.ID, me) {
+			add(p, false)
 		}
 	}
-	for t := uint8(0); t <= maxTeams; t++ {
-		if t == own && me != 0 || !foes[t] {
-			continue
-		}
-		h := listRow{head: fmt.Sprintf("TEAM %d", t)}
-		if me != 0 {
-			if h.side = -1; len(foes) == 1 {
-				h.head = "ENEMIES"
-			} else {
-				h.head = "ENEMY " + h.head
-			}
-		}
-		dst = append(dst, h)
+	first := true
+	for t := uint8(0); t <= maxTeams; t++ { // 0 are those without one
+		gap := true
 		for i := range s.Players {
-			if p := &s.Players[i]; p.Team == t && (me == 0 || !allied(p.ID, me)) {
-				add(p)
+			p := &s.Players[i]
+			if p.Team != t || me != 0 && allied(p.ID, me) {
+				continue
 			}
+			add(p, gap && (t != 0 || first))
+			gap, first = false, false
 		}
 	}
 	return dst
 }
 
-// stillIn is how many players are in the match, of how many.
-func stillIn(s *protocol.Snapshot) (in, all int) {
-	for i := range s.Players {
-		if s.Players[i].Alive {
-			in++
-		}
-	}
-	return in, len(s.Players)
-}
-
-// playerList is the list's state.
-type playerList struct {
-	small bool // only the count and the colors
+// playerRow is the row's state.
+type playerRow struct {
 	shown bool
-	rows  []listRow
-	box   screenRect // everything
-	title screenRect // what a click folds it with
-	wide  float64    // of the words
-	tall  []float64  // each row's
-	made  listKey    // what rows was made for
+	boxes []playerBox
+	all   screenRect // everything
+	seen  map[protocol.PlayerID]sighting
+	tick  uint64 // of the last look for commanders
 }
 
-// listKey is what the rows depend on.
-type listKey struct {
-	on    bool
-	me    protocol.PlayerID
-	alive uint16
-	n     int
-	tick  uint64
-	k     float64
-	paid  float64 // all bounties
-	away  string  // who has lost the connection (rejoin.go)
-	look  protocol.PlayerID
+// sighting is where somebody's commander was when the reader last saw it.
+type sighting struct {
+	body protocol.BodyID
+	pos  mathx.Vec3
+	tick uint64
 }
 
 // Sizes, in design pixels.
 const (
-	listTitle = 30.0
-	listRowH  = 30.0
-	listHeadH = 28.0
-	listChip  = 17.0
-	listText  = 25.0  // a name
-	listNote  = 21.0  // and what is beside it
-	listWidth = 350.0 // at most
+	boxSide  = 36.0
+	boxApart = 9.0
+	teamGap  = 16.0 // on top of that
+	boxLeft  = 18.0
+	boxTop   = 12.0
 )
 
-// layoutPlayers places the list for this frame's input. It hangs under the lines at the
-// top left (drawInfo), and the alerts come under it.
+// placeBoxes puts them side by side and returns what they cover. Where they would get to
+// the gauges in the middle of a screen that is screenW wide, first the gaps get smaller,
+// then the boxes.
+func placeBoxes(boxes []playerBox, screenW float64) screenRect {
+	n, gaps := float64(len(boxes)), 0.0
+	for i := range boxes {
+		if boxes[i].gap {
+			gaps++
+		}
+	}
+	x, y, side := px(boxLeft), px(boxTop), px(boxSide)
+	room := resourceBarRects(screenW)[0].Min.X - px(34) - x
+	between, k := (n-1)*px(boxApart)+gaps*px(teamGap), 1.0
+	if between > 0 && n*side+between > room {
+		k = mathx.Clamp((room-n*side)/between, 0.25, 1)
+		side = math.Max(math.Floor(math.Min(side, (room-k*between)/n)), 8)
+	}
+	at := x
+	for i := range boxes {
+		if boxes[i].gap {
+			at += k * px(teamGap)
+		}
+		boxes[i].r = boxAt(math.Floor(at), y, side, side)
+		at += side + k*px(boxApart)
+	}
+	return screenRect{Min: screenPt{x, y}, Max: screenPt{at - k*px(boxApart), y + side}}
+}
+
+// layoutPlayers places the boxes for this frame's input.
 func (a *App) layoutPlayers() {
 	l := &a.players
 	l.shown = !a.menuOn() && !a.tut.on && !a.cfg.Clean && len(a.curr.Players) > 1
 	if !l.shown {
-		l.box, l.title = screenRect{}, screenRect{}
+		l.boxes, l.all = l.boxes[:0], screenRect{}
 		return
 	}
+	l.look(&a.curr)
 	hudK = a.hudScale()
 	me := localPlayer
 	if watching || playerKinds[me] != "" { // a computer plays that side
 		me = 0
 	}
-	k := listKey{on: true, me: me, n: len(a.curr.Players), tick: a.curr.Tick / 100, k: hudK} // names and teams don't change, but another match has others
-	for i := range a.curr.Players {
-		if a.curr.Players[i].Alive {
-			k.alive |= 1 << min(i, 15)
+	l.boxes = playerBoxes(l.boxes, &a.curr, me)
+	for i := range l.boxes {
+		b := &l.boxes[i]
+		if !b.alive {
+			continue
 		}
-		k.paid += a.curr.Players[i].Bounty
-	}
-	shows := a.onlineWatching()
-	if shows {
-		k.look, k.tick = localPlayer, a.curr.Tick/20
-	}
-	if a.net != nil && a.net.began && a.net.net != nil {
-		for _, w := range a.net.net.Status().Away {
-			k.away += fmt.Sprint(w.Player, a.net.awayNote(w.Player), " ")
+		if p, ok := findPlayer(a.curr, b.id); ok && a.onlineWatching() {
+			b.note, b.you = income(&p), b.id == localPlayer
 		}
-	}
-	if k != l.made {
-		l.made = k
-		l.rows = playerRows(l.rows, &a.curr, me)
-		for i := range l.rows {
-			r := &l.rows[i]
-			if r.head != "" || !r.alive {
-				continue
-			}
-			if p, ok := findPlayer(a.curr, r.id); ok && shows {
-				r.note, r.you = income(&p), r.id == localPlayer
-			}
-			if k.away != "" {
-				if n := a.net.awayNote(r.id); n != "" {
-					r.note = n
-				}
+		if a.net != nil && a.net.began && a.net.net != nil {
+			if n := a.net.awayNote(b.id); n != "" {
+				b.note, b.away = n, true
 			}
 		}
-		l.wide, l.tall = 0, l.tall[:0]
-		for i := range l.rows {
-			r := &l.rows[i]
-			h, w := px(listRowH), 0.0
-			if r.head != "" {
-				h, w = px(listHeadH), float64(faceWidth(faceBold, r.head, visorSize(18)))
-			} else {
-				note := 0.0
-				if r.note != "" {
-					note = px(10) + float64(faceWidth(faceBody, r.note, visorSize(listNote)))
-				}
-				paid := 0.0
-				if r.bounty != "" {
-					paid = px(10) + float64(faceWidth(faceBold, r.bounty, visorSize(listNote)))
-				}
-				r.name = fitFace(faceBold, r.name, visorSize(listText), int32(px(listWidth)-note-paid))
-				w = px(listChip+10) + float64(faceWidth(faceBold, r.name, visorSize(listText)))
-				r.noteX = px(18) + w + px(10)
-				r.bountyX = r.noteX + note // right after the name without a note
-				w += note + paid
-			}
-			l.wide, l.tall = math.Max(l.wide, w), append(l.tall, h)
-		}
 	}
-	x, y := px(18), infoLine(3)+px(4)
-	tw := float64(faceWidth(faceBold, l.count(&a.curr), visorSize(20))) + px(26)
-	l.title = boxAt(x-px(6), y, tw+px(12), px(listTitle))
-	h := px(listTitle)
-	if l.small {
-		h += px(listRowH)
-	} else {
-		for _, t := range l.tall {
-			h += t
-		}
-	}
-	l.box = boxAt(0, y, math.Max(x+math.Max(l.wide, tw), px(230)), h)
+	l.all = placeBoxes(l.boxes, float64(rl.GetScreenWidth()))
 }
 
-func (l *playerList) count(s *protocol.Snapshot) string {
-	in, all := stillIn(s)
-	if in == all {
-		return fmt.Sprintf("%d PLAYERS", all)
+// look remembers where the commanders are that the snapshot shows: only those the reader sees.
+func (l *playerRow) look(s *protocol.Snapshot) {
+	if l.seen == nil {
+		l.seen = map[protocol.PlayerID]sighting{}
 	}
-	return fmt.Sprintf("%d OF %d PLAYERS LEFT", in, all)
-}
-
-// playersInput folds the list, or opens it, and reports whether the click was for it.
-func (a *App) playersInput() bool {
-	l := &a.players
-	if !l.shown || !rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
-		return false
+	if s.Tick == l.tick {
+		return
 	}
-	if at := mousePt(); !l.title.contains(at) {
-		if r := l.rowAt(at); r != nil && a.onlineWatching() {
-			a.lookAtPlayer(r.id)
-			return true
+	l.tick = s.Tick
+	for i := range s.Units {
+		if u := &s.Units[i]; u.Def == commanderDef && u.Body != 0 {
+			l.seen[u.Owner] = sighting{u.Body, u.Pos, s.Tick}
 		}
-		return false
 	}
-	l.small = !l.small
-	a.play(sfxClick, 1)
-	a.layoutPlayers()
-	return true
 }
 
-// rowAt is the player whose row is at p, or nil.
-func (l *playerList) rowAt(p screenPt) *listRow {
-	if l.small || !l.box.contains(p) {
-		return nil
-	}
-	y := l.title.Min.Y + px(listTitle)
-	for i := range l.rows {
-		if y += l.tall[i]; p.Y < y {
-			if l.rows[i].head != "" {
-				return nil
-			}
-			return &l.rows[i]
+// boxAt is the player whose box is at p, or nil.
+func (l *playerRow) boxAt(p screenPt) *playerBox {
+	for i := range l.boxes {
+		if l.boxes[i].r.contains(p) {
+			return &l.boxes[i]
 		}
 	}
 	return nil
 }
 
-// listGap keeps the shade of an alert off the list's last line.
-func listGap() float64 { return px(38) }
-
-// alertsTop is where the first alert goes: under the list.
-func (a *App) alertsTop() float64 {
-	if !a.players.shown {
-		return px(132)
+// playersInput takes a click on a box, and reports whether there was one.
+func (a *App) playersInput() bool {
+	l := &a.players
+	if !l.shown || !rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+		return false
 	}
-	return math.Max(px(132), a.players.box.Max.Y+listGap())
+	b := l.boxAt(mousePt())
+	if b == nil {
+		return false
+	}
+	if a.onlineWatching() {
+		localPlayer = b.id // the gauges show theirs
+	}
+	if b.alive && !a.curr.Landing.On {
+		a.toCommander(b)
+	}
+	return true
 }
 
-var listOut = rl.NewColor(255, 104, 92, 255)
+// toCommander flies to b's commander. An enemy's that nobody of the reader's sees now is
+// not given away: the camera goes to where they saw it last, or stays.
+func (a *App) toCommander(b *playerBox) {
+	if u, ok := findCommander(a.curr, b.id); ok {
+		a.flyTo(u.Body, u.Pos)
+		return
+	}
+	at, ok := a.players.seen[b.id]
+	note := b.name + ": commander not found yet"
+	if ok = ok && !bodyGone(a.curr, at.body); ok {
+		a.flyTo(at.body, at.pos)
+		note = b.name + ": last seen " + agoText((a.curr.Tick-at.tick)/uint64(max(a.cfg.TickRate, 1)))
+	}
+	if b.id != localPlayer {
+		a.marks.note, a.marks.bad, a.marks.end = note, !ok, rl.GetTime()+markNoteLife
+	}
+}
 
-// drawPlayers draws the list.
+// agoText is "just now", "40 s ago" or "3 min ago".
+func agoText(s uint64) string {
+	switch {
+	case s < 5:
+		return "just now"
+	case s < 60:
+		return fmt.Sprintf("%d s ago", s)
+	}
+	return fmt.Sprintf("%d min ago", s/60)
+}
+
+// alertsTop is where the first alert goes: under the lines at the top left (drawInfo).
+func (a *App) alertsTop() float64 { return math.Max(px(132), infoLine(infoLines)+px(4)) }
+
+// drawPlayers draws the boxes, and the name of the one under the cursor.
 func (a *App) drawPlayers() {
 	l := &a.players
 	if !l.shown {
 		return
 	}
-	visorShade(screenRect{Min: screenPt{-px(60), l.box.Min.Y + px(20)}, Max: screenPt{math.Ceil(l.box.Max.X/32)*32 - px(20), l.box.Max.Y - px(14)}})
-	x, y := px(18), l.title.Min.Y
-	hot := l.title.contains(mousePt())
-	col := visorDim
-	if hot {
-		touch(l.title)
-		col = visorText
+	visorShade(screenRect{Min: screenPt{-px(60), -px(60)}, Max: screenPt{math.Ceil(l.all.Max.X/32)*32 - px(20), l.all.Max.Y - px(20)}})
+	on := l.boxAt(mousePt())
+	for i := range l.boxes {
+		drawPlayerBox(&l.boxes[i], &l.boxes[i] == on)
 	}
-	w := stamp(faceBold, l.count(&a.curr), x, y+px(listTitle)/2, 20, col, alignLeft)
-	c, k := rl.NewVector2(float32(x+w+px(14)), float32(y+px(listTitle)/2)), float32(px(5))
-	if l.small { // it opens, or folds
-		softLine([]rl.Vector2{{X: c.X - k/2, Y: c.Y - k}, {X: c.X + k/2, Y: c.Y}, {X: c.X - k/2, Y: c.Y + k}}, hairline(), col, nil)
-	} else {
-		softLine([]rl.Vector2{{X: c.X - k, Y: c.Y - k/2}, {X: c.X, Y: c.Y + k/2}, {X: c.X + k, Y: c.Y - k/2}}, hairline(), col, nil)
-	}
-	y += px(listTitle)
-	if l.small {
-		at := x
-		for i := range l.rows {
-			if r := &l.rows[i]; r.head == "" {
-				playerChip(at, y+px(listRowH)/2, r)
-				at += px(listChip + 8)
-			} else if i > 0 {
-				at += px(10)
-			}
-		}
+	if on == nil {
 		return
 	}
-	// All squares, then all words of one size: the graphics card gets each kind at once.
-	rows := func(draw func(r *listRow, mid float64)) {
-		at := y
-		for i := range l.rows {
-			draw(&l.rows[i], at+l.tall[i]/2)
-			at += l.tall[i]
-		}
+	touch(on.r)
+	name, note := visorSize(25), visorSize(21)
+	w, nw := float64(faceWidth(faceBold, on.name, name)), 0.0
+	if on.note != "" {
+		nw = px(10) + float64(faceWidth(faceBody, on.note, note))
 	}
-	words := func(f face, s string, x, mid, size float64, col rl.Color) {
-		n := visorSize(size)
-		shadowText(f, s, int32(math.Round(x)), int32(math.Round(mid-0.47*float64(n))), n, col)
+	tag := boxAt(math.Max(px(8), (on.r.Min.X+on.r.Max.X)/2-(w+nw)/2-px(14)), on.r.Max.Y+px(12), w+nw+px(28), px(38))
+	visorPane(tag, rl.White)
+	mid := (tag.Min.Y + tag.Max.Y) / 2
+	stamp(faceBold, on.name, tag.Min.X+px(14), mid, 25, visorText, alignLeft)
+	col := visorDim
+	if !on.alive {
+		col = visorWarn
 	}
-	rows(func(r *listRow, mid float64) {
-		if r.head == "" {
-			playerChip(x, mid, r)
-		}
-	})
-	rows(func(r *listRow, mid float64) {
-		if r.head != "" {
-			words(faceBold, r.head, x, mid+px(2), 18, [3]rl.Color{visorWarn, visorDim, visorGood}[r.side+1])
-		}
-	})
-	rows(func(r *listRow, mid float64) {
-		if col := visorText; r.head == "" {
-			if !r.alive {
-				col = listOut
-			}
-			words(faceBold, r.name, x+px(listChip+10), mid, listText, col)
-		}
-	})
-	rows(func(r *listRow, mid float64) {
-		if col := visorDim; r.note != "" {
-			if !r.alive {
-				col = rl.Fade(listOut, 0.8)
-			}
-			words(faceBody, r.note, r.noteX, mid, listNote, col)
-		}
-	})
-	rows(func(r *listRow, mid float64) {
-		if r.bounty != "" {
-			words(faceBold, r.bounty, r.bountyX, mid, listNote, visorGood)
-		}
-	})
+	stamp(faceBody, on.note, tag.Min.X+px(24)+w, mid, 21, col, alignLeft)
 }
 
-// playerChip is r's color as a square, from x on around the height y: with a frame of
-// light for the reader, as in the lobby, and dim with a cross for who is out.
-func playerChip(x, y float64, r *listRow) {
-	col := teamColors[int(r.id)%len(teamColors)]
-	s := math.Round(px(listChip))
-	at := rl.NewRectangle(float32(math.Round(x)), float32(math.Round(y-s/2)), float32(s), float32(s))
+// drawPlayerBox draws b: with a frame of light for the reader, crossed out when it is out
+// of the match, and coming and going while its player is away.
+func drawPlayerBox(b *playerBox, hot bool) {
+	col := teamColors[int(b.id)%len(teamColors)]
+	at := rl.NewRectangle(float32(b.r.Min.X), float32(b.r.Min.Y), float32(b.r.Max.X-b.r.Min.X), float32(b.r.Max.Y-b.r.Min.Y))
 	grown := func(by float32) rl.Rectangle {
 		return rl.NewRectangle(at.X-by, at.Y-by, at.Width+2*by, at.Height+2*by)
 	}
-	fillRect(grown(1), rl.NewColor(3, 11, 17, 200))
-	if !r.alive { // still in their color, for what is left of theirs
-		fillRect(at, rl.Fade(col, 0.6))
-		in, ink := float32(2), rl.NewColor(3, 11, 17, 255)
-		softLine([]rl.Vector2{{X: at.X + in, Y: at.Y + in}, {X: at.X + at.Width - in, Y: at.Y + at.Height - in}}, 2, ink, nil)
-		softLine([]rl.Vector2{{X: at.X + in, Y: at.Y + at.Height - in}, {X: at.X + at.Width - in, Y: at.Y + in}}, 2, ink, nil)
-		return
+	ink := rl.NewColor(3, 11, 17, 255)
+	fillRect(grown(2), rl.Fade(ink, 0.8))
+	switch {
+	case !b.alive:
+		fillRect(at, rl.Fade(col, 0.45))
+		in, w := at.Width*0.2, max(at.Width*0.13, 2)
+		for _, k := range []struct {
+			w   float32
+			col rl.Color
+		}{{w + 2.5, ink}, {w, visorText}} {
+			softLine([]rl.Vector2{{X: at.X + in, Y: at.Y + in}, {X: at.X + at.Width - in, Y: at.Y + at.Height - in}}, k.w, k.col, nil)
+			softLine([]rl.Vector2{{X: at.X + in, Y: at.Y + at.Height - in}, {X: at.X + at.Width - in, Y: at.Y + in}}, k.w, k.col, nil)
+		}
+	case b.away:
+		fillRect(at, rl.Fade(col, 0.45+0.3*float32(math.Sin(rl.GetTime()*4))))
+	default:
+		fillRect(at, col)
 	}
-	fillRect(at, col)
-	if r.you {
-		strokeRect(grown(3), 1.5, rl.White)
+	if hot {
+		strokeRect(at, 2, rl.White)
+	} else if b.you {
+		strokeRect(grown(3), 2, rl.White)
 	}
 }

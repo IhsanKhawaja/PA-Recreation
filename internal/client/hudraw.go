@@ -30,8 +30,11 @@ var (
 // hudBottom is the y of the help line's top, with nothing selected.
 func hudBottom() float64 { return float64(rl.GetScreenHeight()) - 24 - float64(lineSize(helpSize)) }
 
-// infoLine is the top of line n of the text at the top left, from 0 (drawInfo).
-func infoLine(n int) float64 { return px(12) + float64(n)*float64(lineSize(15)+5) }
+// infoLine is the top of line n of the text at the top left, from 0 (drawInfo), under the
+// players' boxes. infoLines is how many there can be.
+func infoLine(n int) float64 { return px(boxTop+boxSide+12) + float64(n)*float64(lineSize(15)+5) }
+
+const infoLines = 2
 
 // panelBottom is where the lowest row of tiles and buttons ends.
 func panelBottom() float64 { return float64(rl.GetScreenHeight()) - px(10) }
@@ -94,7 +97,7 @@ func (a *App) layoutPanels() {
 		in.solid = append(in.solid, a.mini.buttons[:]...)
 	}
 	if a.players.shown { // playerlist.go
-		in.solid = append(in.solid, a.players.title)
+		in.solid = append(in.solid, a.players.all)
 	}
 	if a.ping.button != (screenRect{}) { // ping.go
 		in.solid = append(in.solid, a.ping.button)
@@ -426,25 +429,13 @@ func drawResourceTooltip(bar screenRect, title string, lines []tipLine) {
 	}
 }
 
-// drawInfo says where the camera is, how many units there are and what is under
-// the cursor, at the top left.
+// drawInfo says what is under the cursor and who has nothing to do, at the top left.
 func (a *App) drawInfo() {
-	line := func(s string, y float64, col rl.Color) { // on whatever is behind it
-		shadowText(faceBody, s, int32(px(18)), int32(y), lineSize(15), col)
-	}
-	top := infoLine(0)
 	if t := a.curr.Tick; t >= a.idle.next || t+idleEvery < a.idle.next { // or another match has begun
 		builders, factories := countIdle(a.curr.Units, a.catalog, localPlayer)
 		a.idle.next, a.idle.text = t+idleEvery, idleText(builders, factories, keyName(a.keys.Key(ActIdleBuilders)))
-		a.idle.units, a.idle.fighters = countOwn(a.curr.Units, a.catalog, localPlayer)
 		for _, pm := range a.planets {
 			pm.noteTaken(&a.curr, a.catalog)
-		}
-	}
-	where := bodyLabel(a.focus, a.curr) + "   " + unitsText(a.idle.units, a.idle.fighters)
-	if a.cfg.RecordTicks == nil { // a recording is drawn slower than it plays
-		if a.cfg.RecordDir == "" && a.cfg.ScreenshotPath == "" { // there it says how fast pictures are saved
-			where += fmt.Sprintf("   %d FPS", rl.GetFPS())
 		}
 	}
 	what := ""
@@ -455,35 +446,36 @@ func (a *App) drawInfo() {
 	} else if a.hoverWreck != nil {
 		what = a.describeWreck(a.hoverWreck)
 	}
-	where = capital(where)
-	rows, wide := 1, measureText(where, lineSize(15))
+	idle := a.idle.text
+	if b, ok := a.verdict(); a.curr.GameOver {
+		idle = ""
+	} else if ok && a.overFor > overWait && !a.overShown() {
+		idle = b.sub // out of the match, and watching the rest of it
+	} else if a.idle.covered {
+		idle = ""
+	}
+	size, end := lineSize(15), 0.0
+	wide := max(measureText(what, size), measureText(idle, size))
 	if what != "" {
-		rows, wide = 2, max(wide, measureText(what, lineSize(15)))
+		end = infoLine(1)
 	}
-	if a.idle.text != "" && !a.idle.covered && !a.curr.GameOver {
-		rows, wide = 3, max(wide, measureText(a.idle.text, lineSize(15)))
+	if idle != "" {
+		end = infoLine(infoLines)
 	}
-	visorShade(screenRect{Min: screenPt{-px(60), -px(60)}, Max: screenPt{math.Ceil(float64(wide)/32)*32 - px(4), infoLine(rows) - px(14)}}) // in steps, or every new number would need a picture
-	line(where, top, visorText)
-	if what != "" {
-		line(what, infoLine(1), rl.White)
+	if end == 0 {
+		return
 	}
-	if a.idle.text != "" && !a.idle.covered && !a.curr.GameOver {
-		line(a.idle.text, infoLine(2), visorWarm)
-	}
-	if b, ok := a.verdict(); ok && !a.curr.GameOver && a.overFor > overWait && !a.overShown() {
-		line(b.sub, infoLine(2), visorWarm) // out of the match, and watching the rest of it
-	}
+	visorShade(screenRect{Min: screenPt{-px(60), infoLine(0) + px(8)}, Max: screenPt{math.Ceil(float64(wide)/32)*32 - px(4), end - px(14)}}) // in steps, or every new number would need a picture
+	shadowText(faceBody, what, int32(px(18)), int32(infoLine(0)), size, rl.White)                                                            // on whatever is behind it
+	shadowText(faceBody, idle, int32(px(18)), int32(infoLine(1)), size, visorWarm)
 }
 
-// idleNote is the line that says how many of the player's have nothing to do, and how
-// many units they have, without buildings. It is counted anew only every idleEvery
-// ticks: a big battle has thousands of units.
+// idleNote is the line that says which of the player's have nothing to do. They are
+// counted anew only every idleEvery ticks: a big battle has thousands of units.
 type idleNote struct {
-	text            string
-	units, fighters int
-	next            uint64
-	covered         bool // what the selection needs to say is there instead (drawSelectionOverlay)
+	text    string
+	next    uint64
+	covered bool // what the selection needs to say is there instead (drawSelectionOverlay)
 }
 
 const idleEvery = 10
@@ -505,52 +497,15 @@ func countIdle(units []protocol.UnitState, catalog map[protocol.DefID]protocol.D
 	return builders, factories
 }
 
-// countOwn is how many units player has, buildings left out, and how many of them fight.
-// Somebody who only watches has none and gets everybody's.
-func countOwn(units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, player protocol.PlayerID) (all, fighters int) {
-	everybody := 0
-	for i := range units {
-		u := &units[i]
-		d := catalog[u.Def]
-		if d.Kind != protocol.DefUnit {
-			continue
-		}
-		everybody++
-		if u.Owner == player {
-			all++
-			if pickArmy.picks(u, d) {
-				fighters++
-			}
-		}
-	}
-	if all == 0 {
-		return everybody, 0
-	}
-	return all, fighters
-}
-
-// unitsText is the count at the top left.
-func unitsText(all, fighters int) string {
-	s := fmt.Sprintf("%d %s", all, plural(all, "unit"))
-	if fighters > 0 {
-		s += fmt.Sprintf(", %d combat", fighters)
-	}
-	return s
-}
-
 // idleText says so, with the keys that select them, as StarCraft's idle worker button
 // does. "" when everybody is busy.
 func idleText(builders, factories int, key string) string {
 	var s []string
 	if builders > 0 {
-		s = append(s, fmt.Sprintf("%d idle %s (%s)", builders, plural(builders, "fabricator"), key))
+		s = append(s, "Idle fabricators ("+key+")")
 	}
 	if factories > 0 {
-		word := "factories"
-		if factories == 1 {
-			word = "factory"
-		}
-		s = append(s, fmt.Sprintf("%d idle %s (Shift+F2)", factories, word))
+		s = append(s, "Idle factories (Shift+F2)")
 	}
 	return strings.Join(s, "   ")
 }

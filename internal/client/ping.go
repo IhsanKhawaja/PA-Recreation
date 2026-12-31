@@ -12,8 +12,8 @@ import (
 
 // Pings in a match with other people, as in Titans: G, or the button over the map, and
 // a click on the ground or on the map shows allies that place. Slash does it at once,
-// where the mouse is. Everybody on the team, and whoever is out of the match, gets an
-// alert to click, a pin over the place in the color of whoever shows it, an arrow at the
+// where the mouse is. Everybody on the team, and whoever is out of the match, hears it and
+// gets a tile at the top of the screen to click (pingtiles.go), a pin over the place in the color of whoever shows it, an arrow at the
 // edge of the screen while that is out of view, and a ring on the map.
 
 const (
@@ -36,6 +36,7 @@ func (p *pointed) color() rl.Color { return teamColors[int(p.who)%len(teamColors
 type pingState struct {
 	armed  bool       // the next click is one
 	button screenRect // over the map, when there is somebody to show places to
+	tiles  []pingTile // at the top of the screen
 }
 
 // canPing reports whether there is somebody to show a place to.
@@ -64,7 +65,7 @@ func (a *App) pingKey(k int32) bool {
 	}
 	switch {
 	case !a.canPing():
-		a.net.tell(newsLine{text: "Nobody else plays on your team, so nobody would see a ping.", left: newsTime})
+		a.net.tell(newsLine{text: "Nobody on your team to ping.", left: newsTime})
 	case arm && !a.ping.armed:
 		a.ping.armed = true
 		a.play(sfxClick, 1)
@@ -91,7 +92,7 @@ func (a *App) point() {
 	if a.hover.ok {
 		a.net.net.Say(netplay.Say{Allies: true, Body: a.hover.planet.body, Pos: a.hover.local})
 	} else if a.sys.on {
-		a.net.tell(newsLine{text: "Ping on the map at the bottom right, or go to a planet first.", left: newsTime})
+		a.net.tell(newsLine{text: "Ping on the map.", left: newsTime})
 	}
 }
 
@@ -120,6 +121,9 @@ func (a *App) pingInput() bool {
 		p.armed, a.input.rightClick = false, false
 		return was
 	case left && (a.mini.over || !a.input.onButton(mouse)):
+		if al, ok := a.alertUnder(mouse); ok && al.Kind == alertPoint { // a click on a tile is for that
+			return false
+		}
 		if a.point(); a.hover.ok && !shiftDown() {
 			p.armed = false
 		}
@@ -138,9 +142,10 @@ func (a *App) showPoint(s netplay.Say) {
 	}
 	a.points = append(a.points, pointed{body: s.Body, pos: s.Pos, who: s.Player, next: a.curr.Tick, until: a.curr.Tick + pointFor})
 	if s.Player != localPlayer {
-		a.alerts.add(alert{Kind: alertPoint, Text: "Ping: " + s.Name, At: a.curr.Tick, Body: s.Body, Pos: s.Pos, from: s.Player})
+		a.alerts.place(alert{Kind: alertPoint, Text: "Ping: " + s.Name, At: a.curr.Tick, Body: s.Body, Pos: s.Pos})
 	}
-	a.play(alertSound[alertPoint], 0.7)
+	a.ping.tiles = addTile(a.ping.tiles, pingTile{who: s.Player, body: s.Body, pos: s.Pos, at: a.curr.Tick, born: rl.GetTime()}, tileRoom(float64(rl.GetScreenWidth())))
+	a.play(alertSound[alertPoint], 0.85)
 }
 
 // pointFrame lets the places' rings begin, and takes the old ones away.
@@ -170,7 +175,7 @@ func (p *pointed) fadeOf(tick uint64) float32 {
 // screen, and what the cursor does.
 func (a *App) drawPoints(alpha float64) {
 	if a.ping.armed {
-		a.cursorText("PING: click a place for your allies to see (Esc cancels)", mousePt(), visorGood)
+		a.cursorText("Ping", mousePt(), visorGood)
 	}
 	if len(a.points) == 0 || a.sys.on {
 		return
@@ -276,7 +281,7 @@ func (a *App) drawPingButton() {
 	hot, col := r.contains(mousePt()), visorIce
 	if hot {
 		touch(r)
-		a.cornerTip(tipContent{Title: "Ping", Desc: "Then click the ground or the map: your allies see the place. Key: " + keyName(a.keys.Key(ActPing)) + ", or " + keyName(a.keys.Key(ActPoint)) + " to ping under the cursor at once."}, r)
+		a.cornerTip(tipContent{Title: "Ping", Desc: keyName(a.keys.Key(ActPing)) + ", then click. " + keyName(a.keys.Key(ActPoint)) + ": under the cursor."}, r)
 	}
 	if a.ping.armed {
 		col = visorWarm
