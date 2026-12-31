@@ -279,6 +279,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			raise(alertSighted, "Enemy sighted: "+name(u.Def), u)
 		}
 	}
+	taken := apart(apart(nil, prev.Units, me), curr.Units, me) // takeapart.go
 	// Both lists are sorted by ID: a merge walk, no map iteration.
 	i, j := 0, 0
 	for i < len(prev.Units) || j < len(curr.Units) {
@@ -288,7 +289,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			// one-shot kills included, unless the player deleted it or a
 			// finished upgrade took its place.
 			u := prev.Units[i]
-			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && catalog[u.Def].Lifetime == 0 && !bodyGone(curr, u.Body) && !upgradedOver(&u, curr.Units, catalog) {
+			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && !slices.Contains(taken, u.ID) && catalog[u.Def].Lifetime == 0 && !bodyGone(curr, u.Body) && !upgradedOver(&u, curr.Units, catalog) {
 				raise(alertLost, name(u.Def)+" lost", u)
 			}
 			delete(t.deleted, u.ID)
@@ -298,7 +299,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			j++
 		default:
 			p, u := prev.Units[i], curr.Units[j]
-			if hit := u.Owner == me && u.Built >= 1 && p.Built >= 1 && u.Health < p.Health; hit && u.Def == commanderDef {
+			if hit := u.Owner == me && u.Built >= 1 && p.Built >= 1 && u.Health < p.Health && !slices.Contains(taken, u.ID); hit && u.Def == commanderDef {
 				if commanderStep(u.Health, u.MaxHealth) > commanderStep(p.Health, p.MaxHealth) {
 					t.has[alertOwnCommander][classUnit] = false // much worse than at the last warning
 				}

@@ -2404,3 +2404,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how it feels by hand, the speed on the Mac, and an online match between two homes.
 - **Titans:** the leads were forum posts about its flow fields and a write-up of Supreme Commander 2's; its own numbers for how close units pass buildings aren't public.
 - **How I steered / corrected the agent:** Ihsan: "Pathfinding in bases is really bad and in tight spaces. fix that".
+
+## 2026-12-31 13:30 — Taking apart what still stands
+- **Session/branch:** sim/reclaim-standing (cloud thread)
+- **What was built:** Builders take apart standing units and buildings, their own and the enemy's: C, then a click on one. Half of what it cost comes back, less when it is damaged, at the speed and for the energy that a wreck takes. It loses health all the while, and at the end nothing is left, no wreck and no blast. The cursor says beforehand how much metal it is. Aircraft, commanders and an ally's things stay whole, and a circle still means wreckage only, so that nobody takes down an own base by accident. A repair at the same time costs twice what comes back.
+- **Titans:** the same, as players there have measured it. Whether its circle takes standing things as well I couldn't find out.
+- **What went wrong:** the client warned that the own plant was "under attack" while the own builder took it apart.
+- **Pictures:** `docs/screenshots/take-apart.jpg` (`-demo-stage take-apart`)

@@ -62,3 +62,14 @@ func (a *App) dismantle(t protocol.EntityID, shift bool) {
 	}
 	in.orderGiven(shift)
 }
+
+// apart adds what player's own builders are at work on taking apart to dst: that is
+// no attack (alerts.go).
+func apart(dst []protocol.EntityID, units []protocol.UnitState, player protocol.PlayerID) []protocol.EntityID {
+	for i := range units {
+		if u := &units[i]; u.Reclaiming != 0 && u.Owner == player {
+			dst = append(dst, u.Reclaiming)
+		}
+	}
+	return dst
+}

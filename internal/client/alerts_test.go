@@ -89,6 +89,19 @@ func TestAlertIgnoresEnemyDamageAndConstruction(t *testing.T) {
 	}
 }
 
+// What the player's own builders take apart is neither attacked nor lost.
+func TestAlertNotWhenTakenApart(t *testing.T) {
+	var tr alertTracker
+	fab := au(1, 1, "fab_bot", 100)
+	fab.Reclaiming = 2
+	if a := tr.note(snap(1, fab, au(2, 1, "tank", 100)), snap(2, fab, au(2, 1, "tank", 50)), 1, alertCat); len(a) != 0 {
+		t.Errorf("under attack by the own builder: %v", a)
+	}
+	if a := tr.note(snap(2, fab, au(2, 1, "tank", 50)), snap(3, fab), 1, alertCat); len(a) != 0 {
+		t.Errorf("lost to the own builder: %v", a)
+	}
+}
+
 func TestAlertLost(t *testing.T) {
 	var tr alertTracker
 	// A healthy unit vanishes: one shot killed it.
