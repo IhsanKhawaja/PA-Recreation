@@ -82,7 +82,8 @@ func (a *App) chatFrame() {
 	}
 	if s := a.net; !s.toldKeys && !a.curr.Landing.On && a.canPing() {
 		s.toldKeys = true
-		s.tell(newsLine{text: keyName(a.keys.Key(ActPing)) + ", then a click: ping a place for your team.   Enter: write to them.", left: 2 * newsTime})
+		// Not G: the commander is selected now, and there G picks the AA Turret (letterBuilds).
+		s.tell(newsLine{text: keyName(a.keys.Key(ActPoint)) + ": show your team the place under the mouse.   Enter: write to them.", left: 2 * newsTime})
 	}
 	for _, s := range a.net.net.Said() {
 		a.hear(s)
