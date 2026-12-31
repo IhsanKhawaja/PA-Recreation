@@ -643,3 +643,31 @@ func m0(n ...byte) []byte {
 	m, _ := h.pack(1, 1)
 	return m[5 : len(m)-3]
 }
+
+// The last other player leaves while this one still catches up: it goes on alone.
+func TestLastOneLeavesMeanwhile(t *testing.T) {
+	t.Parallel()
+	p := partyThatWaits(t, 2, 0, 60*time.Second, 40*time.Second)
+	p.run(1000, p.pcs...)
+	ann := p.pcs[1]
+	p.crash(ann)
+	n := &pc{name: ann.name, done: make(chan struct{})}
+	cfg := p.config(n)
+	cfg.Key = ann.c.Key()
+	conn, err := net.Dial("tcp", p.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.c, _, err = Rejoin(conn, cfg); err != nil {
+		t.Fatal(err)
+	}
+	defer n.c.Close()
+	eventually(t, "all turns", func() bool { return n.c.Waiting() >= 1000 })
+	p.pcs[0].close()
+	time.Sleep(20 * time.Millisecond)
+	go n.play(3)
+	p.run(2000, n)
+	if _, _, behind := n.c.Behind(); behind || n.c.Host() == nil {
+		t.Errorf("behind: %v, the host: %v", behind, n.c.Host() != nil)
+	}
+}

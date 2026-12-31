@@ -478,7 +478,7 @@ func (a *App) drawLobby(sw, sh int32) {
 			lu.taken = 0
 		}
 	}
-	lu.look.layout(&lu.now, lay, u.back.R, u.start.R)
+	lu.look.layout(&lu.now, lay, u.back.R, host)
 	if u.openDropdown() == nil {
 		if lu.look.update(&lu.now, in, host); lu.look.wants {
 			s.net.Take(netplay.MaxPlayers)
@@ -540,7 +540,7 @@ func (a *App) drawLobby(sw, sh int32) {
 			drawButtonW(&lu.ready, lu.focus.Cur == 1)
 		}
 	}
-	lu.look.draw(&l, lay, host)
+	lu.look.draw(&l, host)
 	if n := a.menu.notice; n != "" {
 		a.drawNotice(lay.panel, n, designBad, "")
 	} else if t, ok := s.net.Trouble(); ok {

@@ -18,32 +18,51 @@ type watchUI struct {
 	watch Button                      // a guest's: give up the place and look on
 	out   [netplay.MaxWatchers]Button // the host's: send one away
 	names [netplay.MaxWatchers]wRect
-	wants bool // the first was pressed this frame
-	sent  int  // the member whose cross was, 0 = none
+	from  float32 // the left end of the words
+	wants bool    // the first was pressed this frame
+	sent  int     // the member whose cross was, 0 = none
 }
 
-// layoutWatch places it: who watches at the left of the buttons, the guest's button at
-// the right.
-func (u *watchUI) layout(l *netplay.Lobby, lay setupLayout, back, start wRect) {
-	u.watch.R = wRect{lay.panel.X + lay.panel.W - 22 - 200, start.Y, 200, start.H}
-	x := lay.left + 100
+// layout places it at the left of the buttons: a guest's own one, then who watches.
+func (u *watchUI) layout(l *netplay.Lobby, lay setupLayout, back wRect, host bool) {
+	u.watch.R = wRect{lay.left, back.Y, watchBtn, back.H}
+	if u.from = lay.left; u.canWatch(l, host) {
+		u.from += watchBtn + 16
+	}
+	x := u.from + watchWord
+	each, after := (back.X-14-x)/netplay.MaxWatchers, float32(watchGap)
+	if host {
+		after = watchCross
+	}
 	for i := range u.names {
 		u.names[i], u.out[i].R = wRect{}, wRect{}
 		if i >= len(l.Watchers) {
 			continue
 		}
-		w := min(float32(measureText(l.Watchers[i].Name, cardPx)), max((back.X-14-lay.left-100)/float32(len(l.Watchers))-34, 20))
-		u.names[i] = wRect{x, start.Y, w, start.H}
-		u.out[i].R = wRect{x + w + 4, start.Y + start.H/2 - 12, 24, 24}
-		x += w + 34
+		w := min(float32(measureText(l.Watchers[i].Name, cardPx)), max(each-after, 12))
+		u.names[i] = wRect{x, back.Y, w, back.H}
+		u.out[i].R = wRect{x + w + 5, back.Y + back.H/2 - 12, 24, 24}
+		x += w + after
 	}
+}
+
+const (
+	watchWord  = 88 // before the names
+	watchCross = 40 // after each, for the host
+	watchGap   = 14 // and for the others
+	watchBtn   = 150
+)
+
+// canWatch reports whether the reader could give up their place and look on.
+func (u *watchUI) canWatch(l *netplay.Lobby, host bool) bool {
+	_, watches := l.Me()
+	return !host && !watches && len(l.Watchers) < l.Seats
 }
 
 // update runs one frame of input.
 func (u *watchUI) update(l *netplay.Lobby, in wInput, host bool) {
 	u.wants, u.sent = false, 0
-	_, watches := l.Me()
-	if !host && !watches && len(l.Watchers) < l.Seats {
+	if u.canWatch(l, host) {
 		u.wants = u.watch.Update(in, false).Fired
 	}
 	for i, w := range l.Watchers {
@@ -53,16 +72,16 @@ func (u *watchUI) update(l *netplay.Lobby, in wInput, host bool) {
 	}
 }
 
-func (u *watchUI) draw(l *netplay.Lobby, lay setupLayout, host bool) {
+func (u *watchUI) draw(l *netplay.Lobby, host bool) {
 	if l.Seats == 0 {
 		return
 	}
-	member, watches := l.Me()
+	member, _ := l.Me()
 	y := int32(u.watch.R.Y+u.watch.R.H/2) - 9
 	if len(l.Watchers) == 0 {
-		drawText(fmt.Sprintf("Up to %d more can watch.", l.Seats), int32(lay.left), y, cardPx, lightDim)
+		drawText(fmt.Sprintf("%d more can watch.", l.Seats), int32(u.from), y, cardPx, lightDim)
 	} else {
-		drawText("Watching:", int32(lay.left), y, cardPx, lightDim)
+		drawText("Watching:", int32(u.from), y, cardPx, lightDim)
 	}
 	for i, w := range l.Watchers {
 		r, col := u.names[i], lightText
@@ -76,7 +95,7 @@ func (u *watchUI) draw(l *netplay.Lobby, lay setupLayout, host bool) {
 			drawCross(b.X+b.W/2, b.Y+b.H/2, lightDim)
 		}
 	}
-	if !host && !watches && len(l.Watchers) < l.Seats {
+	if u.canWatch(l, host) {
 		drawButtonW(&u.watch, false)
 	}
 }

@@ -176,7 +176,8 @@ func (c *Client) lose(bye bool) {
 		c.finish(errLostHost)
 		return
 	}
-	if c.behind || c.watching && c.begun != nil { // it can't take over, nor wait for who does
+	last := bye && c.next > c.owed && len(c.guests()) == 1 // there is nobody else to look for
+	if c.behind && !last || c.watching && c.begun != nil { // it can't take over, nor wait for who does
 		c.strand(errLostHost)
 		return
 	}
@@ -461,7 +462,7 @@ func (c *Client) takenOver(w *writer, from int, b []byte) error {
 	}
 	delete(c.links, t.Host)
 	c.line, c.lost, c.view, c.host, c.heardAt = w, nil, t.View, t.Host, time.Now()
-	c.heirs, c.status = heirs{}, Status{}
+	c.heirs, c.status, c.behind, c.replay = heirs{}, Status{}, false, false
 	c.moved = &Successor{Name: c.names[t.Host], You: t.Host == c.me}
 	if c.loaded {
 		w.send(message(msgLoaded, nil))

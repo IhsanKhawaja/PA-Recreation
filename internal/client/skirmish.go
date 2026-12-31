@@ -557,6 +557,10 @@ func (u *setupUI) layout(st *GameSetup, sw, sh int32) setupLayout {
 	mid := l.panel.X + l.panel.W/2
 	u.back.R = wRect{mid - 270, by, 260, setupButtonH}
 	u.start.R = wRect{mid + 10, by, 260, setupButtonH}
+	if u.lobby != nil { // beside who watches (watchers.go)
+		u.start.R.X = l.panel.X + l.panel.W - 22 - 260
+		u.back.R.X = u.start.R.X - 270
+	}
 	top := l.rowY[setupRows-1] + l.rowH + 9
 	l.orbits = wRect{l.left, top, setupLeftW, by - 12 - top}
 

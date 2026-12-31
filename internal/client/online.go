@@ -494,7 +494,7 @@ func (s *session) waitingFor() string {
 		return pausedBy(st.Paused) + " paused the match."
 	case len(st.Waiting) > 0:
 		return "Waiting for " + listed(st.Waiting) + "."
-	case s.stalled > 1.5:
+	case s.stalled > 1.5 && !slices.ContainsFunc(st.Away, func(w netplay.Away) bool { return w.Wait > 0 }): // awayLines says more
 		return "Waiting for the host."
 	}
 	return ""

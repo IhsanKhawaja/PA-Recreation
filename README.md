@@ -223,6 +223,13 @@ Esc opens a menu, but the match goes on; **Pause Match** there stops it for ever
 host too: another player's computer takes over at once, or ten seconds after the host's was last heard from, and in the lobby the next player gets
 the host's place with the same join code. To try it alone, open two copies of the game and join `127.0.0.1`.
 
+**A lost connection** doesn't cost you the match. Your game looks for it by itself, and if the game was closed or crashed, the main menu has **Rejoin match** when you
+start it again: it plays the match up to where the others are, which takes seconds. Your place is kept for ten minutes and your army stays where it is. The match waits for
+you for up to three minutes, unless one of the others presses **Play on now**. That works for the host as well, and when somebody else has become the host meanwhile.
+
+**Watching:** up to three can look on. In the lobby press **Watch instead**, or join a match whose places are all taken; the host can send you away again. Whoever watches sees the
+whole map and everybody's metal and energy (a click on a name in the list goes to that player), can't give orders or pause, and talks only with others who watch.
+
 ## Building it
 
 You need **Go 1.27.1** or newer and a **C compiler**, because raylib is written in C. `go` fetches everything else.
@@ -360,7 +367,7 @@ Other flags: `-seed N`, `-freq N` (geodesic frequency, 10·N²+2 cells; default 
 
 ```sh
 go run ./cmd/netbench -host 127.0.0.1:7777 -interval 1ms     # hosts, faster than real time
-go run ./cmd/netbench -join 127.0.0.1:7777 -lag 40ms         # in another terminal
+go run ./cmd/netbench -join 127.0.0.1:7777 -lag 40ms         # in another terminal; -cut 3000 breaks its connection, -watch only watches
 ```
 
 With a join code, as the game does it, or from a meeting point (`docs/MEETING-POINT.md`) on one computer:
@@ -417,7 +424,7 @@ honest log of every task: what worked, what went wrong, and how the human steere
 The game is complete enough to play from the menu to the victory screen, alone or with others, and still changes every
 few days. What it doesn't have yet:
 
-- In multiplayer: a way back into a match after a lost connection, also for a host whose place somebody else has taken. Players whose networks don't allow a
+- In multiplayer: players whose networks don't allow a
   direct connection can't use join codes without [a meeting point](docs/MEETING-POINT.md).
 - Only a long or rich match gives the computer opponent the income for missiles.
 - Low quality has not been tried on a weak computer yet.

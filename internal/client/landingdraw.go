@@ -104,7 +104,7 @@ func (a *App) drawLanding(alpha float64) {
 		b.ring(surf, origin, z.Spot, foot*0.4, w*0.7, 24, selectColor)
 		up := z.Spot.Norm()
 		rl.DrawLine3D(vec(origin.Add(z.Spot)), vec(origin.Add(z.Spot).Add(up.Scale(40))), selectColor)
-		if h := a.hover; h.ok {
+		if h := a.hover; h.ok && !watching {
 			col := ghostBad
 			if ok, _ := landingCheck(z, h.planet.loc, h.planet.body, h.local); ok {
 				col = ghostOK
@@ -125,6 +125,9 @@ func (a *App) drawLandingBanner() {
 		return
 	}
 	title, sub := landingText(z, keyName(a.keys.Key(ActConfirm)))
+	if watching {
+		title, sub = "THE PLAYERS CHOOSE WHERE TO LAND", "The match begins once all of them have, or when the time is up"
+	}
 	secs := fmt.Sprint(landingSeconds(a.curr.Landing.TicksLeft, a.cfg.TickRate))
 	const size, small, count, pad = 30, 19, 46, 20
 	tw, cw := max(faceWidth(faceBold, title, size), measureText(sub, small)), faceWidth(faceBold, "00", count)
@@ -142,7 +145,7 @@ func (a *App) drawLandingBanner() {
 	}
 	clock := boxAt(box.Max.X-float64(cw)-2*pad, box.Min.Y+12, float64(cw)+pad+4, float64(bh-24))
 	textMid(faceBold, secs, int32((clock.Min.X+clock.Max.X)/2), y+(bh-count)/2+2, count, col)
-	if h := a.hover; h.ok && !a.sys.on {
+	if h := a.hover; h.ok && !a.sys.on && !watching {
 		if ok, why := landingCheck(z, h.planet.loc, h.planet.body, h.local); !ok {
 			m, size := mousePt(), lineSize(16)
 			shadowText(faceBody, why, int32(math.Min(m.X+16, winW()-float64(measureText(why, size))-8)), int32(m.Y)+16, size, warnCol)

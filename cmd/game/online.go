@@ -141,7 +141,7 @@ func setupOnline(cfg *client.Config) {
 	cfg.OnlineGame = func(c *netplay.Client, begin netplay.Start, st client.GameSetup) (client.OnlineSim, []protocol.TerrainData) {
 		m := netmatch.New(c, begin, withSlots(onlineConfig(st), st, begin.Players), nil)
 		g := onlineGame{fogView{m, m, m.You}, m, nil}
-		if *onlineAuto {
+		if *onlineAuto && m.You != 0 {
 			g.auto = &autoplay{me: ai.New(m.You, m.Terrain[0])}
 			for _, td := range m.Terrain[1:] {
 				g.auto.me.AddTerrain(td)
