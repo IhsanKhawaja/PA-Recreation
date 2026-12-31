@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"strconv"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
@@ -204,6 +205,40 @@ func (b *Button) Update(in wInput, focused bool) wResult {
 	return res
 }
 
+// ---------------------------------------------------------------- Strip
+
+// Strip picks one of the numbers 1 to N, all of them in a row.
+type Strip struct {
+	R   wRect
+	N   int
+	Sel int // from 0
+}
+
+// ItemRect is number i+1's.
+func (s *Strip) ItemRect(i int) wRect {
+	const gap = 3
+	w := (s.R.W + gap) / float32(s.N)
+	return wRect{s.R.X + float32(i)*w, s.R.Y, w - gap, s.R.H}
+}
+
+// Update picks the number that is clicked; while focused Left and Right go to the next.
+func (s *Strip) Update(in wInput, focused bool) (res wResult) {
+	was := s.Sel
+	for i := range s.N {
+		if in.Pressed && s.ItemRect(i).contains(in.MouseX, in.MouseY) {
+			s.Sel, res.Clicked = i, true
+		}
+	}
+	if focused && in.key(wkLeft) {
+		s.Sel = max(s.Sel-1, 0)
+	}
+	if focused && in.key(wkRight) {
+		s.Sel = min(s.Sel+1, s.N-1)
+	}
+	res.Changed = s.Sel != was
+	return res
+}
+
 // ---------------------------------------------------------------- Dropdown
 
 // Dropdown picks one of Options. Closed, it shows Options[Sel]. Open, the list
@@ -219,6 +254,7 @@ type Dropdown struct {
 	Says    []string // what the open list says for each option, where that is more than its name
 	ListW   float32  // how wide it is then, to the left; 0 = as wide as the closed one
 	Most    int      // rows shown at once; 0 = all
+	Px      int32    // text size; 0 = wFontPx
 	Bottom  float32
 	top     int // the first row shown
 }
@@ -491,6 +527,13 @@ func drawToggle(t *Toggle, focused bool) {
 	rl.DrawRectangleRounded(wRect{kx + 4, t.R.Y + 4, kw - 8, t.R.H - 8}.rl(), 0.4, 6, uiText(false))
 }
 
+func (d *Dropdown) px() int32 {
+	if d.Px > 0 {
+		return d.Px
+	}
+	return wFontPx
+}
+
 // drawDropdown draws the closed header; drawDropdownList draws the open list
 // (call it last so it covers the widgets below).
 func drawDropdown(d *Dropdown, focused bool) {
@@ -498,11 +541,23 @@ func drawDropdown(d *Dropdown, focused bool) {
 	if len(d.Options) == 0 {
 		return
 	}
-	txt := fitText(d.Options[d.Sel], wFontPx, int32(d.R.W)-2*34)
-	x, y := int32(d.R.X+d.R.W/2)-measureText(txt, wFontPx)/2, int32(d.R.Y+d.R.H/2)-wFontPx*47/100
-	drawText(txt, x, y, wFontPx, uiText(false))
+	px, mid, room := d.px(), d.R.X+d.R.W/2, int32(d.R.W)-2*34
 	cx, cy := d.R.X+d.R.W-20, d.R.Y+d.R.H/2
+	if d.Px > 0 { // a small one: beside the sign, not in the middle
+		cx, mid, room = d.R.X+d.R.W-13, d.R.X+(d.R.W-18)/2, int32(d.R.W)-32
+	}
+	txt := fitText(d.Options[d.Sel], px, room)
+	x, y := int32(mid)-measureText(txt, px)/2, int32(d.R.Y+d.R.H/2)-px*47/100
+	drawText(txt, x, y, px, uiText(false))
 	softLine([]rl.Vector2{{X: cx - 6, Y: cy - 3}, {X: cx, Y: cy + 3}, {X: cx + 6, Y: cy - 3}}, 2, uiText(true), nil)
+}
+
+// drawStrip draws a Strip.
+func drawStrip(s *Strip, focused bool) {
+	for i := range s.N {
+		r := s.ItemRect(i)
+		uiButton(r.screen(), strconv.Itoa(i+1), 20, keyState{hot: wHot(r), on: i == s.Sel, focus: focused && i == s.Sel})
+	}
 }
 
 func drawDropdownList(d *Dropdown) {
@@ -531,10 +586,10 @@ func drawDropdownList(d *Dropdown) {
 		if i < len(d.Says) {
 			o = d.Says[i]
 		}
-		o = fitText(o, wFontPx, int32(r.W)-48)
-		w := measureText(o, wFontPx)
+		o = fitText(o, d.px(), int32(r.W)-48)
+		w := measureText(o, d.px())
 		x := int32(r.X+r.W/2) - w/2
-		drawText(o, x, int32(r.Y+r.H/2)-wFontPx*47/100, wFontPx, col)
+		drawText(o, x, int32(r.Y+r.H/2)-d.px()*47/100, d.px(), col)
 		if i == d.Sel { // what it is now
 			c := rl.NewVector2(float32(x)-13, r.Y+r.H/2)
 			glowDot(c, 11, rl.Fade(col, 0.6))

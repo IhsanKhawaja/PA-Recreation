@@ -339,6 +339,9 @@ func (a *App) openDesigner() {
 	s, base, path := d.sys, d.base, d.path
 	if s == (planetspec.System{}) {
 		s = newPlanet()
+		if st := &a.menu.setup; st.New && !st.Designed { // go on from the one that is shown
+			s = *st.System()
+		}
 		base = s
 	}
 	d.open(s, a.planetDir())

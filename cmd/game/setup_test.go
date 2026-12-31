@@ -35,7 +35,11 @@ func TestSetupConfig(t *testing.T) {
 		{"large", func(s *client.GameSetup) { s.Size = 2 }, func(c *sim.Config) { c.Freq = 80 }},
 		{"one planet", func(s *client.GameSetup) { s.Planets = 1 }, func(c *sim.Config) { c.Moon, c.Bodies = false, 1 }},
 		{"three planets", func(s *client.GameSetup) { s.Planets = 3 }, func(c *sim.Config) { c.Bodies = 3 }},
-		{"all planets", func(s *client.GameSetup) { s.Planets = client.MaxPlanets }, func(c *sim.Config) { c.Bodies = sim.UsualBodies }},
+		{"all of the usual planets", func(s *client.GameSetup) { s.Planets = sim.UsualBodies }, func(c *sim.Config) { c.Bodies = sim.UsualBodies }},
+		{"a new system", func(s *client.GameSetup) { s.New, s.Planets, s.Size = true, 10, 2 }, func(c *sim.Config) {
+			sys := planetspec.Generate(7, 10, 2, 2)
+			c.Freq, c.Bodies, c.Planet, c.Moons = 80, 10, &sys.Home, sys.All()
+		}},
 		{"3 players", func(s *client.GameSetup) { s.SetSlot(2, client.SlotAI) }, func(c *sim.Config) { c.Players = 3 }},
 		{"4 players", func(s *client.GameSetup) { s.SetSlot(3, client.SlotAI) }, func(c *sim.Config) { c.Players = 4 }},
 		{"two against one", func(s *client.GameSetup) {

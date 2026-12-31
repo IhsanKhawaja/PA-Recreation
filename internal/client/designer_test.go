@@ -779,56 +779,47 @@ func TestTypingIsNotAShortcut(t *testing.T) {
 }
 
 // The setup screen offers the premade systems, the saved ones and the one just
-// designed beside the sizes.
+// designed beside a new one.
 func TestSetupWithDesign(t *testing.T) {
 	st, u := defaultSetup(), newSetupUI()
-	l := u.layout(1280, 800)
-	u.show(&st)
-	first := len(SizeNames) + len(planetspec.Premade())
-	if len(u.size.Options) != first || st.System() != nil {
-		t.Errorf("before designing: %v", u.size.Options)
+	update := func(in wInput) menuAction { return u.update(&st, u.layout(&st, 1280, 800).seed, in) }
+	update(wInput{})
+	first := newSystems + len(planetspec.Premade())
+	if len(u.system.Options) != first || st.Designed || st.System().Bodies() != 2 {
+		t.Errorf("before designing: %v", u.system.Options)
 	}
-	if u.update(&st, l.seed, clickAt(u.design.R)) != maDesign {
+	if update(clickAt(u.design.R)) != maDesign {
 		t.Error("Design doesn't open the designer")
 	}
 	s := planetspec.Default().System()
 	st.Design, st.Designed = &s, true
 	u.show(&st)
-	if u.size.Sel != first || u.size.Options[first] != s.Home.Name || len(SizeNames) != 3 || st.System() == nil || st.OwnMoons() != 0 {
-		t.Errorf("designed: %v, chosen %d", u.size.Options, u.size.Sel)
+	if u.system.Sel != first || u.system.Options[first] != s.Home.Name || *st.System() != s {
+		t.Errorf("designed: %v, chosen %d", u.system.Options, u.system.Sel)
 	}
 	pick := func(i int) {
 		t.Helper()
-		u.update(&st, l.seed, clickAt(u.size.R))
-		for u.size.Open && u.size.ItemRect(i).H == 0 {
-			in := wInput{Wheel: -1, MouseX: u.size.R.X, MouseY: u.size.R.Y}
-			if i < u.size.top {
-				in.Wheel = 1
-			}
-			u.update(&st, l.seed, in)
-		}
-		u.update(&st, l.seed, clickAt(u.size.ItemRect(i)))
+		pickRow(t, &u.system, i, func(in wInput) { update(in) })
 	}
-	pick(2)
-	if st.Designed || st.Size != 2 || st.System() != nil {
-		t.Errorf("Large chosen: %+v", st)
+	pick(0)
+	if st.Designed || !st.New || st.System().Bodies() != st.Planets {
+		t.Errorf("a new system chosen: %+v", st)
 	}
 	pick(first)
-	if !st.Designed || st.Size != 2 || *st.Design != s {
+	if !st.Designed || *st.Design != s {
 		t.Errorf("the design chosen again: %+v", st)
 	}
-	pick(3)
-	if !st.Designed || *st.Design != planetspec.Premade()[0] || u.size.Sel != 3 || st.OwnMoons() != 2 {
+	pick(1)
+	if !st.Designed || *st.Design != planetspec.Premade()[0] || u.system.Sel != 1 || st.System().Moons != 2 {
 		t.Errorf("the first premade system chosen: %+v", st)
 	}
-	was := st.Planets
-	u.update(&st, l.seed, clickAt(u.planets.R)) // the system has its own
-	if u.planets.Open || st.Planets != was {
-		t.Error("the number of planets can be changed for a system that says")
+	update(clickAt(u.planets.ItemRect(7))) // the system has its own
+	update(clickAt(u.size.R))
+	if u.size.Open || st.Planets != 2 {
+		t.Error("the planets can be changed for a system that says")
 	}
 	u.focus.Cur = suDesign
-	u.update(&st, l.seed, keys(wkTab))
-	if u.focus.Cur != suMetal {
+	if update(keys(wkTab)); u.focus.Cur != suSeed {
 		t.Errorf("Tab went to %d", u.focus.Cur)
 	}
 }
@@ -1117,7 +1108,7 @@ func TestPreviewOfMoons(t *testing.T) {
 	if r, ok := frame(); !ok || r.td.Body != 2 || r.err == nil || !slices.Equal(asked, []protocol.BodyID{1, 2}) {
 		t.Fatalf("first the moon: asked for %v, got body %d, %v", asked, r.td.Body, r.err)
 	}
-	d.sys.Moon[0].Water = 0.3
+	d.sys.Moon[0].Water += 0.05
 	if r, ok := frame(); !ok || r.err == nil || !slices.Equal(asked, []protocol.BodyID{1, 2, 2}) {
 		t.Fatalf("another moon: asked for %v, %v", asked, r.err)
 	}

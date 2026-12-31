@@ -40,22 +40,28 @@ type onlineUI struct {
 
 // lobbyUI is what the lobby has beyond the setup screen's widgets.
 type lobbyUI struct {
-	slots    [MaxSlots]Dropdown // the host's, from the second on
-	kinds    [MaxSlots]netplay.SlotKind
-	copy     Button
-	copied   float64 // seconds that it still says so
-	address  string
-	focus    focusRing // a guest's two buttons
-	leave    Button
-	ready    Button
-	setSlot  int // the slot changed this frame, 0 = none
-	setSlotK netplay.SlotKind
-	setLevel uint8 // of an AI
+	now     netplay.Lobby    // who is there
+	set     []lobbyChange    // what the host did this frame
+	take    [MaxSlots]Button // a guest's, on the open places
+	taken   int              // the one that was pressed this frame, 0 = none
+	copy    Button
+	copied  float64 // seconds that it still says so
+	address string
+	focus   focusRing // a guest's two buttons
+	leave   Button
+	ready   Button
 }
 
 func newOnlineUI() onlineUI {
 	return onlineUI{focus: newFocusRing(ouCount), create: Button{Label: "Create match"}, join: Button{Label: "Join"}, back: Button{Label: "Back"},
-		lobby: lobbyUI{copy: Button{Label: "Copy"}, leave: Button{Label: "Leave"}, ready: Button{Label: "Ready"}, focus: newFocusRing(2), address: homeAddress()}}
+		lobby: lobbyUI{take: takeButtons(), copy: Button{Label: "Copy"}, leave: Button{Label: "Leave"}, ready: Button{Label: "Ready"}, focus: newFocusRing(2), address: homeAddress()}}
+}
+
+func takeButtons() (b [MaxSlots]Button) {
+	for i := range b {
+		b[i].Label = "Take place"
+	}
+	return b
 }
 
 // typing reports whether a text field has the keys.
@@ -144,10 +150,10 @@ func (a *App) drawOnlineScreen(sw, sh int32) {
 	drawButtonW(&u.join, u.focus.Cur == ouJoin)
 	under := u.create.R.Y + setupRowH + 10
 	if o := a.onlineOptions(); !o.Codes() {
-		small("Up to 4 players. Join codes are switched off.", u.create.R.X, under)
+		small("Up to 8 players. Join codes are switched off.", u.create.R.X, under)
 		small("The host's address, like 192.168.1.5", u.whereR.X, under)
 	} else {
-		small("Up to 4 players. You get a join code for them.", u.create.R.X, under)
+		small("Up to 8 players. You get a join code for them.", u.create.R.X, under)
 		small("The host has the code.", u.whereR.X, under)
 	}
 	drawButtonW(&u.back, u.focus.Cur == ouBack)
@@ -209,6 +215,7 @@ func (a *App) onlineAction(act menuAction) {
 		a.menu.notice = ""
 		a.menu.push(mmOnline)
 	case maCreate:
+		a.freshSeed()
 		a.changeSettings(func(*Settings) {}) // the name
 		if err := a.hostMatch(); err != nil {
 			a.menu.notice = said(err)
@@ -234,8 +241,11 @@ func (a *App) onlineAction(act menuAction) {
 		if a.net == nil || a.net.host == nil {
 			return
 		}
-		st := a.menu.setup.parsed().withPlayers(players(a.net.net.Lobby()))
-		l := a.net.net.Lobby()
+		st, l := a.menu.setup.parsed(), a.net.host.Lobby()
+		if st.New && !st.Designed {
+			st.Made = st.System() // with room for those who didn't come too
+		}
+		st = st.withPlayers(players(l))
 		_, err := st.teamsOf(func(i int) bool { return l.Slots[i].Kind == netplay.SlotAI || l.Slots[i].Kind == netplay.SlotPlayer })
 		if err == nil {
 			st.Teams = [MaxSlots]uint8{} // looked at just now, by slot
@@ -262,7 +272,6 @@ func (a *App) openLobby() {
 	a.menu.ui = newSetupUI()
 	a.menu.ui.systems = a.systems()
 	a.menu.ui.lobby = &a.menu.online.lobby
-	a.menu.ui.size.Most = 6 // the panel is lower here
 	a.menu.ui.back.Label, a.menu.ui.start.Label = "Leave", "Start match"
 	a.menu.notice, a.menu.seedFocus = "", false
 	a.menu.online.focus.Cur = -1
@@ -289,10 +298,15 @@ func (a *App) onlineFrame() {
 	case waiting && s.net != nil:
 		a.openLobby()
 	case s.host != nil:
-		if raw, err := encodeMatch(a.menu.setup); err == nil && string(raw) != s.raw {
-			s.raw = string(raw)
-			s.host.SetSettings(raw)
-		}
+		s.sendMatch(a.menu.setup)
+	}
+}
+
+// sendMatch tells the others what the host has chosen, if it is something else now.
+func (s *session) sendMatch(st GameSetup) {
+	if raw, err := encodeMatch(st); err == nil && string(raw) != s.raw {
+		s.raw = string(raw)
+		s.host.SetSettings(raw)
 	}
 }
 
@@ -331,69 +345,16 @@ func (a *App) beginOnline(begin netplay.Start) {
 
 // ---------------------------------------------------------------- the lobby
 
-// slotOptions is what the host can do with a slot, and which of it is so.
-// level is an AI's.
-func slotOptions(s netplay.Slot, level uint8) (options []string, sel int) {
-	if s.Kind == netplay.SlotPlayer {
-		return []string{slotState(s, 0), "Remove"}, 0
-	}
-	options, sel = []string{"Open", "Closed"}, int(s.Kind)
-	for i, l := range levelOrder {
-		options = append(options, aiLevels[l].name)
-		if s.Kind == netplay.SlotAI && l == level {
-			sel = 2 + i
-		}
-	}
-	return options, sel
-}
-
-// slotState is the words for a slot that can't be changed here.
-func slotState(s netplay.Slot, level uint8) string {
-	switch {
-	case s.Kind == netplay.SlotOpen:
-		return "Open"
-	case s.Kind == netplay.SlotClosed:
-		return "Closed"
-	case s.Kind == netplay.SlotAI:
-		return aiLevels[level].name
-	case s.Ready:
-		return "Ready"
-	}
-	return "Not ready"
-}
-
-// show makes the host's lists show l, with levels for the computer players.
-func (u *lobbyUI) show(l netplay.Lobby, levels [MaxSlots]uint8) {
-	for i := 1; i < MaxSlots; i++ {
-		d := &u.slots[i]
-		if l.Slots[i].Kind != u.kinds[i] && (d.Open || l.Slots[i].Kind == netplay.SlotPlayer) {
-			d.Open = false // somebody came or went under it
-		}
-		u.kinds[i] = l.Slots[i].Kind
-		d.Options, d.Sel = slotOptions(l.Slots[i], levels[i])
-	}
-}
-
-// pick is option o of slot i's list picked. It reports whether that is an AI,
-// of setLevel.
-func (u *lobbyUI) pick(i, o int) (ai bool) {
-	u.setSlot, u.setSlotK = i, netplay.SlotKind(min(o, int(netplay.SlotAI)))
-	if u.kinds[i] == netplay.SlotPlayer {
-		u.setSlotK = netplay.SlotClosed // so that they don't come straight back
-		return false
-	}
-	if u.setSlotK == netplay.SlotAI {
-		u.setLevel = levelOrder[o-int(netplay.SlotAI)]
-		return true
-	}
-	return false
-}
-
-// updateGuest runs one frame of a guest's two buttons.
+// updateGuest runs one frame of a guest's buttons.
 func (u *lobbyUI) updateGuest(in wInput) menuAction {
 	u.focus.Update(in)
 	if in.Pressed {
 		u.focus.Cur = -1
+	}
+	for i := range u.take {
+		if u.now.Slots[i].Kind == netplay.SlotOpen && u.take[i].Update(in, false).Fired {
+			u.taken = i
+		}
 	}
 	if u.leave.Update(in, u.focus.Cur == 0).Fired {
 		return maBack
@@ -411,50 +372,55 @@ func (a *App) drawLobby(sw, sh int32) {
 		return
 	}
 	u, lu := &a.menu.ui, &a.menu.online.lobby
-	l := s.net.Lobby()
 	host := s.host != nil
-	lay := u.layout(sw, sh)
+	st := &s.setup
+	if lu.now = s.net.Lobby(); host {
+		st, lu.now = &a.menu.setup, s.host.Lobby()
+	}
+	lay := u.layout(st, sw, sh)
 	in := readWInput()
 	if in.Pressed || len(in.Keys) > 0 {
 		a.menu.notice = ""
 	}
-	st := &s.setup
 	act := maNone
 	strip := wRect{lay.panel.X, lay.panel.Y - 62, lay.panel.W, 50}
-	code, problem := "", error(nil)
+	code, problem := s.demoCode, error(nil)
 	if s.listen != nil {
 		code, problem = s.listen.Code()
 	}
 	lu.copy.R = wRect{strip.X + 420, strip.Y + 7, 90, 36}
 	if host {
-		st = &a.menu.setup
-		lu.show(l, st.Levels)
 		if code != "" && u.openDropdown() == nil && lu.copy.Update(in, false).Fired {
 			act = maCopy
 		}
 		if x := u.update(st, lay.seed, in); x != maNone {
 			act = x
 		}
-		if lu.setSlot > 0 {
-			s.host.SetSlot(lu.setSlot, lu.setSlotK)
-			lu.setSlot = 0
+		if len(lu.set) > 0 {
+			s.sendMatch(*st) // first, so that nobody sees a player without a team
+			for _, c := range lu.set {
+				s.host.SetSlot(c.slot, c.kind)
+			}
+			lu.set, lu.now = lu.set[:0], s.host.Lobby()
 		}
 		a.menu.seedFocus = u.focus.Cur == suSeed
 	} else {
 		lu.leave.R, lu.ready.R = u.back.R, u.start.R
-		if lu.ready.Label = "Ready"; l.Slots[l.You].Ready {
+		if lu.ready.Label = "Ready"; lu.now.Slots[lu.now.You].Ready {
 			lu.ready.Label = "Not ready"
 		}
-		act = lu.updateGuest(in)
+		if act = lu.updateGuest(in); lu.taken > 0 {
+			s.net.Take(lu.taken)
+			lu.taken = 0
+		}
 	}
+	l := lu.now
+	lay = u.layout(st, sw, sh) // somebody may have come or gone
 	if act != maNone {
 		a.menu.action = act
 	}
 
 	text := func(s string, x, y float32, col rl.Color) { drawText(s, int32(x), int32(y), wFontPx, col) }
-	plain := func(r wRect, txt string, col rl.Color) {
-		text(txt, r.X+r.W/2-float32(measureText(txt, wFontPx))/2, r.Y+13, col)
-	}
 
 	// How others get in, or how this player did.
 	drawMenuPanel(strip)
@@ -482,7 +448,7 @@ func (a *App) drawLobby(sw, sh int32) {
 		}
 		drawButtonW(&lu.copy, false)
 	}
-	if host && at != "" && s.listen.Listening() {
+	if host && at != "" && s.listen != nil && s.listen.Listening() {
 		if o.Codes() {
 			at = "In your network: " + at
 		}
@@ -492,52 +458,7 @@ func (a *App) drawLobby(sw, sh int32) {
 	drawMenuPanel(lay.panel)
 	a.drawMatchColumn(u, lay, st, !host)
 
-	// The players, each in the color they will have.
-	drawHead("Players", lay.right, lay.headY)
-	id := 0
-	for i, sl := range l.Slots {
-		y := lay.rowY[i]
-		col, name, nameCol := rl.Fade(rl.Gray, 0.3), "Free", rl.Fade(lightDim, 0.7)
-		if sl.Kind == netplay.SlotAI || sl.Kind == netplay.SlotPlayer {
-			id++
-			col, name, nameCol = teamColors[id], sl.Name, lightText
-			if sl.Kind == netplay.SlotAI {
-				name = "Computer"
-			}
-		} else if sl.Kind == netplay.SlotClosed {
-			name = "Closed"
-		}
-		rl.DrawRectangleRec(wRect{lay.right, y + 12, 24, 24}.rl(), col)
-		if i == l.You {
-			rl.DrawRectangleLinesEx(wRect{lay.right - 4, y + 8, 32, 32}.rl(), 2, lightText)
-		}
-		r, tr := u.slots[i].R, u.teams[i].R
-		text(fitText(name, wFontPx, int32(tr.X-lay.right)-110), lay.right+40, y+13, nameCol)
-		if host && u.computer(st, i) {
-			drawDropdown(&u.styles[i], u.focus.Cur == suStyle1+i)
-		} else if sl.Kind == netplay.SlotAI {
-			plain(u.styles[i].R, aiStyles[st.Styles[i]].name, lightDim)
-		}
-		if i > 0 && sl.Kind == netplay.SlotPlayer {
-			ping := fmt.Sprintf("%d ms", sl.Ping)
-			drawText(ping, int32(tr.X)-10-measureText(ping, 18), int32(y)+15, 18, lightDim)
-		}
-		switch {
-		case sl.Kind != netplay.SlotAI && sl.Kind != netplay.SlotPlayer:
-		case host:
-			drawButtonW(&u.teams[i], u.focus.Cur == suTeam1+i)
-		default:
-			plain(tr, teamLabels[st.Teams[i]], lightDim)
-		}
-		switch {
-		case i == 0:
-			plain(r, "Host", lightDim)
-		case host:
-			drawDropdown(&lu.slots[i], u.focus.Cur == lobbyFocus(i))
-		default:
-			plain(r, slotState(sl, st.Levels[i]), lightDim)
-		}
-	}
+	a.drawTeamColumn(u, lay, st, &l, host)
 	if host {
 		drawButtonW(&u.back, u.focus.Cur == suBack)
 		drawButtonW(&u.start, u.focus.Cur == suStart)
@@ -549,6 +470,8 @@ func (a *App) drawLobby(sw, sh int32) {
 		a.drawNotice(lay.panel, n, designBad, "")
 	} else if who := a.net.otherVersion(); who != "" && players(l) < 2 {
 		a.drawNotice(lay.panel, who+" can't join with another version of the game. You both need the newest one.", designBad, "")
+	} else if hint := u.teamHint(st); hint != "" && host {
+		a.drawNotice(lay.panel, hint, lightDim, "")
 	} else {
 		a.drawNotice(lay.panel, lobbyHint(l, host), lightDim, "")
 	}
@@ -580,9 +503,9 @@ func lobbyHint(l netplay.Lobby, host bool) string {
 	case !host && l.Slots[l.You].Ready:
 		return "The match begins when " + l.Slots[0].Name + " starts it."
 	case !host:
-		return "Press Ready when you are. A change of the match asks you again."
+		return "Press Ready when you are. When the host changes something, you are asked again."
 	case players(l) < 2:
-		return "Waiting for another player. You can also give a place to the AI."
+		return "Waiting for another player. You can also add a computer with + AI."
 	case len(not) > 0:
 		return "Waiting for " + listed(not) + " to be ready."
 	}

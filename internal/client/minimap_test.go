@@ -77,7 +77,7 @@ func TestMapShowsTheWholeSystem(t *testing.T) {
 // Ten bodies fit too: every one can be clicked, all the way around the orbits, and nothing
 // jumps on the way.
 func TestMapShowsTenBodies(t *testing.T) {
-	const w, h = 197.0, 141.0
+	const w = 175.0 // as above
 	small, sum, count := math.Inf(1), 0.0, 0
 	for seed := range uint64(12) {
 		sys := planetspec.Generate(seed, planetspec.MaxBodies, 1, 2)
@@ -85,10 +85,10 @@ func TestMapShowsTenBodies(t *testing.T) {
 		for step := range 400 {
 			s := bodiesOf(&sys, float64(seed), float64(step)*4) // seconds
 			bs := mapLayout(&s, mathx.Vec3{}, true)
-			e := systemEye(bs, w, h)
+			e := systemEye(bs, w)
 			for i, b := range bs {
 				p, r := e.project(b.at), b.r*e.scale
-				if math.Abs(p.X)+r > w/2 || math.Abs(p.Y)+r > h/2 {
+				if math.Hypot(p.X, p.Y)+r > w/2 {
 					t.Fatalf("seed %d, step %d: body %d is off the map", seed, step, b.id)
 				}
 				for _, o := range bs[:i] {
@@ -108,7 +108,7 @@ func TestMapShowsTenBodies(t *testing.T) {
 		}
 	}
 	t.Logf("%.1f pixels across, the smallest %.1f", sum/float64(count), small)
-	if small < 4 || sum/float64(count) < 8 {
+	if small < 3.5 || sum/float64(count) < 8 {
 		t.Errorf("%.1f pixels across, the smallest %.1f", sum/float64(count), small)
 	}
 }

@@ -40,6 +40,7 @@ const (
 	msgPause                     // 1 or 0
 	msgPong                      // msgPing's content back
 	msgSay                       // Say
+	msgTake                      // the open slot that this player would rather have
 
 	// From the host.
 	msgLobby  // Lobby

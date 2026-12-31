@@ -248,10 +248,10 @@ func TestMenuScreenStack(t *testing.T) {
 
 func TestMenuEscapeClosesDropdownBeforePopping(t *testing.T) {
 	a := &App{menu: newMainMenu(true, "setup")}
-	a.menu.ui.size.Open = true
+	a.menu.ui.system.Open = true
 	a.menuEscape()
-	if a.menu.ui.size.Open || a.menu.top() != mmSetup {
-		t.Fatalf("first Esc: open %v top %v, want dropdown closed, still on setup", a.menu.ui.size.Open, a.menu.top())
+	if a.menu.ui.system.Open || a.menu.top() != mmSetup {
+		t.Fatalf("first Esc: open %v top %v, want dropdown closed, still on setup", a.menu.ui.system.Open, a.menu.top())
 	}
 	a.menuEscape()
 	if a.menu.top() != mmMain {

@@ -103,6 +103,10 @@ func TestSavedMatchComesBack(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, err := r.about.setup()
+		if made := got.Made; made == nil || *made != *st.System() {
+			t.Fatalf("the system came back as %+v", made)
+		}
+		got.Made = nil
 		if err != nil || !reflect.DeepEqual(got, st) {
 			t.Fatalf("the setup came back as %+v (%v), want %+v", got, err, st)
 		}
@@ -228,12 +232,12 @@ func TestSavedMatchWords(t *testing.T) {
 	raw, _ := encodeMatch(st)
 	now := time.Date(2026, 12, 29, 8, 0, 0, 0, time.Local)
 	m := savedMatch{Saved: now, Match: raw, Slots: st.Slots, You: 1, Ticks: 1200*12 + 20*34, own: true, Over: true, Won: true}
-	if a, b, c := m.words(now); a != "Dec 29, 8:00 AM" || b != "Against the AI on "+SizeNames[st.Size] || c != "Won after 12:34" {
+	if a, b, c := m.words(now); a != "Dec 29, 8:00 AM" || b != "Against the AI on "+st.System().Home.Name || c != "Won after 12:34" {
 		t.Error(a, b, c)
 	}
 	m.Players = []netplay.Player{{ID: 1, Name: "Ann"}, {ID: 2, Name: "Bo"}, {ID: 3, AI: true, Name: "AI"}}
 	m.Won, m.own = false, false
-	if a, b, c := m.words(now); a != "Dec 29, 8:00 AM  (saved)" || b != "With Bo and AI on "+SizeNames[st.Size] || c != "Lost after 12:34" {
+	if a, b, c := m.words(now); a != "Dec 29, 8:00 AM  (saved)" || b != "With Bo and AI on "+st.System().Home.Name || c != "Lost after 12:34" {
 		t.Error(a, b, c)
 	}
 	if m.canGoOn() {

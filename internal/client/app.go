@@ -319,8 +319,9 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	for _, d := range catalog {
 		a.catalog[d.ID] = d
 	}
-	a.takeWar(sim)          // war.go
-	a.demoWar(cfg.DemoMenu) // warscreen.go
+	a.takeWar(sim)            // war.go
+	a.demoWar(cfg.DemoMenu)   // warscreen.go
+	a.demoLobby(cfg.DemoMenu) // demolobby.go
 	first := a.sim.Snapshot()
 	a.focus = initialFocus(cfg.Focus, first, localPlayer)
 	if td, ok := a.terrainOf(a.focus); ok && cfg.FakeUnits > 0 {
