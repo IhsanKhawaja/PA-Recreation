@@ -12,7 +12,7 @@ import (
 const (
 	strikerFrom  = 4 * 1200  // the first airfield
 	strikerRest  = 6         // looks (of a second) between two units of a factory on land while bombers gather
-	strikeFirst  = 30        // bombers in the first strike
+	strikeFirst  = 38        // bombers in the first strike
 	strikeMore   = 10        // ... and more in the second
 	strikesBomb  = 2         // after that many it plays like a Flyer
 	strikeGiveUp = 70 * 20   // a strike that has not found its commander for this long is over
