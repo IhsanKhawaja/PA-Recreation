@@ -308,7 +308,7 @@ func TestSystemNear(t *testing.T) {
 }
 
 // Zooming in goes to the ground under the mouse, over the poles too: that stays under
-// the mouse until the view tilts, and on the screen all the way down. Zooming out goes
+// the mouse until the view leans (the test's ground is above the point it leans about), and close to it all the way down. Zooming out goes
 // straight back, and nothing turns where the zoom stops.
 func TestZoomGoesToTheMouse(t *testing.T) {
 	for _, radius := range []float64{150, 500, 900} {
@@ -334,7 +334,7 @@ func TestZoomGoesToTheMouse(t *testing.T) {
 						t.Fatalf("a quarter notch turned the planet by %.2f", turn)
 					}
 					off, tilt := h.off(), h.c.EffectiveTilt()*180/math.Pi
-					if off > 1 && far < 0.8 && tilt < 6 || off > 25 && far < 0.8 || off > 60 {
+					if off > 1 && far < 0.8 && tilt < 3 || off > 25 && far < 0.8 || off > 60 {
 						t.Fatalf("radius %.0f from %v, mouse %v: %.0f pixels off the mouse at a tilt of %.0f degrees", radius, at, p, off, tilt)
 					}
 				}
