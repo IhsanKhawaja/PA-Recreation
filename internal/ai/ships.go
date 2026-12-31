@@ -23,7 +23,10 @@ func (p *Player) wantShipyard() bool {
 	if p.mine[defs.NavalFactory] == 0 || p.energyStalled() || p.urgent() {
 		return false
 	}
-	return p.mine[defs.AdvNavalFactory] == 0 && p.budget() >= shipIncome
+	return p.mine[defs.AdvNavalFactory] == 0 && p.budget() >= shipIncome && slices.ContainsFunc(p.structs, func(s structure) bool {
+		sea := p.sea[p.loc.Nearest(s.dir)]
+		return s.owner == p.id && s.def == defs.NavalFactory && sea >= 0 && p.shipOfUse(defs.NavalBattleship, sea)
+	})
 }
 
 // wantShipwright reports whether a naval factory should make a Shipwright.
@@ -120,10 +123,10 @@ func (p *Player) watchSea() {
 	}
 }
 
-// pickShip is the next ship for a naval factory. Only torpedoes hit a submarine:
+// nextShip is the next ship in turn for a naval factory (see pickShip). Only torpedoes hit a submarine:
 // against submarines the AI builds Sentinels, which have them, and against a
 // fleet that mostly has none, Morays of its own.
-func (p *Player) pickShip(factory *defs.Def) protocol.DefID {
+func (p *Player) nextShip(factory *defs.Def) protocol.DefID {
 	var subs, hunters, helpless, own, ownSubs, ownHunters int // metal of the enemy's ships and the AI's
 	for _, h := range p.hulls {
 		d := defs.Get(h.def)

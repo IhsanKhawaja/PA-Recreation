@@ -2260,3 +2260,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** A computer that goes for an early Laser Satellite and nothing else won 20 of 40 matches before, 9 of them within 12 minutes. Now it wins 11, none before minute 12.
 - **What went wrong:** The first version did what stopped this on December 28: 2 of 120 matches no longer ended, because one Skylance makes satellites useless and they are what ends a match that is stuck. It took three more things: satellites fly around Skylances and raid what nobody guards, one tower instead of two, and bombers that go for it late, in bigger groups each time. All 160 matches between two now end within 36 minutes (before: 28), all 32 between four within 32. They take a minute and a half longer, 18.6 minutes on average.
 - **How I steered / corrected the agent:** Ihsan: "orbital fabricator buildings should be seen / alert players of the creation of one. AI should use that and build sky lancers then." Titans itself keeps launchers secret, so this is ours.
+
+## 2026-12-31 04:30 — Fix armies: no ships for nothing
+- **Session/branch:** ai/idle-armies (cloud thread)
+- **What was built:** Computer players make a warship only when it has something to shoot: an enemy building or commander within its guns' reach from that sea, an enemy fleet, or up to three to keep watch. Otherwise the metal goes to the army, and an advanced naval factory makes Corsairs, which drive ashore. Fleets also go for buildings that only a scout saw. The sweep names every big army or fleet that does nothing for minutes.
+- **What was wrong:** The note said that a big army stays home when it can't walk to the last enemy. It was a fleet: the ships lay at the water closest to an enemy far inland, 500 to 760 short of him, and the naval factories made more all the while, with nine tenths of the metal.
+- **What worked:** Printing for every fleet how far its water is from its target, and how many ships have it in range (none). Seed 11 with four players on the main of that hour never ended (50 minutes, 63,580 metal idle); now it takes 22.
+- **Numbers:** NUMBERS
+- **Not changed:** new against old computers win as often as before (37 of 80 between two, 21 of 40 between four): the fix ends matches, it doesn't make them stronger. Seeds 19 and 40 between two take 33.5 and 35.1 minutes with and without it, just past the 40,000 ticks of the check: two even armies that fight all the time, no ships.
+- **Checked:** computers never start where the others can't be walked to (0 of 144 maps). A player who moves the commander to another island is still out of their armies' reach.
+- **How I steered / corrected the agent:** Ihsan, told about the army: "Keep it, fix armies".

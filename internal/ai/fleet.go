@@ -96,14 +96,7 @@ func (p *Player) fleetTarget(sea int32, center, goal mathx.Vec3, reach float64) 
 			to, at, bestD = water, pos, d
 		}
 	}
-	for _, e := range p.enemies { // by ID: ties go to the lower ID
-		if e.structure {
-			try(e.pos)
-		}
-	}
-	for _, g := range p.ghosts {
-		try(g.pos)
-	}
+	p.marks(func(pos mathx.Vec3) bool { try(pos); return true })
 	return to, at, true
 }
 

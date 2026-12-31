@@ -1469,7 +1469,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case p.full():
 			continue
 		case fd.Layer == protocol.LayerNaval:
-			if item = p.pickShip(fd); item == "" {
+			if item = p.pickShip(&f); item == "" {
 				continue
 			}
 			p.shipsMade++
