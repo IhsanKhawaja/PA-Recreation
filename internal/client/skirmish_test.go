@@ -82,7 +82,7 @@ func TestSetupScreenMouse(t *testing.T) {
 	pick(&u.size, 2)
 	pick(&u.planets, 0)
 	pick(&u.metal, 1)
-	pick(&u.slots[3], 3)
+	pick(&u.slots[3], 4)
 	pick(&u.attack, 3)
 	pick(&u.styles[3], 2)
 	if st.Attack != 3 || st.Styles != [MaxSlots]uint8{0, 0, 0, 2} {
@@ -94,10 +94,10 @@ func TestSetupScreenMouse(t *testing.T) {
 	if got := st.Incomes(); !slices.Equal(got, []float64{1, 1, 1, aiLevels[3].income}) {
 		t.Errorf("player 4 is an extreme AI, and they make %v", got)
 	}
-	if u.slots[2].Sel != 1 {
+	if u.slots[2].Sel != 2 {
 		t.Error("player 3's control does not show the AI that player 4 added")
 	}
-	pick(&u.slots[2], 4)
+	pick(&u.slots[2], 5)
 	pick(&u.slots[0], 1)
 	if st.Slots != slots(SlotAI, SlotAI) || !st.Spectate() {
 		t.Errorf("after emptying player 3 and watching: %v", st.Slots)

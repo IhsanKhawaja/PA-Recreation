@@ -314,7 +314,9 @@ func (a *App) drawResourceBar() {
 	for i, r := range rects {
 		warn, _ := lowResourceWarning(names[i], res[i])
 		if i == 0 && warn == "" && a.curr.Tick > fullQuiet { // energy comes in steps too big to use up
-			warn, _ = fullResourceWarning(names[i], res[i])
+			if w, ok := fullResourceWarning(names[i], res[i]); ok {
+				warn = w + ", " + metalAdvice(a.idle.factories, a.idle.idleFactories)
+			}
 		}
 		drawResource(r, names[i], res[i], [2]rl.Color{metalPaint, energyHue}[i], warn)
 	}
@@ -419,8 +421,9 @@ func (a *App) drawInfo() {
 	}
 	top := infoLine(0)
 	if t := a.curr.Tick; t >= a.idle.next || t+idleEvery < a.idle.next { // or another match has begun
-		b, f := countIdle(a.curr.Units, a.catalog, localPlayer)
-		a.idle.next, a.idle.text = t+idleEvery, idleText(b, f, keyName(a.keys.Key(ActIdleBuilders)))
+		n := countIdle(a.curr.Units, a.catalog, localPlayer)
+		a.idle.next, a.idle.text = t+idleEvery, idleText(n, keyName(a.keys.Key(ActIdleBuilders)))
+		a.idle.factories, a.idle.idleFactories = n.factories, n.idle
 		a.idle.units, a.idle.fighters = countOwn(a.curr.Units, a.catalog, localPlayer)
 		for _, pm := range a.planets {
 			pm.noteTaken(&a.curr, a.catalog)
@@ -467,27 +470,43 @@ func (a *App) drawInfo() {
 type idleNote struct {
 	text            string
 	units, fighters int
-	next            uint64
-	covered         bool // what the selection needs to say is there instead (drawSelectionOverlay)
+
+	factories, idleFactories int // finished ones, for metalAdvice
+
+	next    uint64
+	covered bool // what the selection needs to say is there instead (drawSelectionOverlay)
 }
 
 const idleEvery = 10
 
-// countIdle is how many builders and factories of player's have nothing to do. Those
-// that heal by themselves are at work wherever they stand.
-func countIdle(units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, player protocol.PlayerID) (builders, factories int) {
+// idleCount is who of a player's could do more.
+type idleCount struct {
+	commander       bool // he is the best builder a beginner has
+	builders        int
+	factories, idle int // the finished ones, and those of them with nothing to build
+}
+
+// countIdle counts player's. Those that heal by themselves are at work wherever they stand.
+func countIdle(units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, player protocol.PlayerID) (n idleCount) {
 	for i := range units {
 		u := &units[i]
-		if u.Owner != player || u.Built < 1 || u.Orders > 0 {
+		if u.Owner != player || u.Built < 1 {
 			continue
 		}
-		if d := catalog[u.Def]; pickIdleBuilders.picks(u, d) && !d.Tends {
-			builders++
-		} else if pickIdleFactories.picks(u, d) {
-			factories++
+		switch d := catalog[u.Def]; {
+		case pickFactories.picks(u, d):
+			n.factories++
+			if u.Orders == 0 && pickIdleFactories.picks(u, d) {
+				n.idle++
+			}
+		case u.Orders > 0:
+		case pickCommander.picks(u, d):
+			n.commander = true
+		case pickIdleBuilders.picks(u, d) && !d.Tends:
+			n.builders++
 		}
 	}
-	return builders, factories
+	return n
 }
 
 // countOwn is how many units player has, buildings left out, and how many of them fight.
@@ -525,17 +544,20 @@ func unitsText(all, fighters int) string {
 
 // idleText says so, with the keys that select them, as StarCraft's idle worker button
 // does. "" when everybody is busy.
-func idleText(builders, factories int, key string) string {
+func idleText(n idleCount, key string) string {
 	var s []string
-	if builders > 0 {
-		s = append(s, fmt.Sprintf("%d idle %s (%s)", builders, plural(builders, "fabricator"), key))
+	if n.commander {
+		s = append(s, "Commander idle (Alt+C)")
 	}
-	if factories > 0 {
+	if n.builders > 0 {
+		s = append(s, fmt.Sprintf("%d idle %s (%s)", n.builders, plural(n.builders, "fabricator"), key))
+	}
+	if n.idle > 0 {
 		word := "factories"
-		if factories == 1 {
+		if n.idle == 1 {
 			word = "factory"
 		}
-		s = append(s, fmt.Sprintf("%d idle %s (Shift+F2)", factories, word))
+		s = append(s, fmt.Sprintf("%d idle %s (Shift+F2)", n.idle, word))
 	}
 	return strings.Join(s, "   ")
 }

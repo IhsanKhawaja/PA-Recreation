@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 )
 
 // The names on the setup screen are the styles that the computer player knows.
@@ -23,6 +24,9 @@ func TestStylesAreTheAIs(t *testing.T) {
 	}
 	if aiLevels[easyLevel].name != "Easy AI" || aiLevels[easyLevel].quiet == 0 {
 		t.Errorf("easy: %+v", aiLevels[easyLevel])
+	}
+	if c := aiLevels[casualLevel]; c.name != "Casual AI" || c.income != ai.CasualIncome || c.quiet <= 0 || c.quiet >= aiLevels[easyLevel].quiet {
+		t.Errorf("casual: %+v", c)
 	}
 }
 
@@ -77,15 +81,45 @@ func TestStylesTravel(t *testing.T) {
 	}
 }
 
-// Somebody who never played gets an easy opponent suggested, once.
-func TestNewcomerIsOfferedEasy(t *testing.T) {
+// Somebody new gets an easy opponent. Whoever has played gets their last one, or the next
+// level after beating Easy or Casual. Their own choice stays when the screen opens again.
+func TestSetupSuggestsAnOpponent(t *testing.T) {
 	a := &App{cfg: Config{SettingsPath: t.TempDir() + "/settings.json"}}
 	a.menu.setup = defaultSetup()
-	if a.greet(); !a.menu.newcomer || a.menu.setup.Levels[1] != easyLevel {
+	if a.greet(); a.menu.tip == "" || a.menu.setup.Levels[1] != easyLevel {
 		t.Fatal("no suggestion")
 	}
 	a.menu.setup.Levels[1] = 2
 	if a.greet(); a.menu.setup.Levels[1] != 2 {
 		t.Error("their own choice is gone when the screen opens again")
+	}
+
+	match := func(level uint8, won bool) savedMatch {
+		st := defaultSetup()
+		st.Levels[1] = level
+		b, err := encodeMatch(st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return savedMatch{Match: b, Slots: st.Slots, Won: won, Over: true}
+	}
+	watched, online := match(3, true), match(3, true)
+	watched.Slots[0], online.Players = SlotAI, []netplay.Player{{}}
+	for _, c := range []struct {
+		name  string
+		saved []savedMatch
+		level uint8
+		tip   bool
+	}{
+		{"lost to Easy", []savedMatch{match(easyLevel, false), match(0, true)}, easyLevel, false},
+		{"beat Easy", []savedMatch{match(easyLevel, true)}, casualLevel, true},
+		{"beat Casual", []savedMatch{match(casualLevel, true), match(easyLevel, true)}, 0, true},
+		{"lost to Normal", []savedMatch{match(0, false)}, 0, false},
+		{"beat Hard", []savedMatch{match(2, true)}, 2, false},
+		{"only watched and played with others", []savedMatch{watched, online}, easyLevel, false},
+	} {
+		if level, tip := nextOpponent(c.saved); level != c.level || (tip != "") != c.tip {
+			t.Errorf("%s: %s, %q", c.name, aiLevels[level].name, tip)
+		}
 	}
 }
