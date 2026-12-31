@@ -14,6 +14,7 @@ uniform vec3 planetPos;   // center of the body being lit
 uniform vec4 occluders[6]; // eclipses, as in litFS
 uniform float occluderCount;
 uniform float ambient;    // night-side floor
+uniform float field;      // 1 in a match: dusty air, worn paint, dry ground. 0 in the menus: clean colors
 uniform float direct;     // 1 = write display color (previews, Low), 0 = write light (High)
 uniform mat4 shadowVP0;
 uniform mat4 shadowVP1;
@@ -103,14 +104,51 @@ float sunShadow(vec3 p, vec3 n, vec3 L) {
 // shadows, so the shadow itself has to be darker there.
 float lowSky(float shade) { return mix(0.4, 1.0, shade); }
 
+// sides drops the sides of a three-sided texture that hardly show, so that most
+// places read it once, and sided reads what is left at mipmap l.
+vec3 sides(vec3 b) { b = max(b - 0.07, 0.0); return b / (b.x + b.y + b.z); }
+vec4 sided(sampler2D t, vec3 p, vec3 b, float l) {
+    vec4 c = vec4(0.0);
+    if (b.x > 0.0) c += textureLod(t, p.zy, l) * b.x;
+    if (b.y > 0.0) c += textureLod(t, p.xz, l) * b.y;
+    if (b.z > 0.0) c += textureLod(t, p.xy, l) * b.z;
+    return c;
+}
+
 // cloudAt is how thick the cloud is over a point given by its up direction.
 float cloudAt(vec3 up) {
     vec3 b = pow(abs(up), vec3(4.0)); b /= b.x + b.y + b.z;
     vec3 p = up * 1.15 + time * 0.0006, q = up * 4.1 - time * 0.0011, r = up * 13.0;
+    if (field > 0.5) {
+        float l = log2(max(length(fwidth(up)) * float(textureSize(detailMap, 0).x), 1e-6)) - 0.5;
+        b = sides(b);
+        float n = sided(detailMap, p, b, l + 0.2).g * 0.58 + sided(detailMap, q, b, l + 2.04).g * 0.30;
+#ifdef UNIT
+        n += 0.06; // on a unit nobody sees its finest shapes
+#else
+        n += sided(detailMap, r, b, l + 3.7).g * 0.12;
+#endif
+        return smoothstep(0.50, 0.74, n);
+    }
     float n = (texture(detailMap, p.zy).g * b.x + texture(detailMap, p.xz).g * b.y + texture(detailMap, p.xy).g * b.z) * 0.58;
     n += (texture(detailMap, q.zy).g * b.x + texture(detailMap, q.xz).g * b.y + texture(detailMap, q.xy).g * b.z) * 0.30;
     n += (texture(detailMap, r.zy).g * b.x + texture(detailMap, r.xz).g * b.y + texture(detailMap, r.xy).g * b.z) * 0.12;
     return smoothstep(0.50, 0.74, n);
+}
+
+// weather is the cloud seen from orbit: torn banks and thin veils, with clear land between.
+float weather(vec3 up) {
+    vec3 b = pow(abs(up), vec3(4.0)); b /= b.x + b.y + b.z;
+    vec3 w = up + 0.085 * sin(up.yzx * 5.6 + 1.3) + 0.030 * sin(up.zxy * 13.0);
+    float n = 0.0, k = 1.15, a = 0.50;
+    for (int i = 0; i < 4; i++) {
+        vec3 p = w * k * vec3(1.0, 1.25, 1.0) + float(i) * 0.37;
+        n += a * (texture(detailMap, p.zy).g * b.x + texture(detailMap, p.xz).g * b.y + texture(detailMap, p.xy).g * b.z);
+        w = mat3(0.36, 0.48, -0.80, -0.80, 0.60, 0.0, 0.48, 0.64, 0.60) * w; b = b.yzx * 0.5 + b * 0.5; // turned each time, or the texture's rows show
+        k *= 2.7; a *= 0.5;
+    }
+    float x = smoothstep(0.53, 0.80, n / 0.9375);
+    return x * x * 0.55 + 0.45 * smoothstep(0.63, 0.82, n / 0.9375);
 }
 
 // slantSize picks the size (mipmap) of a generated texture (all are as big as
@@ -137,7 +175,7 @@ Sky skyAt(vec3 p) {
     float h = dot(s.up, s.L);
     s.day = smoothstep(-0.12, 0.25, h);
     float low = 1.0 - smoothstep(0.0, 0.45, h); // the sun reddens near the horizon
-    s.sun = mix(vec3(1.0, 0.945, 0.86), vec3(1.0, 0.56, 0.28), low * 0.75) * 4.6 * smoothstep(-0.06, 0.12, h);
+    s.sun = mix(mix(vec3(1.0, 0.945, 0.86), vec3(1.0, 0.92, 0.80), field), mix(vec3(1.0, 0.56, 0.28), vec3(1.0, 0.60, 0.34), field), low * 0.75) * (4.6 + 0.1 * field) * smoothstep(-0.06, 0.12, h);
     s.sun *= eclipse(p, s.L, d);
 #ifndef LOW
     if (direct < 0.5) s.sun *= 1.0 - 0.48 * cloudAt(normalize(s.up + s.L * 0.12)); // cloud shadows drift over the ground
@@ -151,6 +189,7 @@ vec3 skyLight(Sky s, vec3 d, float rough) {
     float y = dot(d, s.up);
     float w = mix(0.03, 0.9, rough);
     vec3 zen = vec3(0.20, 0.36, 0.72), hor = vec3(0.66, 0.78, 0.92), gnd = vec3(0.155, 0.150, 0.105);
+    if (field > 0.5) { zen = vec3(0.24, 0.33, 0.46); hor = vec3(0.68, 0.71, 0.72); gnd = vec3(0.120, 0.108, 0.086); }
     vec3 dome = mix(hor, zen, pow(clamp(y, 0.0, 1.0), mix(0.45, 0.8, rough)));
     vec3 c = mix(gnd, dome, smoothstep(-w, w, y));
     c += vec3(1.0, 0.85, 0.62) * 0.55 * pow(max(dot(d, s.L), 0.0), mix(24.0, 2.0, rough)) * (1.0 - 0.5 * rough);
@@ -204,7 +243,7 @@ vec3 surface(Sky s, vec3 p, vec3 n, vec3 albedo, float metal, float rough, float
 // aloft is 1 where p is seen from so far up that the ground reads as a map:
 // colors get cleaner there and fine texture gives way to its average.
 float aloft(vec3 p) { return smoothstep(220.0, 700.0, length(camPos - p)); }
-vec3 vivid(vec3 c, float k) { return max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + k), 0.0); }
+vec3 vivid(vec3 c, float k) { return max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + k * mix(1.0, -0.35, field)), 0.0); }
 
 // fogged is c under the fog of war; seen passes 0.5 at the edge of sight.
 vec3 fogged(vec3 c, float seen) {
@@ -216,7 +255,32 @@ vec3 fogged(vec3 c, float seen) {
 vec3 haze(Sky s, vec3 c, vec3 p) {
     float d = length(camPos - p);
     float f = 1.0 - exp(-min(d, 300.0) * 0.00075); // only so much air, however far up the camera is
+#ifdef LOW
+    if (field > 0.5) return mix(c, vec3(0.60, 0.62, 0.61) * s.day, f * 1.2 * (1.0 - 0.86 * aloft(p)));
+#else
+    if (field > 0.5) { // dusty: thicker with distance, and warm toward the sun
+        vec3 to = (p - camPos) / max(d, 1e-3);
+        float k = 1.0 - exp(-min(d, 420.0) * 0.0022);
+        k *= mix(1.0, 0.30, smoothstep(0.15, 0.75, abs(dot(to, s.up)))); // straight down there is little of it
+        vec3 air = vec3(0.56, 0.59, 0.60) + vec3(1.0, 0.72, 0.42) * 0.42 * pow(max(dot(to, s.L), 0.0), 5.0);
+        return mix(c, air * s.day, k * 0.80 * (1.0 - 0.86 * aloft(p)));
+    }
+#endif
     return mix(c, vec3(0.50, 0.64, 0.86) * 0.95 * s.day, f * 0.85 * (1.0 - 0.75 * aloft(p)));
+}
+`
+
+// lookWeather lays the clouds over the land and the sea when they are seen from
+// orbit. Units are drawn after them, on top.
+const lookWeather = `
+uniform float veil; // how much they hide: thin enough to read the ground through, 0 without air
+float weatherAt(vec3 p, vec3 up) {
+    float f = smoothstep(420.0, 900.0, length(camPos - p)) * veil;
+    return f > 0.0 ? weather(up) * f : 0.0;
+}
+vec3 weatherLight(Sky s, vec3 up) {
+    vec3 sun = s.sun / (1.0 - 0.48 * cloudAt(normalize(up + s.L * 0.12))); // nothing shades the clouds
+    return vec3(0.86, 0.88, 0.90) * (sun * max(dot(up, s.L), 0.0) * 0.30 + skyLight(s, up, 1.0) * 0.55);
 }
 `
 
@@ -264,7 +328,31 @@ void main() {
 }
 `
 
+// Units are in field gear: worn camouflage over armor plates, with the side's
+// color on some of the plates and in the lamps. From far away, where plates are
+// smaller than a pixel, the color covers most of the unit.
 const lookUnitFS = `
+#ifndef LOW
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// plating cuts a surface into armor plates of different sizes. p is in world
+// units, px how many of them a pixel covers. Returns the seam, how close to one
+// it is (worn edges), the bolts, and the plate's own number.
+vec4 plating(vec2 p, float px) {
+    const float BIG = 3.4;
+    if (px > 0.45) return vec4(0.0, 0.0, 0.0, 0.5);
+    vec2 g = floor(p / BIG), f = fract(p / BIG);
+    float h = h21(g + 3.7);
+    vec2 cut = h < 0.30 ? vec2(2.0, 1.0) : (h < 0.60 ? vec2(1.0, 2.0) : (h < 0.82 ? vec2(2.0, 2.0) : vec2(3.0, 1.0)));
+    vec2 q = f * cut, c = fract(q), id = g * 5.0 + floor(q);
+    vec2 e = (0.5 - abs(c - 0.5)) * BIG / cut; // to the seam, in world units
+    float d = min(e.x, e.y), show = 1.0 - smoothstep(0.10, 0.45, px);
+    float line = (1.0 - smoothstep(0.020, 0.020 + max(px, 0.02), d)) * min(1.0, 0.055 / max(px, 0.02)) * show;
+    float near = exp(-d * 5.5) * show;
+    vec2 b = abs(fract(p / 0.62 + 0.5) - 0.5) * 0.62;
+    float bolt = (1.0 - smoothstep(0.045, 0.045 + max(px, 0.02), length(vec2(e.x < e.y ? e.x - 0.20 : b.x, e.x < e.y ? b.y : e.y - 0.20)))) * (1.0 - smoothstep(0.03, 0.12, px)) * step(0.45, h21(id + 9.0));
+    return vec4(line, near, bolt, mix(h21(id), 0.5, smoothstep(0.25, 0.45, px)));
+}
+#endif
 in vec3 fragNormal;
 in vec4 fragColor;
 in vec3 fragPos;
@@ -319,16 +407,44 @@ void main() {
     if (fragSurf.x >= 1.99) metal = 0.0;
     float ao = 1.0 - fragWear.y;
     Sky s = skyAt(fragPos);
+    float unitFar = smoothstep(60.0, 270.0, length(camPos - fragPos));
+    vec3 own = toLinear(fragOwner), given = toLinear(fragColor.rgb);
+    float second = 1.0 - smoothstep(0.30, 0.50, dot(given, vec3(0.333))); // the darker of a model's two paints
+#ifndef LOW
+    vec3 ln = vec3(dot(n, fragAxisX), dot(n, fragAxisY), dot(n, fragAxisZ)), pa = abs(ln) * vec3(1.0, 1.04, 1.09); // (a slanted plate must not flicker between two sides)
+    vec2 pp = pa.x > pa.y && pa.x > pa.z ? fragLocal.zy : (pa.y > pa.z ? fragLocal.xz : fragLocal.xy);
+    float size = slantSize(fragLocal);
+    vec4 plate = plainMesh > 0.5 ? vec4(0.0, 0.0, 0.0, 0.5) : plating(pp, length(fwidth(fragLocal)));
+    float blot = smoothstep(0.47, 0.53, textureLod(detailMap, pp * 0.021 + fragSeed * 2.3, size - 5.57).g);
+#endif
+    if (plainMesh < 0.5 && glow <= 0.0) {
+#ifdef LOW
+        // Plain coats, with the color on every darker part.
+        float band = step(abs(fract(fragLocal.z / 9.0 + 0.30) - 0.5), 0.062), marked = max(max(second, band), 0.8 * unitFar);
+        albedo = mix(given * 0.30, mix(vec3(0.135, 0.128, 0.094) + own * 0.03, own * (0.36 + 0.18 * own), marked), team);
+        rough = mix(rough, 0.7, team);
+#else
+        vec3 lean = mix(vec3(1.0), own / max(dot(own, vec3(0.2126, 0.7152, 0.0722)), 0.05), 0.11);
+        float band = step(abs(fract(fragLocal.z / 9.0 + 0.30) - 0.5), 0.062); // around the hull, so that every unit has some
+        float marked = team * max(second * step(0.45, plate.w), (1.0 - second) * max(step(0.87, plate.w), band));
+        vec3 mark = own * own * 0.20 + own * 0.42;
+        vec3 coat = mix(vec3(0.066, 0.070, 0.050), vec3(0.190, 0.172, 0.128), blot) * lean * mix(1.0, 0.62, second);
+        albedo = mix(given * 0.27, coat, team);
+        rough = mix(rough, 0.72, team);
+        albedo = mix(albedo, vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), (1.0 - team) * 0.35);
+        albedo *= 0.82 + 0.36 * plate.w;
+        albedo = mix(albedo, mark, marked);
+        metal *= 1.0 - marked;
+        rough = mix(rough, 0.55, marked);
+        albedo = mix(albedo, mark * 1.25, team * unitFar * 0.72);
+        metal *= 1.0 - 0.6 * team * unitFar;
+#endif
+    }
 #ifndef LOW
     // Detail from three sides, in object space so it rides along with the unit.
-    vec3 ln = vec3(dot(n, fragAxisX), dot(n, fragAxisY), dot(n, fragAxisZ));
-    vec3 bw = pow(abs(ln), vec3(4.0)); bw /= bw.x + bw.y + bw.z;
-    float size = slantSize(fragLocal);
-    vec3 q = fragLocal * 0.115 + fragSeed * 3.7;
-    vec4 dx = textureLod(detailMap, q.zy, size - 3.12), dy = textureLod(detailMap, q.xz, size - 3.12), dz = textureLod(detailMap, q.xy, size - 3.12);
-    vec4 d = dx * bw.x + dy * bw.y + dz * bw.z;
-    vec3 q2 = fragLocal * 0.41 + fragSeed * 1.3;
-    vec4 e = textureLod(detailMap, q2.zy, size - 1.29) * bw.x + textureLod(detailMap, q2.xz, size - 1.29) * bw.y + textureLod(detailMap, q2.xy, size - 1.29) * bw.z;
+    vec3 bw = pow(abs(ln), vec3(4.0)); bw = sides(bw / (bw.x + bw.y + bw.z));
+    vec4 d = sided(detailMap, fragLocal * 0.115 + fragSeed * 3.7, bw, size - 3.12);
+    vec4 e = unitFar >= 1.0 ? d : sided(detailMap, fragLocal * 0.41 + fragSeed * 1.3, bw, size - 1.29);
     if (glow <= 0.0) {
         float grime = d.g, scratch = max(d.r, e.r * 0.7);
         // Paint worn off the edges down to bare metal.
@@ -350,6 +466,15 @@ void main() {
         albedo = mix(albedo, vec3(0.205, 0.155, 0.105), dust * 0.55);
         rough = mix(rough, 0.92, dust * 0.6);
         metal *= 1.0 - dust * 0.6;
+        // Plates: dark seams, paint chipped along them, bolts, streaks of rust and rain.
+        float chip = smoothstep(0.52, 0.78, plate.y * 0.75 + (e.g - 0.5) * 1.1 + (d.r - 0.3) * 0.25) * 0.55 * step(0.02, 1.0 - metal);
+        albedo = mix(albedo, vec3(0.20, 0.19, 0.18), chip); metal = mix(metal, 0.75, chip); rough = mix(rough, 0.45, chip);
+        float runs = smoothstep(0.50, 0.85, d.b * 0.7 + e.b * 0.5) * side;
+        albedo = mix(albedo, vec3(0.070, 0.045, 0.028), runs * 0.42);
+        rough = mix(rough, 0.85, runs * 0.5);
+        albedo *= 1.0 - 0.62 * plate.x; ao *= 1.0 - 0.45 * plate.x; metal *= 1.0 - plate.x;
+        albedo = mix(albedo, albedo * 1.5 + 0.02, plate.z * 0.7);
+        ao *= 0.80 + 0.20 * ao;
     }
 #endif
     // Battle damage: soot spreads over the hull and its lights go out.
@@ -366,8 +491,9 @@ void main() {
     vec3 c = surface(s, fragPos, n, albedo, metal, rough, ao, shade);
     if (fragBuild > 0.5) c += vec3(1.0, 0.62, 0.20) * 7.0 * smoothstep(-0.045, 0.0, fragOver); // the weld line
     c = mix(c, albedo * 2.2 * max(emissive, 1.0), min(emissive, 1.0));
-    c += toLinear(fragColor.rgb) * glow;
-    if (direct < 0.5) c = haze(s, c, fragPos);
+    if (glow > 0.0 && fragColor.b > fragColor.r) c += (own * 0.98 + 0.022) * glow; // lamps in the side's color
+    else c += given * glow * 0.55;
+    if (direct < 0.5) c = mix(c, haze(s, c, fragPos), 0.6); // the air hides the ground more than the armies
     finalColor = outColor(c, colDiffuse.a);
 }
 `
@@ -405,6 +531,7 @@ vec3 macroTint(vec3 p, vec3 up, float size) {
     vec3 q = p * 0.0061, r = p * 0.0237;
     float m = textureLod(detailMap, q.zy, size - 7.36).g * b.x + textureLod(detailMap, q.xz, size - 7.36).g * b.y + textureLod(detailMap, q.xy, size - 7.36).g * b.z;
     float k = textureLod(detailMap, r.zy, size - 5.40).g * b.x + textureLod(detailMap, r.xz, size - 5.40).g * b.y + textureLod(detailMap, r.xy, size - 5.40).g * b.z;
+    if (field > 0.5) return mix(vec3(0.62, 0.66, 0.52), vec3(1.72, 1.12, 0.92), smoothstep(0.25, 0.75, m * 0.6 + k * 0.4)) * (0.78 + 0.35 * k); // olive and straw, not lawn
     return mix(vec3(0.72, 0.90, 0.62), vec3(1.75, 1.30, 0.80), m * 0.6 + k * 0.4);
 }
 
@@ -415,6 +542,7 @@ vec3 grassTint(vec4 c) {
     t = mix(t, vec3(1.02, 0.86, 0.98), 1.0 - smoothstep(0.38, 0.52, c.x));
     t = mix(t, vec3(1.90, 1.16, 1.15), 1.0 - smoothstep(0.27, 0.37, c.x));
     t = mix(t, mix(vec3(1.95, 1.22, 0.52), vec3(0.64, 0.98, 0.56), wet), hot);
+    t *= mix(vec3(1.0), vec3(1.20, 0.86, 0.90), field);
     return mix(t, vec3(0.62, 0.50, 0.42), c.z) * (1.0 - 0.30 * c.w);
 }
 
@@ -631,6 +759,20 @@ void main() {
         albedo = deckGround(up, fragLocal, steep, size, metal, rough, plateAO, glow);
         bn = vec3(0.0); hh = 1.0;
     }
+    if (field > 0.5 && style < 0.5) {
+        // Broad stains break up the lawn, at sizes seen from the play distance and from orbit.
+#ifdef LOW
+        float st = clamp((macro.x - 0.42) * 0.72, 0.0, 1.0); // from what is read already
+#else
+        vec3 sb = pow(abs(up), vec3(6.0)); sb = sides(sb / (sb.x + sb.y + sb.z));
+        float sa = sided(detailMap, fragLocal * 0.0021, sb, size - 8.9).g, sc = sided(detailMap, fragLocal * 0.0105, sb, size - 6.57).g;
+        float st = smoothstep(0.30, 0.72, sa * 0.55 + sc * 0.45);
+#endif
+        albedo *= mix(0.58, 1.22, st);
+        float g0 = dot(albedo, vec3(0.3, 0.59, 0.11));
+        albedo = mix(vec3(g0) * vec3(1.06, 1.0, 0.92), albedo, 0.74 - 0.10 * map);
+        albedo *= mix(1.0, 0.86, steep);
+    }
     albedo = vivid(albedo, map * 0.38);
     // Wet sand by the water, and a sea bed that darkens with depth.
     float wet = (1.0 - smoothstep(0.25, 1.5, high)) * (style > 0.5 ? 0.0 : 1.0) * (1.0 - fragClime.z);
@@ -659,6 +801,10 @@ void main() {
         c += vec3(1.0, 0.10, 0.01) * hotAsh * 0.5 * exp(-abs(v - 0.5) * 26.0);
         c += vec3(1.0, 0.22, 0.03) * crack * crack * hotAsh * (4.0 + 1.5 * sin(time * 0.8 + v * 60.0));
     }
+#ifndef LOW
+    float cl = weatherAt(fragPos, up);
+    if (cl > 0.0) c = mix(c, weatherLight(s, up), cl);
+#endif
     c = fogged(c, fragAux.y);
     finalColor = outColor(haze(s, c, fragPos), 1.0);
 }
@@ -751,6 +897,7 @@ void main() {
     float warm = smoothstep(0.50, 0.80, fragClime.x), cold = 1.0 - smoothstep(0.22, 0.42, fragClime.x);
     shallow = mix(mix(shallow, vec3(0.030, 0.270, 0.250), warm), vec3(0.030, 0.120, 0.150), cold);
     deep = mix(deep, vec3(0.004, 0.044, 0.078), warm);
+    shallow = mix(shallow, vec3(0.045, 0.110, 0.105), 0.70 * field); deep = mix(deep, vec3(0.006, 0.020, 0.034), 0.75 * field);
     float map = aloft(fragPos);
     vec3 body = mix(deep, shallow, exp(-depth * (0.22 + 0.30 * map)));
     vec3 lit = body * (s.sun * max(dot(up, s.L), 0.0) * (0.35 + 0.65 * shade) * 0.55 + skyLight(s, up, 1.0) * 1.1);
@@ -784,6 +931,10 @@ void main() {
         c = mix(c, ic, floe);
         a = max(a, floe);
     }
+#ifndef LOW
+    float cl = weatherAt(fragPos, up);
+    if (cl > 0.0) { c = mix(c, weatherLight(s, up), cl); a = max(a, cl); }
+#endif
     c = fogged(c, fragAux.y);
     finalColor = outColor(haze(s, c, fragPos), a);
 }
@@ -871,6 +1022,14 @@ void main() {
     } else if (kind > 1.5) {
         vec3 V = normalize(camPos - fragPos);
         if (!gl_FrontFacing && fragLeaf < 0.5) n = -n;
+        if (field > 0.5 && fragLeaf > 0.5) { // ragged edges
+            vec3 lp = fragObject * 0.55; float ls = slantSize(fragObject) - 0.86;
+            float lf = textureLod(detailMap, lp.xz + lp.y * 0.6, ls).a * 0.55 + textureLod(detailMap, lp.zy * 1.7 + 0.3, ls + 0.77).g * 0.45;
+            float graze = 1.0 - abs(dot(n, V));
+            if (lf < 0.18 + 0.40 * graze * graze) discard;
+            albedo *= 0.35 + 1.15 * lf; n = normalize(n + (lf - 0.5) * vec3(1.3, 0.9, -1.1));
+            albedo = mix(vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), albedo, 0.78) * 0.80;
+        }
         if (fragLeaf > 0.5) {
             vec3 t = mix(vec3(1.0), grassTint(vec4(fragClime.xyz, 0.0)), 0.55);
             t *= mix(vec3(0.80, 0.92, 0.80), vec3(1.32, 1.08, 0.90), fragHue);
@@ -1044,6 +1203,7 @@ void main() {
 
 const lookFinalFS = lookPassHead + `
 uniform sampler2D bloomTex;
+uniform float field; // as in lookLib
 uniform float ssaa; // scene pixels per window pixel
 LIBTONE
 // spread is size l of the bright light, smoothed so that its pixels, many of
@@ -1074,11 +1234,17 @@ void main() {
         c += tone(l + glow);
     }
     c /= float(k * k);
+    float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    if (field > 0.5) { // a film print: less color, darker shadows, cool in the dark and warm in the light
+        float g = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c = mix(vec3(g), c, 0.86) * mix(vec3(0.97, 0.99, 1.02), vec3(1.03, 1.0, 0.95), smoothstep(0.05, 0.75, g));
+        c = mix(c, c * c * (3.0 - 2.0 * c), 0.20) + grain * 0.012;
+    }
     // A little contrast and a faint vignette.
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
     vec2 v = uv - 0.5;
     c *= 1.0 - dot(v, v) * 0.32;
-    c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; // no banding
+    c += grain / 255.0; // no banding
     finalColor = vec4(c, 1.0);
 }
 `

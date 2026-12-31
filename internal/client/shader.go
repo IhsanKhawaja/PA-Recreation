@@ -155,7 +155,7 @@ func loadLighting(q Quality) (*lighting, error) {
 	if q == QualityClassic {
 		l.instanced = rl.LoadShaderFromMemory(litInstancedVS, litFS)
 	} else { // look.go: every unit, old primitives included, goes through the look's materials
-		l.instanced = rl.LoadShaderFromMemory(lookUnitVS, lookFS(q, lookLib, lookUnitFS))
+		l.instanced = rl.LoadShaderFromMemory(lookUnitVS, lookFS(q, "#define UNIT", lookLib, lookUnitFS))
 		l.directLoc = rl.GetShaderLocation(l.instanced, "direct")
 		l.look = true
 	}

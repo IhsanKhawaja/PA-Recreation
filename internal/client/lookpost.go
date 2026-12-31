@@ -18,7 +18,7 @@ const bloomLevels = 6
 
 type passShader struct {
 	rl.Shader
-	res, lens, full, ssaa int32
+	res, lens, full, ssaa, field int32
 }
 
 type lookPost struct {
@@ -51,7 +51,7 @@ func newLookPost() (*lookPost, error) {
 			return nil, fmt.Errorf("client: a finishing shader failed to compile (see raylib log)")
 		}
 		loc := func(n string) int32 { return rl.GetShaderLocation(sh, n) }
-		*s.dst = passShader{Shader: sh, res: loc("res"), lens: loc("lens"), full: loc("full"), ssaa: loc("ssaa")}
+		*s.dst = passShader{Shader: sh, res: loc("res"), lens: loc("lens"), full: loc("full"), ssaa: loc("ssaa"), field: loc("field")}
 		setSampler(sh, "sceneTex", unitScene)
 		setSampler(sh, "depthTex", unitDepth)
 		setSampler(sh, "auxTex", unitAux)
@@ -195,6 +195,7 @@ func (p *lookPost) finish(scale float64, lens [4]float32) {
 	bindTexture(unitAux, p.ao[1].Texture.ID)
 	bindTexture(unitShadow0, p.bloom.Texture.ID)
 	rl.SetShaderValue(p.finalFS.Shader, p.finalFS.ssaa, []float32{float32(scale)}, rl.ShaderUniformFloat)
+	rl.SetShaderValue(p.finalFS.Shader, p.finalFS.field, []float32{inField()}, rl.ShaderUniformFloat)
 	p.pass(&p.finalFS, nil, lens)
 }
 
