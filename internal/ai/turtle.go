@@ -16,7 +16,7 @@ import (
 // into Siege Cannons, which reach a base from its own, into missiles and into a titan.
 const (
 	turtlePatience = 10 * 1200
-	ringSpots      = 3      // extractors before the first tower
+	ringSpots      = 6      // extractors before the first tower
 	ringEvery      = 0.9    // towers for each extractor after that
 	ringMost       = 14     // towers in the ring
 	ringNear       = 135    // the ring is this far from the base ...
@@ -26,24 +26,24 @@ const (
 	wallsAfter     = 4      // ... once so many towers stand
 	wallOff        = 19.0   // this far before it
 	wallGap        = 9.5    // and this far from each other
-	masonsFirst    = 2      // builders besides the commander who see to the fortress
+	masonsFirst    = 1      // builders besides the commander who see to the fortress
 	masonsMore     = 9      // one more for this many extractors
-	fortWorks      = 6      // land factories beyond the first two, one for this many extractors
-	fortHold       = 340.0  // the army fights within this of the base ...
-	fortSure       = 4.0    // ... or where it is this many times as strong
+	fortWorks      = 12      // land factories beyond the first two, one for this many extractors
+	fortHold       = 560.0  // the army fights within this of the base ...
+	fortSure       = 1.6    // ... or where it is this many times as strong
 	fortArmy       = 1200.0 // metal of the army that is enough while the fortress grows
 	fortArmyMore   = 300.0  // ... and more by the minute
 	fortGuns       = 5
 	fortGunFrom    = 45.0  // metal per second to spend for the first gun behind the ring
 	fortGunMore    = 14.0  // ... and for each further one
 	fortGunNear    = 95.0  // which stand this far from the base
-	fortFlak       = 8     // turrets against aircraft, one for every two seen
+	fortFlak       = 4     // turrets against aircraft, one for every two seen
 	fortSiege      = 120.0 // metal per second to spend before the first Siege Cannon
 )
 
 func turtleHabits() habits {
 	return habits{
-		fabs: 4, fabEvery: 2, turrets: maxTurrets, advTurrets: 6, scrapperEvery: 12,
+		fabs: 5, fabEvery: 2, turrets: maxTurrets, advTurrets: 6, scrapperEvery: 12,
 		firstWave: 6000, waveStep: 2000, waveCap: 9000, waveIncome: 100, waveWait: 400 * 20, hold: 1.7, easyTimes: 2,
 		advExtractors: 7, advFactories: 2, advIncome: 65, titan: 190, silo: 160, siege: fortSiege, patience: turtlePatience,
 		airfields: noAirfields, works: (*Player).fortify, saver: (*Player).wallsFirst,
