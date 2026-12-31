@@ -379,8 +379,8 @@ func TestSessions(t *testing.T) {
 	write("ally")
 	guest.net.net.Say(netplay.Say{Allies: true, Body: 1, Pos: mathx.Vec3{X: 500}})
 	wait("the ally's place", func() bool { hears(9)(); return len(host.points) == 1 })
-	if n := host.net.news; len(n) != 1 || n[0].text != "Bo (allies): ally" || len(host.alerts.active) != 1 {
-		t.Error(n, host.alerts.active)
+	if n := host.net.news; len(n) != 1 || n[0].text != "Bo (allies): ally" || len(host.ping.tiles) != 1 {
+		t.Error(n, host.ping.tiles)
 	}
 	host.hear(netplay.Say{Player: 3, Name: "Cy", Allies: true, Text: "secret"})
 	if len(host.net.news) != 1 {

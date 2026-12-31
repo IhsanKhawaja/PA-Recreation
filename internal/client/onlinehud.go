@@ -73,6 +73,7 @@ func (a *App) drawOnline() {
 	if a.curr.Landing.On {
 		y = int32(px(78)) + 124 // under its banner
 	}
+	y += int32(a.tilesDown() / zoom)
 	line := func(text string, size int32, col rl.Color) {
 		w := measureText(text, size)
 		visorNote(boxAt(float64(sw/2-w/2-26), float64(y), float64(w+52), float64(size+20)), rl.White)

@@ -88,7 +88,7 @@ func TestLinesOfText(t *testing.T) {
 		if got < 16 || got < was || sz[0] <= 1280 && got != 16 || sz[0] > 1280 && got == was {
 			t.Errorf("%v: size %d after %d", sz, got, was)
 		}
-		if top, banners := infoLine(3), px(132); top > banners {
+		if top, banners := infoLine(infoLines), new(App).alertsTop(); top > banners {
 			t.Errorf("%v: the lines at the top left end at %.0f, the warnings begin at %.0f", sz, top, banners)
 		}
 		was = got

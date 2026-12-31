@@ -23,7 +23,7 @@ const (
 	alertCommander                      // the enemy commander came into view
 	alertNuke                           // somebody launched a nuclear missile (R8)
 	alertTaken                          // a builder found the enemy on the site it was sent to
-	alertPoint                          // an ally shows a place (ping.go)
+	alertPoint                          // an ally shows a place: a tile of its own (pingtiles.go)
 	alertOrbit                          // an armed satellite comes over something of the player's (warnings.go)
 	alertArmy                           // an army near the base (warnings.go)
 	alertOwnCommander                   // the own commander took damage: its death loses the match
@@ -111,7 +111,6 @@ type alert struct {
 
 	missile protocol.ProjectileID // the missile it is about, 0 for none: its banner stays until that is down
 	bound   protocol.BodyID       // the planet that the enemy flies to (alertComing)
-	from    protocol.PlayerID     // who shows the place (alertPoint)
 	more    int                   // how many others of its kind the banner stands for (alertLaunch)
 
 	class alertClass // of what was hit or lost
@@ -133,7 +132,7 @@ func (a *alert) weight() int {
 		if a.class != classUnit {
 			return 1
 		}
-	case alertCommander, alertPoint:
+	case alertCommander:
 		return 1
 	}
 	return 0
@@ -162,9 +161,8 @@ type alertTracker struct {
 	fresh  bool    // there has been one somewhere else since
 }
 
-// add puts up a banner for a, in a free place on the screen or in that of the
-// oldest. More of the same in one fight goes on the banner it has.
-func (t *alertTracker) add(a alert) {
+// place remembers where a is, for the last-alert key.
+func (t *alertTracker) place(a alert) {
 	same := func(b alert) bool { return b.Body == a.Body && b.Pos.Dist(a.Pos) < alertNear }
 	if a.Body != 0 {
 		t.past = append(slices.DeleteFunc(t.past, same), a)
@@ -175,14 +173,19 @@ func (t *alertTracker) add(a alert) {
 			t.fresh = true
 		}
 	}
+}
+
+// add puts up a banner for a, in a free place on the screen or in that of the
+// oldest. More of the same in one fight goes on the banner it has.
+func (t *alertTracker) add(a alert) {
+	same := func(b alert) bool { return b.Body == a.Body && b.Pos.Dist(a.Pos) < alertNear }
+	t.place(a)
 	i := -1
 	switch a.Kind {
 	case alertDamage, alertLost:
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && b.class == a.class && same(b) })
 	case alertOwnCommander, alertAllyCommander, alertPush: // one banner, wherever it runs to
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind })
-	case alertPoint: // one for each player, the latest
-		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && b.from == a.from })
 	case alertLaunch: // one for all of them, and the last-alert key goes to each
 		if i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind }); i >= 0 && t.active[i].Unit != a.Unit {
 			a.more = t.active[i].more + 1
