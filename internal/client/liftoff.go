@@ -345,7 +345,7 @@ func (r *lookRenderer) queueLiftoffs(a *App, cam mathx.Vec3, screenH, alpha floa
 		if v.tiny || v.state.Body == 0 {
 			continue
 		}
-		ink := launchInk{seed: float32(unitPhase(v.state.ID)), owner: float32(2 + int(v.state.Owner)%len5)}
+		ink := launchInk{seed: float32(unitPhase(v.state.ID)), owner: float32(2 + int(v.state.Owner)%numOwners)}
 		if v.bare {
 			r.queuePad(a, v, ink, lodAt(v.center, pad), pad)
 			continue
@@ -412,7 +412,7 @@ func unpack(rocket, own affine, k *lookgen.Kit, pad, R, share float64) affine {
 // rocketInk is that of a player's rockets. They are all painted the same, so that nothing
 // changes when one leaves its pad or lets its pieces go.
 func rocketInk(owner protocol.PlayerID) launchInk {
-	return launchInk{seed: float32(unitPhase(protocol.EntityID(owner))), owner: float32(2 + int(owner)%len5)}
+	return launchInk{seed: float32(unitPhase(protocol.EntityID(owner))), owner: float32(2 + int(owner)%numOwners)}
 }
 
 // queuePad draws the rocket on the pad of launcher v: the next one as it forms, or the one
