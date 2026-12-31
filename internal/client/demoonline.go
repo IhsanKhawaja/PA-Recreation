@@ -11,7 +11,8 @@ import (
 // onlineDemo gets a copy of the game into a match with others by itself, for tests
 // and recordings (Config.OnlineDemo): "Ann host 2" makes one as Ann and starts it
 // when two others are ready, with "quit" at the end it leaves the lobby then
-// instead. "Bo join 127.0.0.1" joins one as Bo and is ready.
+// instead. "Ann host 1 allies 4" has them on Ann's team, against two teams of two
+// computers each. "Bo join 127.0.0.1" joins one as Bo and is ready.
 func (a *App) onlineDemo() {
 	w := strings.Fields(a.cfg.OnlineDemo)
 	if len(w) < 3 {
@@ -48,13 +49,28 @@ func (a *App) onlineDemo() {
 		if w[1] != "host" {
 			return // it has the lobby from somebody who left: that is what one wants to see
 		}
-		l, n := s.host.Lobby(), 0
+		l, n, computers := s.host.Lobby(), 0, 0
+		allies := len(w) > 3 && w[3] == "allies"
+		if len(w) > 4 {
+			computers, _ = strconv.Atoi(w[4])
+		}
 		for i := 1; i < MaxSlots; i++ {
-			if i <= others && l.Slots[i].Kind == netplay.SlotClosed {
-				a.menu.setup.Teams[i] = uint8(i + 1)
-				a.menu.setup.TeamCount = max(a.menu.setup.TeamCount, i+1)
+			if t := &a.menu.setup.Teams[i]; allies && i <= others && *t != 1 { // the first place is open from the start
+				*t = 1
 				s.sendMatch(a.menu.setup)
-				s.host.SetSlot(i, netplay.SlotOpen)
+			}
+			if i <= others+computers && l.Slots[i].Kind == netplay.SlotClosed {
+				st, kind := &a.menu.setup, netplay.SlotOpen
+				st.Teams[i] = uint8(i + 1)
+				if i > others {
+					kind = netplay.SlotAI
+					st.Teams[i], st.Levels[i] = uint8(2+(i-others-1)/2), uint8((i-others-1)%len(aiLevels))
+				} else if allies {
+					st.Teams[i] = 1
+				}
+				st.TeamCount = max(st.TeamCount, int(st.Teams[i]))
+				s.sendMatch(*st)
+				s.host.SetSlot(i, kind)
 			}
 			if l.Slots[i].Kind == netplay.SlotPlayer && l.Slots[i].Ready {
 				n++
@@ -63,7 +79,7 @@ func (a *App) onlineDemo() {
 		if _, without := s.host.Heir(); n < others || len(without) > 0 {
 			*next = time.Now().Add(3 * time.Second)
 		} else if time.Now().After(*next) {
-			if len(w) > 3 {
+			if len(w) > 3 && !allies {
 				a.quit = true
 				return
 			}

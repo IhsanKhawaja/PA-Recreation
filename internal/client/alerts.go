@@ -23,7 +23,7 @@ const (
 	alertCommander                      // the enemy commander came into view
 	alertNuke                           // somebody launched a nuclear missile (R8)
 	alertTaken                          // a builder found the enemy on the site it was sent to
-	alertPoint                          // an ally shows a place (chat.go)
+	alertPoint                          // an ally shows a place (ping.go)
 	alertOrbit                          // an armed satellite comes over something of the player's (warnings.go)
 	alertArmy                           // an army near the base (warnings.go)
 	alertOwnCommander                   // the own commander took damage: its death loses the match
@@ -110,6 +110,7 @@ type alert struct {
 
 	missile protocol.ProjectileID // the missile it is about, 0 for none: its banner stays until that is down
 	bound   protocol.BodyID       // the planet that the enemy flies to (alertComing)
+	from    protocol.PlayerID     // who shows the place (alertPoint)
 	more    int                   // how many others of its kind the banner stands for (alertLaunch)
 
 	class alertClass // of what was hit or lost
@@ -179,6 +180,8 @@ func (t *alertTracker) add(a alert) {
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && b.class == a.class && same(b) })
 	case alertOwnCommander, alertAllyCommander, alertPush: // one banner, wherever it runs to
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind })
+	case alertPoint: // one for each player, the latest
+		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && b.from == a.from })
 	case alertLaunch: // one for all of them, and the last-alert key goes to each
 		if i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind }); i >= 0 && t.active[i].Unit != a.Unit {
 			a.more = t.active[i].more + 1

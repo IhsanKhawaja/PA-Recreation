@@ -74,7 +74,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - A body's atmosphere (AT1) is render-only static data on `TerrainData.Atmosphere` (zero = airless),
   set per body in the sim (`homeAtmosphere`: 0.40 ± 0.05 R by seed hash). The sim also derives each
   body's layer altitudes from it (`AirAltitude` = 0.9 × atmosphere height, `OrbitAltitude` = 2.5 ×, reserved)
-  and sends them on `TerrainData` for the client's icon-view and tilt thresholds. The client draws it last in the world pass
+  and sends them on `TerrainData` for the client's tilt thresholds. The client draws it last in the world pass
   (`client/atmospheredraw.go`): shell back faces, depth test on, no depth writes, additive.
 
 ## Simulation (`internal/sim`)
@@ -992,7 +992,7 @@ come from the player's settings since U1). Each frame:
   (at most 5 per frame). **Pausing is the client not calling `Sim.Step`** (U1): the sim has no pause
   state, the accumulator freezes, and the game resumes from the same tick;
 - `interpolateUnits` with `alpha = acc/dt`;
-- `demoMouse` (screenshot mode only), then `updateHover`, then `handleInput` (or `pauseInput` while paused: the menu is modal);
+- `demoMouse` (screenshot mode only), then `updateHover`, `projectShown`, then `handleInput` (or `pauseInput` while paused: the menu is modal);
 - draw: planets (with their metal pads), units, selection rings, placement ghost, then the 2D HUD.
 
 **Lighting (`shader.go`, S1: `sun.go`, `sundraw.go`).** One model for everything. The light direction is
@@ -1233,7 +1233,14 @@ V2 order markers and V3 holograms are meant to reuse them.
   their points on the ground by walking from the last one's triangle to the next one's (`groundTris`), which is mostly none or one step.
 - **Icons, selection circles and bars on the screen (`overlaybatch.go`)** are one instanced draw call: an `overlayUnit` (52 bytes) for each
   unit, all from one small mesh, in the units' order. Drawn with raylib's shapes, icon and circle changed the texture for every unit, which
-  made a draw call each.
+  made a draw call each. The circles of a selected crowd lie under all of its icons.
+- **Which units are icons (`icondistance.go`).** Each unit by its own distance from the camera, in world units (`iconLimit`): 620 for all ordinary
+  units, more for larger ones by the root of their radius (titans about 1,090), times Settings > Graphics > Icon distance. So a view toward the horizon has
+  models in front and icons behind. `markIcons` sets `unitView.icon` (0 to 1) every frame before `markTinyModels`; `iconMemory` keeps the last
+  frame's answer by ID, a unit is a model again only at 94% of the distance, and an icon fades in 0.18 s. From half on (`iconic`) the unit is
+  clicked as an icon, an enemy also aimed at (`iconPick`), and has the icon's health bar instead of the one over the model. The size is the same all over
+  the picture and follows the camera's height above the ground, 16 to 26 pixels in a window 800 high (`iconPxAt`). `projectShown` finds
+  the units' places on the screen, also for those who only watch.
 
 **Order lines (`orderlines.go`, V2).** Where own units are going, drawn through the surface decals.
 - `orderChain` turns a unit's `OrderQueue` into legs (pure, tested): unit → first destination → second …,
@@ -1723,13 +1730,23 @@ In the client `hostile(owner, player)` is the same question, from the last snaps
 The setup screen and the lobby keep teams by slot (`GameSetup.Teams`). In a match with other people they travel in the
 settings, and `netplay.Player.Slot` says which slot each player had.
 
-### Chat and showing places (`client/chat.go`, `netplay.Say`, NET-3)
+### Chat and pings (`client/chat.go`, `client/ping.go`, `netplay.Say`, NET-3)
 
 Neither is an order: they go beside the turns, so they never touch the simulation. `Client.Say` sends a `Say` to the
 host, which cleans the text (Latin letters, 100 characters), fills in who it was, lets six of them through in five seconds
 and passes them to everybody. A line for allies reaches the other players' computers too, like the whole match does, and
-the game doesn't show it there. A `Say` with a `Body` is a place: rings on the ground and an alert that turns the camera there.
+the game doesn't show it there. A `Say` with a `Body` is a ping: `App.points` keeps it for eight seconds, for
+the pin, the arrow at the edge of the screen (`drawPoints`), the rings and the small map (`mapPoints`), and an alert turns the
+camera there. Whoever is out of the match sees every team's. `pingInput` takes an armed ping's click before the map and the
+orders do, and `letterBuilds` leaves G to an open build menu.
 While a line is being written `chatKey` takes every key.
+
+### The list of players (`client/playerlist.go`)
+
+`playerRows` makes the lines from the snapshot's players, the teams (the reader on top, then their team)
+and `playerKinds`, which `noteKinds` learns from the match's setup. They are made again only when somebody is out. The list
+hangs under the lines at the top left, and `alertsTop` puts the alerts under it. It draws all squares first, then all words of
+one size, so that it takes a handful of draw calls for eight players.
 
 ### The menu and the match on screen (`client/online*.go`, `cmd/game/online.go`, NET-3)
 
@@ -1745,7 +1762,7 @@ While a line is being written `chatKey` takes every key.
   one is late the game holds still, and has that much more in hand afterwards; with two turns to spare for two seconds it plays 5% faster,
   and more than six behind it catches up, up to five times as fast.
 - **Menus don't pause** a match with others. Pausing is an order to the host (`Pause`), and anybody can end it.
-- **For recordings and tests:** `-online-demo "Ann host 2"` and `"Bo join 127.0.0.1"` get copies of the game into a match by themselves (`demoonline.go`), `-online-leave` takes one out again. `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
+- **For recordings and tests:** `-online-demo "Ann host 2"` and `"Bo join 127.0.0.1"` get copies of the game into a match by themselves (`"Ann host 2 allies 5"`: together against five computers) (`demoonline.go`), `-online-leave` takes one out again. `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
   `-online-record` picks the ticks to save. A frame of the match has the same name on every computer (`m000123.png`), so two recordings fit together.
 
 ## The tutorial (`internal/lessons`, `client/tutorial*.go`, `cmd/game/tutorial.go`)

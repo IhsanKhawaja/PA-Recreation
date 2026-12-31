@@ -33,6 +33,7 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		taken = append(taken, b.screenRect)
 	}
 	taken = append(taken, screenRect{Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(3)}}) // the lines at the top left (drawInfo)
+	taken = append(taken, a.players.box)
 	type away struct {
 		b   protocol.BodyState
 		pos mathx.Vec3
