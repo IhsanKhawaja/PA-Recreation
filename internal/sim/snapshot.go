@@ -147,6 +147,9 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			us.Link = u.gate.link
 			us.Cargo, us.Aboard = u.cargo, u.aboard
 		}
+		if w.allied(u.Owner, viewer) {
+			us.Link = u.gate.link // allies use it too (teleport.go)
+		}
 		s.Units = append(s.Units, us)
 	}
 	s.Projectiles = make([]protocol.ProjectileState, 0, len(w.Projectiles))

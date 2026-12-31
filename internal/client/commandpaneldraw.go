@@ -213,10 +213,20 @@ func (a *App) modeClick(mouse screenPt, shift bool) {
 	switch in.mode() {
 	case modePatrol, modeReclaim, modeRepair:
 		in.patrol = patrolDrag{on: true, body: body, center: pos, start: mouse}
+		if h := a.hoveredTakeable(); in.reclaimMode && h != nil {
+			in.patrol.unit = h.ID
+		}
 	case modeAttack: // a click is an attack-move, a drag the circle to clear
 		in.patrol = patrolDrag{on: true, body: body, center: pos, start: mouse}
 	case modeMove:
 		tgt := rightClickTarget{ground: true, body: body, pos: pos}
+		if a.hoverUnit >= 0 {
+			if cmds := enemyGateCommands(localPlayer, in.sel, a.curr.Units, a.catalog, &a.units[a.hoverUnit].state, shift); len(cmds) > 0 {
+				a.pending = append(a.pending, cmds...)
+				in.orderGiven(shift)
+				return
+			}
+		}
 		kind, cmds := rightClickCommands(localPlayer, in.sel, a.curr.Units, a.catalog, tgt, false, shift)
 		a.pending = append(a.pending, a.paced(cmds)...)
 		if kind != rcNone {
@@ -317,6 +327,10 @@ func (a *App) updatePatrolDrag(mouse screenPt, shift bool) {
 		if p.on = false; kind != rcNone {
 			a.input.orderGiven(shift)
 		}
+		return
+	}
+	if p.unit != 0 && p.start.dist(mouse) < dragThreshold {
+		a.dismantle(p.unit, shift)
 		return
 	}
 	a.givePatrol(p.body, p.center, patrolDragRadius(p.radius, p.start.dist(mouse)), shift)

@@ -36,7 +36,7 @@ func (w *World) noteIncome() {
 // noteLost counts u, which has just been destroyed. What its owner deletes, and what
 // blows up because its owner is out, was not lost in a fight.
 func (w *World) noteLost(u *Unit) {
-	if w.deleting || w.collapsing || u.Def.Lifetime > 0 {
+	if w.deleting || w.collapsing || u.taken && u.combat.killedBy == 0 || u.Def.Lifetime > 0 {
 		return
 	}
 	if p := w.player(u.Owner); p != nil {

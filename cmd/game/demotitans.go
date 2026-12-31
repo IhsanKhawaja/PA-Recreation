@@ -1,6 +1,9 @@
 package main
 
 import (
+	"cmp"
+	"slices"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -41,6 +44,41 @@ var titansScenes = []scene{
 		s.look(-60, 190, -190, 0, 0)
 		s.play(9)
 		client.DemoGesture.Sel = ids
+	}},
+	// An extractor picked and dragged: a circle, and one on every metal spot inside.
+	{"extractor-area", func(s *stage) {
+		td, _ := s.w.Terrain(1)
+		near := func(c int32) (n int) {
+			for _, o := range td.MetalSpots {
+				if td.Cells[c].AngleTo(td.Cells[o])*td.Radius < 270 {
+					n++
+				}
+			}
+			return n
+		}
+		at := td.Cells[slices.MaxFunc(td.MetalSpots, func(a, b int32) int { return cmp.Compare(near(a), near(b)) })]
+		s.r = s.r.ProjectOnPlane(at).Norm() // the scene is where they are close together
+		s.up, s.f = at, s.r.Cross(at)
+		id := s.put(defs.BotFabricator, s.me, -30, -20, 0, 0)
+		s.look(-60, 520, -230, 0, 0)
+		s.play(0.5)
+		g := &client.DemoGesture
+		g.Sel, g.Place = []protocol.EntityID{id}, defs.MetalExtractor
+		g.At, g.To = at.Scale(td.Radius), s.dir(270, 0).Scale(td.Radius)
+	}},
+	// Builders take an enemy's factory and an own plant apart.
+	{"take-apart", func(s *stage) {
+		a, b := s.put(defs.BotFabricator, s.me, -30, -20, 0, 0), s.put(defs.VehicleFabricator, s.me, -34, 18, 0, 0)
+		c := s.put(defs.BotFabricator, s.me, 60, -34, 30, -30)
+		enemy, own := s.put(defs.BotFactory, s.enemy, 0, 0, -30, 0), s.put(defs.EnergyPlant, s.me, 40, -50, 0, 0)
+		p := s.w.Player(s.me)
+		p.Metal.Stored, p.Energy.Stored = 0, 1e6
+		s.look(-60, 50, -75, 6, -8)
+		s.play(1)
+		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdReclaim, Units: []protocol.EntityID{a, b}, Target: enemy},
+			{Player: s.me, Kind: protocol.CmdReclaim, Units: []protocol.EntityID{c}, Target: own}})
+		s.play(9)
+		client.DemoGesture.Sel = []protocol.EntityID{a, b, c}
 	}},
 }
 

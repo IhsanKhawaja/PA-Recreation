@@ -107,7 +107,7 @@ const (
 	CmdSpecial // Units fire their special weapon once, at Target or else at the ground at Pos on Body, then carry on with their orders
 
 	// R6 (additive).
-	CmdReclaim // Units (builders) take the metal out of wreck Target, or of every wreck in the circle (Pos, Radius) on Body
+	CmdReclaim // Units (builders) take the metal out of wreck Target, or of a standing unit Target (own or an enemy's), or of every wreck in the circle (Pos, Radius) on Body
 
 	// G12 (additive).
 	CmdLand // Player's commander comes down at Pos on Body, in Player's own LandingZone; only while Snapshot.Landing is on
@@ -544,7 +544,7 @@ type UnitState struct {
 	// everybody who sees it.
 	Aim mathx.Vec3
 
-	// Reclaiming is the wreck (WreckState.ID) it is taking metal from this
+	// Reclaiming is the wreck (WreckState.ID) or standing unit it is taking metal from this
 	// tick (R6), 0 = none.
 	Reclaiming EntityID
 
