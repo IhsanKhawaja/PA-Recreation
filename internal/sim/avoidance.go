@@ -42,6 +42,14 @@ const (
 	// sideways slide around it (slideDir), per tick.
 	SlideStiffness = 1.0
 
+	// PassStiffness is the same for two units that meet head-on: how much of the overlap
+	// each turns into a step to its right.
+	PassStiffness = 0.6
+
+	// headOn: two units meet head-on if the cosine between one's heading and the
+	// other's turned round is over this.
+	headOn = 0.3
+
 	// SolidOverlap is the fraction of its own radius by which a land or
 	// naval unit may overlap a structure (T18). Within it, structures are
 	// soft (separation pushes the unit out, as before T18); deeper, they are
@@ -51,12 +59,6 @@ const (
 	// narrow gaps: a fully hard footprint (0) left 82 of 200 sweep games
 	// with units wedged in them, 0.5 (with path avoidance) 6 of 100.
 	SolidOverlap = 1.0
-
-	// AvoidMargin widens the cells A* avoids around a structure (beyond its
-	// radius), so paths also stay out of gaps between structures, and between
-	// a structure and the coast, that are too narrow to pass (nav.SetAvoid).
-	// About a large unit's radius; 5 still left units at factory exits.
-	AvoidMargin = 9.0
 )
 
 // A grid key packs a cell of the separation grid into one sortable integer:
@@ -92,52 +94,58 @@ type separation struct {
 	solidCell float64 // cell size; 0 = no structures
 	near      []*Unit // scratch for solidsNear
 
-	// Structure set the nav avoid cells were built from (IDs folded in unit
-	// order, and the count), and scratch for building them.
+	// The structures the nav meshes know (IDs folded in unit order, and the count), the newest
+	// of them, and scratch for telling them.
 	solidSig   uint64
 	solidCount int
-	avoid      [2][]int32 // land, naval
-	visit      []int32
+	solidLast  protocol.EntityID
+	blocks     []nav.Block
 }
 
-// updateAvoid tells each body's nav mesh which cells are under or next to a
-// structure, per layer (T18), so A* plans around structures instead of into
-// them or through gaps too narrow to pass. A cell is avoided if its center is
-// within the structure's radius + AvoidMargin; a structure's own cell always is.
-func (w *World) updateAvoid() {
+// updateStreets tells each body's nav mesh where its structures are (T18), so that paths go
+// around them and through the gaps between them that are wide enough. Whoever is on a
+// path that one of the new ones stands on looks for another.
+func (w *World) updateStreets() {
 	s := &w.sep
 	for _, b := range w.Bodies {
 		if b == nil || b.Nav == nil || b.Terrain == nil {
 			continue
 		}
-		pl := b.Terrain
-		s.avoid[0], s.avoid[1] = s.avoid[0][:0], s.avoid[1][:0]
+		s.blocks = s.blocks[:0]
 		for _, e := range s.solids {
-			o := e.u
-			if o.Body != b.ID {
-				continue
+			if e.u.Body == b.ID {
+				s.blocks = append(s.blocks, nav.Block{ID: uint32(e.u.ID), At: e.u.Pos.Norm(), R: e.u.Def.Radius})
 			}
-			li := 0
-			if o.Layer == protocol.LayerNaval {
-				li = 1
-			}
-			od := o.Pos.Norm()
-			lim := mathx.Cos((o.Def.Radius + AvoidMargin) / b.Radius)
-			// Flood fill from the structure's cell over the avoided cells.
-			s.visit = append(s.visit[:0], o.Cell)
-			for k := 0; k < len(s.visit); k++ {
-				for _, nb := range pl.Neighbors[s.visit[k]] {
-					if pl.Cells[nb].Dot(od) >= lim && !slices.Contains(s.visit, nb) {
-						s.visit = append(s.visit, nb)
-					}
-				}
-			}
-			s.avoid[li] = append(s.avoid[li], s.visit...)
 		}
-		b.Nav.SetAvoid(protocol.LayerLand, s.avoid[0])
-		b.Nav.SetAvoid(protocol.LayerNaval, s.avoid[1])
-		b.Nav.SetAvoid(nav.Hover, append(s.avoid[0], s.avoid[1]...))
+		b.Nav.SetBlocks(b.Radius, s.blocks)
 	}
+	last := s.solidLast
+	for _, e := range s.solids {
+		o := e.u
+		if o.ID <= last {
+			continue
+		}
+		s.solidLast = max(s.solidLast, o.ID)
+		for _, u := range w.Units {
+			if u.Body == o.Body && u.move.planned && u.steers() && nav.Paths(moves(u.Def)) && u.crosses(o, w.Body(u.Body)) {
+				u.move.planned = false
+			}
+		}
+	}
+}
+
+// crosses reports whether what is left of u's path leads through structure o.
+func (u *Unit) crosses(o *Unit, b *Body) bool {
+	at, near := o.Pos.Norm(), (o.Def.Radius+float64(0.5*u.Def.Radius))/b.Radius
+	from := u.Pos.Norm()
+	for i := u.move.next; i < len(u.move.path); i++ {
+		to := u.move.path[i]
+		if pursuit(at, from, to, 0).AngleTo(at) < near {
+			return true
+		}
+		from = to
+	}
+	return false
 }
 
 // indexSolids rebuilds the solid index. The cell size is the largest
@@ -162,14 +170,14 @@ func (w *World) indexSolids() {
 		maxS = math.Max(maxS, u.Def.Radius)
 		s.solids = append(s.solids, sepEntry{u: u})
 	}
-	// The structure set changes rarely: only then refresh the cells paths avoid.
+	// The structure set changes rarely: only then tell the path planner.
 	sig := uint64(14695981039346656037)
 	for _, e := range s.solids {
 		sig = (sig ^ uint64(e.u.ID)) * 1099511628211
 	}
 	if sig != s.solidSig || len(s.solids) != s.solidCount {
 		s.solidSig, s.solidCount = sig, len(s.solids)
-		w.updateAvoid()
+		w.updateStreets()
 	}
 	s.solidCell = 0
 	if len(s.solids) == 0 {
@@ -369,7 +377,7 @@ func (s *separation) interact(i, j int) {
 	if d >= sum*(1+TouchMargin) || a.entering(b) {
 		return
 	}
-	if !b.moving() {
+	if !b.moving() && b.Def.Speed > 0 { // a structure in the way is no crowd to wait in
 		s.crowded[i] = true
 	}
 	overlap := sum - d
@@ -382,7 +390,8 @@ func (s *separation) interact(i, j int) {
 	} else {
 		dir = coincidentDir(up, a.ID, b.ID)
 	}
-	share := 0.5
+	// The heavier one is harder to push: a titan wades through the bots around it.
+	share := float64(b.Def.Radius*b.Def.Radius) / (float64(a.Def.Radius*a.Def.Radius) + float64(b.Def.Radius*b.Def.Radius))
 	yield := a.follows(b.ID) // G5: followers make way for the unit they follow
 	switch {
 	case !yield && b.follows(a.ID):
@@ -396,6 +405,10 @@ func (s *separation) interact(i, j int) {
 	// where it stops).
 	if a.moving() && (b.Def.Speed <= 0 || yield || !b.moving() && !a.nearGoal()) {
 		s.push[i] = s.push[i].Add(slideDir(up, a.Forward, dir).Scale(float64(overlap * SlideStiffness)))
+	} else if a.moving() && b.moving() && a.Forward.Dot(dir) < 0 && a.Forward.Dot(b.Forward) < -headOn {
+		// Two that meet pass each other on the right, so that two crowds that meet in a
+		// narrow place walk past each other in lanes.
+		s.push[i] = s.push[i].Add(a.Forward.Cross(up).Norm().Scale(float64(overlap * share * PassStiffness)))
 	}
 }
 

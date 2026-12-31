@@ -62,6 +62,9 @@ func TestHordeOfEight(t *testing.T) {
 	for i := range b.armies {
 		for _, id := range b.armies[i].ids {
 			u := b.World.Unit(id)
+			if u == nil {
+				continue // fell this very tick
+			}
 			if n[u.Owner]++; int(u.Owner-1)%2 != i {
 				t.Errorf("a unit of player %d is on side %d", u.Owner, i)
 			}

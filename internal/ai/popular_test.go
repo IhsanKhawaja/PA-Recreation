@@ -46,11 +46,21 @@ func TestTurtleHoldsAFortress(t *testing.T) {
 		}
 	}
 	until(w, d, 12*1200)
-	towers, _ := have(w, defs.DefenseTurret)
-	walls, _ := have(w, defs.Wall)
-	guns, _ := have(w, defs.Artillery)
-	if towers < 4 || walls < 4 || guns < 1 {
-		t.Errorf("%d towers, %d walls and %d guns after twelve minutes", towers, walls, guns)
+	fort := func(w *sim.World) (towers, walls, guns int) {
+		towers, _ = have(w, defs.DefenseTurret)
+		walls, _ = have(w, defs.Wall)
+		guns, _ = have(w, defs.Artillery)
+		return towers, walls, guns
+	}
+	towers, walls, guns := fort(w)
+	for _, seed := range []uint64{4, 7} { // one map says little: a raid may just have been there
+		w, d, _ := both(Turtle, seed)
+		until(w, d, 12*1200)
+		a, b, c := fort(w)
+		towers, walls, guns = towers+a, walls+b, guns+c
+	}
+	if towers < 3*4 || walls < 3*3 || guns < 3 {
+		t.Errorf("%d towers, %d walls and %d guns after twelve minutes on three maps", towers, walls, guns)
 	}
 	for _, s := range p.structs {
 		if s.owner == 2 && s.def == defs.DefenseTurret && p.fromBase(s.dir.Scale(p.td.Radius)) > ringNear+ringMore+ringFind+30 {

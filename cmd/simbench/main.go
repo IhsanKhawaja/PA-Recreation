@@ -42,6 +42,21 @@ func main() {
 	planet := flag.String("planet", "", "play in the designed solar system saved in this file (PD-1, PD-3), or the premade one of this name, instead of the usual one")
 	flag.BoolVar(&debugStuck, "debugstuck", false, "sweep: print every unit flagged as stuck")
 	flag.Parse()
+	if *tightFlag != "" {
+		list := []uint64{*seed}
+		var err error
+		if *seeds != "" {
+			list, err = parseSeeds(*seeds)
+		}
+		if err == nil {
+			err = runTight(os.Stdout, list)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	cfg := sim.DefaultConfig()
 	cfg.Seed = *seed

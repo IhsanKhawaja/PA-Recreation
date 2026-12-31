@@ -78,6 +78,7 @@ var slideAngles = [...]float64{0.35, -0.35, 0.8, -0.8, 1.25, -1.25, math.Pi / 2,
 // protocol. Reset whenever the current order changes.
 type moveState struct {
 	blocked int          // consecutive ticks blocked by impassable terrain
+	pressed int          // ticks spent pressing into structures on this path
 	replans int          // fresh paths planned for this order after getting blocked
 	planned bool         // path computed for the current order
 	path    []mathx.Vec3 // waypoint directions (unit vectors); the last is the destination
@@ -89,8 +90,8 @@ type moveState struct {
 	start   float64      // way left at the first of these replans, world units
 	waited  int          // ticks it has waited for its army (march.go)
 
-	after float64 // length of path from waypoint next on, radians: follows from path and next, so not hashed
-	lane  []int32 // path's cells for planPath, from findPaths; nil between ticks
+	after float64  // length of path from waypoint next on, radians: follows from path and next, so not hashed
+	way   *nav.Way // path for planPath, from findPaths; nil between ticks
 }
 
 // hashInto feeds the movement state to World.Hash, so a desync in it is
@@ -106,6 +107,7 @@ func (m *moveState) hashInto(u64 func(uint64), f64 func(float64), vec func(mathx
 	u64(flags)
 	u64(uint64(m.blocked)<<32 | uint64(m.replans)<<16 | uint64(m.stall))
 	u64(uint64(m.waited)<<32 | uint64(m.next))
+	u64(uint64(m.pressed))
 	f64(m.best)
 	f64(m.start)
 	vec(m.from)
@@ -240,47 +242,51 @@ func (u *Unit) holds() bool {
 }
 
 // replans reports whether u, on a planned path, needs a fresh one.
-func (u *Unit) replans() bool { return u.move.blocked >= ReplanAfter && u.move.replans < MaxReplans }
+func (u *Unit) replans() bool {
+	return max(u.move.blocked, u.move.pressed) >= ReplanAfter && u.move.replans < MaxReplans
+}
 
-// pathKey is what a path search depends on, besides the body's nav mesh.
+// pathKey is what a path search depends on, besides the body's nav mesh and where the units stand.
 type pathKey struct {
-	body     protocol.BodyID
-	layer    protocol.Layer
-	from, to int32
-	reach    float64 // Order.reach
+	body  protocol.BodyID
+	layer protocol.Layer
+	goal  mathx.Vec3
+	reach float64 // Order.reach
+	size  float64 // roomFor
 }
 
-// pathJob is one search of findPaths.
+// pathJob is one search of findPaths: all units that go to one place.
 type pathJob struct {
-	key  pathKey
-	mesh *nav.Mesh
-	path nav.Path
+	goal   nav.Goal
+	mesh   *nav.Mesh
+	starts []nav.Start
+	plan   *nav.Plan
 }
 
-// laneJob is one unit's lane on the path of a search.
-type laneJob struct {
-	u   *Unit
-	job int
+// wayJob is one unit's way on the plan of a search.
+type wayJob struct {
+	u          *Unit
+	job, start int
 }
 
 // pathScratch is findPaths' reusable state. found is only ever looked up,
 // never ranged over.
 type pathScratch struct {
 	jobs  []pathJob
-	lanes []laneJob
+	ways  []wayJob
 	found map[pathKey]int
 }
 
 // findPaths runs every path search this tick's movement will ask planPath for,
-// before any unit moves. An army given one order plans hundreds of paths in
-// one tick, by far the longest ticks of a big battle. The searches only read
+// before any unit moves. The searches only read
 // the nav mesh and where the units stand, and a unit's own step cannot change
 // another's search, so they can share the processor's cores: each writes its
-// own slot, and the result is the same in whatever order they finish. Units in
-// the same cell with the same goal share one search.
+// own slot, and the result is the same in whatever order they finish. An army given
+// one order shares one search for each size of unit in it, from its goal outward, as
+// Titans' flow fields do.
 func (w *World) findPaths() {
 	s := &w.paths
-	s.jobs, s.lanes = s.jobs[:0], s.lanes[:0]
+	s.jobs, s.ways = s.jobs[:0], s.ways[:0]
 	clear(s.found)
 	for _, u := range w.Units {
 		if !u.steers() || u.move.planned && !u.replans() || !nav.Paths(moves(u.Def)) {
@@ -291,12 +297,11 @@ func (w *World) findPaths() {
 		if b == nil || b.Terrain == nil || b.Nav == nil || o.Body != u.Body {
 			continue
 		}
-		goal := o.Pos.Norm()
-		if goal == (mathx.Vec3{}) {
+		g, ok := w.goalOf(u, b)
+		if !ok {
 			continue
 		}
-		to := b.Terrain.CellAt(goal)
-		k := pathKey{u.Body, moves(u.Def), u.Cell, to, o.reach(b, goal, to)}
+		k := pathKey{u.Body, g.Layer, g.At, g.Reach, g.Size}
 		i, ok := s.found[k]
 		if !ok {
 			if s.found == nil {
@@ -304,29 +309,86 @@ func (w *World) findPaths() {
 			}
 			i = len(s.jobs)
 			s.found[k] = i
-			s.jobs = append(s.jobs, pathJob{key: k, mesh: b.Nav})
+			s.jobs = append(s.jobs, pathJob{goal: g, mesh: b.Nav})
 		}
-		if o.Lanes > 0 {
-			s.lanes = append(s.lanes, laneJob{u, i})
-		}
+		j := &s.jobs[i]
+		s.ways = append(s.ways, wayJob{u, i, len(j.starts)})
+		j.starts = append(j.starts, nav.Start{At: u.Pos.Norm(), Cell: u.Cell})
 	}
 	parallel(len(s.jobs), func(i int) {
 		j := &s.jobs[i]
-		j.path = j.mesh.FindPathNear(j.key.layer, j.key.from, j.key.to, j.key.reach)
+		j.plan = j.mesh.Plan(j.goal, j.starts)
 	})
-	parallel(len(s.lanes), func(i int) {
-		u, j := s.lanes[i].u, &s.jobs[s.lanes[i].job]
-		u.move.lane = j.mesh.Lane(j.key.layer, j.key.from, j.path.Waypoints, u.Orders[0].Side, u.Orders[0].Lanes)
+	parallel(len(s.ways), func(i int) {
+		u, p := s.ways[i].u, s.jobs[s.ways[i].job].plan
+		o := &u.Orders[0]
+		way := p.Lane(s.ways[i].start, o.Side, o.Lanes)
+		u.move.way = &way
 	})
+	for i := range s.jobs {
+		s.jobs[i].plan.Release()
+	}
 }
 
-// findPath is Nav.FindPath, from findPaths' results when it is there.
-func (w *World) findPath(b *Body, layer protocol.Layer, from, to int32, reach float64) nav.Path {
-	if i, ok := w.paths.found[pathKey{b.ID, layer, from, to, reach}]; ok {
-		return w.paths.jobs[i].path
+// goalOf is where u's order sends it, ok = false if nowhere. Told to go onto a structure, or
+// so close to one that it would stand in it, a unit stops next to it.
+func (w *World) goalOf(u *Unit, b *Body) (g nav.Goal, ok bool) {
+	o := &u.Orders[0]
+	goal := o.Pos.Norm()
+	if goal == (mathx.Vec3{}) {
+		return g, false
 	}
-	return b.Nav.FindPathNear(layer, from, to, reach)
+	cell := b.Terrain.CellAt(goal)
+	if o.Within <= 0 && (o.Kind == OrderMove || o.Kind == OrderAttackMove) {
+		for range 3 { // stepping away from one can lead to the next
+			c := w.standsIn(u, b, goal)
+			if c == nil {
+				break
+			}
+			at := c.Pos.Norm()
+			out := goal.ProjectOnPlane(at).Norm()
+			if out == (mathx.Vec3{}) {
+				if out = u.Pos.ProjectOnPlane(at).Norm(); out == (mathx.Vec3{}) {
+					break
+				}
+			}
+			next, _ := advance(at, out, (c.Def.Radius+u.Def.Radius+0.2)/b.Radius)
+			to := b.Terrain.CellAt(next)
+			if !b.Nav.Reachable(moves(u.Def), cell, to) {
+				break
+			}
+			goal, cell = next, to
+		}
+	}
+	return nav.Goal{Layer: moves(u.Def), At: goal, Cell: cell, Reach: o.reach(b, goal, cell), Size: roomFor(u, o.Group)}, true
 }
+
+// standsIn is the structure that u would stand in at dir, nil if none.
+func (w *World) standsIn(u *Unit, b *Body, dir mathx.Vec3) *Unit {
+	for _, s := range w.solidsNear(u, b, dir) {
+		if inFootprint(u, s, b, dir) && !u.entering(s) {
+			return s
+		}
+	}
+	return nil
+}
+
+// roomFor is the room to each side, world units, that u looks for on its way between
+// structures with group units going there: a crowd takes a wide street
+// rather than a short one. In steps, so that units of about one size share a search.
+func roomFor(u *Unit, group int) float64 {
+	r := u.Def.Radius
+	if group > 1 {
+		r = max(r, min(crowdRoom, float64(r*(1+float64(crowdWidth*math.Sqrt(float64(group)))))))
+	}
+	return float64(roomStep * math.Ceil(r/roomStep))
+}
+
+const (
+	crowdWidth = 0.12
+	crowdRoom  = 18.0
+	roomStep   = 1.5
+)
 
 // reach is how close, as an angle, o has to get to cell to, the one goal is in: Within of
 // goal itself. 0 = all the way.
@@ -379,7 +441,7 @@ func (w *World) planPath(u *Unit, b *Body, target mathx.Vec3) {
 	u.move.planned = true
 	u.move.next = 0
 	u.move.from = u.Pos.Norm()
-	u.move.best, u.move.stall, u.move.after = 0, 0, 0
+	u.move.best, u.move.stall, u.move.after, u.move.pressed = 0, 0, 0, 0
 	goal := target.Norm()
 	if goal == (mathx.Vec3{}) {
 		u.move.path = nil
@@ -390,25 +452,15 @@ func (w *World) planPath(u *Unit, b *Body, target mathx.Vec3) {
 		return
 	}
 	w.pathRequests++
-	to := b.Terrain.CellAt(goal)
-	p := w.findPath(b, moves(u.Def), u.Cell, to, u.Orders[0].reach(b, goal, to))
-	cells := p.Waypoints
-	if u.move.lane != nil {
-		cells, u.move.lane = u.move.lane, nil // the same way, on u's side of its army
+	way := u.move.way
+	if u.move.way = nil; way == nil {
+		g, _ := w.goalOf(u, b)
+		p := b.Nav.Plan(g, []nav.Start{{At: u.Pos.Norm(), Cell: u.Cell}})
+		one := p.Lane(0, u.Orders[0].Side, u.Orders[0].Lanes)
+		p.Release()
+		way = &one
 	}
-	path := make([]mathx.Vec3, 0, len(cells)+1)
-	for _, c := range cells {
-		path = append(path, b.Terrain.Cells[c])
-	}
-	if p.Reached && u.Orders[0].Within <= 0 {
-		if len(path) > 0 {
-			path = path[:len(path)-1] // replace the goal cell's center with the exact point
-		}
-		path = append(path, goal)
-	}
-	if len(path) == 0 && u.Orders[0].Within > 0 {
-		path = append(path, b.Terrain.Cells[u.Cell]) // near enough from the middle of its cell
-	}
+	path := way.Points
 	u.move.path = path
 	for i := 1; i < len(path); i++ {
 		u.move.after += path[i-1].AngleTo(path[i])
@@ -467,12 +519,15 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 		// Pass a waypoint when close, or when a crowd at it has stalled us
 		// nearby (the next segment starts at the waypoint, so pure pursuit
 		// pulls the unit back onto the planned line).
-		if remaining <= waypointDist(u) && (remaining <= cornerDist || u.cuts(b)) || stalled && remaining <= 3*waypointDist(u) {
+		if remaining <= cornerDist || remaining <= looksAhead && (remaining <= waypointDist(u) || (w.tick+uint64(u.ID))%lookEvery == 0) && u.cuts(b) ||
+			stalled && remaining <= 3*waypointDist(u) {
 			return steerArrived
 		}
 	} else if remaining <= arriveDist(u.Def) {
 		w.place(u, b, goal, u.Forward)
 		return steerArrived
+	} else if u.turning() && remaining <= arriveDist(u.Def)+float64(circling*u.Def.Radius) {
+		return steerArrived // a hull that slow to turn would circle the spot forever
 	} else if u.Orders[0].Kind != OrderTeleport && remaining <= groupArriveDist(u, group) && (u.move.crowded || stalled) && !u.short(b) {
 		// The target is crowded: stop if touching a settled unit, or if the
 		// crowd has stopped us making progress.
@@ -538,6 +593,7 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 		// structure was placed) is as reached as it gets; otherwise slide
 		// along the footprint (solidSlide), keeping the heading turning
 		// toward the target.
+		u.move.pressed++
 		if inFootprint(u, o, b, goal) {
 			u.Forward = fwd
 			return steerArrived
@@ -644,20 +700,34 @@ func pursuit(cur, a, b mathx.Vec3, look float64) mathx.Vec3 {
 	return a.Scale(mathx.Cos(s)).Add(t.Scale(mathx.Sin(s)))
 }
 
-// waypointDist is how close a unit must get to an intermediate waypoint before
-// steering on to the next: its own radius (at least its arrive distance), so it rounds
-// corners instead of stopping on every waypoint.
+// waypointDist is how close a unit must get to an intermediate waypoint before it looks every
+// tick whether it can go on to the next: its own radius (at least its arrive distance), so it
+// rounds corners instead of stopping on every waypoint.
 func waypointDist(u *Unit) float64 { return math.Max(arriveDist(u.Def), u.Def.Radius) }
 
-// cornerDist is how close to a waypoint a unit may turn off to the next one unseen. The
-// radius of a titan is more than twice that: turning off so far out, it walked into the cliff
-// that its path led around, and dropped its order there.
-const cornerDist = 9.0
+const (
+	// cornerDist is how close to a waypoint a unit may turn off to the next one unseen. The
+	// radius of a titan is far more than that: turning off so far out, it walked into the cliff
+	// that its path led around, and dropped its order there.
+	cornerDist = 3.0
+
+	// looksAhead: this close to a waypoint a unit looks every lookEvery ticks whether it can go
+	// straight to the one after it, so a crowd doesn't press for one point.
+	looksAhead = 60.0
+	lookEvery  = 8
+
+	// circling is how close to its goal, in radii, a unit has to be to stop there while it is still turning hard.
+	circling = 0.15
+)
 
 // cuts reports whether u can go straight to the waypoint after the one it steers to.
 func (u *Unit) cuts(b *Body) bool {
 	m := &u.move
-	return b.Nav == nil || m.next+1 >= len(m.path) || b.Nav.Clear(moves(u.Def), u.Cell, b.Terrain.CellAt(m.path[m.next+1]))
+	if b.Nav == nil || m.next+1 >= len(m.path) {
+		return true
+	}
+	on := func(dir mathx.Vec3) nav.Start { return nav.Start{At: dir, Cell: b.Terrain.CellAt(dir)} }
+	return b.Nav.Clear(moves(u.Def), nav.Start{At: u.Pos.Norm(), Cell: u.Cell}, on(m.path[m.next]), on(m.path[m.next+1]), u.Def.Radius)
 }
 
 // passableStep reports whether u may move into direction next. Air ignores
