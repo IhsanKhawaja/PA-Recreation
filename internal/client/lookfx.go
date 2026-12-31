@@ -108,16 +108,17 @@ const (
 	shotStorm   // lightning
 	shotTorpedo // a line of foam
 	shotUnit    // a unit out of the unit cannon, on fire at first
+	shotFlak    // a shell that bursts into a dark cloud up in the air
 )
 
 var shotStyles = map[protocol.DefID]shotStyle{
 	"light_tank": shotShell, "artillery_bot": shotMortar, "artillery_turret": shotMortar, "destroyer": shotShell, "frigate": shotShell, "commander": shotShell,
 	"tank_adv": shotShell, "mortar_tank": shotMortar, "flame_tank": shotFire,
-	"missile_ship": shotMissile, "anti_nuke_launcher": shotMissile, "missile_tower": shotMissile, "anti_orbital_turret": shotLance, "battleship": shotShell, "siege_cannon": shotMortar, "bomber_adv": shotBomb, "flak_cannon": shotShell,
-	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "orbital_platform": shotLance, "orbital_railgun": shotLance, "orbital_battleship": shotLance, "bomber": shotBomb,
+	"missile_ship": shotMissile, "anti_nuke_launcher": shotMissile, "missile_tower": shotMissile, "anti_orbital_turret": shotLance, "battleship": shotShell, "siege_cannon": shotMortar, "bomber_adv": shotBomb, "flak_cannon": shotFlak,
+	"aa_turret": shotMissile, "aa_vehicle": shotMissile, "orbital_laser": shotLance, "orbital_platform": shotLance, "orbital_railgun": shotLance, "orbital_battleship": shotLance, "bomber": shotBomb,
 	"titan_bot": shotStomp, "titan_vehicle": shotShell, "titan_air": shotStorm, "titan_orbital": shotLance,
 	"bot_tesla": shotStorm, "bot_aa": shotMissile, "bot_bomb": shotBomb, "tank_armor": shotFire, "sea_scout": shotShell,
-	"land_mine": shotBomb, "tank_hover": shotShell, "attack_sub": shotTorpedo, "drone": shotMissile, "drone_carrier": shotMissile, "nuclear_sub": shotMissile, "torpedo_launcher": shotTorpedo, "torpedo_launcher_adv": shotTorpedo, "hover_ship": shotShell, "bot_nanoswarm": shotLance, "unit_lobber": shotMissile, "unit_cannon": shotUnit, "solar_drone": shotLance, "strafer": shotShell, "bomber_missile": shotMissile, "bot_missile": shotMissile, "tank_flak": shotShell, "tank_nuke": shotBomb, "support_commander": shotShell,
+	"land_mine": shotBomb, "tank_hover": shotShell, "attack_sub": shotTorpedo, "drone": shotMissile, "drone_carrier": shotMissile, "nuclear_sub": shotMissile, "torpedo_launcher": shotTorpedo, "torpedo_launcher_adv": shotTorpedo, "hover_ship": shotShell, "bot_nanoswarm": shotLance, "unit_lobber": shotMissile, "unit_cannon": shotUnit, "solar_drone": shotLance, "strafer": shotShell, "bomber_missile": shotMissile, "bot_missile": shotMissile, "tank_flak": shotFlak, "tank_nuke": shotBomb, "support_commander": shotShell,
 }
 
 type shotInfo struct {
@@ -590,6 +591,11 @@ func (f *lookFX) hit(body protocol.BodyID, p mathx.Vec3, s shotInfo, floor float
 			f.add(puff{kind: fxFire, body: body, p: p.Add(f.ball().Scale(0.6 * k)), v: f.ball().Add(up).Scale(5), s0: 0.6 * k, s1: 1.9 * k, life: f.span(0.25, 0.5), drag: 2, col: white3, a: 0.9, floor: fl})
 		}
 	}
+	if s.style == shotFlak && !low { // a black cloud that hangs there for a while
+		for range f.count(3) {
+			f.add(puff{kind: fxSmoke, body: body, p: p.Add(f.ball().Scale(1.6 * k)), v: f.ball().Scale(1.5), s0: 1.2 * k, s1: f.span(3, 4.4) * k, life: f.span(0.9, 1.7), drag: 1.5, col: colSmokeDark, a: 0.7})
+		}
+	}
 	if !low {
 		return
 	}
@@ -691,6 +697,18 @@ func (a *App) styleOf(def protocol.DefID) shotInfo {
 	return shotInfo{style: shotStyles[def], power: p}
 }
 
+// styleOfShot is styleOf for the shot p: a gun that shoots at the ground too sends
+// missiles after aircraft.
+func (a *App) styleOfShot(p *protocol.ProjectileState) shotInfo {
+	d, s := a.catalog[p.From], a.styleOf(p.From)
+	if p.Second {
+		s.style, s.power = secondStyle(d), 1
+	} else if d.WeaponHomes && s.style == shotShell && !p.Special && a.shotInAir(p) {
+		s.style = shotMissile
+	}
+	return s
+}
+
 // slopeAt is the ground's normal under a body-local point.
 func (a *App) slopeAt(body protocol.BodyID, p mathx.Vec3) mathx.Vec3 {
 	up := p.Norm()
@@ -757,13 +775,11 @@ func (f *lookFX) note(a *App) {
 		s, ok := f.shots[p.ID]
 		at := a.shotAt(&p)
 		if !ok {
-			s = a.styleOf(p.From)
+			s = a.styleOfShot(&p)
 			if a.catalog[p.From].Magazine > 0 && p.Special {
 				s.style, s.power = shotNuke, 6
 			} else if p.Special {
 				s.style, s.power = shotUber, 4.5
-			} else if p.Second {
-				s.style, s.power = secondStyle(a.catalog[p.From]), 1
 			}
 			s.start = at
 		} else {
@@ -1133,7 +1149,7 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 			dir = s.local.Norm()
 		}
 		switch in.style {
-		case shotShell:
+		case shotShell, shotFlak:
 			f.now(fxShot, w.Sub(dir.Scale(2.6*k)), dir.Scale(2.6*k), 0.30*k, colFireLight, 1, 0, 0)
 			f.now(fxGlow, w, dir, 1.3*k, colFireLight, 0.55, 0, 0)
 		case shotUber:

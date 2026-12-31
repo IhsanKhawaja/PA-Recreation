@@ -460,7 +460,7 @@ Aircraft, ships and the last two turrets (same day, same source):
 | Vulture | gunship (Kestrel) | 800 | 300 | 60 | 160 DPS, range 60 | our sight range, 100 |
 | Falcon | fighter_adv (Phoenix) | 820 | 240 | 80 | 450 DPS, range 120 | flies between planets, as in PA |
 | Stormcrow | bomber_heavy (Wyrm) | 3300 | 3000 | 30 | six bombs of 2500 a second apart, 750 energy each; it keeps the bombs it has left when its target gets away | flies passes like our other bomber; reload 4 s from the last bomb (PA: 3 s to refill) |
-| Tempest | missile_ship (Stingray) | 3200 | 3000 | 11 | 1000 every 4 s, range 260, hits orbit too; missile speed 260 is a guess (PA's home in) | radar 350; its 800 DPS anti-air rack is left out |
+| Tempest | missile_ship (Stingray) | 3200 | 3000 | 11 | 1000 every 4 s, range 260, hits orbit too; missile speed 260 is a guess (PA's home in) | radar 350; second weapon: PA's anti-air rack, 200 four times a second, range 150 |
 | Dreadnought | battleship (Leviathan) | 4800 | 6000 | 11 | 480 DPS, range 400, splash 200 in 7 | twelve shots in one burst instead of four turrets |
 | Flak Cannon | air_defense_adv | 900 | 2000 | | 192 DPS, range 120, splash in 20 | four 40 damage bursts are one of 160 |
 | Siege Cannon | artillery_long (Holkins) | 10,000 | 5000 | | 5000 every 15 s, range 600, 37,500 energy a shot | |
@@ -470,7 +470,7 @@ The rest of the basic roster (R7, same day, same source):
 | Ours | PA (page id) | Metal | HP | Speed | Weapon | Vision | Notes |
 |---|---|---|---|---|---|---|---|
 | Arclight | bot_tesla (Spark) | 105 | 130 | 14 | 160 every 2 s, range 67.5, 60 within 10, 200 energy | 120 | |
-| Needler | bot_aa (Stinger) | 110 | 55 | 18 | 2 x 30 every 2 s, range 75, air only | 100 | missile speed 260 is a guess (PA's home in) |
+| Needler | bot_aa (Stinger) | 110 | 55 | 18 | 2 x 30 every 2 s, range 75, air only | 100 | homing missiles |
 | Firecracker | bot_bomb (Boom) | 45 | 20 | 40 | blows itself up at 4 (PA: 10): 600 within 15 | 50 (PA 25) | closer than PA's, because our big targets lose damage at 10; full damage within 10 and the distance it goes for enemies (50) are guesses; the 1 energy is left out |
 | Ripper | attack_vehicle (Stryker) | 55 | 60 | 14 | 30 DPS, range 80, ground and air | 110 | |
 | Kiln | tank_armor (Inferno) | 225 | 1000 | 10 | 400 DPS, range 20 | 100 | |
@@ -589,7 +589,25 @@ From palobby: https://palobby.com/units/unit/imperial_delta, https://palobby.com
 
 **Anti-air missiles:** 200 damage every 0.5 s (400 DPS), range 150, splash 10 within 1.5, aircraft only. They are the
 commander's second weapon (`Def.Second`, `sim/second.go`): it fires by itself, in every direction, whatever the
-commander is doing. PA's missiles home in at 150, ours fly straight at 260 like our other missiles.
+commander is doing. They home in at 150, as PA's do (next section).
+
+### What is made against aircraft (2026-12-31, `sim/homing.go`)
+From palobby's unit pages. In PA none of it relies on aiming ahead: missiles turn after their target ("Seeking"), and flak
+hurts everybody near a burst. Ours flew straight until now and missed whatever turned.
+
+| Ours | PA (page id) | Speed | Turn, degrees a second | Notes |
+|---|---|---|---|---|
+| AA Turret | air_defense | 200 | 720 | PA: 25 four times a second, ours 50 twice |
+| Skyhook | aa_missile_vehicle | 200 | 720 | |
+| Needler | bot_aa | 120 | 3600 | |
+| Commander | base_commander | 150 | 360 | |
+| Sentinel | frigate | 220 (PA 200) | 720 | PA's has a rack for it; ours is the one gun, which chases aircraft only |
+| Tempest | missile_ship | 250 (PA 25 to 250) | 360 | PA's rack: 200 four times a second, range 150; `Def.Second` |
+| Flak Cannon | air_defense_adv | 400 | 3600 | stands for PA's beam, which hits at once; splash 160 within 5, to 20 |
+| Thresher | tank_flak | 250 (PA 100) | none (PA 30) | bursts beside its target: 10 within 40, to 80 |
+| Kite, Falcon | fighter, fighter_adv | at once | | PA's are homing missiles (150; 360 and 270), which can't miss at that range either |
+
+A missile lasts 3 s, and half a second once its target is gone.
 
 **Death explosions hurt their own side too** (commander and titans). PA's stopped doing that in 2025
 (https://steamdb.info/patchnotes/18998565); Ihsan wants ours to (2026-12-28).
@@ -665,7 +683,7 @@ Read on palobby.com, 2026-12-29 (Sentry Gun: 2026-12-14).
 | Sentry Gun | `laser_tower_light` | Single Laser Defense Tower | 225 | 400 | | 120 a second, range 100 | |
 | Shroud Tower | `radar_jammer` | Radar Jamming Station | 2,000 | 5,000 | | hides what is within 200 from enemy radar, 2,000 energy a second | |
 | Shroud | `tank_jammer` | Nyx | 500 | 1,000 | 10 | the same within 75, 700 energy a second; radar 260 | |
-| Thresher | `tank_flak` | Storm | 750 | 400 | 10 | 60 a second at aircraft, range 100; splash 10, full within 40, to 80 | shells fly at 250 instead of homing at 100 |
+| Thresher | `tank_flak` | Storm | 750 | 400 | 10 | 60 a second at aircraft, range 100; splash 10, full within 40, to 80 | shells fly at 250 instead of 100 and burst beside their target |
 | Reckoner | `tank_nuke` | Manhattan | 8,000 | 15,000 | 10 | goes off within 40 of an enemy, or when destroyed: a shockwave of 33,000 to 150, friends too; radar 150 | not amphibious |
 | Adjutant | `support_commander` | Colonel | 6,000 | 8,000 | 12 | 400 a second with splash at land, sea and air, range 100; builds at 80 within 45 | not amphibious; no orbital or titan jobs |
 

@@ -38,6 +38,9 @@ func (w *World) launch(u *Unit, wp *defs.Weapon, t *Unit, at mathx.Vec3) mathx.V
 	}
 	if t != nil {
 		at = leadPoint(from, t, wp.ProjectileSpeed)
+		if chases(wp, t) { // homing.go: straight there
+			return at.Sub(from).Norm()
+		}
 	}
 	if wp.Torpedo { // along the water
 		at = at.Norm().Scale(from.Len())
