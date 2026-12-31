@@ -260,15 +260,31 @@ type HistoryPoint struct {
 }
 
 // LandingState is the phase before the game begins, in which every player
-// chooses where its commander lands (G12). There are no units yet, and every
-// command but CmdLand is ignored.
+// chooses where its commander lands (G12), and sees it come down. There are no units
+// yet, and every command but CmdLand is ignored, that one too once all have chosen.
 type LandingState struct {
 	On        bool
-	TicksLeft int           // until everybody lands, chosen or not
-	Zones     []LandingZone // the Viewer's own, one for each planet it can start on, the first planet's first; for Viewer 0 everybody's, by player ID
+	Stage     LandingStage
+	TicksLeft int           // of the stage: until the choice is over, chosen or not, until the commanders drop, until they are down
+	Zones     []LandingZone // the Viewer's own, one for each planet it can start on, the first planet's first, and its allies'; for Viewer 0 everybody's; by player ID
 }
 
-// LandingZone is where one player may land. A Viewer gets only its own: where
+// LandingStage is how far the landing phase is.
+type LandingStage uint8
+
+const (
+	LandingChoice    LandingStage = iota // the players choose
+	LandingCountdown                     // all have, and see where their team lands
+	LandingDrop                          // the commanders come down
+)
+
+// How long the last two take, in ticks.
+const (
+	CountdownTicks = 100
+	DropTicks      = 80
+)
+
+// LandingZone is where one player may land. A Viewer gets its own and its allies': where
 // the others land is for it to find out.
 type LandingZone struct {
 	Player PlayerID

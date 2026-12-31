@@ -202,7 +202,7 @@ func Preview(cfg Config) (protocol.TerrainData, error) {
 	if err := checkMetal(cfg, b.Terrain); err != nil { // the search for starts would be long and in vain
 		return terrainData(b), err
 	}
-	return terrainData(b), checkHome(cfg, b.Terrain, startCells(rng, b.Terrain, cfg.Players, nil))
+	return terrainData(b), checkHome(cfg, b.Terrain, startCells(rng, b.Terrain, cfg.Players, checkTeams(cfg.Teams, cfg.Players)))
 }
 
 // CheckHome says why a match on w's home planet wouldn't work, in words for

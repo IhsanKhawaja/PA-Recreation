@@ -18,7 +18,9 @@ import (
 // planet everybody always has one, so there is a place for all whatever they choose.
 //
 // A marked planet with less room than there are players (Spec.Room, and what its ground
-// turns out to have) goes to those who have the fewest other places so far. Its metal is
+// turns out to have) goes to those who have the fewest other places so far, one team after
+// the other. On each planet a team's places are next to each other and the enemies' far
+// away, as on the first (spawnteams.go). Its metal is
 // filled up when it is made, so that a start there has as many spots around it as one on
 // the first planet. Nothing here touches the world's own random numbers: the first planet
 // and the starts on it are the same whatever else is marked.
@@ -82,8 +84,8 @@ func (w *World) placesFor(starts []int32) [][]place {
 		}
 		b := w.Bodies[i+1]
 		rng := rand.New(rand.NewPCG(w.cfg.Seed^startSalt, uint64(b.ID)))
-		cells := startsOn(rng, b.Terrain, n, startSize(w.cfg))
-		who := rng.Perm(len(starts)) // those who are to start here first, then those with the fewest places
+		who := rng.Perm(len(starts)) // those who are to start here first, then those with the fewest places, each team together
+		team, turn := make([]uint8, len(starts)), rng.Perm(256)
 		wants := func(i int) int {
 			if i < len(w.cfg.StartOn) && w.cfg.StartOn[i] == b.ID {
 				return 0
@@ -91,19 +93,23 @@ func (w *World) placesFor(starts []int32) [][]place {
 			return 1
 		}
 		slices.SortStableFunc(who, func(a, b int) int {
-			return cmp.Or(cmp.Compare(wants(a), wants(b)), cmp.Compare(len(out[a]), len(out[b])))
+			return cmp.Or(cmp.Compare(wants(a), wants(b)), cmp.Compare(len(out[a]), len(out[b])),
+				cmp.Compare(turn[w.Players[a].Team], turn[w.Players[b].Team]))
 		})
-		for k, c := range cells {
+		for k, p := range who {
+			team[k] = w.Players[p].Team
+		}
+		for k, c := range startsOn(rng, b.Terrain, n, startSize(w.cfg), team) {
 			out[who[k]] = append(out[who[k]], place{i + 1, c})
 		}
 	}
 	return out
 }
 
-// startsOn picks starts for as many of n players as the ground of pl has good ones for: each
-// with as many metal spots around it as metal says, as far from each other as on the first
-// planet at least, and all on one landmass.
-func startsOn(rng *rand.Rand, pl *planet.Planet, n, metal int) []int32 {
+// startsOn picks starts for as many of n players as the ground of pl has good ones for, those
+// of the first of teams: each with as many metal spots around it as metal says, as far from
+// each other as on the first planet at least, and all on one landmass.
+func startsOn(rng *rand.Rand, pl *planet.Planet, n, metal int, teams []uint8) []int32 {
 	comp := landComponents(pl)
 	near := nearClusters(pl, openCells(pl))
 	var cand []int32
@@ -114,12 +120,12 @@ func startsOn(rng *rand.Rand, pl *planet.Planet, n, metal int) []int32 {
 		return nil
 	}
 	if placed := landings(pl, cand); len(placed) > 0 { // PD-5: as designed, and no more than that
-		rng.Shuffle(len(placed), func(i, j int) { placed[i], placed[j] = placed[j], placed[i] })
-		return placed[:min(n, len(placed))]
+		out, _ := asPlaced(pl, placed, min(n, len(placed)), teams).search(rng)
+		return out
 	}
 	apart := mathx.Cos(2 * spawnClose / pl.Radius)
 	for ; n > 1; n-- {
-		cells := startsFrom(rng, pl, cand, n, nil)
+		cells := startsFrom(rng, pl, cand, n, teams[:n])
 		good := len(cells) == n
 		for i, a := range cells {
 			good = good && !slices.ContainsFunc(cells[:i], func(b int32) bool { return pl.Cells[a].Dot(pl.Cells[b]) > apart })

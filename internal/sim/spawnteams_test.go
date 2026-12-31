@@ -162,38 +162,97 @@ func TestAddedMetalKeepsOff(t *testing.T) {
 	}
 }
 
-// Allies start side by side when more than four play. Up to four, teams change
-// nothing about who starts where.
-func TestAlliesStartTogether(t *testing.T) {
-	for _, teams := range [][]uint8{{1, 2, 1, 2, 1, 2, 1, 2}, {1, 2, 3, 4, 1, 2, 3, 4}, {1, 0, 1, 2, 2, 0}} {
-		var friends, others float64
-		for seed := uint64(1); seed <= 6; seed++ {
-			cfg := DefaultConfig()
-			cfg.Seed, cfg.Players, cfg.Teams, cfg.Freq = seed, len(teams), teams, 24
-			cells, pl := homeStarts(cfg)
-			var f, o, nf, no float64
-			for i, a := range cells {
-				for j, b := range cells[:i] {
-					if d := pl.Cells[a].AngleTo(pl.Cells[b]); teams[i] != 0 && teams[i] == teams[j] {
-						f, nf = f+d, nf+1
-					} else {
-						o, no = o+d, no+1
+// Each team starts together and the enemies are far away, whatever the teams are, on the
+// usual planets, on those made for a match and on the premade ones. Before, an ally was as
+// far away as an enemy with up to four players, and often on the other side of the planet.
+func TestTeamsStartTogether(t *testing.T) {
+	for _, c := range []struct {
+		teams []uint8
+		enemy float64 // how far the closest one is at least, as a share of half the way around the planet
+	}{
+		{[]uint8{1, 2, 2}, 0.55}, {[]uint8{1, 2, 1, 2}, 0.5}, {[]uint8{2, 1, 2, 2}, 0.55}, {[]uint8{1, 1, 2, 2, 1, 2}, 0.5},
+		{[]uint8{1, 2, 3, 1, 2, 3}, 0.35}, {[]uint8{1, 2, 1, 2, 1, 2, 1, 2}, 0.42}, {[]uint8{1, 2, 3, 4, 1, 2, 3, 4}, 0.27},
+		{[]uint8{1, 0, 1, 2, 2, 0}, 0.3}, {[]uint8{0, 0, 0, 0}, 0.32},
+	} {
+		t.Run(fmt.Sprint(c.teams), func(t *testing.T) {
+			t.Parallel()
+			least, most, sum, n := math.Inf(1), 0.0, 0.0, 0.0
+			for seed := uint64(1); seed <= 6; seed++ {
+				cfg := DefaultConfig()
+				cfg.Seed, cfg.Players, cfg.Teams, cfg.Cliffs = seed, len(c.teams), c.teams, true
+				if seed%2 == 0 {
+					s := planetspec.Generate(seed, 2, 1, cfg.Players)
+					cfg.Planet, cfg.Moons = &s.Home, s.All()
+				}
+				cells, pl := homeStarts(cfg)
+				if err := checkHome(cfg, pl, cells); err != nil {
+					t.Fatalf("seed %d: %v", seed, err)
+				}
+				if diff, closest := startSpread(pl, cells); diff > spawnMaxDiff || closest < 2*spawnClose/pl.Radius-1e-9 {
+					t.Errorf("seed %d: the scores of the starts differ by %.2f, the closest are %.2f rad apart", seed, diff, closest)
+				}
+				for i, a := range cells {
+					mate := math.Inf(1)
+					for j, b := range cells {
+						switch ang := pl.Cells[a].AngleTo(pl.Cells[b]); {
+						case i == j:
+						case c.teams[i] != 0 && c.teams[i] == c.teams[j]:
+							mate = min(mate, ang)
+						default:
+							least = min(least, ang)
+						}
+					}
+					if !math.IsInf(mate, 1) {
+						most, sum, n = max(most, mate), sum+mate, n+1
 					}
 				}
 			}
-			friends, others = friends+f/nf, others+o/no
-		}
-		if friends > 0.75*others {
-			t.Errorf("teams %v: allies start %.0f° apart, enemies %.0f°", teams, friends/6*180/math.Pi, others/6*180/math.Pi)
+			if least < c.enemy*math.Pi {
+				t.Errorf("the closest enemies are %.0f° apart, want %.0f°", least*180/math.Pi, c.enemy*180)
+			}
+			if n > 0 && sum/n > 0.3*math.Pi {
+				t.Errorf("the next ally is %.0f° away on average", sum/n*180/math.Pi)
+			}
+			t.Logf("closest enemy %.0f°, next ally %.0f° away on average and %.0f° at most", least*180/math.Pi, sum/max(n, 1)*180/math.Pi, most*180/math.Pi)
+		})
+	}
+}
+
+// The same on every other planet that can be started on: whoever has a place there has
+// allies near and enemies far.
+func TestTeamsTogetherOnOtherPlanets(t *testing.T) {
+	var near, far []float64
+	for seed := uint64(1); seed <= 6; seed++ {
+		cfg := startsConfig(seed, 4, 4, true)
+		cfg.Teams = []uint8{1, 2, 1, 2}
+		w := New(cfg)
+		zones := w.Snapshot().Landing.Zones
+		for i, a := range zones {
+			for _, b := range zones[:i] {
+				if a.Body == 1 || a.Body != b.Body {
+					continue
+				}
+				if d := a.Spot.Norm().AngleTo(b.Spot.Norm()); w.allied(a.Player, b.Player) {
+					near = append(near, d)
+				} else {
+					far = append(far, d)
+				}
+			}
 		}
 	}
-	cfg := DefaultConfig()
-	cfg.Players = 4
-	alone, _ := homeStarts(cfg)
-	cfg.Teams = []uint8{1, 1, 2, 2}
-	if teamed, _ := homeStarts(cfg); !slices.Equal(alone, teamed) {
-		t.Errorf("four players start at %v, on teams at %v", alone, teamed)
+	if len(near) == 0 || len(far) == 0 {
+		t.Fatalf("%d pairs of allies and %d of enemies share another planet", len(near), len(far))
 	}
+	mean := func(l []float64) (m float64) {
+		for _, x := range l {
+			m += x / float64(len(l))
+		}
+		return m
+	}
+	if mean(near) > 0.6*mean(far) {
+		t.Errorf("allies are %.0f° apart on average, enemies %.0f°", mean(near)*180/math.Pi, mean(far)*180/math.Pi)
+	}
+	t.Logf("%d pairs of allies %.0f° apart on average, %d of enemies %.0f°, the closest %.0f°", len(near), mean(near)*180/math.Pi, len(far), mean(far)*180/math.Pi, slices.Min(far)*180/math.Pi)
 }
 
 // Eight players in one world: each sees its own army alone, every one of them
@@ -268,4 +327,21 @@ func TestUnevenTeamsWin(t *testing.T) {
 			t.Errorf("%v: over %v, winner %d, want %d", c.teams, over, winner, c.winner)
 		}
 	}
+}
+
+// idealAngle is the largest angle that players points on a sphere can all
+// keep from each other: a triangle around the equator for 3, a regular
+// tetrahedron for 4, an octahedron for 5 and 6, and what is known for 7 and 8.
+func idealAngle(players int) float64 {
+	switch players {
+	case 3:
+		return 2 * math.Pi / 3
+	case 4:
+		return mathx.Acos(-1.0 / 3)
+	case 5, 6:
+		return math.Pi / 2
+	case 7:
+		return 1.35908
+	}
+	return 1.30653
 }

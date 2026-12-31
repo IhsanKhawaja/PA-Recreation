@@ -15,8 +15,11 @@ import (
 // The landing phase (G12): the raylib side of landing.go.
 
 // landingView is how far out the camera hangs over the zone, in body radii: the
-// whole zone fits on the screen.
-const landingView = 1.85
+// whole zone fits on the screen. Over a team's it is farther out, up to teamViewMost.
+const (
+	landingView  = 1.85
+	teamViewMost = 2.7
+)
 
 // focusZone puts the camera over the local player's landing zone.
 func (a *App) focusZone() {
@@ -31,8 +34,17 @@ func (a *App) lookAtZone(z protocol.LandingZone) {
 	if z.Body != a.focus {
 		a.setFocus(z.Body)
 	}
-	a.lookAt(z.Center)
-	a.cam.Dist = mathx.Clamp(landingView*a.bodyRadius(z.Body), a.cam.MinDist, a.cam.MaxDist)
+	over, dist := teamView(z, a.curr.Landing.Zones, a.bodyRadius(z.Body))
+	a.lookAt(over)
+	a.cam.Dist = mathx.Clamp(dist*a.bodyRadius(z.Body), a.cam.MinDist, a.cam.MaxDist)
+}
+
+// showTeam flies to where the own team lands on the planet that the player has chosen.
+func (a *App) showTeam(secs float64) {
+	if z, ok := landingZoneOf(a.curr.Landing, localPlayer); ok {
+		over, dist := teamView(z, a.curr.Landing.Zones, a.bodyRadius(z.Body))
+		a.moveCamera(z.Body, over, dist, secs)
+	}
 }
 
 // leaveSystemView brings the camera back to the planet.
@@ -44,6 +56,7 @@ func (a *App) leaveSystemView() {
 
 // noteLanding turns to the commander once everybody has landed.
 func (a *App) noteLanding(prev, curr protocol.Snapshot) {
+	a.noteDrop(&prev.Landing, &curr.Landing) // drop.go
 	if !prev.Landing.On || curr.Landing.On || a.menuOn() {
 		return
 	}
@@ -56,23 +69,33 @@ func (a *App) noteLanding(prev, curr protocol.Snapshot) {
 					floor = u.Pos.Len()
 				}
 				a.look.fx.touchdown(u.Body, u.Pos, a.unitRadius(u.Def), floor, a.slopeAt(u.Body, u.Pos))
+				a.podDown(u, floor, curr.Tick)
 			}
 		}
 	}
+	a.podAt = curr.Tick
 	a.updateFog(true)
 	a.stopCamera()
 	a.leaveSystemView()
 	a.FocusOwnCommander(true)
+	a.leanBack()
 	a.play(sfxBlast, 0.8)
+	a.play(sfxStomp, 0.9)
 }
 
 // landingInput replaces handleInput during the phase: a click or Enter chooses
 // a spot. The camera keeps working.
 func (a *App) landingInput() {
 	a.input.enterSpectator()
+	if DemoLand != nil {
+		a.pending = append(a.pending, DemoLand(a.curr)...)
+	}
 	zones := landingZones(a.curr.Landing, localPlayer)
 	z, ok := zoneOn(zones, a.focus)
 	if !ok {
+		return
+	}
+	if a.curr.Landing.Stage != protocol.LandingChoice { // too late; the camera is free all the same
 		return
 	}
 	for _, k := range a.pressed {
@@ -117,25 +140,47 @@ func (a *App) drawLanding(alpha float64) {
 	if !a.curr.Landing.On || a.menuOn() {
 		return
 	}
+	if !a.lookOn() {
+		a.plainPods(alpha) // drop.go
+	}
 	b := &landingDecals
 	b.reset()
 	cam := a.camView().Pos
 	foot := a.catalog[commanderDef].Radius
 	zones := landingZones(a.curr.Landing, localPlayer)
-	if onlooker { // everybody's
-		zones = a.curr.Landing.Zones
-	}
-	for _, z := range zones {
+	choosing := a.curr.Landing.Stage == protocol.LandingChoice
+	for _, z := range a.curr.Landing.Zones { // the player's, and the allies'; an onlooker's are everybody's
+		own := z.Player == localPlayer || onlooker
+		if z.Body != a.focus || !choosing && !z.Chosen {
+			continue
+		}
 		surf, origin := a.surfaceOf(z.Body), a.bodyPos(z.Body, alpha)
-		d := cam.Dist(origin.Add(z.Center))
-		w := 1.8 * decalWidth(d, 2.5, 0.8)
-		b.ring(surf, origin, z.Center, z.Radius, w, decalMaxPoints, teamColors[int(z.Player)%len(teamColors)])
-		b.ring(surf, origin, z.Spot, foot, w*0.7, 40, selectColor)
-		b.ring(surf, origin, z.Spot, foot*0.4, w*0.7, 24, selectColor)
-		up := z.Spot.Norm()
-		rl.DrawLine3D(vec(origin.Add(z.Spot)), vec(origin.Add(z.Spot).Add(up.Scale(40))), selectColor)
+		w := 1.8 * decalWidth(cam.Dist(origin.Add(z.Center)), 2.5, 0.8)
+		col, spot := teamColors[int(z.Player)%len(teamColors)], selectColor
+		if !own {
+			spot = col
+		}
+		if choosing {
+			ring := col
+			if !own {
+				ring.A = 150
+			}
+			b.ring(surf, origin, z.Center, z.Radius, w, decalMaxPoints, ring)
+		}
+		if !own && !z.Chosen {
+			continue // only offered to them
+		}
+		b.ring(surf, origin, z.Spot, foot, w*0.7, 40, spot)
+		b.ring(surf, origin, z.Spot, foot*0.4, w*0.7, 24, spot)
+		if !choosing { // it closes in until the commander is there
+			b.ring(surf, origin, z.Spot, foot*(1+5*landingLeft(&a.curr.Landing, alpha)), w, 48, col)
+		}
+		if a.curr.Landing.Stage != protocol.LandingDrop {
+			up := z.Spot.Norm()
+			rl.DrawLine3D(vec(origin.Add(z.Spot)), vec(origin.Add(z.Spot).Add(up.Scale(40))), spot)
+		}
 	}
-	if h := a.hover; h.ok && !watching {
+	if h := a.hover; h.ok && !watching && choosing {
 		if z, ok := zoneOn(zones, h.planet.body); ok {
 			col := ghostBad
 			if ok, _ := landingCheck(z, h.planet.loc, h.planet.body, h.local); ok {
@@ -157,6 +202,13 @@ func (a *App) drawLandingBanner() {
 	zones := landingZones(a.curr.Landing, localPlayer)
 	z, ok := zoneOn(zones, a.focus)
 	if !ok {
+		return
+	}
+	if !a.sys.on {
+		a.drawLandingNames()
+	}
+	if a.curr.Landing.Stage != protocol.LandingChoice {
+		a.drawCountdown()
 		return
 	}
 	title, sub := landingText(z, zones, keyName(a.keys.Key(ActConfirm)))
@@ -241,8 +293,11 @@ func (a *App) zoneChipText(z protocol.LandingZone) (name, metal string) {
 
 func (a *App) zoneChipWidth(z protocol.LandingZone) int32 {
 	name, metal := a.zoneChipText(z)
-	return measureText(name, zoneChipPx) + measureText(metal, zoneChipPx-3) + 36
+	return measureText(name, zoneChipPx) + measureText(metal, zoneChipPx-3) + 36 + int32(len(alliesOn(a.curr.Landing, z.Body, localPlayer))*chipDot)
 }
+
+// chipDot is the room for each ally who has chosen a planet, on its button.
+const chipDot = 16
 
 // drawZoneChip draws the button that goes to z: in view, chosen, or neither.
 func (a *App) drawZoneChip(r screenRect, z protocol.LandingZone, inView bool) {
@@ -256,6 +311,61 @@ func (a *App) drawZoneChip(r screenRect, z protocol.LandingZone, inView bool) {
 	}
 	drawText(name, x, y, zoneChipPx, col)
 	drawText(metal, x+measureText(name, zoneChipPx)+12, y+2, zoneChipPx-3, visorDim)
+	for i, p := range alliesOn(a.curr.Landing, z.Body, localPlayer) {
+		at := boxAt(r.Max.X-float64((i+1)*chipDot)-6, (r.Min.Y+r.Max.Y)/2-5, 10, 10)
+		visorBar(at, teamColors[int(p)%len(teamColors)])
+	}
+}
+
+// drawLandingNames writes over each place on the planet in view who lands there: the allies,
+// and once nobody can choose any more the player too.
+func (a *App) drawLandingNames() {
+	cam := a.camera3D()
+	eye := mvec(cam.Position).Sub(a.bodyPos(a.focus, 1))
+	for _, z := range a.curr.Landing.Zones {
+		own := z.Player == localPlayer && !watching
+		if z.Body != a.focus || own && (!hasAllies(&a.curr) || a.curr.Landing.Stage == protocol.LandingDrop) || a.curr.Landing.Stage != protocol.LandingChoice && !z.Chosen {
+			continue
+		}
+		at := z.Spot
+		if !z.Chosen {
+			at = z.Center
+		}
+		if at.Norm().Dot(eye) < at.Len() { // on the other side of the planet
+			continue
+		}
+		p := rl.Vector2Scale(rl.GetWorldToScreen(vec(at.Add(a.bodyPos(a.focus, 1))), cam), float32(1/zoom))
+		name, col := playerName(z.Player), teamColors[int(z.Player)%len(teamColors)]
+		if own && playerNames[z.Player] == "" {
+			name = "You"
+		}
+		const size = 18
+		w := float64(faceWidth(faceBold, name, size))
+		r := boxAt(float64(p.X)-w/2-14, float64(p.Y)-58, w+28, 28)
+		visorKey(r, keyState{on: z.Chosen})
+		visorBar(boxAt(r.Min.X+5, r.Min.Y+6, 4, 16), col)
+		faceText(faceBold, name, int32(r.Min.X)+17, int32(r.Min.Y)+4, size, rl.White)
+	}
+}
+
+// drawCountdown is the seconds until the commanders drop, large, each with a small jump. They
+// need no words, and while the pods fall there is nothing to read at all.
+func (a *App) drawCountdown() {
+	l := &a.curr.Landing
+	if l.Stage != protocol.LandingCountdown {
+		return
+	}
+	left := (float64(l.TicksLeft) + 1 - a.acc*float64(a.cfg.TickRate)) / float64(a.cfg.TickRate)
+	n := int(math.Ceil(left - 1e-9))
+	since := float64(n) - left // since this number came up
+	size := int32(150 * (1 + 0.35*math.Exp(-9*since)))
+	col := rl.White
+	if n <= 3 {
+		col = visorWarn
+	}
+	col.A = uint8(255 * (1 - 0.55*smoothstep(0.6, 1, since)))
+	s, x, y := fmt.Sprint(max(n, 1)), int32(winW()/2), int32(winH()*0.2)
+	shadowText(faceBold, s, x-faceWidth(faceBold, s, size)/2, y-size/2, size, col)
 }
 
 // drawZoneTags names the planets to start on in the view of the whole system: a click on the

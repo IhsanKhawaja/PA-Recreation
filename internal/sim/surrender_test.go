@@ -47,9 +47,7 @@ func TestSurrenderWhileLanding(t *testing.T) {
 	}
 	z := w.Snapshot().Landing.Zones[0]
 	w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdLand, Body: z.Body, Pos: z.Spot}})
-	if w.Snapshot().Landing.On {
-		t.Fatal("still waiting for a player who left")
-	}
+	comeDown(t, w)
 	w.Step(nil)
 	if over, winner, _ := w.GameOver(); !over || winner != 1 {
 		t.Fatalf("over %v winner %d, want player 1 to win", over, winner)

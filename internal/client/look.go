@@ -722,7 +722,7 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 			r.drawPatches(b.plates, r.ground.mat.Material, center, see)
 		}
 	}
-	r.drawSpots(pm, center, a.unitR, a.catalog[a.input.placing].NeedsMetalSpot || a.curr.Landing.On)
+	r.drawSpots(pm, center, a.unitR, a.catalog[a.input.placing].NeedsMetalSpot || a.curr.Landing.On && a.curr.Landing.Stage != protocol.LandingDrop)
 	if pm.body == a.focus && !a.skips("plants") {
 		r.drawProps(center, nil, r.q == QualityHigh && effects.on(effGrass))
 		r.drawFlora(center, nil, 0)
@@ -949,7 +949,8 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	a.unitR.queueUnits(a.units, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	r.queueMaking(a, mvec(cam.Position), float64(rl.GetScreenHeight()), alpha)
 	r.queueLiftoffs(a, mvec(cam.Position), float64(rl.GetScreenHeight()), alpha)
-	for _, k := range a.wrecksInView(alpha) { // the shader's soot does the rest
+	r.queuePods(a, mvec(cam.Position), float64(rl.GetScreenHeight()), alpha) // drop.go
+	for _, k := range a.wrecksInView(alpha) {                                // the shader's soot does the rest
 		r.queue(a.wrecks.asUnit(a, k, a.bodyPos(a.focus, alpha)), nil, true, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	}
 	a.perf.lap(perfQueue)

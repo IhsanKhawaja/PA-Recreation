@@ -100,6 +100,13 @@ func TestSetupDefaultHash(t *testing.T) {
 	}
 }
 
+// comeDown lets the time pass from the last choice until the commanders are on the ground.
+func comeDown(g client.Sim) {
+	for range sim.LandingCountdown + sim.LandingDrop {
+		g.Step(nil)
+	}
+}
+
 // A game from the setup screen opens with the landing phase (G12): the AIs
 // choose at once, the game waits for the player, and then everybody plays.
 func TestSetupLanding(t *testing.T) {
@@ -118,6 +125,7 @@ func TestSetupLanding(t *testing.T) {
 	z := s.Landing.Zones[0]
 	at := w.Bodies[0].Terrain.Cells[z.Cells[len(z.Cells)/2]]
 	g.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdLand, Body: 1, Pos: at}})
+	comeDown(g)
 	if s = view.Snapshot(); s.Landing.On || len(s.Units) == 0 || s.Units[0].Pos.Norm().AngleTo(at) > 1e-9 {
 		t.Fatal("the commander didn't land where the player chose")
 	}
@@ -139,6 +147,7 @@ func TestSetupLandingWithoutAI(t *testing.T) {
 	w, g, _ := newMatch(setupConfig(testSetup(client.SlotYou, client.SlotAI), true), false)
 	z := w.SnapshotFor(1).Landing.Zones[0]
 	g.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdLand, Body: 1, Pos: z.Spot}})
+	comeDown(g)
 	if w.Snapshot().Landing.On {
 		t.Fatal("the game waits for a player that isn't there")
 	}
@@ -227,6 +236,7 @@ func TestSetupStartsOnPlanets(t *testing.T) {
 		for range 40 {
 			g.Step(nil)
 		}
+		comeDown(g)
 		on := w.StartBodies()
 		if w.Snapshot().Landing.On || on[0] != to.Body || useAI && (on[1] == to.Body || on[2] == to.Body) {
 			t.Errorf("computers %v: landing %v, starts on %v, want %d first", useAI, w.Snapshot().Landing.On, on, to.Body)

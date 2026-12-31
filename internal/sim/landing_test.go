@@ -20,6 +20,20 @@ func landCmd(p protocol.PlayerID, pos mathx.Vec3) []protocol.Command {
 	return []protocol.Command{{Player: p, Kind: protocol.CmdLand, Body: 1, Pos: pos}}
 }
 
+// comeDown lets the time pass from the last choice until the commanders are on the ground.
+func comeDown(t *testing.T, w *World) {
+	t.Helper()
+	for i := range LandingCountdown + LandingDrop {
+		if s := w.SnapshotFor(1).Landing; !s.On || s.Stage == protocol.LandingChoice || len(w.SnapshotFor(1).Units) != 0 {
+			t.Fatalf("%d ticks after the choice: %+v", i, s.Stage)
+		}
+		w.Step(nil)
+	}
+	if w.landing.on {
+		t.Fatal("the commanders should be down by now")
+	}
+}
+
 // farCell is the cell of z farthest from its offered spot.
 func farCell(w *World, z protocol.LandingZone) mathx.Vec3 {
 	pl := w.Bodies[0].Terrain
@@ -103,13 +117,23 @@ func TestLandingChoice(t *testing.T) {
 	if s := w.SnapshotFor(1).Landing; !s.On || !s.Zones[0].Chosen || s.Zones[0].Spot.Norm().AngleTo(want) > 1e-9 {
 		t.Fatal("the choice was not taken, or the game did not wait for player 2")
 	}
-	for w.tick%vision.Interval != 0 { // the tick that lights the map
-		w.Step(nil)
-	}
 	w.Step(landCmd(2, w.Snapshot().Landing.Zones[1].Spot))
+	if s := w.SnapshotFor(1).Landing; s.Stage != protocol.LandingCountdown || s.TicksLeft != LandingCountdown {
+		t.Fatalf("both have chosen: %+v, want the countdown", s)
+	}
+	w.Step(landCmd(1, z[0].Center)) // too late
+	for w.landing.stage != protocol.LandingDrop {
+		w.Step(landCmd(1, z[0].Center))
+	}
+	if s := w.SnapshotFor(1).Landing; s.TicksLeft != LandingDrop || s.Zones[0].Spot.Norm().AngleTo(want) > 1e-9 {
+		t.Fatalf("the drop begins with %+v", s)
+	}
+	for w.landing.on {
+		w.Step(landCmd(1, z[0].Center))
+	}
 	s := w.SnapshotFor(1)
 	if s.Landing.On || len(s.Landing.Zones) != 0 {
-		t.Fatal("both have chosen, but the game hasn't begun")
+		t.Fatal("the commanders are down, but the game hasn't begun")
 	}
 	if len(s.Units) != 1 || s.Units[0].Pos.Norm().AngleTo(want) > 1e-9 || s.Units[0].ID != w.Players[0].Commander {
 		t.Fatalf("player 1 sees %+v, want its commander on the chosen spot", s.Units)
@@ -156,13 +180,11 @@ func TestLandingTimeout(t *testing.T) {
 	for range LandingTime - 1 {
 		w.Step(nil)
 	}
-	if !w.Snapshot().Landing.On {
-		t.Fatal("the phase ended early")
+	if w.Snapshot().Landing.Stage != protocol.LandingChoice {
+		t.Fatal("the choice ended early")
 	}
 	w.Step(nil)
-	if w.Snapshot().Landing.On {
-		t.Fatal("the phase didn't end in time")
-	}
+	comeDown(t, w)
 	cfg.Landing = false
 	plain := New(cfg)
 	for i, p := range w.Players {
@@ -198,5 +220,60 @@ func TestLandingDeterministic(t *testing.T) {
 	}
 	if a[9] != c[9] || a[10] == c[10] || a[399] == c[399] {
 		t.Fatal("the hash misses the choice")
+	}
+}
+
+// Allies see each other's zones and choices from the first tick on, enemies nothing of
+// each other, and whoever watches sees everything.
+func TestAlliesSeeWhereTheyLand(t *testing.T) {
+	cfg := landingConfig(4, 4, 45)
+	cfg.Teams = []uint8{1, 2, 1, 2}
+	w := New(cfg)
+	z := w.Snapshot().Landing.Zones
+	w.Step(landCmd(3, farCell(w, z[2])))
+	for v, want := range [][]protocol.PlayerID{{1, 2, 3, 4}, {1, 3}, {2, 4}, {1, 3}, {2, 4}} {
+		var got []protocol.PlayerID
+		for _, z := range w.SnapshotFor(protocol.PlayerID(v)).Landing.Zones {
+			got = append(got, z.Player)
+			if z.Chosen != (z.Player == 3) {
+				t.Errorf("viewer %d: player %d has chosen: %v", v, z.Player, z.Chosen)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("viewer %d is told of the zones of %v, want %v", v, got, want)
+		}
+	}
+}
+
+// Whoever doesn't choose in time comes down on the planet an ally has chosen.
+func TestLateLandingWithAlly(t *testing.T) {
+	var w *World
+	on := func(p protocol.PlayerID) (out []protocol.LandingZone) {
+		for _, z := range w.Snapshot().Landing.Zones {
+			if z.Player == p {
+				out = append(out, z)
+			}
+		}
+		return out
+	}
+	i := -1
+	for seed := uint64(1); seed <= 6 && i < 0; seed++ {
+		cfg := startsConfig(seed, 4, 4, true)
+		cfg.Teams = []uint8{1, 1, 2, 2}
+		w = New(cfg)
+		i = slices.IndexFunc(on(1), func(z protocol.LandingZone) bool {
+			return z.Body > 1 && slices.ContainsFunc(on(2), func(o protocol.LandingZone) bool { return o.Body == z.Body })
+		})
+	}
+	if i < 0 {
+		t.Fatal("the test needs a second planet where both can start")
+	}
+	to := on(1)[i]
+	w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdLand, Body: to.Body, Pos: to.Spot}})
+	for w.landing.on {
+		w.Step(nil)
+	}
+	if got, want := w.StartBodies(), []protocol.BodyID{to.Body, to.Body, 1, 1}; !slices.Equal(got, want) {
+		t.Errorf("they start on %v, want %v", got, want)
 	}
 }

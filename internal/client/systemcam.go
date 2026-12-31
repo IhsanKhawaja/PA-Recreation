@@ -198,6 +198,11 @@ func (a *App) camera3D() rl.Camera3D {
 		return *a.lookCam
 	}
 	c := a.overGround(a.cam.Camera3D())
+	if up := a.podGaze(mvec(c.Position), mvec(c.Target)); up > 0 { // drop.go
+		to := rl.Vector3Subtract(c.Target, c.Position)
+		right := rl.Vector3Normalize(rl.Vector3CrossProduct(to, c.Up))
+		c.Target, c.Up = rl.Vector3Add(c.Position, rotateAbout3(to, right, up)), rotateAbout3(c.Up, right, up)
+	}
 	if a.jolt != (mathx.Vec3{}) { // planetbreak.go
 		c.Position, c.Target = rl.Vector3Add(c.Position, vec(a.jolt)), rl.Vector3Add(c.Target, vec(a.jolt.Scale(0.6)))
 	}

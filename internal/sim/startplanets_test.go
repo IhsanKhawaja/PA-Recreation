@@ -113,9 +113,7 @@ func TestLandOnAnotherPlanet(t *testing.T) {
 		t.Fatalf("chosen are the planets %v, want only %d", got, z.Body)
 	}
 	land(2, w.SnapshotFor(2).Landing.Zones[0], w.SnapshotFor(2).Landing.Zones[0].Spot)
-	if w.Snapshot().Landing.On {
-		t.Fatal("both have chosen, but the game hasn't begun")
-	}
+	comeDown(t, w)
 	c := w.Unit(w.Players[0].Commander)
 	b := w.Body(z.Body)
 	if c.Body != z.Body || c.Cell != b.Terrain.CellAt(z.Spot) || !w.CellVisible(1, z.Body, c.Cell) || w.StartPositions()[0] != c.Pos || !slices.Equal(w.StartBodies(), []protocol.BodyID{z.Body, 1}) {
