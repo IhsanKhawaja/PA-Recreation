@@ -46,7 +46,7 @@ func artilleryHabits() habits {
 	return habits{
 		fabs: 5, fabEvery: 3, turrets: 1, advTurrets: 1, scrapperEvery: 12,
 		firstWave: 2000, waveStep: 700, waveCap: 3500, waveIncome: 60, waveWait: 400 * 20, hold: holdRatio, easyTimes: 1,
-		advExtractors: 9, advFactories: 2, advIncome: 110, titan: advTitan, silo: siloIncome,
+		advExtractors: 9, advFactories: 2, advIncome: 110, titan: advTitan, silo: siloIncome, siege: gunnerSiege,
 		airfields: noAirfields, works: (*Player).creep, saver: (*Player).gunsFirst, camps: true, picks: (*Player).gunnerPick,
 	}
 }
@@ -63,19 +63,29 @@ func (p *Player) creep(b *protocol.UnitState) (def protocol.DefID, dir mathx.Vec
 	if b.ID == p.commander || !buildsGates(b.Def) || defs.Get(b.Def).Advanced || !p.haveEnemy {
 		return "", mathx.Vec3{}, false
 	}
+	if !p.enlist(b, p.hands()) {
+		return "", mathx.Vec3{}, false
+	}
+	def, dir, ok = p.creepSite()
+	return def, dir, ok || p.count(defs.Artillery) > 0 // waits
+}
+
+// enlist reports whether builder b is one of the crew that builds towards the enemy, which
+// it joins if the crew is smaller than most and it is time for one.
+func (p *Player) enlist(b *protocol.UnitState, most int) bool {
 	p.crew = slices.DeleteFunc(p.crew, func(id protocol.EntityID) bool {
 		is := func(w protocol.UnitState) bool { return w.ID == id }
 		return !slices.ContainsFunc(p.builders, is) && !slices.ContainsFunc(p.salvagers, is) && !slices.ContainsFunc(p.working, func(w work) bool { return w.id == id })
 	})
-	if !slices.Contains(p.crew, b.ID) {
-		if len(p.crew) >= p.hands() || p.fabsReady-len(p.crew) < 2 || p.extractors() < creepSpots || p.energyStalled() ||
-			p.count(defs.BotFactory)+p.count(defs.VehicleFactory) < minFactories || p.budget() < creepIncome {
-			return "", mathx.Vec3{}, false
-		}
-		p.crew = append(p.crew, b.ID)
+	if slices.Contains(p.crew, b.ID) {
+		return true
 	}
-	def, dir, ok = p.creepSite()
-	return def, dir, ok || p.count(defs.Artillery) > 0 // waits
+	if len(p.crew) >= most || p.fabsReady-len(p.crew) < 2 || p.extractors() < creepSpots || p.energyStalled() ||
+		p.count(defs.BotFactory)+p.count(defs.VehicleFactory) < minFactories || p.budget() < creepIncome {
+		return false
+	}
+	p.crew = append(p.crew, b.ID)
+	return true
 }
 
 // creepSite is what the line of guns needs next.
@@ -205,15 +215,15 @@ func (p *Player) gunsFirst() bool {
 
 // siegeFrom is the metal per second to spend before the first Siege Cannon.
 func (p *Player) siegeFrom() float64 {
-	if p.style == Artillery {
-		return gunnerSiege
+	if from := p.how().siege; from > 0 {
+		return from
 	}
 	return siegeIncome
 }
 
 // hands is how many builders work on the line of guns.
 func (p *Player) hands() int {
-	if p.easy {
+	if p.easy != nil {
 		return 1
 	}
 	return min(creepHands+moreHands, 2+int(max(0, p.budget()-creepIncome)/handStep))

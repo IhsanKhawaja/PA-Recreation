@@ -74,7 +74,7 @@ func playerList(list string, players int) (out []protocol.PlayerID, err error) {
 }
 
 // styleNames are the -styles, in the order of ai.Style.
-var styleNames = []string{"balanced", "rusher", "builder", "flyer", "turtle", "artillery", "swarm", "nuker", "titan"}
+var styleNames = []string{"balanced", "rusher", "builder", "flyer", "turtle", "artillery", "swarm", "orbiter", "striker", "creeper", "expander"}
 
 // parseStyles reads "balanced,rusher": what each player is, in ID order.
 func parseStyles(list string) (out []uint8, err error) {

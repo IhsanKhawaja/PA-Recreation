@@ -21,8 +21,10 @@ const (
 	Turtle                 // a fortress, and out of it big guns, missiles and a titan (turtle.go)
 	Artillery              // guns that creep up to the enemy, and lobbers behind a screen (artillery.go)
 	Swarm                  // cheap basic units without end, from more factories than anybody else's (swarm.go)
-	Nuker                  // to a missile silo as fast as it can (nuker.go)
-	Titan                  // ... and to a titan (titan.go)
+	Orbiter                // laser satellites as early as can be (orbiter.go)
+	Striker                // all its bombers at once at the commander (striker.go)
+	Creeper                // laser towers, step by step to the enemy (creeper.go)
+	Expander               // metal first, and hardly an army until it has a lot of it (expander.go)
 	NumStyles
 )
 
@@ -54,6 +56,11 @@ type habits struct {
 	noStrike    uint64                         // no laser satellites before this tick
 	noHealers   bool                           // no Welders: they cost more than what they would heal
 	orbitAt     uint64                         // from this tick on it wants a launcher without metal to spare for one: two flyers could go on for ever; 0 = never
+	orbitSpots  int                            // extractors before satellites; 0 = as many as everybody (orbitAfter)
+	orbitIncome float64                        // ... and metal per second
+	strikes     int                            // satellites at once, 0 = maxStrike
+	snipes      bool                           // they go for the commander from the start
+	siege       float64                        // metal per second to spend before the first Siege Cannon, 0 = siegeIncome
 	landAt      int                            // extractors before the second land factory
 	airEarly    bool                           // the airfield comes before the second land factory
 	airfields   func(p *Player) int            // how many air factories, whatever else there is
@@ -104,8 +111,10 @@ func init() {
 			advExtractors: advExtractors, advFactories: 1, advIncome: advIncome, titan: advTitan, silo: 250,
 			noSea: 12 * 1200, landAt: 7, orbitAt: 16 * 1200, airEarly: true, airfields: flyerFields, nextFactory: flyerNext,
 		},
-		Turtle: turtleHabits(), Artillery: artilleryHabits(), Swarm: swarmHabits(), Nuker: nukerHabits(), Titan: titanHabits(),
+		Turtle: turtleHabits(), Artillery: artilleryHabits(), Swarm: swarmHabits(),
 	}
+	// These begin with the habits of others.
+	styles[Orbiter], styles[Striker], styles[Creeper], styles[Expander] = orbiterHabits(), strikerHabits(), creeperHabits(), expanderHabits()
 }
 
 // how are p's habits.
@@ -177,11 +186,11 @@ func (p *Player) suits(f protocol.DefID, n int) bool {
 	if p.style == Artillery {
 		return f == defs.AdvBotFactory || f == defs.AdvVehicleFactory
 	}
-	return p.style != Flyer || n > 0 || defs.Get(f).Layer == protocol.LayerAir || f == defs.AdvAirFactory
+	return !p.flies() || n > 0 || defs.Get(f).Layer == protocol.LayerAir || f == defs.AdvAirFactory
 }
 
 // fabFrom reports whether p's factory of def makes its fabricators: a flyer's come from
 // the airfields once it has one, and are quick to get about.
 func (p *Player) fabFrom(def protocol.DefID) bool {
-	return p.style != Flyer || def == defs.AirFactory || p.mine[defs.AirFactory] == 0
+	return !p.flies() || def == defs.AirFactory || p.mine[defs.AirFactory] == 0
 }

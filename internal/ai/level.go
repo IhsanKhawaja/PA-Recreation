@@ -54,6 +54,9 @@ const (
 func (p *Player) ForIncomes(times []float64) *Player {
 	i := int(p.id) - 1
 	p.easy = nil
+	if i < len(times) {
+		p.income = times[i]
+	}
 	if i < len(times) && times[i] < 1 {
 		p.easy = easyHands
 		if times[i] == CasualIncome {

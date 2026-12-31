@@ -456,8 +456,9 @@ type Player struct {
 	gunLine     bool                // ... with at least one gun
 	firstAttack uint64              // the tick before which it doesn't attack
 
-	easy  *handicap                    // level.go; nil = none
-	rests map[protocol.EntityID]uint64 // until when a factory stands, 0 while it works
+	income float64                      // times the usual (level.go)
+	easy   *handicap                    // level.go; nil = none
+	rests  map[protocol.EntityID]uint64 // until when a factory stands, 0 while it works
 }
 
 type reservation struct {
@@ -478,11 +479,12 @@ type structure struct {
 // New returns an AI for player id on the body described by td.
 func New(id protocol.PlayerID, td protocol.TerrainData) *Player {
 	return &Player{
-		id:    id,
-		td:    td,
-		loc:   geo.NewLocator(td.Cells, td.Neighbors, td.Triangles),
-		paths: newWalkMap(&td), // here, while the match loads
-		mine:  map[protocol.DefID]int{},
+		id:     id,
+		income: 1,
+		td:     td,
+		loc:    geo.NewLocator(td.Cells, td.Neighbors, td.Triangles),
+		paths:  newWalkMap(&td), // here, while the match loads
+		mine:   map[protocol.DefID]int{},
 
 		salvaged:  map[protocol.EntityID]uint64{},
 		salvaging: map[protocol.EntityID]bool{},
@@ -1120,9 +1122,10 @@ func (p *Player) wantEnergy() bool {
 // income. It gates starting each strike unit, and (with metal floating, so
 // orbit starts on what the land factories leave over) the launcher.
 func (p *Player) orbitReady() bool {
-	return p.extractors() >= orbitAfter &&
+	spots, income := p.orbitFrom()
+	return p.extractors() >= spots &&
 		p.count(defs.BotFactory)+p.count(defs.VehicleFactory) >= minFactories &&
-		p.metal.Income >= orbitIncome
+		p.metal.Income >= income
 }
 
 // floating reports whether metal is piling up: over half of the usual capacity.
@@ -1397,7 +1400,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				}
 				// Orbital strike units are expensive: only a few, and only
 				// while the economy is established (T9c).
-				if isStrike(id) && (p.myStrike >= maxStrike || !p.orbitReady() || p.simple() || p.tick < p.how().noStrike) {
+				if isStrike(id) && (p.myStrike >= p.strikesMost() || !p.orbitReady() || p.simple() || p.tick < p.strikesFrom()) {
 					continue
 				}
 				if d.Weapon.SelfDestruct {
@@ -2059,7 +2062,7 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 // its target is not re-ordered, so a pass only re-aims satellites whose target died or changed (the commander moved and
 // defenses near its new position come first).
 func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
-	if p.tick < p.lastOrbit+reaimEvery || p.quiet() {
+	if p.tick < p.lastOrbit+reaimEvery || p.quiet() || p.how().snipes && p.tick < p.surprise() {
 		return cmds
 	}
 	p.lastOrbit = p.tick
@@ -2181,7 +2184,7 @@ func (p *Player) strikeTargets(sats []*soldier) []contact {
 	has := func(cs []contact, id protocol.EntityID) int {
 		return slices.IndexFunc(cs, func(c contact) bool { return c.id == id })
 	}
-	snipe := p.seeCmdr && p.tick >= strikeCommanderAfter
+	snipe := p.seeCmdr && (p.tick >= strikeCommanderAfter || p.how().snipes)
 	if _, ok := p.breaker(); ok {
 		snipe = false
 	}

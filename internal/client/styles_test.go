@@ -11,7 +11,7 @@ import (
 // The names on the setup screen are the styles that the computer player knows.
 func TestStylesAreTheAIs(t *testing.T) {
 	want := map[string]ai.Style{"Balanced": ai.Balanced, "Rusher": ai.Rusher, "Builder": ai.Builder, "Flyer": ai.Flyer,
-		"Turtle": ai.Turtle, "Artillery": ai.Artillery, "Swarm": ai.Swarm, "Nuker": ai.Nuker, "Titan": ai.Titan}
+		"Turtle": ai.Turtle, "Artillery": ai.Artillery, "Swarm": ai.Swarm, "Orbital": ai.Orbiter, "Bomber strike": ai.Striker, "Tower creep": ai.Creeper, "Expander": ai.Expander}
 	if len(aiStyles) != int(ai.NumStyles)+1 || aiStyles[ai.NumStyles].style != styleAny {
 		t.Fatalf("%d choices for %d styles", len(aiStyles), ai.NumStyles)
 	}

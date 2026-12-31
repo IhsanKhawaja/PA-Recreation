@@ -62,7 +62,7 @@ func TestEasySwarmStaysSmall(t *testing.T) {
 	for i := range p.army {
 		metal += defs.Get(p.army[i].def).Cost.Metal
 	}
-	if n := p.count(defs.BotFactory) + p.count(defs.VehicleFactory); n > easyFactories || metal > easyArmy+13*easyArmyMore {
+	if n := p.count(defs.BotFactory) + p.count(defs.VehicleFactory); n > easyHands.factories || metal > easyHands.army+13*easyHands.armyMore {
 		t.Errorf("%d factories, an army worth %.0f", n, metal)
 	}
 	if len(sizes) == 0 || float64(sizes[1])*defs.Get(defs.BotRaider).Cost.Metal > easyMost*1.5+110 {
@@ -86,8 +86,8 @@ func TestSwarmFactoriesFollowIncome(t *testing.T) {
 	if n := p.swarmFactories(); n != swarmMost {
 		t.Errorf("%d of at most %d", n, swarmMost)
 	}
-	p.easy = true
-	if n := p.swarmFactories(); n != easyFactories {
+	p.easy = easyHands
+	if n := p.swarmFactories(); n != easyHands.factories {
 		t.Errorf("an easy one wants %d", n)
 	}
 }
