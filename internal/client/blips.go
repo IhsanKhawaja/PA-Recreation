@@ -16,7 +16,7 @@ import (
 const (
 	blipJump  = 6.0  // farther than this in one tick is another contact, not the same one moving
 	blipPulse = 1.6  // seconds between two pulses
-	blipPx    = 10.0 // a blip's radius, one size at every zoom as the units' icons
+	blipPx    = 12.0 // a blip's radius, one size at every zoom as the units' icons
 )
 
 var (
@@ -59,7 +59,7 @@ func (a *App) drawBlips(alpha float64) {
 	a.blipPos = blipPositions(a.blipPos[:0], a.prev.Blips, a.curr.Blips, a.focus, alpha)
 	cam, camera := a.camView(), a.camera3D()
 	center, radius := a.bodyPos(a.focus, alpha), a.bodyRadius(a.focus)
-	px := float32(blipPx * a.hudScale())
+	px := float32(blipPx * a.iconScale())
 	beat := math.Mod(rl.GetTime(), blipPulse) / blipPulse
 	for _, local := range a.blipPos {
 		p := center.Add(a.liftLocal(a.focus, local))

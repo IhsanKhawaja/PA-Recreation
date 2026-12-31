@@ -124,7 +124,7 @@ flat in float plain;
 uniform sampler2D texture0;
 out vec4 finalColor;
 void main() {
-    vec4 t = texture(texture0, uv);
+    vec4 t = texture(texture0, uv, -0.5); // a little sharper, for marks at 12 to 16 pixels
     finalColor = (plain > 0.5 ? vec4(1.0) : t) * color;
 }
 `

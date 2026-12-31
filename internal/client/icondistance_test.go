@@ -112,13 +112,13 @@ func TestIconsKeepTheirSize(t *testing.T) {
 }
 
 // The sizes of Titans' own pictures, in pixels, are the guide (ASKS.md): the
-// side of a square as large as the picture.
+// side of a square as large as the picture. Ours are about 1.3 times that.
 func TestIconSizesFollowTitans(t *testing.T) {
 	for id, titans := range map[protocol.DefID]float64{
 		defs.BotRaider: 15, defs.VehicleTank: 19, defs.AirFighter: 21, defs.NavalFrigate: 25, defs.MetalExtractor: 22,
 		defs.EnergyPlant: 22, defs.BotFactory: 26, defs.AdvVehicleFactory: 30, defs.Commander: 34, defs.BotTitan: 29, defs.VehicleTitan: 35,
 	} {
-		if px := iconSide(infoOfDef(id)); px < 0.8*titans || px > 1.25*titans {
+		if px := iconSide(infoOfDef(id)); px < titans || px > 1.65*titans {
 			t.Errorf("%s: %.1f pixels, Titans has %v", id, px, titans)
 		}
 	}
@@ -176,5 +176,23 @@ func TestIconPick(t *testing.T) {
 	a.units[0].icon, a.units[1].icon = 0, 0
 	if i := a.iconPick(cam.Pos, ray(0)); i >= 0 {
 		t.Errorf("found %d, but both are models", i)
+	}
+}
+
+// Settings > Gameplay > Icon size scales every icon alike.
+func TestIconSizeSetting(t *testing.T) {
+	a := &App{units: []unitView{{info: *infoOfDef(defs.BotRaider)}, {info: *infoOfDef(defs.Commander)}}}
+	a.cam = NewOrbitCamera(500)
+	a.settings = DefaultSettings()
+	a.markIcons(0)
+	bot, com := a.units[0].iconPx, a.units[1].iconPx
+	a.settings.Gameplay.IconSize = 2
+	a.markIcons(0)
+	if a.units[0].iconPx != 2*bot || a.units[1].iconPx != 2*com {
+		t.Errorf("%v and %v, want twice %v and %v", a.units[0].iconPx, a.units[1].iconPx, bot, com)
+	}
+	a.settings.Gameplay.IconSize = 0.1
+	if a.settings.normalize(); a.settings.Gameplay.IconSize != iconSizeRange[0] {
+		t.Errorf("%v is allowed", a.settings.Gameplay.IconSize)
 	}
 }

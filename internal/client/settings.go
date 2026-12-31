@@ -68,6 +68,7 @@ type GameplaySettings struct {
 
 	UnitIcons    string  `json:"unit_icons"`    // unitIcons* constants: when units have icons on them (icondistance.go)
 	IconDistance float64 `json:"icon_distance"` // a factor on how far from the camera that is
+	IconSize     float64 `json:"icon_size"`     // a factor on the icons' side
 }
 
 // OnlineSettings: matches with other people.
@@ -117,7 +118,7 @@ var (
 		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, CamGlide: 1, UIScale: 1},
 		Graphics: GraphicsSettings{WindowMode: windowed, Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String()},
 		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8, Alerts: 1},
-		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard, UnitIcons: unitIconsDistance, IconDistance: 1},
+		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard, UnitIcons: unitIconsDistance, IconDistance: 1, IconSize: 1},
 		Online:   OnlineSettings{Name: "Player"},
 	}
 )
@@ -149,6 +150,7 @@ func (s *Settings) normalize() {
 	clamp(&s.General.CamGlide, glideRange[0], glideRange[1], d.General.CamGlide)
 	clamp(&s.General.UIScale, uiScaleRange[0], uiScaleRange[1], d.General.UIScale)
 	clamp(&s.Gameplay.IconDistance, iconDistRange[0], iconDistRange[1], d.Gameplay.IconDistance)
+	clamp(&s.Gameplay.IconSize, iconSizeRange[0], iconSizeRange[1], d.Gameplay.IconSize)
 	clamp(&s.Audio.Master, 0, 1, d.Audio.Master)
 	clamp(&s.Audio.Music, 0, 1, d.Audio.Music)
 	clamp(&s.Audio.Effects, 0, 1, d.Audio.Effects)

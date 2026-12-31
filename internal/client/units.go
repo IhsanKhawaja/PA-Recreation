@@ -244,8 +244,8 @@ func (v *unitView) describe(s *protocol.Snapshot) string {
 
 // tinyModelFrac is how small a model may be, as a fraction of the strategic
 // icon over it, before it is not drawn. The size goes by the ball around the
-// model, which few fill, so the icon hides nearly all of one half as large again.
-const tinyModelFrac = 1.5
+// model, which few fill, so the icon hides nearly all of one a fifth larger.
+const tinyModelFrac = 1.2
 
 // modelPx is the projected diameter in pixels of a shape of the given radius,
 // dist away from a camera with vertical field of view fovyDeg, on a

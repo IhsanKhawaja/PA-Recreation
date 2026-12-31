@@ -10,8 +10,8 @@ import (
 )
 
 // stratCell is the side of one icon cell in the atlas. Each def has two
-// cells: the shape (white with a dark edge, tinted by team color when
-// drawn) and the glyph (dark, never tinted).
+// cells: the shape (white with a grey outline, tinted by team color when
+// drawn) and the glyph (white with a dark halo, never tinted).
 const stratCell = 64
 
 // stratIcons is the cached atlas of every def's 2D icon, rendered once.
@@ -93,8 +93,10 @@ func (a *App) iconTint(def protocol.DefID) rl.Color {
 	return rl.White
 }
 
-// iconOutline is the dark of an icon's edge and mark.
-var iconOutline = rl.NewColor(10, 14, 24, 255)
+var (
+	iconOutline = rl.NewColor(22, 24, 32, 255)
+	iconHalo    = rl.NewColor(0, 0, 0, 230)
+)
 
 func drawIconShape(sh iconShape, adv bool, cx, cy float32) {
 	c := rl.NewVector2(cx, cy)
@@ -116,13 +118,16 @@ func drawIconShape(sh iconShape, adv bool, cx, cy float32) {
 			rl.DrawRectangleRounded(rl.NewRectangle(cx-r, cy-r*0.8, r*2, r*1.6), 0.3, 6, col)
 		}
 	}
-	// The side's color, solid once tinted, with a thin dark edge: at 16 pixels a
-	// finer picture is a smudge. The second tier has a dark line inside.
+	// A bright line around dark glass, both in the side's color once tinted.
+	glassy, line := rl.NewColor(92, 92, 92, 255), rl.White
 	fill(31, iconOutline)
-	fill(27.5, rl.White)
+	fill(28, line)
 	if adv {
-		fill(24, iconOutline)
-		fill(21, rl.White)
+		fill(24.5, iconOutline)
+		fill(21.5, line)
+		fill(18.5, glassy)
+	} else {
+		fill(23, glassy)
 	}
 	if sh == shapeRing {
 		rl.DrawRing(c, 26, 29, 0, 360, 32, rl.White)
@@ -146,8 +151,11 @@ func triangle(a, b, c rl.Vector2, col rl.Color) {
 	rl.DrawTriangle(a, b, c, col)
 }
 
-// drawIconGlyph draws the mark, dark on the side's color.
-func drawIconGlyph(g iconGlyph, cx, cy float32) { glyphPass(g, cx, cy, iconOutline, 0) }
+// drawIconGlyph draws the glyph twice: a dark halo, then white.
+func drawIconGlyph(g iconGlyph, cx, cy float32) {
+	glyphPass(g, cx, cy, iconHalo, 7)
+	glyphPass(g, cx, cy, rl.White, 0)
+}
 
 func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 	const u = 19.0 // glyph radius
@@ -301,7 +309,7 @@ func (a *App) drawStrategicIcons(alpha float64) {
 	camera := a.camera3D()
 	b := &a.overlay
 	b.reset()
-	always, limit, k := a.settings.Gameplay.UnitIcons == unitIconsAlways, a.iconLimit(), a.hudScale()
+	always, limit, k := a.settings.Gameplay.UnitIcons == unitIconsAlways, a.iconLimit(), a.iconScale()
 	for i := range a.ghosts { // faded, under everything else
 		v := &a.ghosts[i]
 		if v.state.Body != a.focus || iconBehind(cam, v.center) {
@@ -319,14 +327,14 @@ func (a *App) drawStrategicIcons(alpha float64) {
 		}
 		if cell, ok := a.stratIcons.cell(v.state.Def); ok {
 			p := rl.GetWorldToScreen(vec(v.center), camera)
-			tint := ghostTint(v.state.Owner)
+			tint := iconGhostTint(v.state.Owner)
 			tint.A = faded(tint.A, share)
 			b.add(overlayUnit{X: p.X, Y: p.Y, Size: float32(iconSide(&v.info) * k), Cell: float32(cell), Tint: tint})
 		}
 	}
 	shows := func(i int) bool { v := &a.units[i]; return v.icon > 0 && in.projected[i].Visible && !travels(&v.state) }
 	for i := range a.units { // the rings of a crowd lie under all of its icons, or they would hide them
-		if v, p := &a.units[i], &in.projected[i]; a.decals.picked[i] && v.iconAlone(p.Radius) && shows(i) {
+		if v, p := &a.units[i], &in.projected[i]; a.decals.picked[i] && v.iconic() && shows(i) {
 			size := float32(v.iconPx)
 			b.add(overlayUnit{X: float32(p.Screen.X), Y: float32(p.Screen.Y), Ring: max(size*0.62, 7)})
 		}
@@ -340,13 +348,9 @@ func (a *App) drawStrategicIcons(alpha float64) {
 			}
 			size := float32(v.iconPx)
 			u := overlayUnit{X: float32(p.Screen.X), Y: float32(p.Screen.Y), Tint: iconTint(v.state.Owner)}
-			if a.decals.picked[i] {
-				u.Tint = mixColor(u.Tint, rl.White, iconPicked)
-			} else {
-				u.Tint = mixColor(u.Tint, rl.White, iconBright)
-			}
+			u.Tint.A = iconAlpha(255)
 			if v.state.Built < 1 {
-				u.Tint.A = ghostAlpha + 40
+				u.Tint.A = iconAlpha(ghostAlpha + 40)
 			}
 			u.Tint.A = faded(u.Tint.A, v.icon)
 			if k, ok := a.stratIcons.cell(v.state.Def); ok {
@@ -374,11 +378,10 @@ func (u *overlayUnit) iconBar(size float32, f float64) {
 // faded is the opacity a when only a share of it shows.
 func faded(a uint8, share float64) uint8 { return uint8(float64(a)*share + 0.5) }
 
-// How much white an icon has in it: a little, so that it stands out on the
-// model below in the same color, and a selected one is nearly white, as in Titans.
-const (
-	iconBright = 0.2
-	iconPicked = 0.7
-)
-
 func iconBehind(cam camView, p mathx.Vec3) bool { return cam.Pos.Sub(p).Dot(cam.Forward) >= 0 }
+
+func iconGhostTint(o protocol.PlayerID) rl.Color {
+	c := ghostTint(o)
+	c.A = iconAlpha(c.A)
+	return c
+}

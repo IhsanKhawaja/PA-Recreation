@@ -1284,9 +1284,9 @@ V2 order markers and V3 holograms are meant to reuse them.
   from far away. Every unit gets it 260 world units from the camera (`iconDist`), times Settings > Gameplay > Icon distance, or always or never
   (Show unit icons). `markIcons` sets `unitView.icon` (0 to 1) every frame before `markTinyModels`; `iconMemory` keeps the last frame's answer by
   ID, an icon goes again only at 94% of the distance, and it fades in 0.18 s. From half on (`iconic`) the unit is clicked as an icon, an enemy also
-  aimed at (`iconPick`). The size (`iconSide`, `unitView.iconPx`) depends on the kind of unit and the window, never on the camera. A model up to
-  half as large again as its icon isn't drawn (`modelTooSmall`). While the model stands out more, the unit keeps the bar over it and the ring on
-  the ground; after that both are the icon's (`iconAlone`). `projectShown` finds the units' places on the screen, also for those who only watch.
+  aimed at (`iconPick`). The size (`iconSide`, `unitView.iconPx`) depends on the kind of unit, the window and Settings > Gameplay > Icon size, never on the camera. A model up to
+  a fifth larger than its icon isn't drawn (`modelTooSmall`). While the model stands out more, the unit keeps the bar over it; after
+  that it is the icon's (`iconAlone`). `projectShown` finds the units' places on the screen, also for those who only watch.
 
 **Order lines (`orderlines.go`, V2).** Where own units are going, drawn through the surface decals.
 - `orderChain` turns a unit's `OrderQueue` into legs (pure, tested): unit → first destination → second …,

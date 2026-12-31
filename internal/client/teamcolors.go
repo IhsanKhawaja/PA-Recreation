@@ -60,8 +60,8 @@ func (a *App) setPlayerColors(set string) {
 	}
 }
 
-// iconTint is a player's color on the 2D icons: a white one would pass for the
-// icon of something selected.
+// iconTint is a player's color on the 2D icons: white marks need something
+// darker than white around them.
 func iconTint(owner protocol.PlayerID) rl.Color {
 	c := teamColors[int(owner)%len(teamColors)]
 	if min(c.R, c.G, c.B) > 200 {

@@ -302,6 +302,8 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 				unitIconModes, func(s *Settings) *string { return &s.Gameplay.UnitIcons }),
 			{label: "Icon distance", kind: kindSlider, note: "From how far away units have icons", val: func(s *Settings) *float64 { return &s.Gameplay.IconDistance },
 				lo: iconDistRange[0], hi: iconDistRange[1], format: multiplier},
+			{label: "Icon size", kind: kindSlider, val: func(s *Settings) *float64 { return &s.Gameplay.IconSize },
+				lo: iconSizeRange[0], hi: iconSizeRange[1], format: multiplier},
 			choiceOf("Health bars", "", []string{"Always", "Damaged only", "Selected only"},
 				healthBarModes, func(s *Settings) *string { return &s.Gameplay.HealthBars }),
 			choiceOf("Order lines", "", []string{"On", "Selected only", "Off"},

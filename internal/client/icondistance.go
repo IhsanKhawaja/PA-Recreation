@@ -27,18 +27,22 @@ const (
 // iconDistRange is the setting's range, a factor on the distance.
 var iconDistRange = [2]float64{0.5, 3}
 
+// iconSizeRange is the setting's range, a factor on every icon's side.
+var iconSizeRange = [2]float64{0.75, 2}
+
 // The side of an icon, in pixels of a window 1200 high (hudScale). Titans gives
 // every kind a picture of its own size, 16 pixels for a small bot and 48 for a
-// titan in orbit; these follow it closely enough: a little larger for larger
-// units, and more for the flatter shapes, which look smaller.
+// titan in orbit. These follow its proportions, a little larger for larger units
+// and more for the flatter shapes, which look smaller, but are 1.3 times as
+// large: our white marks are a smudge at Titans' own size.
 const (
-	iconBase   = 14.0
-	iconGrow   = 0.85 // for each world unit of radius
+	iconBase   = 18.0
+	iconGrow   = 1.1 // for each world unit of radius
 	iconAir    = 1.2
 	iconNaval  = 1.3
 	iconOrbit  = 1.4
-	iconCmdrPx = 30.0
-	iconMostPx = 48.0
+	iconCmdrPx = 40.0
+	iconMostPx = 62.0
 )
 
 // iconSide is the side of d's icon at scale 1.
@@ -103,11 +107,11 @@ func iconShare(dist, limit float64) float64 {
 func (v *unitView) iconic() bool { return v.icon >= 0.5 }
 
 // iconBare is how far the model has to stand out around its icon, as a share of
-// the icon, to have the bar and the ring of a model.
+// the icon, to keep the health bar over it.
 const iconBare = 1.25
 
 // iconAlone reports whether v, whose model is radius pixels on the screen, is
-// hardly more than its icon: that has the health bar and the ring then.
+// hardly more than its icon: that has the health bar then.
 func (v *unitView) iconAlone(radius float64) bool {
 	return v.iconic() && radius < iconBare*v.iconPx/2
 }
@@ -128,7 +132,7 @@ func (a *App) markIcons(dt float64) {
 		return
 	}
 	pos, always := a.camView().Pos, a.settings.Gameplay.UnitIcons == unitIconsAlways
-	limit, k := a.iconLimit(), a.hudScale()
+	limit, k := a.iconLimit(), a.iconScale()
 	was, next := a.icon.was, a.icon.next[:0]
 	j := 0
 	for i := range a.units {
@@ -150,6 +154,15 @@ func (a *App) markIcons(dt float64) {
 		next = append(next, m)
 	}
 	a.icon.was, a.icon.next = next, was
+}
+
+// iconScale is how many pixels one of iconSide is, with the player's setting.
+func (a *App) iconScale() float64 {
+	k := a.hudScale()
+	if own := a.settings.Gameplay.IconSize; own > 0 {
+		k *= own
+	}
+	return k
 }
 
 // iconLimit is how far from the camera units get their icons, with the

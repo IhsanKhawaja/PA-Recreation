@@ -7,7 +7,8 @@ import (
 )
 
 // Icon legend (-demo-iconlegend, I2): every def's strategic icon labelled by
-// display name, in both team colors, at 56 px and at the size of a small bot in a window 800 high. No sim and no planet; works with -screenshot. Esc quits.
+// display name, in both team colors, at 56 px and at the 12 px minimum game
+// size. No sim and no planet; works with -screenshot. Esc quits.
 
 const (
 	legendCols  = 5
@@ -22,12 +23,13 @@ func (a *App) runIconLegend() {
 		}
 		rl.BeginDrawing()
 		rl.ClearBackground(rl.NewColor(52, 62, 52, 255))
-		drawText(fmt.Sprintf("strategic icons: %d defs (shape = class, mark = role); small icons are as in a window 800 high", len(a.defOrder)), 12, 10, 18, rl.RayWhite)
+		drawText(fmt.Sprintf("strategic icons: %d defs (shape = class, mark = role); small icons are the 12 px game minimum", len(a.defOrder)), 12, 10, 18, rl.RayWhite)
 		for i, d := range a.defOrder {
 			x := float32(12 + (i%legendCols)*legendCellW)
 			y := float32(44 + (i/legendCols)*legendCellH)
 			for t := 0; t < 2; t++ {
 				tint := teamColors[1+t]
+				tint.A = iconAlpha(255)
 				cx := x + 30 + float32(t)*64
 				a.stratIcons.draw(d.ID, cx, y+28, 56, tint)
 				a.stratIcons.draw(d.ID, cx, y+68, 12, tint)
