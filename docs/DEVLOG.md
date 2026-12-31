@@ -2661,3 +2661,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** my first round guessed where I could have looked. YouTube plays nothing in my browser, so the footage is one stream and one recording.
 - **Not known:** arrow speed, a flick, the closest zoom and the flight to an alert in Titans; and all of it on a real Mac with a trackpad. Pinching still does nothing.
 - **How I steered / corrected the agent:** Ihsan, after playing the first round: "mimic the camera with how it looks and functions exactly like PAT. i cant say it felt the same as PAT."
+
+## 2026-12-31 17:40 — Version 0.6.0 is out
+- **Session/branch:** docs/downloads-0.6.0 (cloud thread)
+- **What was built:** The downloads of 0.6.0 for Mac, Windows and Linux, from 070f9f2, and their links in the README.
+- **What worked:** The release run went through on the first try, in 24 minutes, 19 of them for trying the Mac download. All three systems played the same match to the bit. The public files have the checksums of the build, and the tag and the release text are right. Before the run: all tests, and 40 matches between computers that all ended.
+- **What went wrong:** Nothing in the build. The agent can start the run but not put the text on the draft, so Ihsan pasted it before publishing.
+- **Not known:** whether this download opens on a Mac with Apple silicon; GitHub tried it on Intel. Nobody had played a full match on it by hand when it came out.
+- **How I steered / corrected the agent:** Ihsan: "Get it ready to publish once everything is merged". Ihsan published the release.
