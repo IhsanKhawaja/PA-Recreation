@@ -255,12 +255,15 @@ func (a *App) playersInput() bool {
 	return true
 }
 
+// listGap keeps the shade of an alert off the list's last line.
+func listGap() float64 { return px(38) }
+
 // alertsTop is where the first alert goes: under the list.
 func (a *App) alertsTop() float64 {
 	if !a.players.shown {
 		return px(132)
 	}
-	return math.Max(px(132), a.players.box.Max.Y+px(10))
+	return math.Max(px(132), a.players.box.Max.Y+listGap())
 }
 
 var listOut = rl.NewColor(255, 104, 92, 255)

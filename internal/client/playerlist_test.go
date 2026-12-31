@@ -73,7 +73,7 @@ func TestPlayerRows(t *testing.T) {
 func TestListLeavesRoom(t *testing.T) {
 	const h = 800
 	tallest := infoLine(3) + px(4) + px(listTitle) + 8*px(listRowH) + 4*px(listHeadH)
-	alerts := tallest + px(10) + alertMax*px(88)
+	alerts := tallest + listGap() + alertMax*px(88)
 	if menu := tileRects(15, px(14), h-px(10))[0].Min.Y - px(panelEdge) - px(40); alerts > menu {
 		t.Errorf("the alerts end at %.0f, the build menu begins at %.0f", alerts, menu)
 	}
