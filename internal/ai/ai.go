@@ -464,9 +464,11 @@ type Player struct {
 	gunLine     bool                // ... with at least one gun
 	firstAttack uint64              // the tick before which it doesn't attack
 
-	income float64                      // times the usual (level.go)
-	easy   *handicap                    // level.go; nil = none
-	rests  map[protocol.EntityID]uint64 // until when a factory stands, 0 while it works
+	skill      skill                        // level.go
+	looksAt    uint64                       // when it next decides anything
+	rests      map[protocol.EntityID]uint64 // until when a factory stands, 0 while it works
+	expandedAt uint64                       // when it last went for metal away from its base, 0 = never
+	expandedTo mathx.Vec3                   // ... and where
 }
 
 type reservation struct {
@@ -487,12 +489,11 @@ type structure struct {
 // New returns an AI for player id on the body described by td.
 func New(id protocol.PlayerID, td protocol.TerrainData) *Player {
 	return &Player{
-		id:     id,
-		income: 1,
-		td:     td,
-		loc:    geo.NewLocator(td.Cells, td.Neighbors, td.Triangles),
-		paths:  newWalkMap(&td), // here, while the match loads
-		mine:   map[protocol.DefID]int{},
+		id:    id,
+		td:    td,
+		loc:   geo.NewLocator(td.Cells, td.Neighbors, td.Triangles),
+		paths: newWalkMap(&td), // here, while the match loads
+		mine:  map[protocol.DefID]int{},
 
 		salvaged:  map[protocol.EntityID]uint64{},
 		salvaging: map[protocol.EntityID]bool{},
@@ -508,6 +509,10 @@ func (p *Player) ID() protocol.PlayerID { return p.id }
 // Think returns this player's commands for the given snapshot. Call it every
 // ThinkEvery ticks (Driver does this).
 func (p *Player) Think(s protocol.Snapshot) []protocol.Command {
+	if s.Tick < p.looksAt {
+		return nil
+	}
+	p.looksAt = s.Tick + p.skill.looks
 	p.observe(s)
 	if !p.alive {
 		return nil
@@ -906,6 +911,9 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			}
 			continue
 		}
+		if def == defs.MetalExtractor {
+			p.expands(dir.Scale(p.td.Radius))
+		}
 		p.reserved = append(p.reserved, reservation{def, dir, p.tick + reserveTicks})
 		cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdBuild,
 			Units: []protocol.EntityID{b.ID}, Body: p.td.Body, Pos: dir, Def: def})
@@ -990,7 +998,7 @@ func (p *Player) spotSite(from mathx.Vec3, reach, leash float64) (mathx.Vec3, bo
 		if _, ok := p.canPlace(defs.MetalExtractor, dir); !ok || p.reservedNear(defs.MetalExtractor, dir, 0) {
 			continue
 		}
-		if d := dir.AngleTo(from); bestD < 0 || d < bestD {
+		if d := dir.AngleTo(from); (bestD < 0 || d < bestD) && p.mayExpand(dir.Scale(p.td.Radius)) {
 			best, bestD = dir, d
 		}
 	}
@@ -1175,8 +1183,8 @@ func (p *Player) budget() float64 {
 // and naval factories can't. While energy is short, more factories would only
 // slow the others down.
 func (p *Player) factoryCap() int {
-	if p.easy != nil {
-		return p.easy.factories
+	if p.skill.factories > 0 {
+		return p.skill.factories
 	}
 	if p.energyStalled() {
 		return maxFactories
@@ -1920,7 +1928,7 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass int) []protocol.Command {
 	t, ok := p.waveTarget()
 	stop := p.mustStop()
-	if !ok || p.quiet() && !stop || p.easy != nil && p.waves > 0 && p.tick < p.lastWave+p.easy.waveRest {
+	if !ok || p.quiet() && !stop || p.skill.waveRest > 0 && p.waves > 0 && p.tick < p.lastWave+p.skill.waveRest {
 		return cmds
 	}
 	if stop {
@@ -1936,12 +1944,12 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 	}
 	want := min(h.firstWave+float64(h.waveStep*float64(p.waves)), max(h.waveCap, float64(h.waveIncome*p.metal.Income)))
 	most := math.Inf(1)
-	if p.easy != nil {
-		most = float64((p.easy.waveMost + float64(p.easy.waveMore*float64(p.waves))) * h.easyTimes)
-		if p.tick > p.easy.late {
+	if k := &p.skill; k.waveMost > 0 {
+		most = float64((k.waveMost + float64(k.waveMore*float64(p.waves))) * h.easyTimes)
+		if p.tick > k.late {
 			most = float64(3 * most)
 		}
-		want = min(float64(want*p.easy.wave), most)
+		want = min(float64(want*k.wave), most)
 	} else if p.firstAttack > 0 && p.waves < quietWaves { // not all that has gathered in the meantime at once
 		most = float64(quietMost * want)
 	}

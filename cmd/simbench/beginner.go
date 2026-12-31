@@ -88,6 +88,21 @@ func parseStyles(list string) (out []uint8, err error) {
 	return out, nil
 }
 
+// levelNames are the -levels.
+var levelNames = map[string]ai.Level{"easy": ai.Easy, "normal": ai.Normal, "hard": ai.Hard, "relentless": ai.Relentless, "absurd": ai.Absurd}
+
+// parseLevels reads "absurd,easy": how good each player is, in ID order.
+func parseLevels(list string) (out []uint8, err error) {
+	for _, f := range strings.FieldsFunc(list, func(r rune) bool { return r == ',' }) {
+		l, ok := levelNames[strings.TrimSpace(f)]
+		if !ok {
+			return nil, fmt.Errorf("-levels: no level %q", f)
+		}
+		out = append(out, uint8(l))
+	}
+	return out, nil
+}
+
 // parseQuiet reads "0,10": the minutes before each player attacks.
 func parseQuiet(list string) (out []uint64, err error) {
 	for _, f := range strings.FieldsFunc(list, func(r rune) bool { return r == ',' }) {

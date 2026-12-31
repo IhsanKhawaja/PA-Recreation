@@ -2,7 +2,6 @@ package ai
 
 import (
 	"math"
-	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -11,28 +10,28 @@ import (
 
 // The Turtle (AI-12) makes a fortress of its base: a ring of Laser Towers with walls
 // before them, most of it on the side the enemy comes from, artillery behind it, and
-// what it takes against aircraft and satellites. It sends nobody before turtlePatience,
+// what it takes against aircraft and satellites. The first five minutes are a Builder's: a
+// ring begun at once cost it the metal around it, and 19 matches of 20. It sends nobody before turtlePatience,
 // and then an army that has gathered all the while. What it has of metal later goes
 // into Siege Cannons, which reach a base from its own, into missiles and into a titan.
 const (
 	turtlePatience = 10 * 1200
-	ringSpots      = 6      // extractors before the first tower
-	ringEvery      = 0.9    // towers for each extractor after that
-	ringMost       = 14     // towers in the ring
-	ringNear       = 135    // the ring is this far from the base ...
-	ringMore       = 55     // ... and what is one round further this much farther
-	ringFind       = 45.0   // a tower stands this close to its place in the ring
-	ringWalls      = 3      // walls before each tower ...
-	wallsAfter     = 4      // ... once so many towers stand
-	wallOff        = 19.0   // this far before it
-	wallGap        = 9.5    // and this far from each other
-	masonsFirst    = 1      // builders besides the commander who see to the fortress
-	masonsMore     = 9      // one more for this many extractors
-	fortWorks      = 12      // land factories beyond the first two, one for this many extractors
-	fortHold       = 560.0  // the army fights within this of the base ...
-	fortSure       = 1.6    // ... or where it is this many times as strong
-	fortArmy       = 1200.0 // metal of the army that is enough while the fortress grows
-	fortArmyMore   = 300.0  // ... and more by the minute
+	fortFrom       = 5 * 1200 // until then it has the towers of a Builder, and goes for metal
+	ringSpots      = 5        // extractors before the first tower
+	ringEvery      = 1.3      // towers for each extractor after that
+	ringMost       = 14       // towers in the ring
+	ringNear       = 135      // the ring is this far from the base ...
+	ringMore       = 55       // ... and what is one round further this much farther
+	ringFind       = 45.0     // a tower stands this close to its place in the ring
+	ringWalls      = 3        // walls before each tower ...
+	wallsAfter     = 4        // ... once so many towers stand
+	wallOff        = 19.0     // this far before it
+	wallGap        = 9.5      // and this far from each other
+	masonsFirst    = 1        // builders besides the commander who see to the fortress
+	masonsMore     = 9        // one more for this many extractors
+	fortWorks      = 12       // land factories beyond the first two, one for this many extractors
+	fortHold       = 560.0    // the army fights within this of the base ...
+	fortSure       = 1.6      // ... or where it is this many times as strong
 	fortGuns       = 5
 	fortGunFrom    = 45.0  // metal per second to spend for the first gun behind the ring
 	fortGunMore    = 14.0  // ... and for each further one
@@ -43,10 +42,10 @@ const (
 
 func turtleHabits() habits {
 	return habits{
-		fabs: 5, fabEvery: 2, turrets: maxTurrets, advTurrets: 6, scrapperEvery: 12,
+		fabs: 5, fabEvery: 2, turrets: 4, turretsEarly: true, advTurrets: 6, scrapperEvery: 12,
 		firstWave: 6000, waveStep: 2000, waveCap: 9000, waveIncome: 100, waveWait: 400 * 20, hold: 1.7, easyTimes: 2,
 		advExtractors: 7, advFactories: 2, advIncome: 65, titan: 190, silo: 160, siege: fortSiege, patience: turtlePatience,
-		airfields: noAirfields, works: (*Player).fortify, saver: (*Player).wallsFirst,
+		airfields: noAirfields, works: (*Player).fortify,
 	}
 }
 
@@ -103,7 +102,7 @@ func (p *Player) moreFlak(most int) (protocol.DefID, mathx.Vec3, bool) {
 // fortify is what builder b adds to the fortress, if anything.
 func (p *Player) fortify(b *protocol.UnitState) (protocol.DefID, mathx.Vec3, bool) {
 	none := func() (protocol.DefID, mathx.Vec3, bool) { return "", mathx.Vec3{}, false }
-	if p.energyStalled() || p.wantEnergy() || p.count(defs.BotFactory)+p.count(defs.VehicleFactory) < minFactories {
+	if p.tick < fortFrom || p.energyStalled() || p.wantEnergy() || p.count(defs.BotFactory)+p.count(defs.VehicleFactory) < minFactories {
 		return none()
 	}
 	p.walled = p.approach()
@@ -114,7 +113,7 @@ func (p *Player) fortify(b *protocol.UnitState) (protocol.DefID, mathx.Vec3, boo
 	if b.ID != p.commander && !p.enlist(b, masonsFirst+p.extractors()/masonsMore) {
 		return none()
 	}
-	if n := p.count(defs.BotFactory) + p.count(defs.VehicleFactory); p.easy == nil && n < min(minFactories+p.extractors()/fortWorks, maxFactories) {
+	if n := p.count(defs.BotFactory) + p.count(defs.VehicleFactory); !p.skill.stays && n < min(minFactories+p.extractors()/fortWorks, maxFactories) {
 		def := p.nextFactory()
 		if site, ok := p.baseSite(def); ok {
 			return def, site, true
@@ -176,24 +175,6 @@ func (p *Player) wallSite() (mathx.Vec3, bool) {
 		}
 	}
 	return mathx.Vec3{}, false
-}
-
-// wallsFirst reports whether something of the fortress is short of metal while there is
-// army enough behind it.
-func (p *Player) wallsFirst() bool {
-	if p.metal.Stored > float64(holdLow*p.usualCap()) || p.threats().atBase > 0 {
-		return false
-	}
-	if !slices.ContainsFunc(p.structs, func(s structure) bool {
-		return s.owner == p.id && s.built < 1 && (s.def == defs.Artillery || s.def == defs.DefenseTurret || defs.Get(s.def).Advanced)
-	}) {
-		return false
-	}
-	m := 0.0
-	for i := range p.army {
-		m += defs.Get(p.army[i].def).Cost.Metal
-	}
-	return m >= fortArmy+float64(fortArmyMore*float64(p.tick)/1200)
 }
 
 // staysIn reports whether threat t is no reason to leave the fortress: it is outside,

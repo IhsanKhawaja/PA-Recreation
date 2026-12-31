@@ -9,13 +9,13 @@ import (
 )
 
 // against is a match of a computer player of a style against somebody who does nothing.
-func against(style Style, firstAttack uint64, income float64) (*sim.World, *Driver, *Player) {
+func against(style Style, firstAttack uint64, level Level) (*sim.World, *Driver, *Player) {
 	cfg := sim.DefaultConfig()
 	cfg.Seed, cfg.Moon, cfg.Sun, cfg.Cliffs = 3, true, true, true
-	cfg.Income, cfg.Styles, cfg.FirstAttacks = []float64{1, income}, []uint8{0, uint8(style)}, []uint64{0, firstAttack}
+	cfg.Levels, cfg.Styles, cfg.FirstAttacks = []uint8{0, uint8(level)}, []uint8{0, uint8(style)}, []uint64{0, firstAttack}
 	w := sim.New(cfg)
 	td, _ := w.Terrain(1)
-	p := New(2, td).ForIncomes(cfg.Income).Playing(cfg.Styles, cfg.FirstAttacks)
+	p := New(2, td).At(cfg.Levels).Playing(cfg.Styles, cfg.FirstAttacks)
 	return w, NewDriver(w, p), p
 }
 
@@ -35,7 +35,7 @@ func TestNoAttackBeforeItsTime(t *testing.T) {
 	t.Parallel()
 	const at = 4 * 1200
 	for s := range NumStyles {
-		w, d, _ := against(s, at, 1)
+		w, d, _ := against(s, at, Absurd)
 		came := uint64(0)
 		for w.Tick() < 14*1200 && came == 0 {
 			d.Step(nil)
@@ -61,7 +61,7 @@ func TestStylesDiffer(t *testing.T) {
 	}
 	var saw [NumStyles]sight
 	for s := range NumStyles {
-		w, d, p := against(s, 0, 1)
+		w, d, p := against(s, 0, Absurd)
 		o := &saw[s]
 		for w.Tick() < 5*1200 {
 			d.Step(nil)
@@ -117,25 +117,25 @@ func TestEasyComesInSmallGroups(t *testing.T) {
 		return m
 	}
 	first := metal(p.Think(sc.snap(12000)))
-	if first < easyHands.waveMost*easyHands.wave || first > easyHands.waveMost+45 {
+	if first < warEasy.waveMost*warEasy.wave || first > warEasy.waveMost+45 {
 		t.Errorf("the first group is worth %.0f of %d", first, 60*45)
 	}
 	if w := p.waves; w != 1 {
 		t.Fatal(w, "waves")
 	}
-	p.Think(sc.snap(12000 + easyHands.waveRest - 20))
+	p.Think(sc.snap(12000 + warEasy.waveRest - 20))
 	if p.waves != 1 {
 		t.Error("the second came without a rest")
 	}
-	p.Think(sc.snap(12000 + easyHands.waveRest + 20))
+	p.Think(sc.snap(12000 + warEasy.waveRest + 20))
 	if p.waves != 2 {
 		t.Error("the second never came")
 	}
 	if !p.full() {
 		t.Error("room for more in an army of 2,700 metal at 12 minutes")
 	}
-	if p.easy = nil; p.full() {
-		t.Error("only an easy one has a limit")
+	if p.skill = skills[Easy]; p.full() {
+		t.Error("only the war has such limits")
 	}
 }
 

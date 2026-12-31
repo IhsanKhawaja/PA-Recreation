@@ -30,6 +30,7 @@ func main() {
 	stopOnEnd := flag.Bool("stop", false, "stop as soon as the game is over (a commander died and at most one player is left)")
 	teams := flag.String("teams", "", "the players' teams, a digit each, 0 = none: 1122 or 1,1,2,2 is two against two")
 	income := flag.String("income", "", "what the players make, times the usual, like 1,1.5")
+	levels := flag.String("levels", "", "how good the computer players are, in ID order: easy, normal, hard, relentless or absurd, like absurd,easy")
 	styles := flag.String("styles", "", "how the computer players play, in ID order, like rusher,balanced: "+strings.Join(styleNames, ", "))
 	quiet := flag.String("quiet", "", "the minutes before which each computer player doesn't attack, like 0,10")
 	beginner := flag.String("beginner", "", "sweep: comma-separated player IDs that a beginner plays (beginner.go), instead of the computer")
@@ -60,6 +61,9 @@ func main() {
 	var err error
 	if cfg.Styles, err = parseStyles(*styles); err == nil {
 		cfg.FirstAttacks, err = parseQuiet(*quiet)
+	}
+	if err == nil {
+		cfg.Levels, err = parseLevels(*levels)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

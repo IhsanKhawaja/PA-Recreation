@@ -61,7 +61,7 @@ func (p *Player) towerOn(b *protocol.UnitState) (protocol.DefID, mathx.Vec3, boo
 		}
 	}
 	p.gunFront, p.gunLine = front, line
-	if math.IsInf(left, 1) || p.count(defs.DefenseTurret) >= towersMost || p.simple() && p.count(defs.DefenseTurret) >= 2*easyGuns {
+	if math.IsInf(left, 1) || p.count(defs.DefenseTurret) >= towersMost || p.novice() && p.count(defs.DefenseTurret) >= 2*easyGuns {
 		return "", mathx.Vec3{}, false
 	}
 	free := func(pos mathx.Vec3) bool {
@@ -94,7 +94,7 @@ func (p *Player) towerOn(b *protocol.UnitState) (protocol.DefID, mathx.Vec3, boo
 
 // creepers is how many builders the line has.
 func (p *Player) creepers() int {
-	if p.easy != nil {
+	if p.skill.stays {
 		return 1
 	}
 	return towerCrew

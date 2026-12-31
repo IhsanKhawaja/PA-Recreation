@@ -44,8 +44,8 @@ func swarmNext(p *Player) protocol.DefID {
 // swarmFactories is how many land factories a swarm can feed besides its airfields and
 // shipyards. When metal piles up all the same it is one more.
 func (p *Player) swarmFactories() int {
-	if p.easy != nil {
-		return p.easy.factories
+	if p.skill.factories > 0 {
+		return p.skill.factories
 	}
 	eat := defs.Get(defs.BotFactory).BuildRate
 	free := p.budget() - float64(eat*float64(p.count(defs.AirFactory))) - float64(defs.Get(defs.NavalFactory).BuildRate*float64(p.count(defs.NavalFactory)))

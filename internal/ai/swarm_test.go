@@ -8,8 +8,11 @@ import (
 )
 
 // swarmAfter plays a swarm against somebody who does nothing and who can't be killed.
-func swarmAfter(ticks uint64, quiet uint64, income float64) (*Player, map[int]int) {
-	w, d, p := against(Swarm, quiet, income)
+func swarmAfter(ticks uint64, quiet uint64, easy bool) (*Player, map[int]int) {
+	w, d, p := against(Swarm, quiet, Absurd)
+	if easy {
+		p.skill, p.rests = warEasy, map[protocol.EntityID]uint64{}
+	}
 	sizes := map[int]int{} // of the waves, as they leave
 	for w.Tick() < ticks {
 		c := w.Unit(w.Players[0].Commander)
@@ -27,7 +30,7 @@ func swarmAfter(ticks uint64, quiet uint64, income float64) (*Player, map[int]in
 // laser towers, no healers and nothing advanced, but more factories than others.
 func TestSwarmIsManyAndCheap(t *testing.T) {
 	t.Parallel()
-	p, sizes := swarmAfter(10*1200, 0, 1)
+	p, sizes := swarmAfter(10*1200, 0, false)
 	most := 0
 	for _, n := range sizes {
 		most = max(most, n)
@@ -57,15 +60,15 @@ func TestSwarmIsManyAndCheap(t *testing.T) {
 // An easy one keeps to an easy one's limits: few factories, a small army, small waves.
 func TestEasySwarmStaysSmall(t *testing.T) {
 	t.Parallel()
-	p, sizes := swarmAfter(13*1200, 10*1200, 0.5)
+	p, sizes := swarmAfter(13*1200, 10*1200, true)
 	metal := 0.0
 	for i := range p.army {
 		metal += defs.Get(p.army[i].def).Cost.Metal
 	}
-	if n := p.count(defs.BotFactory) + p.count(defs.VehicleFactory); n > easyHands.factories || metal > easyHands.army+13*easyHands.armyMore {
+	if n := p.count(defs.BotFactory) + p.count(defs.VehicleFactory); n > warEasy.factories || metal > warEasy.army+13*warEasy.armyMore {
 		t.Errorf("%d factories, an army worth %.0f", n, metal)
 	}
-	if len(sizes) == 0 || float64(sizes[1])*defs.Get(defs.BotRaider).Cost.Metal > easyHands.waveMost*1.5+110 {
+	if len(sizes) == 0 || float64(sizes[1])*defs.Get(defs.BotRaider).Cost.Metal > warEasy.waveMost*1.5+110 {
 		t.Errorf("waves: %v", sizes)
 	}
 }
@@ -86,8 +89,8 @@ func TestSwarmFactoriesFollowIncome(t *testing.T) {
 	if n := p.swarmFactories(); n != swarmMost {
 		t.Errorf("%d of at most %d", n, swarmMost)
 	}
-	p.easy = easyHands
-	if n := p.swarmFactories(); n != easyHands.factories {
+	p.skill = warEasy
+	if n := p.swarmFactories(); n != warEasy.factories {
 		t.Errorf("an easy one wants %d", n)
 	}
 }

@@ -130,7 +130,7 @@ func (p *Player) creepSite() (protocol.DefID, mathx.Vec3, bool) {
 			return r.def, r.dir, true // somebody is on the way there
 		}
 	}
-	if p.simple() && p.count(defs.Artillery) >= easyGuns {
+	if p.novice() && p.count(defs.Artillery) >= easyGuns {
 		return "", mathx.Vec3{}, false
 	}
 	if site, ok := p.siteToward(defs.Artillery, front, creepStep); ok && p.toGo(site) < left-creepLeast {
@@ -216,7 +216,7 @@ func (p *Player) siegeFrom() float64 {
 
 // hands is how many builders work on the line of guns.
 func (p *Player) hands() int {
-	if p.easy != nil {
+	if p.skill.stays {
 		return 1
 	}
 	return min(creepHands+moreHands, 2+int(max(0, p.budget()-creepIncome)/handStep))

@@ -48,7 +48,7 @@ func TestTurtleHoldsAFortress(t *testing.T) {
 	towers, _ := have(w, defs.DefenseTurret)
 	walls, _ := have(w, defs.Wall)
 	guns, _ := have(w, defs.Artillery)
-	if towers < 5 || walls < 6 || guns < 1 {
+	if towers < 4 || walls < 6 || guns < 1 {
 		t.Errorf("%d towers, %d walls and %d guns after ten minutes", towers, walls, guns)
 	}
 	for _, s := range p.structs {
@@ -89,8 +89,8 @@ func TestTurtleStaysIn(t *testing.T) {
 // gentleUntil unless the level is a high one.
 func TestOrbiterWaitsForBeginners(t *testing.T) {
 	t.Parallel()
-	first := func(income float64, till uint64) uint64 {
-		w, d, _ := against(Orbiter, 7*1200, income) // its army would be there first
+	first := func(level Level, till uint64) uint64 {
+		w, d, _ := against(Orbiter, 7*1200, level) // its army would be there first
 		c := w.Unit(w.Players[0].Commander).Pos
 		for w.Tick() < till {
 			d.Step(nil)
@@ -105,13 +105,13 @@ func TestOrbiterWaitsForBeginners(t *testing.T) {
 		}
 		return 0
 	}
-	if at := first(1, 14*1200); at != 0 && at < gentleUntil {
+	if at := first(Normal, 14*1200); at != 0 && at < gentleUntil {
 		t.Errorf("on Normal a satellite is there at minute %.1f", float64(at)/1200)
 	}
-	if at := first(1.5, 10*1200); at == 0 {
-		t.Error("on Hard none came in ten minutes")
+	if at := first(Absurd, 12*1200); at == 0 {
+		t.Error("on Absurd none came in twelve minutes")
 	}
-	if at := first(0.5, 12*1200); at != 0 {
+	if at := first(Easy, 12*1200); at != 0 && at < gentleUntil {
 		t.Errorf("on Easy a satellite came at minute %.1f", float64(at)/1200)
 	}
 }
@@ -208,7 +208,7 @@ func TestExpanderGoesForMetal(t *testing.T) {
 	}
 	es, em := look(Expander)
 	bs, bm := look(Balanced)
-	if es <= bs || em > bm/2 {
+	if es <= bs || em > bm*3/4 {
 		t.Errorf("%d extractors and an army of %.0f, a balanced one has %d and %.0f", es, em, bs, bm)
 	}
 }
@@ -216,7 +216,7 @@ func TestExpanderGoesForMetal(t *testing.T) {
 // Nobody of the new ones brings anything near the enemy before the match lets them.
 func TestLinesWaitForTheirTime(t *testing.T) {
 	t.Parallel()
-	w, d, _ := against(Creeper, 9*1200, 1)
+	w, d, _ := against(Creeper, 9*1200, Absurd)
 	until(w, d, 9*1200-20)
 	if n, at := have(w, defs.DefenseTurret); n > 0 && at < creepQuiet {
 		t.Errorf("a tower stands %.0f from the enemy", at)

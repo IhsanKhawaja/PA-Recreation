@@ -53,6 +53,7 @@ type GameSetup struct {
 	Teams  [MaxSlots]uint8 // each slot's team, 0 = none (teams.go)
 	Levels [MaxSlots]uint8 // how good the computer in it is (levels.go)
 	Styles [MaxSlots]uint8 // and how it plays (styles.go)
+	Rates  [MaxSlots]int8  // how much each player makes: tenths more or less than the usual (levels.go)
 	Attack int             // index into FirstAttackChoices: when the computers may first attack
 
 	TeamCount int // how many teams the setup screen shows, those without players too
@@ -447,8 +448,10 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 				st.Styles[i] = uint8(w.d.Sel)
 			case i > 0:
 				st.Levels[i] = levelOrder[w.d.Sel]
-			default:
-				st.Slots[0] = []SlotKind{SlotYou, SlotAI}[w.d.Sel]
+			case w.d.Sel == 0:
+				st.Slots[0] = SlotYou
+			default: // to watch
+				st.Slots[0], st.Levels[0] = SlotAI, levelOrder[w.d.Sel-1]
 			}
 		}
 	}
@@ -486,8 +489,8 @@ const (
 	setupRowStep = setupRowH + 7
 	setupRows    = 6
 	setupHead    = 46 // from the panel's top to the first row
-	setupLeftW   = 430
-	setupLabelW  = 126
+	setupLeftW   = 410
+	setupLabelW  = 108
 	setupButtonH = 44
 	setupMinY    = 92 // the title is above
 )
@@ -678,7 +681,8 @@ func (m *mainMenu) demoSetup(demo string) {
 		st.SetSlot(7, SlotAI)
 		st.Planets, st.seedText = 10, "12"
 		st.Teams, st.TeamCount = [MaxSlots]uint8{1, 1, 1, 2, 2, 3, 3, 3}, 3
-		st.Levels, st.Styles = [MaxSlots]uint8{0, 1, 0, 2, 0, 3, 0, 1}, [MaxSlots]uint8{0, 2, 1, uint8(len(aiStyles) - 1), 3, 0, 1, 2}
+		st.Levels, st.Styles = [MaxSlots]uint8{0, 1, 0, 2, 4, 3, 0, 1}, [MaxSlots]uint8{0, 2, 1, uint8(len(aiStyles) - 1), 3, 0, 1, 2}
+		st.Rates = [MaxSlots]int8{5, 0, 0, 0, -2}
 		if demo == "setup-alone" {
 			st.Teams = [MaxSlots]uint8{1, 2, 3, 4, 5, 6, 7, 8}
 		}

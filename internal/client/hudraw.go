@@ -313,11 +313,6 @@ func (a *App) drawResourceBar() {
 	res := [2]protocol.Resource{p.Metal, p.Energy}
 	for i, r := range rects {
 		warn, _ := lowResourceWarning(names[i], res[i])
-		if i == 0 && warn == "" && a.curr.Tick > fullQuiet { // energy comes in steps too big to use up
-			if w, ok := fullResourceWarning(names[i], res[i]); ok {
-				warn = w + ", " + metalAdvice(a.idle.factories, a.idle.idleFactories)
-			}
-		}
 		drawResource(r, names[i], res[i], [2]rl.Color{metalPaint, energyHue}[i], warn)
 	}
 	if i := hitRow(rects, mousePt()); i >= 0 {
@@ -326,9 +321,13 @@ func (a *App) drawResourceBar() {
 	}
 }
 
-// fullQuiet is how many ticks a match runs before full storage is a waste: until then
-// there is nobody to spend it.
-const fullQuiet = 1200
+// gaugePaint are the colors of the bars, by gauge.
+var gaugePaint = [...]rl.Color{
+	gaugeGood:  rl.NewColor(92, 240, 124, 255),
+	gaugeFull:  rl.NewColor(30, 176, 255, 255),
+	gaugeLess:  rl.NewColor(255, 226, 60, 255),
+	gaugeEmpty: rl.NewColor(255, 78, 64, 255),
+}
 
 // amount is v as the gauges show it: 31,200, or 1.25M where that is too long.
 func amount(v float64) string {
@@ -345,16 +344,8 @@ func drawResource(rect screenRect, name string, r protocol.Resource, col rl.Colo
 	x, w := rect.Min.X+px(6), rect.Max.X-rect.Min.X-px(12)
 	mid := px(26)
 	stamp(faceBold, name, x, mid, 23, mixColor(col, visorDim, 0.4), alignLeft)
-	net := netRate(r)
-	rate := visorText
-	switch rateSign(net) {
-	case 1:
-		rate = visorGood
-	case -1:
-		rate = visorWarn
-	}
-	flow := formatRate(net)
-	fw := stamp(faceBold, flow, x+w, mid, 24, rate, alignRight)
+	state := gaugePaint[gaugeOf(r)]
+	fw := stamp(faceBold, formatRate(netRate(r)), x+w, mid, 24, mixColor(state, rl.White, 0.25), alignRight)
 	stored, whole := amount(r.Stored), "/ "+amount(r.Capacity)
 	big, small := visorSize(36), visorSize(20)
 	sw := float64(faceWidth(faceBold, stored, big))
@@ -371,8 +362,8 @@ func drawResource(rect screenRect, name string, r protocol.Resource, col rl.Colo
 	if r.Capacity > 0 {
 		if fill := w * mathx.Clamp(r.Stored/r.Capacity, 0, 1); fill >= 2 {
 			lit := onArc(x, x+fill, px(9))
-			softLine(lit, float32(px(16)), rl.Fade(col, 0.16), nil)
-			softLine(lit, float32(math.Max(px(5), 3)), col, nil)
+			softLine(lit, float32(px(16)), rl.Fade(state, 0.18), nil)
+			softLine(lit, float32(math.Max(px(5), 3)), state, nil)
 		}
 	}
 	if warn != "" {
@@ -421,9 +412,8 @@ func (a *App) drawInfo() {
 	}
 	top := infoLine(0)
 	if t := a.curr.Tick; t >= a.idle.next || t+idleEvery < a.idle.next { // or another match has begun
-		n := countIdle(a.curr.Units, a.catalog, localPlayer)
-		a.idle.next, a.idle.text = t+idleEvery, idleText(n, keyName(a.keys.Key(ActIdleBuilders)))
-		a.idle.factories, a.idle.idleFactories = n.factories, n.idle
+		builders, factories := countIdle(a.curr.Units, a.catalog, localPlayer)
+		a.idle.next, a.idle.text = t+idleEvery, idleText(builders, factories, keyName(a.keys.Key(ActIdleBuilders)))
 		a.idle.units, a.idle.fighters = countOwn(a.curr.Units, a.catalog, localPlayer)
 		for _, pm := range a.planets {
 			pm.noteTaken(&a.curr, a.catalog)
@@ -470,43 +460,27 @@ func (a *App) drawInfo() {
 type idleNote struct {
 	text            string
 	units, fighters int
-
-	factories, idleFactories int // finished ones, for metalAdvice
-
-	next    uint64
-	covered bool // what the selection needs to say is there instead (drawSelectionOverlay)
+	next            uint64
+	covered         bool // what the selection needs to say is there instead (drawSelectionOverlay)
 }
 
 const idleEvery = 10
 
-// idleCount is who of a player's could do more.
-type idleCount struct {
-	commander       bool // he is the best builder a beginner has
-	builders        int
-	factories, idle int // the finished ones, and those of them with nothing to build
-}
-
-// countIdle counts player's. Those that heal by themselves are at work wherever they stand.
-func countIdle(units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, player protocol.PlayerID) (n idleCount) {
+// countIdle is how many builders and factories of player's have nothing to do. Those
+// that heal by themselves are at work wherever they stand.
+func countIdle(units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, player protocol.PlayerID) (builders, factories int) {
 	for i := range units {
 		u := &units[i]
-		if u.Owner != player || u.Built < 1 {
+		if u.Owner != player || u.Built < 1 || u.Orders > 0 {
 			continue
 		}
-		switch d := catalog[u.Def]; {
-		case pickFactories.picks(u, d):
-			n.factories++
-			if u.Orders == 0 && pickIdleFactories.picks(u, d) {
-				n.idle++
-			}
-		case u.Orders > 0:
-		case pickCommander.picks(u, d):
-			n.commander = true
-		case pickIdleBuilders.picks(u, d) && !d.Tends:
-			n.builders++
+		if d := catalog[u.Def]; pickIdleBuilders.picks(u, d) && !d.Tends {
+			builders++
+		} else if pickIdleFactories.picks(u, d) {
+			factories++
 		}
 	}
-	return n
+	return builders, factories
 }
 
 // countOwn is how many units player has, buildings left out, and how many of them fight.
@@ -544,20 +518,17 @@ func unitsText(all, fighters int) string {
 
 // idleText says so, with the keys that select them, as StarCraft's idle worker button
 // does. "" when everybody is busy.
-func idleText(n idleCount, key string) string {
+func idleText(builders, factories int, key string) string {
 	var s []string
-	if n.commander {
-		s = append(s, "Commander idle (Alt+C)")
+	if builders > 0 {
+		s = append(s, fmt.Sprintf("%d idle %s (%s)", builders, plural(builders, "fabricator"), key))
 	}
-	if n.builders > 0 {
-		s = append(s, fmt.Sprintf("%d idle %s (%s)", n.builders, plural(n.builders, "fabricator"), key))
-	}
-	if n.idle > 0 {
+	if factories > 0 {
 		word := "factories"
-		if n.idle == 1 {
+		if factories == 1 {
 			word = "factory"
 		}
-		s = append(s, fmt.Sprintf("%d idle %s (Shift+F2)", n.idle, word))
+		s = append(s, fmt.Sprintf("%d idle %s (Shift+F2)", factories, word))
 	}
 	return strings.Join(s, "   ")
 }

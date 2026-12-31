@@ -32,14 +32,11 @@ var aiStyles = []aiStyle{
 // attackChoice is one choice of when the computers may first attack.
 type attackChoice struct {
 	name    string
-	minutes int // attackUsual = what the computer's level says
+	minutes int
 }
 
-const attackUsual = -1
-
 var attackChoices = []attackChoice{
-	{"Usual (Easy 10 min, Casual 6)", attackUsual},
-	{"Right away", 0},
+	{"When it is ready", 0},
 	{"After 5 minutes", 5},
 	{"After 10 minutes", 10},
 	{"After 15 minutes", 15},
@@ -61,11 +58,7 @@ func (st GameSetup) StyleOf(i int) uint8 {
 
 // FirstAttackOf is the tick before which a computer player in slot i doesn't attack.
 func (st GameSetup) FirstAttackOf(i int) uint64 {
-	m := attackChoices[st.Attack].minutes
-	if m == attackUsual {
-		m = aiLevels[st.Levels[i]].quiet
-	}
-	return uint64(m) * ticksPerMinute
+	return uint64(attackChoices[st.Attack].minutes) * ticksPerMinute
 }
 
 // ofComputers is what of says about each of the setup screen's players, in the order
@@ -97,15 +90,8 @@ func (st GameSetup) PlayerStyles() []uint8 { return ofComputers(st, st.StyleOf) 
 // FirstAttacks are the ticks before which they don't attack (sim.Config.FirstAttacks).
 func (st GameSetup) FirstAttacks() []uint64 { return ofComputers(st, st.FirstAttackOf) }
 
-// Where these are in aiLevels.
-const (
-	easyLevel   = 1
-	casualLevel = 4
-)
-
 // greet sets the opponent the first time the setup screen opens: an easy one for somebody
-// who has no match on this computer yet, and otherwise the one of their last match, or the
-// next level if they beat Easy or Casual.
+// who has no match on this computer yet, and otherwise the one of their last match.
 func (a *App) greet() {
 	if a.menu.greeted || a.cfg.SettingsPath == "" {
 		return
@@ -122,20 +108,12 @@ func nextOpponent(played []savedMatch) (level uint8, tip string) {
 		if len(m.Players) > 0 || m.Slots[0] != SlotYou || m.Slots[1] != SlotAI {
 			continue
 		}
-		st, err := decodeMatch(m.Match)
-		if err != nil || st.War != nil {
-			continue
+		if st, err := decodeMatch(m.Match); err == nil && st.War == nil {
+			return st.Levels[1], ""
 		}
-		switch level = st.Levels[1]; {
-		case m.Won && level == easyLevel:
-			return casualLevel, "You beat Easy. Casual makes half as much again, and attacks after six minutes."
-		case m.Won && level == casualLevel:
-			return 0, "You beat Casual. Normal makes as much as you do, and attacks when it is ready."
-		}
-		return level, ""
 	}
 	if len(played) > 0 {
 		return easyLevel, ""
 	}
-	return easyLevel, "Your first match? Easy waits ten minutes before it attacks, and comes in small groups."
+	return easyLevel, "Your first match? Easy builds slowly and leaves you time. For more metal and energy, raise your Income."
 }

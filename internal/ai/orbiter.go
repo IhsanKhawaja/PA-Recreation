@@ -37,7 +37,7 @@ func orbiterHabits() habits {
 // kills them without a battle would be over before somebody who learns the game
 // knows what it was.
 func (p *Player) surprise() uint64 {
-	if p.income <= 1 {
+	if p.skill.gentle {
 		return gentleUntil
 	}
 	return 0

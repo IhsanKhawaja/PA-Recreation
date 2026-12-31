@@ -23,7 +23,7 @@ func gunsOf(w *sim.World) (out []mathx.Vec3) {
 // with a radar that finds them targets, and reach the enemy.
 func TestGunsCreep(t *testing.T) {
 	t.Parallel()
-	w, d, _ := against(Artillery, 0, 1)
+	w, d, _ := against(Artillery, 0, Absurd)
 	var line []mathx.Vec3
 	first := uint64(0)
 	reach := defs.Get(defs.Artillery).Weapon.Range
@@ -65,7 +65,7 @@ func TestGunsCreep(t *testing.T) {
 // many while the match is young.
 func TestGunsWaitForTheirTime(t *testing.T) {
 	t.Parallel()
-	w, d, _ := against(Artillery, 9*1200, 1)
+	w, d, _ := against(Artillery, 9*1200, Absurd)
 	c := w.Unit(w.Players[0].Commander).Pos
 	for w.Tick() < 9*1200-20 {
 		d.Step(nil)
@@ -75,7 +75,7 @@ func TestGunsWaitForTheirTime(t *testing.T) {
 			t.Errorf("a gun %.0f from the enemy before the first attack", r)
 		}
 	}
-	w, d, _ = against(Artillery, 0, 0.5)
+	w, d, _ = against(Artillery, 0, Easy)
 	for w.Tick() < 12*1200 && w.Players[0].Alive {
 		d.Step(nil)
 		if n := len(gunsOf(w)); n > easyGuns {

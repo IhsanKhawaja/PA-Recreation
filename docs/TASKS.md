@@ -927,10 +927,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] 👁 Letters in the build and factory menus stand clear of the pictures (`keyBox`, Ihsan: "Approve, fix letters").
     - [x] 👁 The number of queued units (×10) stands clear of the picture the same way (`countBox`).
 - **A first evening with the game** (Ihsan, 2026-12-30: "put yourself in the mind of a player").
-  - [x] The landing banner names the aim, "Usual (10 min on Easy only)", "No team".
-  - [x] 👁 **Casual**, a level between Easy and Normal ("Build all three"). Somebody new starts on Easy, and beating Easy or Casual suggests the next.
-  - [x] 👁 The full metal warning says what to do: use the idle factories, or build another one.
-  - [x] 👁 The idle line counts the commander.
+  - [x] The landing banner names the aim, "No team".
+  - [x] Casual, the advice beside a full metal bar and the idle commander ("Build all three"), replaced the same evening by the next three:
+  - [x] 👁 **As in Titans** ("Match Titans"): Easy, Normal, Hard, Relentless and Absurd differ in skill, not income; every player has an income of 0.0 to 5.0 times the usual.
+  - [x] 👁 The bars' colors say what to do about metal and energy, without a text.
+  - [x] 👁 The idle line leaves the commander out; Alt+C selects him.
   - [ ] Follow-up, his call: an arrow to the nearest free metal spot, the camera keys at the start, a briefing in "Play", a landing mark nearer the metal, one level down after a defeat.
 - **Orbital units go up by rocket** (Ihsan, 2026-12-30: "add a rocket launch animation ... refer to PAT how it does it").
   - [x] 🔒👁 **The ride** (`sim/liftoff.go`, `Def.Rocket`): 5 s up, 3 s to unfold, orders wait, it can be shot down on the way. Network version 29.

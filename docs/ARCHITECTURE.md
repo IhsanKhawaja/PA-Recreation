@@ -875,7 +875,7 @@ without the client importing the sim.
     each of its first satellites, up to 2 orbit-capable units (finished + queued, counter fighters included): laser,
     fighter, laser, fighter, laser. Before, fighters existed only against enemy orbit, so `escort` rarely had anyone.
   - *Skylances (`skylance.go`):* every player is shown an enemy's Orbital Launcher or Orbital Factory from its first moment (`Def.Announced`,
-    `World.unitVisibleTo`), and so is the AI. It answers with one Skylance at its base; an easy or casual one waits until the launcher is
+    `World.unitVisibleTo`), and so is the AI. It answers with one Skylance at its base; an easy one waits until the launcher is
     finished. From minute 12 (`skyUntil`) one that is lost isn't replaced. Its army takes the announcement for nothing: a launcher that nobody of its
     own has seen isn't among its enemies (`unseenPad`). Its own satellites stay clear of Skylances it knows of and of places where one was
     lost in the last 5 minutes, and raid the extractors that nothing guards (`stayClear`). From minute 15 its bombers stay out of the waves while a
@@ -1320,7 +1320,8 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   hear of them, and `swapGame` and `restart` clear them.
 - **An armed order given with Shift** stays armed until Shift comes up (`inputState.orderGiven`, `shiftUp`).
 - **Resource bar** (top center): stored/capacity, income and demand, and "LOW METAL: builds at N%" when
-  `efficiency` (same formula as `sim/econ`) is below 1.
+  `efficiency` (same formula as `sim/econ`) is below 1. The bar and the rate have Titans' colors (`gaugeOf`): blue while the
+  storage is full and nothing more fits in, green, yellow below 60% while more goes out than comes in, red below 30%.
 - UI rows swallow clicks, so they never reach selection or orders.
 
 **Hover.** Each frame `updateHover` picks the mouse ray against every body's visible surface with
@@ -1609,26 +1610,40 @@ A bot factory makes a Welder for every 14 land units, four at most, once there a
 the unit's own business (`Def.Tends`); the AI only has it follow somebody: a unit of a wave or of the defence, or the worst hurt one
 at home, and sticks to that one unless another is much more in need.
 
-### Levels of the computer players (`client/levels.go`)
+### Levels of the computer players, and what everybody makes (`client/levels.go`, `ai/level.go`)
 
-A level is an income: `Config.Income` multiplies what a player's buildings make (not what is reclaimed), in ID order. The
-AI is the same at every level but the easy one (income below 1, `ai/level.go`), which is made for beginners, and the casual one
-(exactly `ai.CasualIncome`), which has the same limits, only wider (`handicap`). The easy one:
+As in Titans these are two things. A **level** (Easy, Normal, Hard, Relentless, Absurd) is how well a computer player plays:
+the same code with other numbers to start from (`ai.skills`), and the same metal and energy as everybody. A **rate** (the
+"Income" column, 0.0 to 5.0) multiplies what a player's buildings make, not what is reclaimed. Every player has one, people too.
 
-- Its factories stand for 8 to 15 s between two units, as in Titans.
-- A wave is worth at most 400 metal, 200 more with each, and 2.5 minutes lie between two. Before, it sent all it had.
-- Its army stops growing at 1,500 metal, 150 more for each minute after the fifth (`full`), and it has three land factories.
-- Until minute 25 it builds no laser satellites and nothing advanced (`simple`): somebody has to have won by then. From
-  then on its army and waves grow as well.
-- Where the match doesn't say when the computers may attack, it waits ten minutes (`aiLevel.quiet`).
+- Absurd is all the AI can do, and the zero value of `ai.Level`: `simbench` and the tests that don't say play that.
+- `looks`: how often it decides anything. Everything that has finished its job waits for the next look, and attacks are
+  answered that much later. Of all that was tried, this and the next one tell most.
+- `expandEvery`: the time between two groups of metal spots away from the base (`mayExpand`, `expands`), and between two landers.
+- `restLeast`, `restMore`: how long a factory stands between two units (`resting`).
+- Easy also wants three times the income before anything advanced, lets a losing wave fight on, doesn't fire the commander's
+  cannon and stays on its planet.
 
-Casual makes three quarters of the usual, waits six minutes, and stands about halfway in the rest. The setup screen opens
-with Easy for somebody new, later with the level of their last match, and one higher after they beat Easy or Casual
-(`greet`, `nextOpponent`).
+The numbers for the pauses and the expansions of Easy and Normal are Titans' own (`ai.js` in the makers' public `pa-ui`
+repository). The rest is tuned so that each level beats the one below; `simbench -levels hard,absurd` tries it. In 24 matches each, over the
+same planets, Normal lost 18 to Hard, Hard 21 to Relentless and Relentless 13 to Absurd (15 the time before: these two are close). Easy lost
+all 8 to Normal. More factories,
+fewer builders, a braver judgement of fights (`neural_data_mod`) and shorter pauses were tried too and changed nothing that 16
+matches could show.
 
-Levels are kept by slot like teams (`GameSetup.Levels`), and `simbench -income 1,1.5` tries one. `simbench -beginner 1` gives
-a side to somebody with slow hands (`cmd/simbench/beginner.go`): the AI at the usual income, but looking at its base only
-every 30 s (`-beginner-look`). It is there to compare two versions of Easy; nobody measured a person for it.
+The war (`internal/warmatch`) doesn't use levels: like Galactic War it gives its enemies less or more income, and those that are
+marked easy the limits of `warEasy` on top (`ForIncomes`):
+
+- Their factories stand for 8 to 15 s between two units.
+- A wave is worth at most 400 metal, 200 more with each, and 2.5 minutes lie between two.
+- The army stops growing at 1,500 metal, 150 more for each minute after the fifth (`full`), with three land factories.
+- Until minute 25 there are no laser satellites and nothing advanced (`simple`): somebody has to have won by then.
+
+The setup screen opens with Easy for somebody new, later with the level of their last match (`greet`, `nextOpponent`).
+
+Levels and rates are kept by slot like teams (`GameSetup.Levels`, `GameSetup.Rates`). `simbench -beginner 1` gives a side to
+somebody with slow hands (`cmd/simbench/beginner.go`): Absurd, but looking at its base only every 30 s (`-beginner-look`). It is
+there to compare versions; nobody measured a person for it.
 
 ### How the computer players play, and when they first attack (`client/styles.go`, `ai/style.go`)
 
@@ -1657,7 +1672,7 @@ where nobody chose is the same as before there were styles. What numbers can't s
   of them at the commander. After two such strikes it goes on like a Flyer.
 - **Creeper** ("Tower creep", `creeper.go`): the Artillery's army, and Laser Towers step by step (`towerOn`) instead of guns.
 - **Expander** (`expander.go`): five fabricators at once and next to no army before minute 6.5, no attack before minute 9.
-- What kills a commander without a battle (Orbiter, Striker) doesn't leave before minute 10 unless the income is above the usual (`surprise`).
+- What kills a commander without a battle (Orbiter, Striker) doesn't leave before minute 10 on Easy and Normal (`surprise`), and an Easy one has few guns and towers out there (`novice`).
 - **Random** is one of the others, by the match's seed and the slot (`GameSetup.StyleOf`).
 
 `Player.quiet` holds back waves, bombers, fleets, satellites, missiles and guns until the match's first attack time. Everybody
@@ -1667,8 +1682,6 @@ matches; the world is given `Config.Styles` and `Config.FirstAttacks` by player 
 `simbench -styles rusher,balanced -quiet 0,10` tries them, and a sweep says when each side first attacked and what it had.
 `simbench -seeds 1-4 -matrix all` (or `turtle,swarm:balanced`) plays styles against each other, both ways round, and prints who beat whom and what each
 spent its metal on. `game -demo-match 12 -demo-styles turtle,balanced -demo-look-at base` shows one at a moment of a match.
-
-Somebody with no match on this computer yet gets Easy suggested when the setup screen first opens (`App.greet`).
 
 ### Saved matches (`client/saves.go`, `playagain.go`, `savesmenu.go`)
 
