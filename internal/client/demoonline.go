@@ -30,6 +30,7 @@ func (a *App) onlineDemo() {
 		*next = time.Now().Add(time.Second)
 		a.settings.Online.Name = w[0]
 		if a.menu.top() != mmOnline {
+			a.menu.online = newOnlineUI()
 			a.menu.push(mmOnline)
 		}
 		if w[1] == "join" {

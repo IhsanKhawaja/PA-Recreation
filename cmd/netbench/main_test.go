@@ -71,8 +71,9 @@ func TestProcessesStayInStep(t *testing.T) {
 	}
 }
 
-// The host leaves, then the process of the one that took over dies, and the
-// last two end in the same state, with a computer player that nobody hosted.
+// The host leaves, then Ann's process dies, which has its place unless this
+// computer was too busy to connect it with the others by then. The last two end
+// in the same state, with a computer player that nobody hosted.
 func TestProcessesGoOnWithoutTheHost(t *testing.T) {
 	if testing.Short() {
 		t.Skip("plays 5000 ticks")
@@ -116,7 +117,7 @@ func TestProcessesGoOnWithoutTheHost(t *testing.T) {
 			t.Fatalf("out of step at tick %s: %s and %s", bo[i][1], bo[i][2], cem[i][2])
 		}
 	}
-	for _, want := range []string{"Host left", "Ann is the host now", "Ann lost the connection"} {
+	for _, want := range []string{"Host left", "is the host now", "Ann lost the connection"} {
 		if !strings.Contains(outs[3].String(), want) {
 			t.Errorf("Cem doesn't read %q:\n%s", want, outs[3])
 		}

@@ -314,6 +314,8 @@ func (s *session) lobbyNews(frame float64) {
 	if n, ok := s.net.Successor(); ok {
 		if s.note = n.Name + " is the host now."; n.You {
 			s.note = "The host has left. You are the host now."
+		} else {
+			s.way = connect.Direct // the only one between guests
 		}
 		s.noted = 12
 	}
