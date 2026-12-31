@@ -83,7 +83,7 @@ func (f *finder) dial(ctx context.Context, code string) (net.Conn, error) {
 // joinConfig is this player for netplay.
 func (a *App) joinConfig(f *finder, name string) netplay.JoinConfig {
 	return netplay.JoinConfig{Name: name, Check: a.cfg.OnlineCheck(), Reach: connect.Reach(f.o), Interval: a.cfg.OnlineInterval, Log: f.o.Log, Moved: movedToHost,
-		Dial: f.dial, Keep: netplay.KeepPlace, Wait: netplay.WaitFor, Watchers: netplay.MaxWatchers}
+		Dial: f.dial, Keep: netplay.KeepPlace, Wait: netplay.WaitFor}
 }
 
 // serve lets others find the host on this computer, with the match's code.
@@ -281,7 +281,33 @@ type ticket struct {
 	Check string
 	With  []string  // who else was in it
 	Keys  [][]byte  // and how to know them: netplay's JoinConfig.With
+	Watch bool      `json:",omitempty"` // they only watched
 	Seen  time.Time // when the match was last on
+}
+
+// at reports whether the match can be the one at where, as typed.
+func (t *ticket) at(where string) bool {
+	code := meet.Normalize(where)
+	return code != "" && (code == meet.Normalize(t.Code) || code == meet.Normalize(t.Where)) || code == "" && strings.TrimSpace(where) == t.Where
+}
+
+// in reports whether t's player is one of those who play in begin.
+func (t *ticket) in(begin netplay.Start) bool {
+	if t == nil {
+		return false
+	}
+	pub := ed25519.NewKeyFromSeed(t.Key).Public().(ed25519.PublicKey)
+	return slices.ContainsFunc(begin.Players, func(p netplay.Player) bool { return !p.AI && pub.Equal(ed25519.PublicKey(p.Key)) })
+}
+
+// lost reports whether this player looks for a match whose host hasn't heard from them: it
+// keeps their place, also when they leave meanwhile.
+func (s *session) lost() bool {
+	if s.net == nil || s.net.Err() != nil {
+		return false
+	}
+	w, looks := s.net.Search()
+	return looks && !w.Alone
 }
 
 // ticketEvery is how often a match under way says that it still is.
@@ -316,7 +342,7 @@ func (a *App) keepTicket() {
 		return
 	}
 	s.kept = time.Now()
-	t := ticket{Where: s.find.where, Code: s.net.Lobby().Code, Key: s.net.Key().Seed(), Name: a.settings.Online.Name, Check: a.cfg.OnlineCheck(), Seen: s.kept, Keys: s.net.With()}
+	t := ticket{Where: s.find.where, Code: s.net.Lobby().Code, Key: s.net.Key().Seed(), Name: a.settings.Online.Name, Check: a.cfg.OnlineCheck(), Seen: s.kept, Keys: s.net.With(), Watch: begin.You == 0}
 	if s.listen != nil {
 		if code, _ := s.listen.Code(); code != "" {
 			t.Code = code
@@ -397,7 +423,7 @@ func (a *App) rejoinMatch(t *ticket) {
 	f := &finder{o: a.onlineOptions(), where: t.Where}
 	s := &session{where: "your match", joining: make(chan joined, 1), cancel: cancel, find: f, back: true}
 	cfg := a.joinConfig(f, t.Name)
-	cfg.Key, cfg.With = ed25519.NewKeyFromSeed(t.Key), t.Keys
+	cfg.Key, cfg.With, cfg.Watch = ed25519.NewKeyFromSeed(t.Key), t.Keys, t.Watch
 	go func() {
 		var last error
 		for range rejoinTries * max(1, len(f.places(t.Code))) {

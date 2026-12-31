@@ -1440,8 +1440,14 @@ per-game client state and keeps the planet meshes, catalog and camera (same seed
 `Snapshot.History`. `historyShown` is the one rule on when: the match is over, or the recording of one that was left ends. A player who is out
 early gets the unfiltered snapshot, history included, but not the page. `graphStory` puts in words since when the winner earned more and had the larger army.
 
+**List of solar systems (`systemsmenu.go`).** `mmSystems`, "System creator" in the main menu and "Load" in the setup and the lobby, as in Titans, whose designer
+opens on a list too. Two pages, saved and premade, a map of the one that is picked, and New system, Edit, Rename, Delete and Play. `matchScreen` says whether it was opened
+for a match that is being set up: `useSystem` goes back there with the system, or else opens a new setup. What the designer has that isn't saved is a row of the
+list (`systemRow.draft`), so leaving the designer loses nothing. A premade system is edited as a copy with a free name. A file that can't be read is counted, not hidden.
+The list in the setup screen has the saved systems first.
+
 **Solar system designer (`designer.go`, `designsliders.go`, `designpreview.go`, `designerdraw.go`; PD-2 to PD-4).** A main menu screen (`mmDesign`) over
-the setup screen that edits a `planetspec.System`: one button per body (`designer.body`), a type for each, and pages (`designTab`) of sliders. `designSliders` is one table of all
+the list of systems that edits a `planetspec.System`: one button per body (`designer.body`), a type for each, and pages (`designTab`) of sliders. `designSliders` is one table of all
 numbers; a slider says which page it is on, what it can be, and which types it says nothing about. A slider is as wide as the panel, and its number can be typed
 (`entering`, `entry`). `change` settles the orbits from the system as it was when the slider was taken (`grabbed`), so dragging back and forth moves nothing for good. After each frame `remember` puts what changed on
 the undo list; systems are plain values, so a step is a copy. `orbitMap` is the map of what circles what, in order but not to scale; a click on it picks the body.
@@ -1453,7 +1459,7 @@ match there would be like is known first. New landscape picks a seed, and the sa
 `showDesign` swaps it in with a `stillSim`, a world with one body and nothing on it. Another body than the first is shown without asking about the match again, because only the home planet decides that, and another orbit makes no new planet (`nowhere`).
 A drag beside the panel turns the planet freely, over the poles too, and the wheel goes closer; the sun goes
 with the camera (`turnMenuPlanet`), so the side in view is lit, and `besidePanel` shifts the camera off the panel. Planets are
-saved in `planets` beside the settings file. Replacing or deleting a saved planet, and opening another one or quitting
+saved in `planets` beside the settings file. Replacing a saved planet, saving one under a new name (rename it, or keep both?), and opening another one or quitting
 from the main menu with unsaved changes, puts a
 `designQuestion` in place of the buttons, and nothing else works until it is answered. Start asks `PreviewPlanet` again, since the seed or the number of players may
 have changed, and shows why when a match wouldn't work.
@@ -1664,14 +1670,24 @@ and playing them again takes 0.3 to 1.3 ms a tick, so 17 minutes with eight play
   under the same code (`Status.Apart`); `connect.Options.Not` keeps it from finding itself. When two meet, the one with more players keeps the match, then the one with more turns, then the earlier one
   (`standing.over`); the other folds (`Host.fold`), and its players follow by the code. One that has lost several guests and waits doesn't take the first who comes back before it has looked.
 - **No host.** Who looks in vain for 20 s, 7 s more for each player before them, becomes a host itself (`Client.standIn`), so that there is one to find. If nobody comes in ten minutes that is the end, not a win. The same goes for a later host who is alone and hears from another one that its place is gone.
-- **Outsiders.** Somebody with the join code of a match under way can learn that it is under way, and which version it has. They can't get in, not even to watch.
+- **Outsiders.** Somebody with the join code of a match under way can learn that it is under way, and which version it has. They can't get in, but to watch (below).
 - **What doesn't work:** with addresses only (no join codes), whoever joined by the first host's address can't find the next host. The same goes for a meeting point, which gives the next host a new code.
 - `back_test.go` plays it with pulled cables and crashes; `TestProcessesComeBack` and `TestHostSleeps` in `cmd/netbench` between processes, with join codes from a relay.
 
-### Watching (`client/watchers.go`)
+### Watching (`netplay/watch.go`, `client/watchers.go`)
 
-Up to three `Watchers` beside the eight slots, from the lobby only (or coming back). They get the turns like everybody and play the match on their own computer, without fog. The host takes no orders, pauses or claims from them,
+Up to three `Watchers` beside the eight slots. They get the turns like everybody and play the match on their own computer, without fog. The host takes no orders, pauses or claims from them,
 never waits for them, and passes what they write only to other watchers. They can't become the host; after a change they find the new one by the code. The view is the one for saved matches (`watching`), with everybody's income in the list of players.
+
+- **Behind the match.** A watcher sees everything, so the host holds the turns back (`Host.shown`): one goes to a watcher only when the match is `Delay` turns further, 3,600 (three minutes) by default. It isn't the
+  watcher's screen that waits, so a changed copy of the game sees no more. It is counted in turns: a pause brings nobody nearer. What is said and who has left carries its turn (`Say.Tick`, `Left.Tick`), goes out with it and shows with it.
+  `Seats` and `Delay` are in the lobby and in `Start`, so the next host does the same. The players' computers have all turns, as for the fog: one of them who cheats could pass them on.
+- **Coming later.** Whoever joins once the match has begun, with the join code or address, watches it: `Host.seat` gives a place, or says why there is none, and the turns since the start come as for somebody who comes back. The listener stays open for it, also in a match alone against
+  the computer. Whoever is there goes before a watcher who has lost the connection. The players read who watches. Whoever has lost their own place in that match gets that one instead, however they typed where it is (`ticket.at`, `ticket.in` in `client/rejoin.go`).
+- **The end.** Once the match is decided (`Client.Beaten`) there is nothing left to tell, and the players leave. So the watchers get all the rest at once and `msgLive` says so; `Client.Waiting` gives it out turn by turn, at the
+  match's speed. When the last person leaves, or the one whose leaving decides it (`ends`), the host adds the surrender and five seconds more, for the watchers only (`Host.lastTurns`).
+- **The host decides** in the lobby: not allowed, no delay, 1, 3 or 5 minutes (`watchChoices`).
+- `watch_test.go` looks all the time that nobody has a turn too early, through pauses, broken connections and a new host; `TestProcessesWatchLate` in `cmd/netbench` does it between processes with the real simulation.
 
 ### Finding each other (`internal/meet`, `internal/connect`, `cmd/meetpoint`)
 
@@ -1862,7 +1878,7 @@ The lines of `drawInfo` (what is under the cursor, who is idle) are under the ro
 ### The menu and the match on screen (`client/online*.go`, `cmd/game/online.go`, NET-3)
 
 - **Screens** (`onlinemenu.go`): `mmOnline` (name, create, join) and `mmLobby`. The host's lobby is the setup screen with its own slots
-  (`setupUI.lobby`), so the systems from the designer, the premade ones and the designer itself are all there. Guests see the same as text, and can ask for another open place (`netplay.Client.Take`). Slots that aren't shown are `SlotClosed`: a new lobby has the host and one open place.
+  (`setupUI.lobby`), so the systems from the designer, the premade ones and the designer itself are all there (Load). Guests see the same as text, and can ask for another open place (`netplay.Client.Take`). Slots that aren't shown are `SlotClosed`: a new lobby has the host and one open place.
 - **`session`** (`online.go`) is the match from the first try to join on: `connect`, `netplay.Host` and `netplay.Client`. `onlineFrame` polls it once a
   frame; nothing on the main thread waits for the network.
 - **What the host chose** goes to everybody as `matchSettings` (JSON, a system in planetspec's own format). `decodeMatch` takes only what the

@@ -56,6 +56,7 @@ type HostConfig struct {
 	// Wait how long the match waits for them (KeepPlace, WaitFor). Without Keep their army is lost at once.
 	Keep, Wait time.Duration
 	Watchers   int // how many may watch, up to MaxWatchers
+	Delay      int // and how many turns behind the match they are (watch.go)
 	Log        func(format string, args ...any)
 }
 
@@ -106,6 +107,8 @@ type Host struct {
 	looked  time.Time             // when it was last seen who is absent
 	looking time.Time             // when this computer's player last found no other host
 	beaten  uint16                // players whose armies are gone
+	ends    uint16                // and with whom the match would be decided
+	later   []lateNews            // for the watchers
 	key     ed25519.PrivateKey    // this computer's player's
 	folded  bool
 	vain    bool // it is one only because its player found none (Client.standIn), and nobody has come
@@ -168,8 +171,10 @@ type peer struct {
 
 	key      []byte
 	watching bool
-	behind   bool // it has come back, and hasn't caught up
-	live     bool // while behind: it gets the new turns
+	behind   bool   // it has come back, and hasn't caught up
+	live     bool   // while behind: it gets the new turns
+	sent     uint64 // the last turn it got from feed, or as a watcher
+	fed      bool   // feed is at it
 
 	member int
 	links  []int // the members it has a connection of its own with
@@ -309,6 +314,12 @@ func (h *Host) enter(p *peer, who hello) (refused string) {
 			h.other = p.name
 		}
 		return otherVersion(who.Version)
+	case h.phase == inMatch && !p.local: // too late to play
+		if why := h.seat(p); why != "" {
+			return "The match has already started. " + why
+		}
+		h.welcome(p, 1)
+		return ""
 	case h.phase == inMatch:
 		return "The match has already started."
 	case h.phase == isOver:
@@ -320,20 +331,21 @@ func (h *Host) enter(p *peer, who hello) (refused string) {
 			return "The host is already here."
 		}
 		p.ready, at = true, 0
-	} else {
+	} else if !who.Watch {
 		at = slices.IndexFunc(h.slots[:], func(s slot) bool { return s.kind == SlotOpen })
+	} else if h.cfg.Watchers <= 0 {
+		return "The host lets nobody watch this match."
 	}
 	if at < 0 && len(h.watch) >= min(h.cfg.Watchers, MaxWatchers) {
+		if who.Watch {
+			return "Nobody else can watch this match. All places are taken."
+		}
 		return "The match is full."
 	}
 	if !p.local {
 		h.other = ""
 	}
-	for n, base := 2, p.name; h.named(p.name); n++ {
-		end := fmt.Sprintf(" %d", n)
-		r := []rune(base)
-		p.name = string(r[:min(len(r), MaxName-len(end))]) + end
-	}
+	h.uniqueName(p)
 	h.members++
 	p.member = h.members
 	if p.watching = at < 0; p.watching {
@@ -346,8 +358,18 @@ func (h *Host) enter(p *peer, who hello) (refused string) {
 	return ""
 }
 
+// uniqueName puts a number behind p's name if somebody has it already.
+func (h *Host) uniqueName(p *peer) {
+	for n, base := 2, p.name; h.named(p.name); n++ {
+		end := fmt.Sprintf(" %d", n)
+		r := []rune(base)
+		p.name = string(r[:min(len(r), MaxName-len(end))]) + end
+	}
+}
+
 func (h *Host) named(name string) bool {
-	return slices.ContainsFunc(h.here(), func(p *peer) bool { return p.name == name })
+	return slices.ContainsFunc(h.here(), func(p *peer) bool { return p.name == name }) ||
+		h.start != nil && slices.ContainsFunc(h.start.Players, func(p Player) bool { return !p.AI && p.Name == name })
 }
 
 // here is everybody who is connected.
@@ -511,7 +533,8 @@ func (h *Host) take(p *peer, kind msgKind, b []byte) error {
 		}
 		m := jsonMessage(msgSaid, s)
 		if h.tellPlayers(m); !s.Allies {
-			h.tellWatchers(m)
+			s.Tick = h.tick
+			h.tellLate(msgSaid, s)
 		}
 	case msgNote:
 		var n note
@@ -544,12 +567,16 @@ func (h *Host) take(p *peer, kind msgKind, b []byte) error {
 			h.looking = time.Now()
 		}
 	case msgBeaten:
-		who := r.uint(1<<(MaxPlayers+1) - 1)
+		who, ends := r.uint(1<<(MaxPlayers+1)-1), r.uint(1<<(MaxPlayers+1)-1)
 		if err := r.done(); err != nil {
 			return err
 		}
 		if p.local {
-			h.beaten = uint16(who)
+			h.beaten, h.ends = uint16(who), uint16(ends)
+			if h.phase == inMatch && h.decided() {
+				h.tellWatchers(h.live(true))
+				h.show()
+			}
 		}
 	case msgPeer, msgTurn, msgStart: // from before it knew that this is the host now
 	case msgPong:
@@ -577,7 +604,7 @@ func (h *Host) compare(p *peer, tick, hash uint64) {
 	}
 	if p.local {
 		h.hashes[tick] = hash
-		delete(h.hashes, tick-keptHash*HashEvery)
+		delete(h.hashes, tick-keptHash*HashEvery-uint64(h.cfg.Delay)/HashEvery*HashEvery) // watchers come to it later
 		for _, q := range h.here() {
 			if q != p {
 				if got, ok := q.hashes[tick]; ok {
@@ -638,7 +665,7 @@ func (h *Host) drop(p *peer, why string) {
 			h.paused = ""
 		}
 		h.leaves(p)
-		h.tell(jsonMessage(msgLeft, Left{Player: p.player, Name: p.name, Why: why, Away: true}))
+		h.tellLeft(Left{Player: p.player, Name: p.name, Why: why, Away: true})
 		h.inherit()
 		return
 	}
@@ -655,7 +682,7 @@ func (h *Host) drop(p *peer, why string) {
 		if h.paused == p.name {
 			h.paused = ""
 		}
-		h.tell(jsonMessage(msgLeft, Left{Player: p.player, Name: p.name, Why: why}))
+		h.tellLeft(Left{Player: p.player, Name: p.name, Why: why})
 		h.inherit()
 		if why == whyCut {
 			h.lookAlone(p.name)
@@ -691,6 +718,13 @@ func (h *Host) tell(b []byte) {
 	h.tellWatchers(b)
 }
 
+// tellLeft tells everybody who has left or is back, the watchers when they get there.
+func (h *Host) tellLeft(l Left) {
+	h.tellPlayers(jsonMessage(msgLeft, l))
+	l.Tick = h.tick
+	h.tellLate(msgLeft, l)
+}
+
 func (h *Host) tellPlayers(b []byte) {
 	for _, s := range h.slots {
 		if s.who != nil {
@@ -713,7 +747,7 @@ func (h *Host) tellOne(p *peer, b []byte) {
 
 // lobby is what the player in slot you sees.
 func (h *Host) lobby(you int) Lobby {
-	l := Lobby{Settings: h.settings, You: you, Code: h.code, View: h.view, Seats: min(h.cfg.Watchers, MaxWatchers)}
+	l := Lobby{Settings: h.settings, You: you, Code: h.code, View: h.view, Seats: min(h.cfg.Watchers, MaxWatchers), Delay: h.cfg.Delay}
 	for _, p := range h.watch {
 		l.Watchers = append(l.Watchers, Watcher{Name: p.name, Ping: p.ping, Member: p.member})
 	}
@@ -801,7 +835,7 @@ func (h *Host) Start() error {
 	if h.phase != inLobby {
 		return errors.New("the match has already started")
 	}
-	s := Start{Settings: h.settings}
+	s := Start{Settings: h.settings, Seats: min(h.cfg.Watchers, MaxWatchers), Delay: h.cfg.Delay}
 	for i, sl := range h.slots {
 		id := protocol.PlayerID(len(s.Players) + 1)
 		switch {
@@ -845,6 +879,9 @@ func (h *Host) Close() {
 	if h.phase == isOver {
 		h.mu.Unlock()
 		return
+	}
+	if h.phase == inMatch {
+		h.lastTurns()
 	}
 	h.phase = isOver
 	var guests []*peer
@@ -895,6 +932,9 @@ func (h *Host) clock() {
 			h.beat = now
 			h.tell(message(msgPing, binary.LittleEndian.AppendUint64(nil, uint64(now.Sub(epoch)))))
 			h.tellLobby() // the pings
+			if h.phase == inMatch {
+				h.tellWatchers(h.live(h.decided()))
+			}
 		}
 		wait := h.cfg.Interval
 		if h.phase == inMatch && !h.alone {
@@ -990,9 +1030,10 @@ func (h *Host) turn() {
 	}
 	b := message(msgTurn, appendTurn(nil, h.tick, cmds))
 	h.past.add(h.tick, b[5:])
-	for _, p := range h.here() {
-		if !p.behind || p.live {
+	for _, s := range h.slots {
+		if p := s.who; p != nil && (!p.behind || p.live) {
 			h.tellOne(p, b)
 		}
 	}
+	h.show()
 }

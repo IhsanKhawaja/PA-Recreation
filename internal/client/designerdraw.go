@@ -48,8 +48,8 @@ func kindDot(s *planetspec.Spec) rl.Color {
 	return kindDots[s.Kind]
 }
 
-// designRows are the rows over the pages: saved, name, bodies, type, pages.
-const designRows = 5
+// designRows are the rows over the pages: name, bodies, type, pages.
+const designRows = 4
 
 // designLayout is where the parts of the designer go.
 type designLayout struct {
@@ -81,16 +81,14 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	const label = 92
 	d.redoB.R = wRect{l.left + inner - 84, l.panel.Y + 12, 84, 36}
 	d.undoB.R = wRect{l.left + inner - 84 - 92, l.panel.Y + 12, 84, 36}
-	d.saved.R = wRect{l.left + label, l.rowY[0], inner - label - 108, designRowH}
-	d.delete.R = wRect{l.left + inner - 100, l.rowY[0], 100, designRowH}
-	d.name = wRect{l.left + label, l.rowY[1], inner - label, designRowH}
+	d.name = wRect{l.left + label, l.rowY[0], inner - label, designRowH}
 	for i := range d.bodies {
-		d.bodies[i].R = row(l.rowY[2], len(d.bodies), i)
+		d.bodies[i].R = row(l.rowY[1], len(d.bodies), i)
 	}
-	d.kind.R = wRect{l.left, l.rowY[3], 176, designRowH}
-	d.start.R = wRect{l.left + 184, l.rowY[3], 142, designRowH}
-	d.first.R = wRect{l.left + 334, l.rowY[3], 98, designRowH}
-	d.remove.R = wRect{l.left + 440, l.rowY[3], inner - 440, designRowH}
+	d.kind.R = wRect{l.left, l.rowY[2], 176, designRowH}
+	d.start.R = wRect{l.left + 184, l.rowY[2], 142, designRowH}
+	d.first.R = wRect{l.left + 334, l.rowY[2], 98, designRowH}
+	d.remove.R = wRect{l.left + 440, l.rowY[2], inner - 440, designRowH}
 	shown, at := 0, 0
 	for i := range d.tabs {
 		if d.tabShown(designTab(i)) {
@@ -99,11 +97,11 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	}
 	for i := range d.tabs {
 		if d.tabShown(designTab(i)) {
-			d.tabs[i].R = row(l.rowY[4], shown, at)
+			d.tabs[i].R = row(l.rowY[3], shown, at)
 			at++
 		}
 	}
-	l.page = l.rowY[4] + designRowStep + 4
+	l.page = l.rowY[3] + designRowStep + 4
 	d.seed = wRect{l.left + label, l.page, 190, designRowH}
 	d.random.R = wRect{l.left + label + 198, l.page, inner - label - 198, designRowH}
 	d.around.R = wRect{l.left + label, l.page, inner - label, designRowH - 2} // its list of up to ten just fits the smallest window
@@ -218,20 +216,18 @@ func (a *App) drawDesigner(sw, sh int32) {
 
 	uiPanel(l.panel.screen())
 	text := func(s string, x, y float32, col rl.Color) { drawText(s, int32(x), int32(y), wFontPx, col) }
-	faceText(faceWide, "Solar system", int32(l.left), int32(l.panel.Y)+20, 22, lightCol)
+	faceText(faceWide, "System creator", int32(l.left), int32(l.panel.Y)+20, 22, lightCol)
 	key := func(b *Button, at int, on, off bool) {
 		uiButton(b.R.screen(), b.Label, wFontPx, keyState{hot: wHot(b.R), focus: d.focus.Cur == at, on: on, off: off})
 	}
 	key(&d.undoB, dsUndo, false, len(d.past) == 0 && d.sys == d.last)
 	key(&d.redoB, dsRedo, false, len(d.future) == 0)
 	const down = (designRowH - 22) / 2
-	text("System", l.left, l.rowY[0]+down, lightDim)
-	text("Name", l.left, l.rowY[1]+down, lightDim)
+	text("Name", l.left, l.rowY[0]+down, lightDim)
 	drawField(d.name, d.sys.Home.Name, "", d.focus.Cur == dsName, a.frameNo)
 	if d.given.fresh && d.focus.Cur == dsName {
 		drawPicked(d.name, d.sys.Home.Name)
 	}
-	key(&d.delete, dsDelete, false, d.path == "")
 	for i := range d.bodies {
 		if !d.shown(dsBodies + i) {
 			continue
@@ -315,12 +311,11 @@ func (a *App) drawDesigner(sw, sh int32) {
 		}
 	}
 	drawDropdown(&d.kind, d.focus.Cur == dsKind)
-	drawDropdown(&d.saved, d.focus.Cur == dsSaved)
 	if d.ask != nil { // the rest waits
 		top := l.panel.Y + 50
 		fillRect(rl.NewRectangle(l.panel.X+1, top, l.panel.W-2, l.status-top), rl.NewColor(3, 19, 24, 170))
 	}
-	for _, list := range []*Dropdown{&d.around, &d.kind, &d.saved} {
+	for _, list := range []*Dropdown{&d.around, &d.kind} {
 		drawDropdownList(list)
 	}
 }
@@ -410,6 +405,9 @@ func (d *designer) orbitMap(r wRect) []mapBody {
 	var place func(p int)
 	place = func(p int) {
 		out := dot(p)
+		if p == 0 {
+			out += 16 // room for the number of a moon there
+		}
 		around := kids(p)
 		for i, k := range around {
 			own := reach(k)
@@ -493,6 +491,15 @@ func (d *designer) drawOrbits(r wRect) {
 			softRing(b.at, max(b.r, 3)+7, 2, rl.White)
 		}
 		num := strconv.Itoa(n)
+		if away, ok := d.offMoons(bodies, n); ok { // beside it, but not on what circles it
+			gap := max(b.r, 3) + 10
+			if d.sys.CanStart(n) {
+				gap += 4
+			}
+			at := rl.Vector2Add(b.at, rl.Vector2Scale(away, gap))
+			drawText(num, int32(at.X)-measureText(num, 16)/2, int32(at.Y)-8, 16, uiText(n != d.body+1))
+			continue
+		}
 		off := int32(7)
 		if d.sys.CanStart(n) {
 			off = 11
@@ -503,6 +510,21 @@ func (d *designer) drawOrbits(r wRect) {
 		}
 		drawText(num, x, int32(b.at.Y)-8, 16, uiText(n != d.body+1))
 	}
+}
+
+// offMoons is the direction from body n on the map that is farthest from what circles it,
+// if anything does.
+func (d *designer) offMoons(bodies []mapBody, n int) (away rl.Vector2, ok bool) {
+	var sum rl.Vector2
+	for m := 1; m < len(bodies); m++ {
+		if m != n && d.sys.Parent(m) == n {
+			sum, ok = rl.Vector2Add(sum, rl.Vector2Normalize(rl.Vector2Subtract(bodies[n].at, bodies[m].at))), true
+		}
+	}
+	if rl.Vector2Length(sum) < 0.1 {
+		return rl.NewVector2(0, -1), ok
+	}
+	return rl.Vector2Normalize(sum), ok
 }
 
 // wrapText breaks s into lines that fit, between words.

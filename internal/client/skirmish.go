@@ -242,6 +242,7 @@ const (
 	suLimit
 	suStarts // the map (starts.go)
 	suLand
+	suWatch // in a lobby: who may watch (watchers.go)
 	suBack
 	suStart
 	suAlone
@@ -254,10 +255,10 @@ const (
 
 // setupUI is the widgets of the setup screen.
 type setupUI struct {
-	systems             []planetspec.System // after "New system" in the first list
+	systems             []planetspec.System // after "New system" in the first list: those made here, then the premade ones
 	focus               focusRing
 	random, back, start Button
-	design              Button
+	design              Button // to the list of systems (systemsmenu.go)
 	system, size, metal Dropdown
 	attack              Dropdown // when the computers may first attack (styles.go)
 	rules               Dropdown // rules.go
@@ -281,7 +282,7 @@ func newSetupUI() setupUI {
 		random:  Button{Label: "Random"},
 		back:    Button{Label: "Back"},
 		start:   Button{Label: "Start"},
-		design:  Button{Label: "Design"},
+		design:  Button{Label: "Load"},
 		systems: planetspec.Premade(),
 		system:  Dropdown{Most: 9},
 		size:    Dropdown{Options: SizeNames[:]},
@@ -325,6 +326,9 @@ func (u *setupUI) dropdowns() []setupDropdown {
 	for i := range MaxSlots {
 		out = append(out, setupDropdown{&u.teams.levels[i], suRow(i, rowLevel)}, setupDropdown{&u.teams.styles[i], suRow(i, rowStyle)})
 	}
+	if u.lobby != nil {
+		out = append(out, setupDropdown{&u.lobby.look.delay, suWatch})
+	}
 	return out
 }
 
@@ -343,7 +347,7 @@ func (u *setupUI) order(st *GameSetup) []int {
 			}
 		}
 	}
-	return slices.DeleteFunc(append(all, suBack, suStart), func(f int) bool { return !u.has(st, f) })
+	return slices.DeleteFunc(append(all, suWatch, suBack, suStart), func(f int) bool { return !u.has(st, f) })
 }
 
 // tab moves the focus along them.
@@ -489,6 +493,7 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 			st.Rules = w.d.Sel
 		case f == suLimit:
 			st.Limit = w.d.Sel
+		case f == suWatch: // drawLobby tells the host
 		default:
 			i := (f - suRows) / rowWidgets
 			switch {
@@ -517,7 +522,7 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 		u.focus.Cur = suRandom
 	}
 	if u.design.Update(rest, u.focus.Cur == suDesign).Fired {
-		act = maDesign
+		act = maSystems
 	}
 	if u.back.Update(rest, u.focus.Cur == suBack).Fired {
 		act = maBack
@@ -601,7 +606,7 @@ func (u *setupUI) layout(st *GameSetup, sw, sh int32) setupLayout {
 	mid := l.panel.X + l.panel.W/2
 	u.back.R = wRect{mid - 270, by, 260, setupButtonH}
 	u.start.R = wRect{mid + 10, by, 260, setupButtonH}
-	if u.lobby != nil { // beside who watches (watchers.go)
+	if u.lobby != nil { // under the teams
 		u.start.R.X = l.panel.X + l.panel.W - 22 - 260
 		u.back.R.X = u.start.R.X - 270
 	}
@@ -612,6 +617,10 @@ func (u *setupUI) layout(st *GameSetup, sw, sh int32) setupLayout {
 
 	right := l.panel.X + l.panel.W - 22
 	l.cards = wRect{l.right, l.panel.Y + setupHead, right - l.right, by - 10 - l.panel.Y - setupHead}
+	if u.lobby != nil { // who watches
+		l.cards.H -= watchRowH + cardGap
+		u.lobby.look.place(wRect{l.cards.X, l.cards.Y + l.cards.H + cardGap, l.cards.W, watchRowH})
+	}
 	const bh = 30
 	bx := right
 	for _, b := range []*Button{&u.teams.add, &u.teams.two, &u.teams.alone} {

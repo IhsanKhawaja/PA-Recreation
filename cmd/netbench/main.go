@@ -84,7 +84,8 @@ var (
 	off       = flag.Duration("off", 0, "with -cut: not before this much time has passed")
 	keyFile   = flag.String("key", "", "keep this player's key in this file")
 	rejoin    = flag.Bool("rejoin", false, "with -join and -key: come back into the match that another run was in")
-	watch     = flag.Bool("watch", false, "with -join: only watch")
+	watch     = flag.Bool("watch", false, "with -join: only watch, also a match under way")
+	delay     = flag.Int("delay", 0, "with -host: how many ticks behind the match watchers are")
 	watchers  = flag.Int("watchers", 0, "with -host: how many watchers to wait for")
 	keep      = flag.Duration("keep", netplay.KeepPlace, "how long the place of a player is kept whose connection broke, 0 = not at all")
 	wait      = flag.Duration("wait", 0, "with -keep: how long the match waits for them")
@@ -191,7 +192,7 @@ func host() (*netplay.Host, *netplay.Client, error) {
 		return nil, nil, err
 	}
 	cfg := config(online())
-	h := netplay.NewHost(netplay.HostConfig{Check: cfg.Check, Settings: raw, Interval: *interval, Log: cfg.Log, Keep: *keep, Wait: *wait, Watchers: netplay.MaxWatchers})
+	h := netplay.NewHost(netplay.HostConfig{Check: cfg.Check, Settings: raw, Interval: *interval, Log: cfg.Log, Keep: *keep, Wait: *wait, Watchers: netplay.MaxWatchers, Delay: *delay})
 	cfg.Own = h
 	for i := 1; i < netplay.MaxPlayers; i++ {
 		switch {
@@ -276,7 +277,7 @@ var away atomic.Int64
 // config is this player, who can come back.
 func config(o connect.Options) netplay.JoinConfig {
 	reach := connect.Reach(o)
-	c := netplay.JoinConfig{Name: or(*name, "Guest"), Check: netmatch.Check(), Interval: *interval, Keep: *keep, Wait: *wait, Watchers: netplay.MaxWatchers,
+	c := netplay.JoinConfig{Name: or(*name, "Guest"), Check: netmatch.Check(), Interval: *interval, Keep: *keep, Wait: *wait, Watch: *watch,
 		Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) },
 		Reach: func(ctx context.Context, lead bool, send func([]byte), recv <-chan []byte) (net.Conn, error) {
 			c, err := reach(ctx, lead, send, recv)
@@ -381,9 +382,6 @@ func join() (*netplay.Client, error) {
 	c, err := netplay.JoinWith(conn, config(online()))
 	if err != nil {
 		return nil, err
-	}
-	if *watch {
-		c.Take(netplay.MaxPlayers)
 	}
 	c.Ready(true)
 	return c, nil

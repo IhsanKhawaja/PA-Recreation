@@ -662,6 +662,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (PD-5): a placed thing can be erased but not picked up and moved.
     - [ ] Follow-up (PD-4): everybody starts on the same planet (PA can spread the players over several).
     - [ ] Follow-up (PD-4): nothing can be earned from a gas giant yet; in PA rigs in its orbit make metal and energy.
+  - [x] **PD-6: the system creator in the main menu** 👁 (Ihsan, 2026-12-31). A list of saved and premade systems with a map of each: new, edit, rename, delete, play. Load in the setup and the lobby opens it for the match. *Approved by Ihsan from pictures.*
+    - [ ] Follow-up (PD-6): sharing a system as a file or a code; a guest keeping the host's; a small picture of each planet, as in Titans.
 
   **Decisions made overnight** (for Ihsan to review):
   - PD-5: platforms can be walked onto over their ramps only, but for the lowest, which is a step high. Starts you place count when there is one for each player; who gets which is drawn. Trees and rocks are scenery as before: units walk through them, buildings clear them.
@@ -798,7 +800,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
       (`removeDead` runs twice in that tick, and `updateGameOver` looks at the second only). Older than the rules.
     - [x] 👁 **Starts on several planets** (`sim/startplanets.go`, `ai/planets.go`, `client/starts.go`): the planets marked on the setup's map or in the designer are places to start, each player picks one when landing, and a computer with nobody else on its planet settles it and invades. The usual match still has only the first.
       - [ ] Follow-up: a computer invades by landers and teleporters, missiles and the Worldbreaker. It doesn't throw armies with unit cannons, and its laser satellites stay home while it has its planet to itself.
-      - [x] Follow-up: in the landing phase nobody sees where the others have chosen, as before. Titans shows allies. *Done 2026-12-31 with the commander drop: allies see each other's zones and spots.*
+      - [x] Follow-up: in the landing phase nobody sees where the others have chosen, as before. Titans shows allies. *Done 2026-12-31 with the commander drop (network version 48): allies see each other's zones and spots.*
     - [ ] Follow-up (MN-5): single ticks of a match with eight computers can take longer than 50 ms, when many paths are looked for at once. Up to four have the same.
     - [ ] Follow-up (MN-5): how fast eight colors draw on a real graphics card (`docs/measure/MEASURE.md`).
   - [x] **NET-4: the match goes on without its host** 🔒 (network version 28). Guests connect with each other beforehand; when the host leaves, crashes or stays away for ten seconds, one of them has its place, in the match and in the lobby (docs/ARCHITECTURE.md, "When the host leaves"). Tried between processes with up to 8 players, 80 ms there and back and 2% lost packets.
@@ -806,7 +808,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (NET-4): a match between real homes, with the host leaving.
   - [x] **NET-5: coming back to a match, and watching one** 🔒👁 (network version 46). A broken connection, a crash or a computer that was asleep keeps its place for ten minutes; the match waits up to three. Up to three watchers from the lobby (docs/ARCHITECTURE.md, "Coming back", "Watching").
     - [ ] Follow-up (NET-5): the new host's address for those who joined by address, and the same code for a new host at a meeting point.
-    - [ ] Follow-up (NET-5): watching a match that has begun (Titans has it, for matches that aren't private); a switch in the lobby that allows no watchers; showing only what one player sees.
+    - [x] 🔒👁 **Spectate a match, some minutes behind** (network version 47): by the lobby's **Watch**, or by joining a match that has begun; the host holds the turns back for 3 minutes, or as long as they choose, or lets nobody watch.
+      - [ ] Follow-up: showing only what one player sees; a list of matches to watch (it needs a server, or public notes about them).
     - [ ] Follow-up (NET-5): between real homes: a router that restarts, a laptop that sleeps.
 - [x] **AI-7: Easy, normal, hard and extreme computer players**, chosen by slot: 0.5, 1, 1.5 and 2.2 times the usual income.
   - [ ] Follow-up (AI-7): an easy one could also react more slowly and attack later.
