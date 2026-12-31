@@ -119,6 +119,7 @@ func (w *World) breakApart(b *Body) {
 			w.divert(u, b)
 		}
 		u.transit.then = slices.DeleteFunc(u.transit.then, func(o Order) bool { return there(o.Body) })
+		u.launch.then = slices.DeleteFunc(u.launch.then, func(o Order) bool { return there(o.Body) })
 		if n := len(u.Orders); n > 0 {
 			first := u.Orders[0]
 			u.Orders = slices.DeleteFunc(u.Orders, func(o Order) bool { return there(o.Body) })

@@ -22,6 +22,7 @@ func Dart(lod int) *Model {
 	b := newBuilder(lod, 0.012)
 	b.maxLen = 0.14
 	b.group = Body
+	b.noseUp()
 	const y = 0.45
 	b.mat = paint
 	oct := func(w, h, dy float64) [][2]float64 {
@@ -54,9 +55,11 @@ func Dart(lod int) *Model {
 	}
 	b.astern(0, y, -0.56, func() { b.engine(0.15, 0.24, engineIon) })
 	b.both(func() {
-		b.mat = gunmetal
-		b.rod(10, 0.03, V(0.3, y, -0.05), V(0.52, y, -0.05))
-		b.with(move(V(0.5, y, -0.05)).mul(rotZ(7)), func() { b.panels(0, 0.78, 0, 0, 0.52, 5) })
+		b.fold(Joint{Slide: V(-0.12, 0, 0), From: 0.1, Till: 0.3}, func() {
+			b.mat = gunmetal
+			b.rod(10, 0.03, V(0.3, y, -0.05), V(0.52, y, -0.05))
+			b.with(move(V(0.5, y, -0.05)).mul(rotZ(7)), func() { b.leaf(0, 0.78, 0, 0, 0.52, 5, 0.2, 0.8) })
+		})
 	})
 	b.group = Barrel
 	b.both(func() { b.ahead(0.09, y-0.13, 0.42, func() { b.gun(0.028, 0.46, true) }) })
@@ -116,17 +119,21 @@ func Sunlance(lod int) *Model {
 	b.mat = gunmetal
 	b.at(0, y+0.48, 0, func() {
 		b.lathe(24, [2]float64{0.14, 0}, [2]float64{0.12, 0.06}, [2]float64{0.06, 0.09}, [2]float64{0.06, 0.16}, [2]float64{0, 0.16})
-		b.with(move(V(0, 0.15, 0)).mul(rotX(-18)), func() { b.dish(0.28) })
+		b.with(move(V(0, 0.15, 0)).mul(rotX(-18)), func() { b.umbrella(0.28, 0.45, 0.6, 0.9) })
 	})
 	b.both(func() {
-		b.mat = gunmetal
-		b.rod(12, 0.035, V(0.46, y+0.27, 0), V(0.66, y+0.27, 0))
-		b.cylX(16, 0.58, y+0.27, 0, 0.055, 0.06)
-		if b.some() {
-			b.pipe(8, 0.01, V(0.66, y+0.27, 0), V(0.72, y+0.27, 0.3), V(1.84, y+0.27, 0.3))
-			b.pipe(8, 0.01, V(0.66, y+0.27, 0), V(0.72, y+0.27, -0.3), V(1.84, y+0.27, -0.3))
-		}
-		b.with(move(V(0.66, y+0.27, 0)).mul(rotX(8)), func() { b.panels(0, 1.16, 0, 0, 0.58, 7) })
+		b.fold(Joint{Slide: V(-0.16, 0, 0), From: 0.05, Till: 0.22}, func() {
+			b.mat = gunmetal
+			b.rod(12, 0.035, V(0.46, y+0.27, 0), V(0.66, y+0.27, 0))
+			b.cylX(16, 0.58, y+0.27, 0, 0.055, 0.06)
+			if b.some() { // the struts along the wing grow with it
+				b.fold(Joint{At: V(0.66, y+0.27, 0), Shrink: V(0.04, 1, 0.6), From: 0.14, Till: 0.72}, func() {
+					b.pipe(8, 0.01, V(0.66, y+0.27, 0), V(0.72, y+0.27, 0.3), V(1.84, y+0.27, 0.3))
+					b.pipe(8, 0.01, V(0.66, y+0.27, 0), V(0.72, y+0.27, -0.3), V(1.84, y+0.27, -0.3))
+				})
+			}
+			b.with(move(V(0.66, y+0.27, 0)).mul(rotX(8)), func() { b.leaf(0, 1.16, 0, 0, 0.58, 7, 0.14, 0.72) })
+		})
 	})
 	return b.finish(aoRays(lod), 0.4)
 }
@@ -173,18 +180,22 @@ func Lander(lod int) *Model {
 			})
 		})
 	}
-	b.round(3, func(int) { // legs
-		b.mat = gunmetal
+	b.round(3, func(i int) { // legs
 		knee, foot := V(0.72, 0.34, 0), V(0.86, 0.04, 0)
-		b.rod(12, 0.035, V(0.4, 0.5, 0), knee)
-		b.both(func() {})
-		b.rod(10, 0.024, V(0.36, 0.42, 0.14), knee)
-		b.rod(10, 0.024, V(0.36, 0.42, -0.14), knee)
-		b.mat = steel
-		b.rod(10, 0.026, knee, foot)
-		b.mat = hazard
-		b.at(foot.X, 0, 0, func() {
-			b.lathe(18, [2]float64{0.09, 0}, [2]float64{0.1, 0.02}, [2]float64{0.05, 0.05}, [2]float64{0, 0.06})
+		b.fold(Joint{At: V(0.38, 0.46, 0), Axis: V(0, 0, 1), Fold: 128, From: 0.15 + 0.12*float64(i), Till: 0.55 + 0.12*float64(i)}, func() {
+			b.mat = gunmetal
+			b.rod(12, 0.035, V(0.4, 0.5, 0), knee)
+			b.both(func() {})
+			b.rod(10, 0.024, V(0.36, 0.42, 0.14), knee)
+			b.rod(10, 0.024, V(0.36, 0.42, -0.14), knee)
+			b.fold(Joint{At: knee, Axis: V(0, 0, 1), Fold: 45, From: 0.4 + 0.12*float64(i), Till: 0.72 + 0.12*float64(i)}, func() {
+				b.mat = steel
+				b.rod(10, 0.026, knee, foot)
+				b.mat = hazard
+				b.at(foot.X, 0, 0, func() {
+					b.lathe(18, [2]float64{0.09, 0}, [2]float64{0.1, 0.02}, [2]float64{0.05, 0.05}, [2]float64{0, 0.06})
+				})
+			})
 		})
 	})
 	b.whip(0.08, 1.24, 0, 0.32)

@@ -175,6 +175,7 @@ type lookFX struct {
 	cover    []float64   // how much of the window each large puff covers
 	rng      uint64
 	trail    map[protocol.ProjectileID]mathx.Vec3 // where a missile last left smoke
+	plume    map[protocol.EntityID]mathx.Vec3     // where a rocket last left smoke
 	kite     map[protocol.EntityID]float64        // seconds until a hitscan gun's next tracer
 	waves    []waveView                           // this frame's shockwaves (shockwave.go)
 	dusty    map[protocol.WaveID]float64          // how far out each has stirred up dust
@@ -194,7 +195,7 @@ func farFirst(d float32, i int) uint64 {
 }
 
 func newLookFX(q Quality) *lookFX {
-	f := &lookFX{rank: rankPlain, shots: map[protocol.ProjectileID]shotInfo{}, trail: map[protocol.ProjectileID]mathx.Vec3{}, rng: 0x9E3779B97F4A7C15, kite: map[protocol.EntityID]float64{}, dusty: map[protocol.WaveID]float64{}}
+	f := &lookFX{rank: rankPlain, shots: map[protocol.ProjectileID]shotInfo{}, trail: map[protocol.ProjectileID]mathx.Vec3{}, rng: 0x9E3779B97F4A7C15, kite: map[protocol.EntityID]float64{}, plume: map[protocol.EntityID]mathx.Vec3{}, dusty: map[protocol.WaveID]float64{}}
 	own := levelsOf(q, nil)
 	f.amount, f.limit = own.particleAmount()
 	return f
@@ -351,6 +352,7 @@ func (f *lookFX) reset() {
 	f.ranks = [numRanks]int{}
 	clear(f.shots)
 	clear(f.trail)
+	clear(f.plume)
 	clear(f.kite)
 	clear(f.dusty)
 }
@@ -782,6 +784,10 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 		if travels(&v.state) && v.center.Dist(cam) < 1500 {
 			f.voyage(r, v)
 		}
+		if v.launch > 0 && v.state.Body == a.focus && v.center.Dist(cam) < 2500 && r.rides(v) {
+			f.liftoff(a, v, dt)
+			continue
+		}
 		if v.off || v.tiny || v.state.Body == 0 || v.state.Built < 1 {
 			continue
 		}
@@ -1030,6 +1036,7 @@ func (f *lookFX) prepare(a *App, r *lookRenderer, dt, alpha float64) {
 	}
 	f.step(dt)
 	f.each(a, r, dt, a.camView().Pos)
+	f.fallen(a, alpha, dt)
 	for m := range f.chunkMat {
 		for o := range f.chunkMat[m] {
 			f.chunkMat[m][o] = f.chunkMat[m][o][:0]

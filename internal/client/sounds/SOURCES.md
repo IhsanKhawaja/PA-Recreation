@@ -157,6 +157,8 @@ Each take is one file here, `<name>.ogg`, made from these recordings:
 | `farboom3` | 22 |
 | `farboom4` | 18 |
 | `farboom5` | 12 |
+| `liftoff1` | 36, 37, 18 |
+| `liftoff2` | 37, 36, 28 |
 | `gate1` | 9, 37 |
 | `gate2` | 31, 6 |
 | `placed1` | 2 |

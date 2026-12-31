@@ -607,6 +607,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (range 300), Ballistas and Tempests shoot back from below. The Orbital Launcher is a land structure with `Builds`, so the factory queue
   machinery runs it unchanged. Every builder's structure menu has it (hotkey L). The AI builds it late game or to counter enemy orbit
   (T9c, see AI opponent).
+  **Rockets** (`liftoff.go`, `Def.Rocket`): what the launcher builds begins on the tip of a rocket, rides straight up for
+  `protocol.LiftTicks` (5 s) and puts itself together for `UnfoldTicks` (3 s). Until then `Unit.launching()` holds: it can be hit
+  where it is seen, but doesn't move on, shoot, build, see or push others, and orders wait in `launch.then` (`orderAloft`). The next
+  rocket leaves `padClear` (4 s) later at the earliest. `UnitState.Launch` says how far it is: 0 to 1 on the rocket, 1 to 2 unfolding.
   **Structures in orbit** (TT-4: `OrbitalFactory`, `OrbitalPlatform`) are `DefStructure` on `LayerOrbital`. `placement.Check` puts them
   above anything, and lets them overlap only with each other in mind (`Structure.Orbit`); a builder works on what is on its own side
   or in its menu (`Unit.helps`), so the Orbital Fabricator also reaches extractors and teleporters below it. The client shows their
@@ -1163,6 +1167,12 @@ emissive so they stay easy to find from the default camera.
   - **S**: `CmdStop`.
 - Selected units get a ring painted on the terrain (V1, see "Surface decals" below), and the drag box is drawn while dragging.
   A selected factory with a rally point draws a blue line to it and a flag (post and two rings) there (T10).
+
+**Rockets (`liftoff.go`, `liftofffx.go`).** The rocket, its boosters and its shroud are models of their own (`lookgen/rocket.go`); the
+launcher's group `Rocket` hides once it has left (`unitView.bare`). A satellite's builder marks joints (`lookgen/unfold.go`: `fold`, `leaf`,
+`umbrella`), so `lookgen.Packed` can cut its model into pieces that fold up under the shroud and unfold again (`Kit.Pose`); the last pose is
+the normal model. Only a unit that is launching is drawn in pieces. What falls down is only a picture and burns up before it lands.
+To see it: `-ai=false -fog=false -demo-stage launch`, with `-demo-launch-cam` and `-demo-launch`.
 
 **What stands in a factory (`assembly.go`).** Every visible factory's `UnitState.Making` and `Made` say what is on its pad and how much
 of it (enemies' too: it stands there for all to see, unlike their queue). `buildPads` has each factory's pad and where its floor ends.

@@ -604,6 +604,9 @@ func (b *buildState) reached(o Order) {
 // the front item once it is done. Cancelling the item in production discards
 // its progress (resources already spent are not refunded, as in a flow economy).
 func (w *World) updateFactory(f *Unit) {
+	if f.pad > 0 {
+		f.pad--
+	}
 	if len(f.Queue) == 0 {
 		f.build.def, f.build.progress = "", 0
 		return
@@ -686,7 +689,7 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 		return false
 	}
 	b := w.Body(f.Body)
-	if b == nil || b.Terrain == nil {
+	if b == nil || b.Terrain == nil || f.pad > 0 {
 		return false
 	}
 	up := f.Pos.Norm()
@@ -733,6 +736,12 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 		} else if spot != (mathx.Vec3{}) {
 			u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: f.Body, Pos: spot, Group: rallyGroup})
 		}
+		if f.Def.Rocket {
+			if len(u.Orders) == 0 { // out of the way of the next one
+				u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: f.Body, Pos: dir.Scale(b.Radius), Group: rallyGroup})
+			}
+			w.liftOff(u, f, b) // liftoff.go
+		}
 		return true
 	}
 	return false
@@ -758,3 +767,6 @@ func passableFor(b *Body, layer protocol.Layer, dir mathx.Vec3) bool {
 		return true
 	}
 }
+
+// MadeSoFar is how much of the front of its queue factory f has made, 0..1.
+func (f *Unit) MadeSoFar() float64 { return f.queueProgress() }

@@ -145,6 +145,10 @@ func (w *World) updateMovement() {
 			w.flyOut(u)
 			continue
 		}
+		if u.launching() {
+			w.ride(u) // liftoff.go
+			continue
+		}
 		if u.passing() {
 			w.flyPass(u)
 			continue
