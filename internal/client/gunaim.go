@@ -265,7 +265,7 @@ func (a *App) startShot(p *protocol.ProjectileState) (shotStart, bool) {
 	if a.lookOn() && !v.off && !v.tiny && v.center.Dist(mvec(a.camera3D().Position)) < flashDist {
 		s, known := a.look.fx.shots[p.ID]
 		if !known {
-			s = a.styleOf(p.From)
+			s = a.styleOfShot(p)
 		}
 		a.look.fx.muzzle(p.Body, at, tip.dir, s, teamLight(p.Owner))
 	}

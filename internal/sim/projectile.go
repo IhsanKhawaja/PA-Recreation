@@ -16,7 +16,8 @@ import (
 //
 //   - A shot starts at the muzzle (defs.Muzzle, muzzlePos) and is aimed once,
 //     when fired, at where the target will be if it keeps its velocity (lead).
-//     It never steers after that.
+//     It never steers after that, but for a missile at an aircraft (Weapon.Homing):
+//     that one turns after its target every tick (homing.go).
 //   - It flies along the surface: a great-circle arc from the muzzle toward
 //     the aim point, its height above the center changing linearly with
 //     distance, so a long shot doesn't dip into the planet the way a straight
@@ -96,6 +97,8 @@ type Projectile struct {
 	Leg   uint8           // legRise, legSpace, legFall
 	Dest  mathx.Vec3      // the spot, planet-local on To
 	Drift mathx.Vec3      // the motion it takes along from where it was launched, as units in transit do
+
+	Dir mathx.Vec3 // which way a missile that steers is flying (homing.go); zero = it flies the path above
 }
 
 func (p *Projectile) hashInto(u64 func(uint64), f64 func(float64), vec func(mathx.Vec3)) {
@@ -128,6 +131,9 @@ func (p *Projectile) hashInto(u64 func(uint64), f64 func(float64), vec func(math
 		u64(uint64(p.Left)<<32 | uint64(p.To)<<8 | uint64(p.Leg))
 		vec(p.Dest)
 		vec(p.Drift)
+	}
+	if p.homes() {
+		vec(p.Dir)
 	}
 }
 
@@ -287,6 +293,9 @@ func (w *World) shoot(u *Unit, wp *defs.Weapon, t *Unit, at mathx.Vec3) {
 	}
 	p.plan(wp.Range)
 	p.Arc = float64(wp.Arc * aim.Sub(from).Len())
+	if t != nil {
+		p.seek(wp, t)
+	}
 	w.Projectiles = append(w.Projectiles, p)
 }
 
@@ -394,11 +403,22 @@ func (w *World) updateProjectiles() {
 		if b == nil || b.Terrain == nil {
 			continue
 		}
-		next := p.advance()
+		next := mathx.Vec3{}
+		if p.homes() {
+			next = w.guide(&p)
+		} else {
+			next = p.advance()
+		}
 		if hit, s := w.traceHit(p.Body, p.Owner, p.Layers, p.Pos, next); hit != nil {
 			w.hit(hit, p.Damage, p.Owner, p.Shooter) // overkill on an already-dying unit is fine
 			w.burst(&p, p.Pos.Lerp(next, s), hit)
 			continue
+		}
+		if p.From != nil && p.weapon().Fuse > 0 {
+			if at, off := w.fused(&p, next); off {
+				w.burst(&p, at, nil)
+				continue
+			}
 		}
 		if t := b.Terrain; p.Layers&torpedoMask != 0 { // it runs aground
 			wet := t.Water[p.Cell] // not yet when it was let go on the shore

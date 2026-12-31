@@ -154,7 +154,9 @@ func (a *App) drawReplay() {
 	w := tw + 40 + int32(len(replayRates))*(bw+gap)
 	sw := int32(winW())
 	x, y := sw/2-w/2, int32(px(112))
-	visorPane(boxAt(float64(x-22), float64(y), float64(w+44), 58), rl.White)
+	bar := boxAt(float64(x-22), float64(y), float64(w+44), 58)
+	a.banner = bar.scaled(zoom)
+	visorPane(bar, rl.White)
 	drawText(text, x, y+18, size, rl.RayWhite)
 	x += tw + 40
 	for _, r := range replayRates {

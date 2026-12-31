@@ -181,11 +181,7 @@ func (a *App) drawPoints(alpha float64) {
 		return screenPt{float64(s.X), float64(s.Y)}
 	}
 	w, h := float64(rl.GetScreenWidth()), hudBottom()
-	taken := append(a.input.panels(), resourceBarRects(w)...)
-	taken = append(taken, a.players.box)
-	for _, b := range a.alertBoxes {
-		taken = append(taken, b.screenRect)
-	}
+	taken := a.covered(w)
 	size := lineSize(17)
 	for i := range a.points {
 		p := &a.points[i]
@@ -229,8 +225,8 @@ func (a *App) drawPoints(alpha float64) {
 			col rl.Color
 		}{{3, rl.Fade(rl.Black, 0.6*p.fadeOf(a.curr.Tick))}, {0, col}} {
 			tip, l, r := at(16+k.by*1.6, 0), at(-7-k.by, 10+k.by*1.3), at(-7-k.by, -10-k.by*1.3)
-			rl.DrawTriangle(tip, l, r, k.col)
-			rl.DrawTriangle(tip, r, l, k.col)
+			fillTriangle(tip, l, r, k.col)
+			fillTriangle(tip, r, l, k.col)
 		}
 		shadowText(faceBold, who, int32(label.Min.X), int32(label.Min.Y), size, ink)
 	}
@@ -264,11 +260,11 @@ func drawPin(p rl.Vector2, r float32, col, ink rl.Color) {
 	}{{2, dark}, {0, col}} {
 		l, m := rl.NewVector2(head.X-0.86*r-k.by, head.Y+0.5*r), rl.NewVector2(head.X+0.86*r+k.by, head.Y+0.5*r)
 		tip := rl.NewVector2(p.X, p.Y+1.5*k.by)
-		rl.DrawTriangle(l, tip, m, k.col)
-		rl.DrawTriangle(l, m, tip, k.col)
-		rl.DrawCircleV(head, r+k.by, k.col)
+		fillTriangle(l, tip, m, k.col)
+		fillTriangle(l, m, tip, k.col)
+		fillCircle(head, r+k.by, k.col)
 	}
-	rl.DrawCircleV(head, 0.42*r, ink)
+	fillCircle(head, 0.42*r, ink)
 }
 
 // drawPingButton draws the button over the map.
@@ -300,8 +296,8 @@ func (d *mapDraw) mapPoints() {
 		c, r := d.at(b.at), float32(d.size(b))
 		if at, ok := d.e.spot(b, p.pos.Norm()); ok { // else around the planet
 			c, r = d.at(at), 0
-			rl.DrawCircleV(c, 3*d.s, rl.Black)
-			rl.DrawCircleV(c, 2.2*d.s, p.color())
+			fillCircle(c, 3*d.s, rl.Black)
+			fillCircle(c, 2.2*d.s, p.color())
 		}
 		for k := range 2 {
 			f := float32(math.Mod(rl.GetTime()*1.2+float64(k)/2, 1))

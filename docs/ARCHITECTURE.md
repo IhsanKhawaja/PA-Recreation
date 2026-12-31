@@ -285,6 +285,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   thousands of wrecks cost nothing while nothing happens. The client draws them as their unit's model, burnt black and
   fallen (`client/wrecks.go`), and presses those that a unit stands on into the ground (`client/wreckpress.go`), so that the living stand out
   from the dead. That is only a picture: the sim's wreck stays as it is. The AI's idle builders salvage near them (`ai/salvage.go`).
+- **Anti-air** (`homing.go`): a shot of a weapon with `Homing` at an aircraft steers (`Projectile.Dir`, hashed): each tick `guide` turns it
+  toward where it will meet its target, by at most that rate, and moves it straight on. It leaves the great circle of the other
+  shots. One with a `Fuse` goes off where it passes its target closest (`fused`), and only its splash counts then. `simbench -antiair`
+  measures how much of each weapon's fire arrives and what raids of bombers lose; `-demo-stage airraid` shows it.
 - **Thrown units and mines** (`throw.go`): a projectile with a `Cargo` hits nothing and becomes a unit where it lands (`landThrown`,
   after `updateProjectiles`). The unit cannon (`Def.Holds`) keeps finished units in `Unit.stock`, turns its barrel (`Unit.barrel`, `UnitState.Aim`) to its rally point and throws them there from its muzzle;
   for another body the shot flies the IPBM's three legs (`across.go`). A mine (`Def.Hidden`) is no obstacle, on nobody's radar, and
@@ -1032,6 +1036,11 @@ blue light from up high wherever the sun is down, stronger on what faces it so t
 colors paled and the armies' kept. How much is in `sun.go`: `moonGround`, `moonPale`, `moonUnits`. Classic has only
 its floors, `ambientTerrain` and `ambientUnits`.
 
+**A match begins in daylight (`openingLight`, `sun.go`).** Starts are far apart, so one sun can't stand over all of them. For the first
+three minutes the night side is as bright as the day (`openingSun` in `lookshaders.go`, from where the moonlight comes, with a day sky and
+no shadows), and by minute 6 night has fallen there. It goes by the tick alone, so all copies of a match show the same, and the sim
+knows nothing of it. Menus, staged scenes with `LookSunDir` and the view of the whole system keep the real light.
+
 **Low air (`lowair.go`).** Aircraft fly 81 above the home planet, and a close camera looks along the ground, so they
 would hang above the top of the screen. `updateLowAir` reads the camera once a frame and works out how high an
 aircraft may be drawn to stay in the picture over the middle of the screen (`airShown`); `interpolateUnits` draws
@@ -1246,6 +1255,10 @@ V2 order markers and V3 holograms are meant to reuse them.
   `gatherMarks` may call no raylib. Each mark is a `decalItem`; `decalCrowd.build` turns them into strips (pairs of corners, 16 bytes each)
   that hang together, so all of them are one buffer with one fixed index buffer (`stripBuffer`) and one or two draw calls. `groundWalk` finds
   their points on the ground by walking from the last one's triangle to the next one's (`groundTris`), which is mostly none or one step.
+- **Panels, lists and texts (`panelbatch.go`)**: during a match's 2D pass (`App.draw`, from `drawInfo` to `drawTempo`) every quad is collected
+  in Go and goes to the graphics card with one upload. raylib takes one corner at a time, up to three calls out of Go each. The corners are the ones raylib
+  makes, so the picture is the same to the pixel. Quads with one texture share a drawing call unless something in between lies where they are.
+  All 2D shapes go through `fillRect`, `drawPicture`, `softLine`, `faceText` and the others there; a test looks for raylib's own.
 - **Icons, selection circles and bars on the screen (`overlaybatch.go`)** are one instanced draw call: an `overlayUnit` (52 bytes) for each
   unit, all from one small mesh, in the units' order. Drawn with raylib's shapes, icon and circle changed the texture for every unit, which
   made a draw call each. The circles of a selected crowd lie under all of its icons.

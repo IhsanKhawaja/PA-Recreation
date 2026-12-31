@@ -174,8 +174,11 @@ func (a *App) comingIn(in, dx, dy float64, draw func()) {
 	left := (1 - t) * (1 - t) * (1 - t) * (1 - 1.7*t) // goes a little too far, then back
 	rl.DrawRenderBatchActive()
 	rl.PushMatrix()
-	rl.Translatef(float32(math.Round(px(dx)*left)), float32(math.Round(px(dy)*left)), 0)
+	x, y, place := float32(math.Round(px(dx)*left)), float32(math.Round(px(dy)*left)), panels2D.place
+	rl.Translatef(x, y, 0)
+	panels2D.place.X, panels2D.place.Y = place.X+x, place.Y+y
 	draw()
+	panels2D.place = place
 	rl.DrawRenderBatchActive()
 	rl.PopMatrix()
 }
@@ -187,9 +190,11 @@ func (a *App) drawArrival() {
 		return
 	}
 	w, h := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
+	panels2D.flush()
 	rl.BeginBlendMode(rl.BlendAdditive)
-	rl.DrawRectangle(0, 0, w, h, rl.Fade(lightCol, float32(0.35*left*left)))
+	fillBox(0, 0, w, h, rl.Fade(lightCol, float32(0.35*left*left)))
 	softRing(rl.NewVector2(float32(w)/2, float32(h)/2), float32(float64(h)*(0.1+0.9*(1-left))), 3, rl.Fade(lightCol, float32(left)))
+	panels2D.flush()
 	rl.EndBlendMode()
 }
 

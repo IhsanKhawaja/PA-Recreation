@@ -18,7 +18,7 @@ func fireSound(s shotInfo, special bool) (sfxID, float64) {
 		return sfxUber, 1
 	}
 	switch s.style {
-	case shotShell:
+	case shotShell, shotFlak:
 		if s.power >= 1.5 {
 			return sfxCannon, gain
 		}

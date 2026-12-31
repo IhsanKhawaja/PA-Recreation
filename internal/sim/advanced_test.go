@@ -59,6 +59,9 @@ func TestMissileMovingAircraft(t *testing.T) {
 	for _, foe := range []protocol.DefID{defs.AirBomber, defs.AirFighter, defs.AirGunship, defs.AirFabricator} {
 		w, base := flatWorld()
 		u := spawn(t, w, defs.NavalMissile, 1, base)
+		big := *u.Def
+		big.Second = defs.Weapon{} // only the big missile
+		u.Def = &big
 		f := spawn(t, w, foe, 2, at(w, base, -200, 120))
 		d := *f.Def
 		d.Weapon, d.MaxHealth = defs.Weapon{}, 1e6

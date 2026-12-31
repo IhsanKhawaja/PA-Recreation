@@ -30,7 +30,8 @@ func (a *App) updatePlacing(mouse screenPt, shift bool, alpha float64, project f
 	switch {
 	case d.on:
 		pm = a.meshOf(d.body)
-		if DemoGesture.Place != "" { // it stays where the scene has it
+		if DemoGesture.Place != "" && pm != nil { // it stays where the scene has it
+			mouse = project(a.bodyPos(d.body, alpha).Add(d.to))
 		} else if a.hover.ok && a.hover.planet.body == d.body {
 			d.to, d.whole = a.hover.local, false
 		} else if !a.hover.ok && !a.mini.over { // past its edge, like the circles of orders
