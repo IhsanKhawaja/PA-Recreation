@@ -184,7 +184,7 @@ func (p *Player) landing(k int32) mathx.Vec3 {
 	best := math.Inf(-1)
 	for _, c := range p.isles[k-1].cells {
 		pos := p.td.Cells[c].Scale(p.td.Radius)
-		v := min(dist(pos, p.enemyCmdr.pos), landClear) - 0.2*dist(pos, p.base.Scale(p.td.Radius))
+		v := min(dist(pos, p.enemyCmdr.pos), landClear) - float64(0.2*dist(pos, p.base.Scale(p.td.Radius)))
 		if v <= best || p.threatened(pos) || p.endangered(pos) || p.flak(pos) > 0 {
 			continue
 		}
@@ -200,7 +200,7 @@ func (p *Player) ferryEnergy() float64 {
 	if p.exiled == 0 || p.isleGate(p.exiled) == nil {
 		return 0
 	}
-	return landEnergy * defs.Get(defs.Teleporter).EnergyUse
+	return float64(landEnergy * defs.Get(defs.Teleporter).EnergyUse)
 }
 
 // flyers is how many flying fabricators the AI has, those in a queue too.
@@ -373,7 +373,7 @@ func (p *Player) missScouts() {
 		}
 		for k := range p.isles {
 			l := &p.isles[k]
-			if int32(k+1) == p.homeLand || len(l.cells) < landLeast || dist(l.mid, o.Pos) > missedNear+math.Sqrt(float64(len(l.cells)))*missedCell {
+			if int32(k+1) == p.homeLand || len(l.cells) < landLeast || dist(l.mid, o.Pos) > missedNear+float64(math.Sqrt(float64(len(l.cells)))*missedCell) {
 				continue
 			}
 			for j := range p.rivals {
