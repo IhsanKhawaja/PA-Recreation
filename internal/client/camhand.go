@@ -52,6 +52,7 @@ func (a *App) demoCamera(frameNo int) {
 		return
 	}
 	home := com.Pos.Norm()
+	sw, sh := float32(rl.GetScreenWidth())/1280, float32(rl.GetScreenHeight())/800
 	if frameNo == 1 {
 		h.on, t.on = true, true
 		a.lookAt(home)
@@ -59,7 +60,7 @@ func (a *App) demoCamera(frameNo int) {
 		a.lookAt(home.Add(mvec(a.cam.Up).Scale(0.5)).Sub(mvec(a.cam.Right()).Scale(0.55)).Norm())
 		a.cam.Upright()
 		a.cam.Dist = 2.9 * a.cam.Radius
-		t.at = rl.NewVector2(640, 400)
+		t.at = rl.NewVector2(640*sw, 400*sh)
 	}
 	h.wheel, h.pressed = 0, false
 	h.left, h.right, h.up, h.down = false, false, false, false
@@ -77,7 +78,7 @@ func (a *App) demoCamera(frameNo int) {
 			if frameNo == from {
 				t.from = t.at
 			}
-			t.at = rl.Vector2Lerp(t.from, rl.NewVector2(float32(x), float32(y)), float32(ease(k+1/float64(frames))))
+			t.at = rl.Vector2Lerp(t.from, rl.NewVector2(float32(x)*sw, float32(y)*sh), float32(ease(k+1/float64(frames))))
 		}
 	}
 	pull := func(from, frames int, x, y float64) {
@@ -87,7 +88,7 @@ func (a *App) demoCamera(frameNo int) {
 			if h.pressed {
 				t.from = t.at
 			}
-			t.at = rl.Vector2Lerp(t.from, rl.NewVector2(float32(x), float32(y)), float32(mathx.Clamp(k, 0, 1)))
+			t.at = rl.Vector2Lerp(t.from, rl.NewVector2(float32(x)*sw, float32(y)*sh), float32(mathx.Clamp(k, 0, 1)))
 		} else if frameNo == from+frames {
 			h.middle = false
 		}
@@ -95,7 +96,7 @@ func (a *App) demoCamera(frameNo int) {
 	c := a.camera3D()
 	p := rl.GetWorldToScreen(vec(com.Pos.Add(mvec(a.cam.Target))), c)
 	if frameNo < 60 {
-		glideTo(12, 40, float64(p.X), float64(p.Y))
+		glideTo(12, 40, float64(p.X/sw), float64(p.Y/sh))
 	}
 	notches(80, 11, 13, 1)
 	notches(280, 8, 12, -1)
