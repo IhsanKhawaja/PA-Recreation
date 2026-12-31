@@ -45,7 +45,7 @@ func (p *Player) surprise() uint64 {
 
 // liftOff is the launcher, before what else a builder would do.
 func (p *Player) liftOff(*protocol.UnitState) (protocol.DefID, mathx.Vec3, bool) {
-	if p.tick < orbiterFrom || p.simple() || p.count(launcher) > 1 || p.count(launcher) > 0 && (p.mine[launcher] < 1 || p.metal.Income < orbiterSecond) || !p.orbitReady() || p.threats().atBase > 0 || slices.Contains(p.locked, launcher) {
+	if p.tick < orbiterFrom || p.simple() || p.count(launcher) > 1 || p.count(launcher) > 0 && (p.mine[launcher] < 1 || p.metal.Income < orbiterSecond || p.myStrike < orbiterFirst) || !p.orbitReady() || p.threats().atBase > 0 || slices.Contains(p.locked, launcher) {
 		return "", mathx.Vec3{}, false
 	}
 	site, ok := p.baseSite(launcher)

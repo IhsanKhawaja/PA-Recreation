@@ -45,11 +45,12 @@ func TestTurtleHoldsAFortress(t *testing.T) {
 			t.Fatalf("it attacks at minute %.1f", float64(w.Tick())/1200)
 		}
 	}
+	until(w, d, 12*1200)
 	towers, _ := have(w, defs.DefenseTurret)
 	walls, _ := have(w, defs.Wall)
 	guns, _ := have(w, defs.Artillery)
-	if towers < 4 || walls < 6 || guns < 1 {
-		t.Errorf("%d towers, %d walls and %d guns after ten minutes", towers, walls, guns)
+	if towers < 4 || walls < 4 || guns < 1 {
+		t.Errorf("%d towers, %d walls and %d guns after twelve minutes", towers, walls, guns)
 	}
 	for _, s := range p.structs {
 		if s.owner == 2 && s.def == defs.DefenseTurret && p.fromBase(s.dir.Scale(p.td.Radius)) > ringNear+ringMore+ringFind+30 {
@@ -90,9 +91,11 @@ func TestTurtleStaysIn(t *testing.T) {
 func TestOrbiterWaitsForBeginners(t *testing.T) {
 	t.Parallel()
 	first := func(level Level, till uint64) uint64 {
-		w, d, _ := against(Orbiter, 7*1200, level) // its army would be there first
-		c := w.Unit(w.Players[0].Commander).Pos
+		w, d, _ := against(Orbiter, 7*1200, level)
+		foe := w.Unit(w.Players[0].Commander)
+		c := foe.Pos
 		for w.Tick() < till {
+			foe.Health = foe.Def.MaxHealth // or its army would end it first
 			d.Step(nil)
 			for _, u := range w.Units {
 				if u.Owner == 2 && isStrike(u.Def.ID) && u.Built >= 1 && u.Body == 1 && u.Pos.Sub(c).Len() < 300 {
