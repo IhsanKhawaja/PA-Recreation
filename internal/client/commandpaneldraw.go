@@ -69,25 +69,24 @@ func (p *orderPainter) size(w, h int32) {
 	}
 }
 
-// orderPaint is how b in r looks with mode armed: its plate and its picture's color.
-func orderPaint(b cmdButton, r screenRect, mode orderMode, mouse screenPt) (paint, rl.Color) {
-	switch {
-	case b.on || b.mode != modeNone && mode == b.mode:
-		return paintHot, rl.White
-	case r.contains(mouse):
-		return paintSteel, modeColor(b.mode)
+// orderLook is how b in r looks with mode armed, and its picture's color: warm when
+// it is on.
+func orderLook(b cmdButton, r screenRect, mode orderMode, mouse screenPt) (keyState, rl.Color) {
+	s := keyState{hot: r.contains(mouse), on: b.on || b.mode != modeNone && mode == b.mode}
+	if s.on {
+		return s, visorWarm
 	}
-	return paintDark, modeColor(b.mode)
+	return s, visorIce
 }
 
 // orderPictures adds the pictures of buttons in slots to out.
 func orderPictures(out []orderShown, buttons []cmdButton, slots []screenRect, mode orderMode, mouse screenPt) []orderShown {
 	for i := range min(len(buttons), len(slots)) {
 		r, from := slots[i], slots[0].Min
-		_, col := orderPaint(buttons[i], r, mode, mouse)
+		_, col := orderLook(buttons[i], r, mode, mouse)
 		out = append(out, orderShown{pic: buttons[i].pic, col: col,
 			at:   rl.NewVector2(float32((r.Min.X+r.Max.X)/2-from.X), float32((r.Min.Y+r.Max.Y)/2-from.Y)),
-			size: float32(r.Max.X-r.Min.X) * 0.27, drop: max(1, float32(1.5*hudK))})
+			size: float32(r.Max.X-r.Min.X) * 0.25, drop: max(1, float32(1.5*hudK))})
 	}
 	return out
 }
@@ -147,16 +146,15 @@ func (a *App) updateOrders() {
 	rl.EndTextureMode()
 }
 
-// drawOrders draws the strip of order buttons beside the map: dark sockets, and in
-// them a picture for every order the selection can carry out, in its color. The armed
-// order and switches that are on are lit. The tooltip has the name and the key.
+// drawOrders draws the order buttons beside the map: a picture for every order the
+// selection can carry out, and dots where there is none. The armed
+// order and switches that are on are warm. The tooltip has the name and the key.
 func (a *App) drawOrders() {
 	in := &a.input
 	mouse := mousePt()
 	for i, r := range a.orderSlots() {
 		if i >= len(in.cmdRows) {
-			drawPlate(plateSpec{kind: plateWell, shape: shapeRound, w: int32(r.Max.X - r.Min.X), h: int32(r.Max.Y - r.Min.Y),
-				cut: float32(px(6)), top: [3]uint8{16, 21, 28}, lo: [3]uint8{30, 37, 46}}, float32(r.Min.X), float32(r.Min.Y), rl.NewColor(255, 255, 255, 90))
+			rl.DrawCircleV(rl.NewVector2(float32(r.Min.X+r.Max.X)/2, float32(r.Min.Y+r.Max.Y)/2), float32(math.Max(px(2), 1.2)), rl.Fade(visorIce, 0.3))
 			continue
 		}
 		if r.contains(mouse) {
@@ -168,8 +166,8 @@ func (a *App) drawOrders() {
 			}
 			a.cornerTip(tipContent{Title: name, Desc: orderTip(b)}, r)
 		}
-		p, _ := orderPaint(in.cmdButtons[i], r, in.mode(), mouse)
-		armorPlate(r, shapeCut, p, 7, 4, rl.White)
+		s, _ := orderLook(in.cmdButtons[i], r, in.mode(), mouse)
+		visorPick(r, s.hot, s.on)
 	}
 	if o := &a.orderPics; o.rt.ID != 0 && len(o.want) > 0 {
 		t, from := o.rt.Texture, a.orderSlots()[0].Min

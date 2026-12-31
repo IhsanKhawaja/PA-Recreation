@@ -178,6 +178,9 @@ type lookFX struct {
 	kite     map[protocol.EntityID]float64        // seconds until a hitscan gun's next tracer
 	waves    []waveView                           // this frame's shockwaves (shockwave.go)
 	dusty    map[protocol.WaveID]float64          // how far out each has stirred up dust
+
+	// lay is the ground under a point and the way it leans, nil in tests
+	lay func(protocol.BodyID, mathx.Vec3) (float64, mathx.Vec3)
 }
 
 type fxOrder struct {
@@ -489,6 +492,26 @@ func (f *lookFX) bolt(from, to mathx.Vec3, leg func(mid, half mathx.Vec3)) {
 	}
 }
 
+// burn scorches the ground r around p in many marks, each lying on its own piece of
+// ground: one so large hangs over the dips, and a hill cuts it off with a sharp edge.
+func (f *lookFX) burn(body protocol.BodyID, p mathx.Vec3, r, floor, life float64, slope mathx.Vec3) {
+	const size, step = sheetSize - 0.5, 20.0
+	up := p.Norm()
+	side := up.AnyPerp().Norm()
+	for ring := 0; float64(ring)*step <= max(r-size, 0); ring++ {
+		n := max(6*ring, 1)
+		for i := range n {
+			d := rotateAbout(mathx.Vec3{}, up, 2*math.Pi*(float64(i)+f.span(-0.2, 0.2))/float64(n)).applyDir(side)
+			q := up.Scale(floor).Add(d.Scale(float64(ring) * step))
+			h, lean := floor, slope
+			if f.lay != nil {
+				h, lean = f.lay(body, q)
+			}
+			f.add(puff{kind: fxScorch, body: body, p: q.Norm().Scale(h + 0.2), axis: lean, s0: size, s1: size, life: life, turn: f.rnd() * 6, a: 1})
+		}
+	}
+}
+
 // touchdown is a commander arriving from orbit (G12): the trail it came down
 // in, and the dust it stands in.
 func (f *lookFX) touchdown(body protocol.BodyID, p mathx.Vec3, r, floor float64, slope mathx.Vec3) {
@@ -695,6 +718,7 @@ func (a *App) slopeAt(body protocol.BodyID, p mathx.Vec3) mathx.Vec3 {
 func (f *lookFX) note(a *App) {
 	hidden := func(b protocol.BodyID, p mathx.Vec3, o protocol.PlayerID) bool { return a.fogHidden(b, p, o) }
 	floorAt := func(b protocol.BodyID, p mathx.Vec3) float64 { g, _ := a.ground(b, p); return g }
+	f.lay = func(b protocol.BodyID, p mathx.Vec3) (float64, mathx.Vec3) { return floorAt(b, p), a.slopeAt(b, p) }
 	// Shots first: a missile's cloud comes before the units it kills use up the room.
 	vanished(a.prev.Projectiles, a.curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
 		s, ok := f.shots[p.ID]

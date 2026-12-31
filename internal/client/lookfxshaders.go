@@ -114,7 +114,7 @@ void main() {
         float d = smoothstep(0.95, 0.25, r + (n - 0.5) * 1.1) * rim;
         a = d * 0.88 * col.a * smoothstep(1.0, 0.75, t);
         body = vec3(0.010, 0.009, 0.008) * (0.4 + skyAt(fragPos).day);
-        emit = vec3(1.0, 0.22, 0.03) * d * smoothstep(0.52, 0.75, n) * 3.5 * exp(-t * 14.0) * col.a;
+        emit = vec3(1.0, 0.22, 0.03) * d * d * d * smoothstep(0.52, 0.75, n) * 3.5 * exp(-t * 14.0) * col.a;
     } else if (kind == 9) { // an open teleporter: ripples running in to a bright rim (t counts seconds)
         float an = atan(uv.y, uv.x);
         float n = texture(detailMap, uv * 0.35 + vec2(t * 0.021, -t * 0.033)).g, m = texture(detailMap, uv * 0.8 + vec2(-t * 0.05, t * 0.037)).g;

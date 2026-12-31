@@ -130,7 +130,7 @@ func (a *App) drawCompass() {
 	if ok && math.Abs(ang) < 0.05 && !hot {
 		show = 0.55
 	}
-	rim := armorDim
+	rim := visorDim
 	if hot {
 		rim = rl.White
 		touch(r)
@@ -152,7 +152,7 @@ func (a *App) drawCompass() {
 		rl.DrawTriangle(at(tip, 0), l, m, col) // one winding is culled
 		rl.DrawTriangle(at(tip, 0), m, l, col)
 	}
-	half(-0.72, rl.Fade(armorText, show*0.8))
+	half(-0.72, rl.Fade(visorText, show*0.8))
 	half(0.78, rl.Fade(compassRed, show))
 }
 

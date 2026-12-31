@@ -40,7 +40,7 @@ func hostile(owner, player protocol.PlayerID) bool { return owner != 0 && !allie
 const maxTeams = 8
 
 // teamLabels are the team button's words, by team.
-var teamLabels = [maxTeams + 1]string{"Alone", "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8"}
+var teamLabels = [maxTeams + 1]string{"No team", "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8"}
 
 // nextTeam puts slot i on the next team.
 func (st *GameSetup) nextTeam(i int) { st.Teams[i] = (st.Teams[i] + 1) % (maxTeams + 1) }

@@ -5,12 +5,12 @@ from one commander on bots, tanks, aircraft, ships and satellites to titans and 
 computer opponents or your friends over the internet. It is written in Go with
 [raylib-go](https://github.com/gen2brain/raylib-go), and runs on Mac, Windows and Linux.
 
-![A battle on a round planet, by the sea: the blue commander, tanks and fighters hold a meadow against a red army among explosions, with alerts on the left, the build menu and the selection below, and the map of the solar system with the small order buttons in the bottom right corner](docs/screenshots/readme-battle.jpg)
+![A battle around a lake: blue tanks and their commander hold the near shore against a red army on the other side, smoke and burn marks between them, with alerts on the left, the build menu and the selection below, and the round map of the solar system with the small order buttons in the bottom right corner](docs/screenshots/readme-battle.jpg)
 
 <p>
   <img src="docs/screenshots/readme-menu.jpg" width="32%" alt="The main menu: a planet with a map of light running over it, and Play, Multiplayer, Tutorial, Settings and Quit on its orbits">
   <img src="docs/screenshots/readme-colossus.jpg" width="32%" alt="The Colossus, a titan on six legs, towering over the trees">
-  <img src="docs/screenshots/readme-nuke.jpg" width="32%" alt="A missile's trail arcs over the horizon to a mushroom cloud">
+  <img src="docs/screenshots/readme-nuke.jpg" width="32%" alt="A mushroom cloud over the horizon, its dust running outward, and the silo in front">
   <img src="docs/screenshots/readme-sea.jpg" width="32%" alt="A sea battle with missile ships and a battleship">
   <img src="docs/screenshots/readme-orbit.jpg" width="32%" alt="A planet from orbit, with an ice cap, deserts, lava fields, forests and seas">
   <img src="docs/screenshots/readme-designer.jpg" width="32%" alt="The solar system designer: a panel with its pages and the tools of the Place page, beside a planet with metal platforms, seas and an ice cap">

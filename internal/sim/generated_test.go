@@ -49,7 +49,7 @@ func TestGeneratedSystemsWork(t *testing.T) {
 
 // generatedFair is up to how many players startCells finds them fair starts. TODO: 8, once
 // the fair groups of five to eight are in (spawncrowd.go).
-const generatedFair = 4
+const generatedFair = 8
 
 // placesNearMetal is how many metal clusters worth starting at there are on one landmass, all
 // at least gap apart.

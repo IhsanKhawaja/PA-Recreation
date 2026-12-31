@@ -224,8 +224,8 @@ func (e *mapEye) pick(bs []miniBody, p screenPt) (hit miniBody, ok bool) {
 	return hit, ok
 }
 
-// systemEye shows all of bs on a map of w x h pixels.
-func systemEye(bs []miniBody, w, h float64) mapEye {
+// systemEye shows all of bs on a round map that is size pixels wide.
+func systemEye(bs []miniBody, size float64) mapEye {
 	e := mapEye{scale: 1}
 	lo, hi := screenPt{math.Inf(1), math.Inf(1)}, screenPt{math.Inf(-1), math.Inf(-1)}
 	for _, b := range bs {
@@ -237,7 +237,12 @@ func systemEye(bs []miniBody, w, h float64) mapEye {
 		return e
 	}
 	e.mid = mapRight.Scale((lo.X + hi.X) / 2).Sub(mapUp.Scale((lo.Y + hi.Y) / 2))
-	e.scale = mapFill * math.Min(w/(hi.X-lo.X), h/(hi.Y-lo.Y))
+	reach := 0.0
+	for _, b := range bs {
+		p := e.project(b.at)
+		reach = math.Max(reach, math.Hypot(p.X, p.Y)+b.r)
+	}
+	e.scale = mapFill * size / 2 / reach
 	return e
 }
 
@@ -292,10 +297,10 @@ type miniMap struct {
 
 // goal is where the map's eye should be for a camera over dir with up above.
 func (m *miniMap) goal(dir, up mathx.Vec3) mapEye {
-	w, h := m.box.Max.X-m.box.Min.X, m.box.Max.Y-m.box.Min.Y
-	e := systemEye(m.bodies, w, h)
+	size := m.box.Max.X - m.box.Min.X
+	e := systemEye(m.bodies, size)
 	if b, ok := findMiniBody(m.bodies, m.body); ok && m.globe {
-		e = globeEye(b, m.zoom, h)
+		e = globeEye(b, m.zoom, size)
 	}
 	if e.front, e.up = dir.Neg(), up; m.far {
 		e.front = dir
@@ -350,6 +355,12 @@ func (m *miniMap) scroll(wheel float64, p screenPt) {
 	case wheel < 0:
 		m.globe = false
 	}
+}
+
+// holds reports whether p is on the map, which is round.
+func (m *miniMap) holds(p screenPt) bool {
+	q := m.middle(p)
+	return m.box != (screenRect{}) && math.Hypot(q.X, q.Y) <= (m.box.Max.X-m.box.Min.X)/2
 }
 
 // middle is p in pixels from the middle of the map.
@@ -417,13 +428,13 @@ func viewOutline(dst []mathx.Vec3, l lens, r float64, n int) []mathx.Vec3 {
 
 // ---------------------------------------------------------------- the corner
 
-// The corner's sizes, in design pixels: the map, and the strip of orders at the
-// edge of the screen.
+// The corner's sizes, in design pixels: the map, and the orders at the edge of the
+// screen.
 const (
-	mapW, mapH = 296.0, 212.0
-	mapHead    = 30.0 // the line over the map
+	mapW, mapH = 262.0, 262.0 // it is round
+	mapHead    = 34.0         // the line over the map
 	mapPad     = 10.0
-	orderSize  = 39.0
+	orderSize  = 49.0
 	orderGap   = 4.25
 	orderCols  = 2
 	orderRows  = 5
@@ -431,7 +442,7 @@ const (
 
 func orderStrip() float64 { return orderCols*px(orderSize) + (orderCols-1)*px(orderGap) }
 
-// cornerPlate is the plate that the map and the orders stand on.
+// cornerPlate is the part of the screen that the map and the orders take.
 func cornerPlate(sw, sh float64) screenRect {
 	w := px(mapPad) + px(mapW) + px(mapPad) + orderStrip() + px(mapPad)
 	return screenRect{Min: screenPt{sw - w, sh - px(mapPad) - px(mapH) - px(mapHead)}, Max: screenPt{sw + px(10), sh + px(12)}}

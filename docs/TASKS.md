@@ -794,7 +794,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Interface** (Ihsan, 2026-12-28: "stray away from the 8 bit style interface to a more sci fi holographic or realistic menu style"; of four styles he picked "2, with 1's menu").
   - [x] 👁 **Menus of light**: main menu with the entries on orbits around the planet, match setup, multiplayer, lobby, designer and Settings.
-  - [x] 👁 **Armor plate in a match**: resources, building and factory panels, orders, selection, alerts, tooltips, pause menu, Settings, dialogs and end screen. New fonts everywhere. A Stop button beside the other orders.
+  - [x] 👁 **Armor plate in a match** (replaced by the visor on 2026-12-31): resources, building and factory panels, orders, selection, alerts, tooltips, pause menu, Settings, dialogs and end screen. New fonts everywhere. A Stop button beside the other orders.
     - [ ] Follow-up: match setup is 1,120 pixels wide whatever the window, so it is cut off in a window narrower than that.
     - [ ] Follow-up: health bars over units and the frame around the unit under the cursor look as before.
 
@@ -912,3 +912,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Less like toys** (Ihsan, 2026-12-30: "the yo and graphics appear still a little toy ish, can you make it seem more realistic?"; of the samples he picked "the current main menu, for ingame use visor, and the field gear shader / look").
   - [x] 👁 **Field gear**: camouflage and worn plates, dusty air, dry ground, thin clouds from orbit (`client/lookshaders.go`). The menus' planets stay clean (`inField`), Low has a plain version.
     - [ ] Follow-up: time High and Low on a real graphics card with 500 small units, 200 large ones and 1,000 titans.
+  - [x] 👁 **Visor in a match** (`client/visor.go`): dark glass with soft edges, thin lines and holograms instead of the armor plate, for everything seen during a match. Setup, lobby and the main menu keep their light.
+- **A first evening with the game** (Ihsan, 2026-12-30: "put yourself in the mind of a player").
+  - [x] The landing banner names the aim, "Usual (10 min on Easy only)", "No team".
+  - [ ] Follow-up, his call: a step between Easy and Normal, what to do with full metal, the nearest free metal spot, the camera keys at the start.

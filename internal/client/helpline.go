@@ -154,5 +154,5 @@ func (a *App) drawHelpLine() {
 	if spectating(a.curr, localPlayer) || a.curr.Landing.On || len(a.input.selRows) > 0 { // landingdraw.go has its own
 		return
 	}
-	shadowText(faceBody, helpText(a.helpState(), a.keys), int32(px(18)), int32(rl.GetScreenHeight())-12-lineSize(helpSize), lineSize(helpSize), armorText)
+	shadowText(faceBody, helpText(a.helpState(), a.keys), int32(px(18)), int32(rl.GetScreenHeight())-12-lineSize(helpSize), lineSize(helpSize), visorText)
 }

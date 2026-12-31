@@ -55,7 +55,7 @@ func (a *App) drawOnline() {
 	}
 	line := func(text string, size int32, col rl.Color) {
 		w := measureText(text, size)
-		armorPlate(boxAt(float64(sw/2-w/2-26), float64(y), float64(w+52), float64(size+20)), shapeCut, paintDark, 12, 10, rl.White)
+		visorNote(boxAt(float64(sw/2-w/2-26), float64(y), float64(w+52), float64(size+20)), rl.White)
 		drawText(text, sw/2-w/2, y+10, size, col)
 		y += size + 26
 	}
@@ -77,7 +77,7 @@ func (a *App) drawOnline() {
 		if s.net.Status().Paused != "" {
 			why += "  " + keyName(a.keys.Key(ActMenu)) + ": menu"
 		}
-		line(why, 22, rl.NewColor(255, 214, 120, 255))
+		line(why, 22, visorWarm)
 	}
 	for _, n := range s.news {
 		col := n.col

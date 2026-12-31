@@ -31,7 +31,7 @@ type attackChoice struct {
 const attackUsual = -1
 
 var attackChoices = []attackChoice{
-	{"Usual (Easy: after 10 min)", attackUsual},
+	{"Usual (10 min on Easy only)", attackUsual},
 	{"Right away", 0},
 	{"After 5 minutes", 5},
 	{"After 10 minutes", 10},

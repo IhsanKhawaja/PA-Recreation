@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"unicode"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -126,7 +127,7 @@ func (a *App) unitsOnScreen() []projectedUnit {
 }
 
 const (
-	alertClear     = 0.72 // how much of a plate goes while units are under it
+	alertClear     = 0.35 // how much of the shade goes while units are under it: their marks still show, and the words stay readable
 	alertClearTime = 0.2  // how long that takes, seconds
 )
 
@@ -164,9 +165,9 @@ func (a *App) alertPlace(al *alert, what string) string {
 	return strings.TrimSpace(what + " on " + bodyLabel(al.Body, a.curr))
 }
 
-// drawAlerts draws the alerts as warning plates with a beacon, down the left
+// drawAlerts draws the alerts as lines of text beside a bar of light, down the left
 // edge: each stays in its place, and fades out over its last second. A click on
-// one goes there, also on one that was there a moment ago. A plate with units
+// one goes there, also on one that was there a moment ago. One with units
 // under it turns clear, and a box can be drawn from there as from anywhere.
 func (a *App) drawAlerts() {
 	a.alertBoxes = a.alertBoxes[:0]
@@ -184,10 +185,10 @@ func (a *App) drawAlerts() {
 		}
 		who, what := alertWords(al.Text)
 		what = a.alertPlace(al, what)
-		who = strings.ToUpper(who)
-		size := armorSize(28)
-		tw := max(float64(faceWidth(faceBold, who, size)), float64(faceWidth(faceBody, what, armorSize(23))), px(230))
-		box := boxAt(0, y, math.Ceil((px(94)+tw+px(44))/8)*8, px(76))
+		who = capital(who)
+		size := visorSize(28)
+		tw := max(float64(faceWidth(faceBold, who, size)), float64(faceWidth(faceBody, what, visorSize(23))), px(230))
+		box := boxAt(0, y, math.Ceil((px(40)+tw+px(44))/8)*8, px(76))
 		al.box = box
 		a.alertBoxes = append(a.alertBoxes, alertBox{box, *al})
 		step := a.frameDt / alertClearTime
@@ -195,21 +196,19 @@ func (a *App) drawAlerts() {
 			step = -step
 		}
 		al.clear = mathx.Clamp(al.clear+step, 0, 1)
-		p := paintDark
 		if box.contains(mouse) {
-			p = paintSteel
 			touch(boxAt(0, float64(100*(1+al.slot)), 0, 0)) // it slides and fades
 		}
-		see := rl.Fade(rl.White, float32(fade))
-		col := rl.Fade(alertColor[al.Kind], float32(fade))
-		armorPlate(boxAt(-px(10), y, box.Max.X+px(10), px(76)), shapeRight, p, 26, 12, rl.Fade(rl.White, float32(fade*(1-alertClear*al.clear))))
-		c := rl.NewVector2(float32(px(48)), float32(y+px(38)))
-		beat := float32(0.75 + 0.25*math.Cos(float64(a.curr.Tick)*0.5)) // the beacon turns
-		glowDot(c, float32(px(84)), rl.Fade(col, 0.55*beat*float32(fade)))
-		rl.DrawCircleV(c, float32(px(24)), rl.Fade(rl.NewColor(18, 21, 25, 255), float32(fade)))
-		rl.DrawCircleV(c, float32(px(18)), col)
-		glowDot(rl.NewVector2(c.X-float32(px(5)), c.Y-float32(px(6))), float32(px(15)), rl.Fade(rl.White, 0.9*beat*float32(fade)))
-		x := px(94)
+		see := rl.Fade(visorText, float32(fade))
+		col := rl.Fade(mixColor(alertColor[al.Kind], rl.White, 0.12), float32(fade))
+		shade := glass{soft: int32(px(54)), inset: int32(px(6)), fill: 206, tint: glassInk}
+		if box.contains(mouse) {
+			shade.fill = 236
+		}
+		drawGlass(shade, boxAt(-px(60), y+px(8), box.Max.X+px(12), px(60)), rl.Fade(rl.White, float32(fade*(1-alertClear*al.clear))))
+		beat := float32(0.75 + 0.25*math.Cos(float64(a.curr.Tick)*0.5)) // the light beats
+		visorBar(boxAt(px(20), y+px(12), math.Max(px(5), 3), px(52)), rl.Fade(col, beat*float32(fade)))
+		x := px(40)
 		if what == "" {
 			stamp(faceBold, who, x, y+px(39), 28, see, alignLeft)
 		} else {
@@ -217,6 +216,15 @@ func (a *App) drawAlerts() {
 			stamp(faceBody, strings.ToUpper(what[:1])+what[1:], x, y+px(54), 23, rl.Fade(mixColor(alertColor[al.Kind], rl.White, 0.35), float32(fade)), alignLeft)
 		}
 	}
+}
+
+// capital is s with a large first letter.
+func capital(s string) string {
+	r := []rune(s)
+	if len(r) > 0 {
+		r[0] = unicode.ToUpper(r[0])
+	}
+	return string(r)
 }
 
 // mixColor is a, t of the way to b.
