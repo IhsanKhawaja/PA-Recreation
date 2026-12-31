@@ -10,7 +10,9 @@ import (
 // around the commander are the answer. When two such strikes have failed its bombers
 // go on like a Flyer's (wing.go).
 const (
-	strikeFirst  = 26        // bombers in the first strike
+	strikerFrom  = 4 * 1200  // the first airfield
+	strikerRest  = 6         // looks (of a second) between two units of a factory on land while bombers gather
+	strikeFirst  = 30        // bombers in the first strike
 	strikeMore   = 10        // ... and more in the second
 	strikesBomb  = 2         // after that many it plays like a Flyer
 	strikeGiveUp = 70 * 20   // a strike that has not found its commander for this long is over
@@ -19,30 +21,52 @@ const (
 )
 
 func strikerHabits() habits {
-	h := styles[Flyer]
+	h := styles[Balanced]
+	h.turrets, h.turretsEarly = 3, true
 	h.airfields = strikerFields
-	h.nextFactory = func(p *Player) protocol.DefID {
-		if p.count(defs.AirFactory) < 3*(p.count(defs.BotFactory)+p.count(defs.VehicleFactory)) {
-			return defs.AirFactory
-		}
-		return defs.VehicleFactory
-	}
-	h.picks = func(p *Player, f protocol.DefID, _ []protocol.DefID) (protocol.DefID, bool) {
-		return defs.AirBomber, f == defs.AirFactory
-	}
-	h.turrets, h.landAt = 4, 5
+	h.picks = (*Player).strikerPick
 	return h
 }
 
+// strikerFields: it begins like everybody, and builds its airfields once it can hold out.
 func strikerFields(p *Player) int {
-	if p.count(defs.BotFactory) == 0 || p.extractors() < rushExtractors {
+	switch n := p.extractors(); {
+	case p.tick < strikerFrom:
 		return 0
+	case n < 8:
+		return 3
 	}
-	return min(4, 1+p.extractors()/3)
+	return 4
+}
+
+// strikerPick: bombers from the airfields, and while they gather only half of what the
+// other factories could make.
+func (p *Player) strikerPick(f protocol.DefID, _ []protocol.DefID) (protocol.DefID, bool) {
+	if p.tick < strikerFrom {
+		return "", false
+	}
+	if f == defs.AirFactory {
+		return defs.AirBomber, true
+	}
+	if p.gathers() && p.mine[defs.AirFactory] > 0 && !p.floating() && p.threats().atBase == 0 && (p.tick/ThinkEvery)%strikerRest != 0 {
+		return "", true
+	}
+	return "", false
+}
+
+// gathers reports whether p keeps its bombers for a strike.
+func (p *Player) gathers() bool {
+	return p.style == Striker && p.bombers.groups < strikesBomb && p.tick >= strikerFrom && p.tick < strikeLate
 }
 
 // flies reports whether p is one whose aircraft fight by themselves.
 func (p *Player) flies() bool { return p.style == Flyer || p.style == Striker }
+
+// saved reports whether s waits for a strike: such bombers leave the defence to others,
+// unless the base itself is about to fall.
+func (p *Player) saved(s *soldier, serious bool) bool {
+	return !serious && p.gathers() && p.winged(s)
+}
 
 // bombRun runs a striker's bombers. ok is false when they are to go on like a flyer's.
 func (p *Player) bombRun(cmds []protocol.Command) (_ []protocol.Command, ok bool) {

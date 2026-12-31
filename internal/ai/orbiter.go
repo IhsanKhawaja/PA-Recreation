@@ -12,13 +12,14 @@ import (
 // match can be over with the first of them, so against somebody who plays the lower
 // levels none leaves before gentleUntil.
 const (
-	orbiterFrom   = 4 * 1200 // the launcher
+	orbiterFrom   = 5 * 1200 // the launcher
 	orbiterSpots  = 5        // extractors before it
 	orbiterIncome = 35.0     // metal per second
 	orbiterStrike = 5        // satellites at once
-	orbiterFirst  = 4        // until it has had this many they come before the army
+	orbiterFirst  = 2        // until it has had this many they come before the army
 	gentleUntil   = 10 * 1200
-	gentleBuild   = 85 * 20 // its satellites are begun this long before they may leave
+	gentleBuild   = 270 * 20 // its satellites are begun this long before they may leave: time for two
+	orbiterSecond = 70.0     // metal per second for a second launcher
 )
 
 func orbiterHabits() habits {
@@ -44,7 +45,7 @@ func (p *Player) surprise() uint64 {
 
 // liftOff is the launcher, before what else a builder would do.
 func (p *Player) liftOff(*protocol.UnitState) (protocol.DefID, mathx.Vec3, bool) {
-	if p.tick < orbiterFrom || p.simple() || p.count(launcher) > 0 || !p.orbitReady() || p.threats().atBase > 0 || slices.Contains(p.locked, launcher) {
+	if p.tick < orbiterFrom || p.simple() || p.count(launcher) > 1 || p.count(launcher) > 0 && (p.mine[launcher] < 1 || p.metal.Income < orbiterSecond) || !p.orbitReady() || p.threats().atBase > 0 || slices.Contains(p.locked, launcher) {
 		return "", mathx.Vec3{}, false
 	}
 	site, ok := p.baseSite(launcher)

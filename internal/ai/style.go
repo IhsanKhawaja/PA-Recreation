@@ -28,6 +28,9 @@ const (
 	NumStyles
 )
 
+// StyleNames are what the flags of simbench and the game call them.
+var StyleNames = [NumStyles]string{"balanced", "rusher", "builder", "flyer", "turtle", "artillery", "swarm", "orbiter", "striker", "creeper", "expander"}
+
 // habits are what sets a style apart. Balanced's are the numbers that the rest of the
 // package was tuned with, under their own names.
 type habits struct {

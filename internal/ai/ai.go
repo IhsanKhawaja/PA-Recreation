@@ -453,6 +453,7 @@ type Player struct {
 	bombers     bombers             // wing.go
 	crew        []protocol.EntityID // artillery.go: the builders of the line of guns
 	gunFront    mathx.Vec3          // ... and where it has got to (direction)
+	walled      mathx.Vec3          // turtle.go: the side of its fortress that the enemy comes to
 	gunLine     bool                // ... with at least one gun
 	firstAttack uint64              // the tick before which it doesn't attack
 
@@ -1466,7 +1467,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case healer != "" && p.wantHealer():
 			item = healer
 			p.healersMade++
-		case p.full() || p.saves():
+		case p.full() || p.saves() && f.Def != launcher:
 			continue
 		case fd.Layer == protocol.LayerNaval:
 			if item = p.pickShip(fd); item == "" {
@@ -1611,7 +1612,7 @@ func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
 	var groups []group // in order of their first unit's ID
 	for i := range p.army {
 		s := &p.army[i]
-		if s.role == roleFleet || s.role == roleStrike || s.role == roleWing || s.role == roleAway {
+		if s.role == roleFleet || s.role == roleStrike || s.role == roleWing || s.role == roleAway || p.saved(s, serious) {
 			continue
 		}
 		t, ok := th.target(s.def)
@@ -1620,6 +1621,9 @@ func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
 		}
 		if ok && p.quiet() && p.haveEnemy && dist(t.pos, p.enemyCmdr.pos) <= focusDist && p.fromBase(t.pos) > guardReach {
 			ok = false // a builder went too close to the enemy: no reason to begin before the time
+		}
+		if ok && p.style == Turtle && s.role != roleWave && p.staysIn(t) {
+			ok = false
 		}
 		switch {
 		case s.role == roleWave:
@@ -1698,6 +1702,9 @@ func (p *Player) rally() mathx.Vec3 {
 	var toward mathx.Vec3
 	if p.haveEnemy {
 		toward = p.enemyCmdr.pos.Norm().ProjectOnPlane(p.base)
+	}
+	if p.style == Turtle && p.walled != (mathx.Vec3{}) {
+		toward = p.walled.ProjectOnPlane(p.base)
 	}
 	if toward.Len() < 1e-6 {
 		toward = p.base.AnyPerp()

@@ -42,7 +42,7 @@ func setupLook(cfg *client.Config) {
 	cfg.Effects = effectsFlag // demoeffects.go
 	cfg.RecordFrom = *lookFrom
 	cfg.DemoTour = *demoTour
-	cfg.DemoMatch = *lookMatch > 0
+	cfg.DemoMatch = *lookMatch > 0 && *styleLook == ""
 	if *lookQual != "" {
 		cfg.DemoQuality = strings.Split(*lookQual, ",")
 	}

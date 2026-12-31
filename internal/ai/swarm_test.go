@@ -65,7 +65,7 @@ func TestEasySwarmStaysSmall(t *testing.T) {
 	if n := p.count(defs.BotFactory) + p.count(defs.VehicleFactory); n > easyHands.factories || metal > easyHands.army+13*easyHands.armyMore {
 		t.Errorf("%d factories, an army worth %.0f", n, metal)
 	}
-	if len(sizes) == 0 || float64(sizes[1])*defs.Get(defs.BotRaider).Cost.Metal > easyMost*1.5+110 {
+	if len(sizes) == 0 || float64(sizes[1])*defs.Get(defs.BotRaider).Cost.Metal > easyHands.waveMost*1.5+110 {
 		t.Errorf("waves: %v", sizes)
 	}
 }

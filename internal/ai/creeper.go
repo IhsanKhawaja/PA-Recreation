@@ -12,26 +12,22 @@ import (
 // way to the enemy, each in reach of the last, with its army around the foremost.
 // Artillery outranges them.
 const (
-	towersMost = 40
-	towersFrom = 6 // extractors before the first
-	towerNear  = 110.0
-	towerPair  = 55.0 // two towers this close to each other make a step
-	towerHands = 2    // builders on one
-	towerOff   = 70.0 // no tower closer than this to a building of the enemy's
-	towerCrew  = 3
+	towersMost  = 40
+	towersFrom  = 7 // extractors before the first
+	towerNear   = 110.0
+	towerPair   = 55.0 // two towers this close to each other make a step
+	towerHands  = 2    // builders on one
+	towerOff    = 70.0 // no tower closer than this to a building of the enemy's
+	towerCrew   = 2
+	towersAlone = 4 // the first steps are of one tower
 )
 
 var towerSteps = [...]float64{80, 55, 30}
 
 func creeperHabits() habits {
-	h := styles[Balanced]
-	h.fabs, h.fabEvery = 4, 2
-	h.noAir, h.noSea = 10*1200, 10*1200
-	h.firstWave, h.waveStep, h.waveCap = 1500, 700, 3000
-	h.works, h.camps = (*Player).towerOn, true
-	h.saver = func(p *Player) bool {
-		return p.tick > 3*1200 && p.produced%3 == 2 && !p.floating() && p.gunLine && p.threats().atBase == 0
-	}
+	h := artilleryHabits() // the same army, which waits behind the line
+	h.fabs, h.fabEvery, h.turrets = 4, 3, 1
+	h.works, h.saver = (*Player).towerOn, nil
 	return h
 }
 
@@ -44,27 +40,27 @@ func (p *Player) towerOn(b *protocol.UnitState) (protocol.DefID, mathx.Vec3, boo
 		return "", mathx.Vec3{}, false
 	}
 	at := func(dir mathx.Vec3) mathx.Vec3 { return dir.Scale(p.td.Radius) }
-	front, left := mathx.Vec3{}, math.Inf(1)
+	// The front is the tower that has come farthest, or else the outpost.
+	front, left, line := mathx.Vec3{}, math.Inf(1), false
 	for _, s := range p.structs {
-		if s.owner != p.id || s.def != defs.DefenseTurret {
+		if s.owner != p.id {
 			continue
 		}
+		tower := s.def == defs.DefenseTurret
 		if s.built < 1 {
-			if p.workers(s.id) < towerHands && !p.endangered(at(s.dir)) {
+			if tower && p.workers(s.id) < towerHands && !p.endangered(at(s.dir)) {
 				return s.def, s.dir, true
 			}
 			continue
 		}
+		if p.threatened(at(s.dir)) || !p.onFoot(at(s.dir)) {
+			continue
+		}
 		if d := p.toGo(s.dir); d < left {
-			front, left = s.dir, d
+			front, left, line = s.dir, d, tower
 		}
 	}
-	p.gunLine = !math.IsInf(left, 1) && left < p.toGo(p.base)-60
-	if p.gunLine {
-		p.gunFront = front
-	} else if d := p.toGo(p.base); d < left || math.IsInf(left, 1) {
-		front, left = p.base, d
-	}
+	p.gunFront, p.gunLine = front, line
 	if math.IsInf(left, 1) || p.count(defs.DefenseTurret) >= towersMost || p.simple() && p.count(defs.DefenseTurret) >= 2*easyGuns {
 		return "", mathx.Vec3{}, false
 	}
@@ -80,7 +76,7 @@ func (p *Player) towerOn(b *protocol.UnitState) (protocol.DefID, mathx.Vec3, boo
 			beside++
 		}
 	}
-	if beside == 1 {
+	if line && beside%2 == 1 && p.count(defs.DefenseTurret) >= towersAlone {
 		if site, ok := p.siteNear(defs.DefenseTurret, at(front), towerPair, free); ok {
 			return defs.DefenseTurret, site, true
 		}
