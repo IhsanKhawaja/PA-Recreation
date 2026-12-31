@@ -59,6 +59,8 @@ type habits struct {
 
 	// What a style does that the numbers above can't say; nil = as everybody does.
 	works func(p *Player, b *protocol.UnitState) (protocol.DefID, mathx.Vec3, bool)         // what idle builder b builds before the usual list, if anything (it is asked after advance)
+	saver func(p *Player) bool                                                              // whether the factories make no more of the army for now, because something else needs the metal
+	camps bool                                                                              // its army waits at its foremost gun (artillery.go)
 	picks func(p *Player, f protocol.DefID, combat []protocol.DefID) (protocol.DefID, bool) // what a factory of f makes next of what it could
 }
 
@@ -134,6 +136,12 @@ func (h *habits) earlyTurrets(extractors int) int {
 	return min(h.turrets, extractors/3)
 }
 
+// saves reports whether p's factories wait for something that its style needs more.
+func (p *Player) saves() bool {
+	s := p.how().saver
+	return s != nil && s(p)
+}
+
 func noAirfields(*Player) int { return 0 }
 
 // flyerFields: one with the first land factory, the second soon after.
@@ -164,6 +172,9 @@ func flyerNext(p *Player) protocol.DefID {
 // suits reports whether advanced factory f is one for p, which has or is getting n: a
 // flyer's first is for aircraft.
 func (p *Player) suits(f protocol.DefID, n int) bool {
+	if p.style == Artillery {
+		return f == defs.AdvBotFactory || f == defs.AdvVehicleFactory
+	}
 	return p.style != Flyer || n > 0 || defs.Get(f).Layer == protocol.LayerAir || f == defs.AdvAirFactory
 }
 
