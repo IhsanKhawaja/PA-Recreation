@@ -92,7 +92,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   makes new systems instead (below), so these are for `-bodies`, tests and matches saved before.
 - **New systems** (`planetspec.Generate`): 1 to `MaxBodies` (10) bodies from a seed, a size and the number of players, as a designed system that nobody designed. Body 2 is always a
   moon of the first planet, the others are planets with or without moons, numbered by how near they are because the AI settles them in that order. The first planet has room and at least three
-  metal clusters for each player. Only whole steps and rounded numbers, so every computer makes the same one; a match still carries the whole system in its settings (`matchSettings.System`), so that a later
+  metal clusters for each player. `maker.lay` spreads the orbits: the innermost planet 9,000 to 11,000 from the sun, the next ones in steps of about 4,500 or more that grow by 5% each, the last one at
+  37,500 or so (Titans' designer allows 13,400 to 37,500), a first moon at 3.4 radii of its planet and the next ones 1.45 farther each. Only a full system moves closer in. Only whole steps and rounded numbers, so every computer makes the same one; a match still carries the whole system in its settings (`matchSettings.System`), so that a later
   generator doesn't change saved matches. `sim.New` makes the bodies side by side on several cores.
 - **Designed planets** (`designed.go`, `internal/planetspec`, PD-1): `Config.Planet` is a `planetspec.Spec` (name, seed,
   radius 300 to 800, water 0 to 0.7, relief 0.02 to 0.12, 12 to 60 metal spots) that the home planet is generated from,
@@ -116,8 +117,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   only for the client). Every knob at 0 is what planets were before, hashes included.
   `Spec.Around` says what a body circles: the sun, the first planet or any other body, moons of moons too; `Orbit.Parent` 0 is the sun, and `updateBodies` places
   parents first. The first planet can circle a gas giant. `System.Check` compares how far each body reaches with everything that circles it, so nothing collides at any tilt, and
-  `Settle` moves bodies out of the way after an edit. Farther flights are faster (`cruise` in `transfer.go`: a flight of more than about 15,000 units takes the
-  same time as one of 15,000), and go around the sun.
+  `Settle` moves bodies out of the way after an edit. Farther flights are faster (`cruise` in `transfer.go`: a flight of more than about 9,500 units takes the
+  same time as one of 9,500), and go around the sun.
 - **Things placed by hand** (PD-5). `Spec.Stamps` is a string of 8-byte `planetspec.Stamp`s (tool, style, where, size, level, turn), so a `Spec` stays a plain value that
   is compared, copied, hashed and sent like before; at most 500 on a body and 1,500 in a system, which with everything else stays under netplay's 32 KB. `planet/stamps.go` puts them on the finished landscape, so the sea level, the
   cliffs and the metal of the rest of the planet stay where they are: first the ground (hill, plateau, crater, flatten) in the order they were made, then the platforms. Water follows from the new heights. A cell becomes a cliff where the
@@ -373,6 +374,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   that kept steering into one crawled through it (T17 saw a commander walk through 12 overlapping
   turrets). A fully hard footprint (whole unit radius, no path avoidance) was tried first: 82 of 200
   sweep games got units wedged in the AI's narrow gaps between structures and the coast.
+- **Flocks** (`flock.go`): what flies keeps more room than its `Radius` (`Def.Room`: half a radius more in the air, 1.1 in orbit, 10 units at most), since wings reach 1.2 radii and solar
+  panels 1.9. `muster` calls `flocks` for each gesture: aircraft, and apart from them satellites, that are sent to one point get a place each around it (`Unit.slot` becomes the order's
+  `Pos`). A group that already keeps its room and isn't sprawling keeps its shape; any other gets staggered rows in a full disc, the largest units in the middle (`form`), and `settleFlock` halves units and places
+  in turn so that few have to cross. In separation, two that both wait or both move also drift apart until they have their room (`drift`, 8% of what is missing a tick); hulls that touch are pushed as before. With a target they
+  close up to 1.25 radii. The grid's cells are per layer for what flies, so land units are found and pushed exactly as before.
 - **Crowds:** `Order.Group` is how many units got the order. A unit inside
   `Radius · 1.3 · √Group` of its final target stops when it touches a settled unit, or when it hasn't
   made progress for 0.5 s (stall). The same stall rule moves units on past a waypoint crowded by

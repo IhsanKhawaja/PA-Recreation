@@ -85,11 +85,11 @@ func TestGroupComesOutSpread(t *testing.T) {
 	}
 	r := w.Unit(ids[0]).Def.Radius
 	for i, a := range goals {
-		if a.Dist(goals[0]) > 16*r {
+		if a.Dist(goals[0]) > 19*r {
 			t.Errorf("ship %d comes out %.0f from the point", i, a.Dist(goals[0]))
 		}
 		for k, b := range goals[:i] {
-			if a.Dist(b) < 1.5*r {
+			if a.Dist(b) < 3*r {
 				t.Errorf("ships %d and %d come out %.1f apart", i, k, a.Dist(b))
 			}
 		}

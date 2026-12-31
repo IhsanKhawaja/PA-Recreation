@@ -103,7 +103,7 @@ func (w *World) orderAloft(u *Unit, c protocol.Command, m uint64) {
 		if u.Def.CanTransfer && w.Body(c.Body) != nil && w.Body(c.Body).Terrain != nil && c.Body != u.Body && c.Pos != (mathx.Vec3{}) {
 			dir := c.Pos.Norm()
 			if n := slices.Index(c.Units, u.ID); n > 0 {
-				dir = spread(dir, n, u.Def.Radius, w.Body(c.Body))
+				dir = spread(dir, n, u.Def.Room(), w.Body(c.Body))
 			}
 			u.addOrder(Order{Kind: OrderTransfer, Body: c.Body, Pos: dir}, false)
 		}
