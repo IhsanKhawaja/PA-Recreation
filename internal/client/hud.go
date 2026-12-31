@@ -520,6 +520,13 @@ func resourceBarRects(screenW float64) []screenRect {
 	return []screenRect{boxAt(cx-gap-w, 0, w, h), boxAt(cx+gap, 0, w, h)}
 }
 
+// resourceBarArea is all that the gauges darken, on the same screen: the shade around
+// them, the arc and the line below it that sometimes warns.
+func resourceBarArea(screenW float64) screenRect {
+	r := resourceBarRects(screenW)
+	return screenRect{Min: screenPt{r[0].Min.X - px(64), 0}, Max: screenPt{r[1].Max.X + px(64), px(114)}}
+}
+
 func findPlayer(s protocol.Snapshot, id protocol.PlayerID) (protocol.PlayerState, bool) {
 	for _, p := range s.Players {
 		if p.ID == id {

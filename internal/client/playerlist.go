@@ -351,16 +351,16 @@ func playerChip(x, y float64, r *listRow) {
 	grown := func(by float32) rl.Rectangle {
 		return rl.NewRectangle(at.X-by, at.Y-by, at.Width+2*by, at.Height+2*by)
 	}
-	rl.DrawRectangleRec(grown(1), rl.NewColor(3, 11, 17, 200))
+	fillRect(grown(1), rl.NewColor(3, 11, 17, 200))
 	if !r.alive { // still in their color, for what is left of theirs
-		rl.DrawRectangleRec(at, rl.Fade(col, 0.6))
+		fillRect(at, rl.Fade(col, 0.6))
 		in, ink := float32(2), rl.NewColor(3, 11, 17, 255)
 		softLine([]rl.Vector2{{X: at.X + in, Y: at.Y + in}, {X: at.X + at.Width - in, Y: at.Y + at.Height - in}}, 2, ink, nil)
 		softLine([]rl.Vector2{{X: at.X + in, Y: at.Y + at.Height - in}, {X: at.X + at.Width - in, Y: at.Y + in}}, 2, ink, nil)
 		return
 	}
-	rl.DrawRectangleRec(at, col)
+	fillRect(at, col)
 	if r.you {
-		rl.DrawRectangleLinesEx(grown(3), 1.5, rl.White)
+		strokeRect(grown(3), 1.5, rl.White)
 	}
 }

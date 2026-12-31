@@ -351,7 +351,7 @@ func (a *App) drawPauseMenu() {
 		return
 	}
 	sw, sh := winW(), winH()
-	rl.DrawRectangle(0, 0, int32(sw)+1, int32(sh)+1, menuShade)
+	fillBox(0, 0, int32(sw)+1, int32(sh)+1, menuShade)
 	touched.on = false // what lies under the menu can't be used
 	if a.pause.screen == menuSettings {
 		a.drawSettings(sw, sh)

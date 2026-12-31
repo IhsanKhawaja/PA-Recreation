@@ -348,7 +348,7 @@ func mapRound(w float64) {
 	})
 	rl.ColorMask(false, false, false, true)
 	rl.DisableColorBlend()
-	rl.DrawTexturePro(t, rl.NewRectangle(0, 0, float32(n), float32(n)), rl.NewRectangle(0, 0, float32(w), float32(w)), rl.Vector2{}, 0, rl.White)
+	drawPicture(t, rl.NewRectangle(0, 0, float32(n), float32(n)), rl.NewRectangle(0, 0, float32(w), float32(w)), rl.White)
 	rl.DrawRenderBatchActive()
 	rl.EnableColorBlend()
 }
@@ -377,7 +377,7 @@ func (a *App) drawMap(alpha, w, h float64) {
 	near, far := rl.GetCullDistanceNear(), rl.GetCullDistanceFar()
 	d := mapDraw{App: a, e: a.mini.eye, w: w, h: h, s: mapPixel()}
 	back := a.mapPaint.back.Texture
-	rl.DrawTextureRec(back, rl.NewRectangle(0, 0, float32(back.Width), -float32(back.Height)), rl.Vector2{}, rl.White)
+	drawPicture(back, rl.NewRectangle(0, 0, float32(back.Width), -float32(back.Height)), rl.NewRectangle(0, 0, float32(back.Width), float32(back.Height)), rl.White)
 	d.orbits()
 	d.rubble() // planetbreak.go
 	rl.DrawRenderBatchActive()
@@ -419,7 +419,7 @@ func (d *mapDraw) size(b miniBody) float64 {
 func mapStars(w, h float64) {
 	for i := int32(0); i < 46; i++ {
 		x, y := hash1(i, 11)*w, hash1(i, 12)*h
-		rl.DrawCircleV(rl.NewVector2(float32(x), float32(y)), mapPixel()*float32(0.5+0.5*hash1(i, 13)), rl.NewColor(190, 205, 235, uint8(40+90*hash1(i, 14))))
+		fillCircle(rl.NewVector2(float32(x), float32(y)), mapPixel()*float32(0.5+0.5*hash1(i, 13)), rl.NewColor(190, 205, 235, uint8(40+90*hash1(i, 14))))
 	}
 }
 
@@ -458,7 +458,7 @@ func (d *mapDraw) orbits() {
 		glowDot(c, r*3.2, rl.NewColor(255, 150, 60, 130))
 		glowDot(c, r*2, rl.NewColor(255, 190, 100, 200))
 		rl.EndBlendMode()
-		rl.DrawCircleV(c, r*0.8, rl.NewColor(255, 236, 190, 255))
+		fillCircle(c, r*0.8, rl.NewColor(255, 236, 190, 255))
 	}
 }
 
@@ -521,7 +521,7 @@ func (d *mapDraw) units(alpha float64) {
 		return p, 0, false
 	}
 	dot := func(p rl.Vector2, size float32, col rl.Color) {
-		rl.DrawRectangleRec(rl.NewRectangle(p.X-size/2, p.Y-size/2, size, size), col)
+		fillRect(rl.NewRectangle(p.X-size/2, p.Y-size/2, size, size), col)
 	}
 	if d.mini.globe {
 		if pm := d.meshOf(d.mini.body); pm != nil {
@@ -585,7 +585,7 @@ func (d *mapDraw) units(alpha float64) {
 	beat := float32(0.75 + 0.25*math.Sin(rl.GetTime()*4))
 	for _, b := range d.curr.Blips {
 		if p, k, ok := spot(b.Body, b.Pos); ok {
-			rl.DrawPoly(p, 4, 2.7*k, 0, rl.Fade(blipColor, beat))
+			fillPoly(p, 4, 2.7*k, 0, rl.Fade(blipColor, beat))
 		}
 	}
 	d.pads(spot) // launchalert.go
@@ -756,8 +756,8 @@ func (a *App) drawCorner() {
 		mapButtonIcon(i, m.globe, rl.NewVector2(float32(r.Min.X+r.Max.X)/2, float32(r.Min.Y+r.Max.Y)/2), float32(px(9)), col)
 	}
 	if t := a.mapPaint.rt.Texture; t.ID != 0 {
-		rl.DrawTexturePro(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)),
-			rl.NewRectangle(float32(m.box.Min.X), float32(m.box.Min.Y), float32(m.box.Max.X-m.box.Min.X), float32(m.box.Max.Y-m.box.Min.Y)), rl.Vector2{}, 0, rl.White)
+		drawPicture(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)),
+			rl.NewRectangle(float32(m.box.Min.X), float32(m.box.Min.Y), float32(m.box.Max.X-m.box.Min.X), float32(m.box.Max.Y-m.box.Min.Y)), rl.White)
 	}
 	drawTickRing(rl.NewVector2(float32(m.box.Min.X+m.box.Max.X)/2, float32(m.box.Min.Y+m.box.Max.Y)/2), float32(m.box.Max.X-m.box.Min.X)/2)
 	a.drawPingButton() // ping.go
@@ -794,17 +794,17 @@ func mapButtonIcon(i int, globe bool, c rl.Vector2, r float32, col rl.Color) {
 	switch {
 	case i == 0:
 		l, t, m := rl.NewVector2(c.X-r*1.05, c.Y+r*0.05), rl.NewVector2(c.X, c.Y-r*0.95), rl.NewVector2(c.X+r*1.05, c.Y+r*0.05)
-		rl.DrawTriangle(t, l, m, col)
-		rl.DrawRectangleRec(rl.NewRectangle(c.X-r*0.7, c.Y, r*0.5, r*0.85), col) // beside the door
-		rl.DrawRectangleRec(rl.NewRectangle(c.X+r*0.2, c.Y, r*0.5, r*0.85), col)
+		fillTriangle(t, l, m, col)
+		fillRect(rl.NewRectangle(c.X-r*0.7, c.Y, r*0.5, r*0.85), col) // beside the door
+		fillRect(rl.NewRectangle(c.X+r*0.2, c.Y, r*0.5, r*0.85), col)
 	case i == 1 && globe:
-		rl.DrawCircleV(c, r*0.36, col)
+		fillCircle(c, r*0.36, col)
 		softRing(c, r*0.95, w, col)
-		rl.DrawCircleV(rl.NewVector2(c.X+r*0.68, c.Y-r*0.68), r*0.3, col)
+		fillCircle(rl.NewVector2(c.X+r*0.68, c.Y-r*0.68), r*0.3, col)
 	case i == 1:
-		rl.DrawCircleV(c, r*0.8, col)
+		fillCircle(c, r*0.8, col)
 	default:
 		softRing(c, r*0.85, w, col)
-		rl.DrawCircleSector(c, r*0.8, -90, 90, 16, col)
+		fillSector(c, r*0.8, -90, 90, 16, col)
 	}
 }

@@ -303,14 +303,14 @@ func (a *App) drawCatchUp(sw, sh int32, k float32) {
 	l := &a.menu.saves
 	at := l.busy.at.Load()
 	r := wRect{float32(sw)/2 - 330*k, float32(sh)/2 - 90*k, 660 * k, 180 * k}
-	rl.DrawRectangle(0, 0, sw, int32(l.back.R.Y)-8, rl.NewColor(0, 6, 9, 170))
+	fillBox(0, 0, sw, int32(l.back.R.Y)-8, rl.NewColor(0, 6, 9, 170))
 	drawMenuPanel(r)
 	size := max(int32(28*k), 16)
 	textMid(faceBody, "Playing it up to "+clockText(l.of)+" again", int32(r.X+r.W/2), int32(r.Y+36*k), size, lightText)
 	bar := wRect{r.X + 40*k, r.Y + 104*k, r.W - 80*k, 22 * k}
 	uiWell(bar.screen(), false)
 	bar.W *= float32(at) / float32(max(l.of, 1))
-	rl.DrawRectangleRec(rl.NewRectangle(bar.X, bar.Y, bar.W, bar.H), rl.Fade(lightCol, 0.8))
+	fillRect(rl.NewRectangle(bar.X, bar.Y, bar.W, bar.H), rl.Fade(lightCol, 0.8))
 }
 
 // words are what the list says about m.

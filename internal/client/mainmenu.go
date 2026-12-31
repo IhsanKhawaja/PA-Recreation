@@ -455,7 +455,7 @@ func (a *App) drawMainMenu() {
 // drawMenuScreen draws the screens behind the main menu's entries.
 func (a *App) drawMenuScreen() {
 	sw, sh := int32(winW()), int32(winH())
-	rl.DrawRectangle(0, 0, sw+1, sh+1, rl.NewColor(0, 6, 9, 150))
+	fillBox(0, 0, sw+1, sh+1, rl.NewColor(0, 6, 9, 150))
 	k := hudScaleFor(float64(sw), float64(sh))
 	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby", mmTutorial: "Tutorial", mmSaves: "Saved matches", mmWar: "The war"}[a.menu.top()]
 	size, y := int32(54*k), sh/5-int32(26*k)

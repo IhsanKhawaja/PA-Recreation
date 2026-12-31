@@ -36,7 +36,7 @@ func drawOrderPic(k orderPic, c rl.Vector2, r float32, col rl.Color) {
 	line := func(w float32, pts ...rl.Vector2) {
 		softLine(pts, w, col, nil)
 		for _, p := range pts { // round ends and corners
-			rl.DrawCircleV(p, w/2, col)
+			fillCircle(p, w/2, col)
 		}
 	}
 	fill := func(pts ...rl.Vector2) { // convex
@@ -96,7 +96,7 @@ func drawOrderPic(k orderPic, c rl.Vector2, r float32, col rl.Color) {
 			x, y := float32(math.Cos(a)), float32(math.Sin(a))
 			line(w, at(x*0.52, y*0.52), at(x*l, y*l))
 		}
-		rl.DrawCircleV(c, r*0.34, col)
+		fillCircle(c, r*0.34, col)
 	case picMissile:
 		fill(at(0, -1.05), at(0.34, -0.45), at(0.34, 0.5), at(-0.34, 0.5), at(-0.34, -0.45))
 		fill(at(-0.34, 0.05), at(-0.8, 0.75), at(-0.34, 0.5))

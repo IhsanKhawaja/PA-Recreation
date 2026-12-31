@@ -545,7 +545,7 @@ func uiTrack(x, cy, w, f float64, focused bool) {
 		softLine(line(f), 3, lightCol, nil)
 		c := rl.NewVector2(float32(x+w*f), float32(cy))
 		glowDot(c, 24, rl.Fade(lightCol, 0.6))
-		rl.DrawCircleV(c, 7, rl.White)
+		fillCircle(c, 7, rl.White)
 		if focused {
 			softRing(c, 13, 1.6, rl.White)
 		}
@@ -560,7 +560,7 @@ func uiTrack(x, cy, w, f float64, focused bool) {
 	if focused {
 		knob = visorWarm
 	}
-	rl.DrawRectangleRec(rl.NewRectangle(float32(x+w*f)-2, float32(cy)-10, 4, 20), knob)
+	fillRect(rl.NewRectangle(float32(x+w*f)-2, float32(cy)-10, 4, 20), knob)
 }
 
 // drawSlider draws a Slider with its value text (caller-formatted) on the right.
@@ -613,7 +613,7 @@ func drawToggle(t *Toggle, focused bool) {
 	if t.On {
 		kx += kw
 	}
-	rl.DrawRectangleRounded(wRect{kx + 4, t.R.Y + 4, kw - 8, t.R.H - 8}.rl(), 0.4, 6, uiText(false))
+	fillRound(wRect{kx + 4, t.R.Y + 4, kw - 8, t.R.H - 8}.rl(), 0.4, 6, uiText(false))
 }
 
 func (d *Dropdown) px() int32 {
@@ -682,11 +682,11 @@ func drawDropdownList(d *Dropdown) {
 		if i == d.Sel { // what it is now
 			c := rl.NewVector2(float32(x)-13, r.Y+r.H/2)
 			glowDot(c, 11, rl.Fade(col, 0.6))
-			rl.DrawCircleV(c, 3.5, col)
+			fillCircle(c, 3.5, col)
 		}
 	}
 	if n := float32(len(d.Options)); d.rows() < len(d.Options) { // where in the list this is
-		rl.DrawRectangleRounded(wRect{l.X + l.W - 8, l.Y + l.H*float32(d.top)/n + 5, 3, l.H*float32(d.rows())/n - 10}.rl(), 1, 4, uiText(true))
+		fillRound(wRect{l.X + l.W - 8, l.Y + l.H*float32(d.top)/n + 5, 3, l.H*float32(d.rows())/n - 10}.rl(), 1, 4, uiText(true))
 	}
 }
 

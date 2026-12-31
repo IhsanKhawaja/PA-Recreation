@@ -136,7 +136,7 @@ func (a *App) drawCompass() {
 		touch(r)
 		a.cornerTip(tipContent{Title: "North up", Desc: "Turns the view so that north is up again. The red end points north. Key: " + northKey(a.keys)}, r)
 	}
-	rl.DrawCircleV(c, size, rl.NewColor(8, 12, 19, uint8(215*show)))
+	fillCircle(c, size, rl.NewColor(8, 12, 19, uint8(215*show)))
 	softRing(c, size-0.5, max(float32(1.6*hudK), 1.1), rl.Fade(rim, show*0.9))
 	if !ok { // over a pole
 		softRing(c, size*0.42, max(float32(2*hudK), 1.2), rl.Fade(compassRed, show))
@@ -149,8 +149,8 @@ func (a *App) drawCompass() {
 	}
 	half := func(tip float32, col rl.Color) {
 		l, m := at(0, 0.27), at(0, -0.27)
-		rl.DrawTriangle(at(tip, 0), l, m, col) // one winding is culled
-		rl.DrawTriangle(at(tip, 0), m, l, col)
+		fillTriangle(at(tip, 0), l, m, col) // one winding is culled
+		fillTriangle(at(tip, 0), m, l, col)
 	}
 	half(-0.72, rl.Fade(visorText, show*0.8))
 	half(0.78, rl.Fade(compassRed, show))

@@ -93,7 +93,7 @@ func (t *tourPointer) keepScene() {
 func (a *App) drawTourMenu() {
 	s := tourHand.scene
 	rl.ClearBackground(rl.Black)
-	rl.DrawTexturePro(s, rl.NewRectangle(0, 0, float32(s.Width), float32(s.Height)), rl.NewRectangle(0, 0, float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight())), rl.Vector2{}, 0, rl.White)
+	drawPicture(s, rl.NewRectangle(0, 0, float32(s.Width), float32(s.Height)), rl.NewRectangle(0, 0, float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight())), rl.White)
 	inMenus, hudK = true, a.hudScale()
 	touched.on = false
 	a.drawMainMenu()
@@ -114,7 +114,7 @@ func (t *tourPointer) draw() {
 	}
 	tip := func(x, y float32) rl.Vector2 { return rl.NewVector2(p.X+x*k, p.Y+y*k) }
 	a, b, c, d := tip(0, 0), tip(0, 21), tip(5.5, 16), tip(15, 15)
-	rl.DrawTriangle(a, b, c, rl.White)
-	rl.DrawTriangle(a, c, d, rl.White)
+	fillTriangle(a, b, c, rl.White)
+	fillTriangle(a, c, d, rl.White)
 	softLine([]rl.Vector2{a, b, c, d, a}, 1.6, rl.NewColor(0, 20, 26, 255), nil)
 }
