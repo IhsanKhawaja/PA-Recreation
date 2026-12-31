@@ -155,6 +155,68 @@ func (s *Slider) Update(in wInput, focused bool) wResult {
 	return res
 }
 
+// ---------------------------------------------------------------- Stepper
+
+// Stepper is a whole number between a - and a +. Held down, they go on by themselves.
+type Stepper struct {
+	R               wRect
+	Value, Min, Max int
+
+	dir  int // which one is held: -1, 1, or 0 = neither
+	held int // frames
+}
+
+const (
+	stepperWait  = 24 // frames until a held one goes on
+	stepperEvery = 4  // frames between two steps then
+)
+
+// less and more are where the - and the + are.
+func (s *Stepper) less() wRect { return wRect{s.R.X, s.R.Y, s.R.W * 0.28, s.R.H} }
+func (s *Stepper) more() wRect {
+	w := s.R.W * 0.28
+	return wRect{s.R.X + s.R.W - w, s.R.Y, w, s.R.H}
+}
+
+// Update steps on a press of - or +, on Left and Right while focused, and with the wheel
+// over it.
+func (s *Stepper) Update(in wInput, focused bool) wResult {
+	var res wResult
+	by := 0
+	over := s.R.contains(in.MouseX, in.MouseY)
+	switch {
+	case in.Pressed && over:
+		res.Clicked = true
+		if s.dir, s.held = 0, 0; s.less().contains(in.MouseX, in.MouseY) {
+			s.dir = -1
+		} else if s.more().contains(in.MouseX, in.MouseY) {
+			s.dir = 1
+		}
+		by = s.dir
+	case !in.Down:
+		s.dir = 0
+	case s.dir != 0:
+		if s.held++; s.held >= stepperWait && (s.held-stepperWait)%stepperEvery == 0 {
+			by = s.dir
+		}
+	}
+	if over && in.Wheel != 0 {
+		by += int(math.Copysign(1, float64(in.Wheel)))
+	}
+	if focused {
+		if in.key(wkLeft) {
+			by--
+		}
+		if in.key(wkRight) {
+			by++
+		}
+	}
+	if v := min(max(s.Value+by, s.Min), s.Max); v != s.Value {
+		s.Value, res.Changed = v, true
+	}
+	return res
+}
+
 // ---------------------------------------------------------------- Toggle
 
 // Toggle is an on/off switch.
@@ -511,6 +573,33 @@ func drawSlider(s *Slider, focused bool, valueText string) {
 	if valueText != "" {
 		drawText(valueText, int32(s.R.X+s.R.W)+14, int32(cy)-wFontPx*47/100, wFontPx, uiText(false))
 	}
+}
+
+// rateColor marks a rate that isn't the usual one.
+var rateColor = rl.NewColor(255, 214, 120, 255)
+
+// drawStepper draws a Stepper with its value as text of that size, in rateColor if marked.
+func drawStepper(s *Stepper, focused bool, text string, px int32, marked bool) {
+	uiKey(s.R.screen(), keyState{focus: focused})
+	for i, r := range [2]wRect{s.less(), s.more()} {
+		col := uiText(true)
+		if can := s.Value > s.Min && i == 0 || s.Value < s.Max && i == 1; !can {
+			col = rl.Fade(col, 0.35)
+		} else if wHot(r) {
+			touch(r.screen())
+			col = rl.White
+		}
+		x, y := r.X+r.W/2, r.Y+r.H/2
+		softLine([]rl.Vector2{{X: x - 4, Y: y}, {X: x + 4, Y: y}}, 2, col, nil)
+		if i == 1 {
+			softLine([]rl.Vector2{{X: x, Y: y - 4}, {X: x, Y: y + 4}}, 2, col, nil)
+		}
+	}
+	col := uiText(false)
+	if marked {
+		col = rateColor
+	}
+	drawText(text, int32(s.R.X+s.R.W/2)-measureText(text, px)/2, int32(s.R.Y+s.R.H/2)-px*47/100, px, col)
 }
 
 // drawToggle draws a Toggle as a slot with a knob.

@@ -123,7 +123,7 @@ func (w *World) refreshIncome() {
 		p.Energy.Capacity += u.Def.Storage.Energy
 	}
 	for i, times := range w.cfg.Income {
-		if i < len(w.Players) && times > 0 {
+		if i < len(w.Players) {
 			p := &w.Players[i]
 			p.Metal.Income = float64((p.Metal.Income-p.reclaimed)*times) + p.reclaimed
 			p.Energy.Income = float64(p.Energy.Income * times)

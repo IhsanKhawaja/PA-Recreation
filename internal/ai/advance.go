@@ -207,10 +207,11 @@ func (p *Player) wantAdvanced(n int) bool {
 // advFrom is the metal per second for the first advanced factory. In a long match it
 // is less: nobody is about to win, and the basic economy has stopped growing.
 func (p *Player) advFrom() float64 {
-	if p.tick >= longMatch && p.how().advIncome > advLate {
-		return advLate
+	most := p.how().advIncome
+	if p.tick >= longMatch {
+		most = min(most, advLate)
 	}
-	return p.how().advIncome
+	return float64(most * max(p.skill.advanced, 1))
 }
 
 // fabsWanted is how many basic fabricators the AI keeps: more once there is more
