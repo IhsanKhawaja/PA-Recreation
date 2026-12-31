@@ -30,3 +30,20 @@ func TestEasyFactoriesPause(t *testing.T) {
 		}
 	}
 }
+
+// Casual lies between Easy and the usual in everything that holds an easy one back.
+func TestCasualIsBetween(t *testing.T) {
+	p := (&Player{id: 2}).ForIncomes([]float64{1, CasualIncome})
+	e, c := easyHands, p.easy
+	if c != casualHands {
+		t.Fatal("not a casual one")
+	}
+	if c.restLeast >= e.restLeast || c.restLeast+c.restMore > e.restLeast || c.wave <= e.wave || c.wave >= 1 || c.waveMost <= e.waveMost ||
+		c.waveMore <= e.waveMore || c.waveRest >= e.waveRest || c.army <= e.army || c.armyMore <= e.armyMore ||
+		c.factories <= e.factories || c.factories > maxFactories || c.late >= e.late {
+		t.Errorf("easy %+v, casual %+v", *e, *c)
+	}
+	if (&Player{id: 2}).ForIncomes([]float64{1, 0.8}).easy != easyHands {
+		t.Error("the war's easy enemies are as they were")
+	}
+}

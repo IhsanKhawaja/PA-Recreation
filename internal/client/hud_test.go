@@ -309,6 +309,14 @@ func TestResourceTexts(t *testing.T) {
 			t.Errorf("%+v: %q", r, warn)
 		}
 	}
+	for _, c := range []struct {
+		factories, idle int
+		want            string
+	}{{0, 0, "build a factory"}, {2, 0, "build another factory"}, {2, 1, "use your idle factory"}, {4, 3, "use your idle factories"}} {
+		if got := metalAdvice(c.factories, c.idle); got != c.want {
+			t.Errorf("%d factories, %d idle: %q", c.factories, c.idle, got)
+		}
+	}
 	if _, ok := lowResourceWarning("ENERGY", protocol.Resource{Stored: 100, Capacity: 500, Income: 5, Demand: 20}); ok {
 		t.Error("no warning while storage covers demand")
 	}

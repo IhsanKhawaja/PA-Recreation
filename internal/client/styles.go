@@ -31,7 +31,7 @@ type attackChoice struct {
 const attackUsual = -1
 
 var attackChoices = []attackChoice{
-	{"Usual (10 min on Easy only)", attackUsual},
+	{"Usual (Easy 10 min, Casual 6)", attackUsual},
 	{"Right away", 0},
 	{"After 5 minutes", 5},
 	{"After 10 minutes", 10},
@@ -90,18 +90,45 @@ func (st GameSetup) PlayerStyles() []uint8 { return ofComputers(st, st.StyleOf) 
 // FirstAttacks are the ticks before which they don't attack (sim.Config.FirstAttacks).
 func (st GameSetup) FirstAttacks() []uint64 { return ofComputers(st, st.FirstAttackOf) }
 
-// easyLevel is the Easy AI in aiLevels.
-const easyLevel = 1
+// Where these are in aiLevels.
+const (
+	easyLevel   = 1
+	casualLevel = 4
+)
 
-// greet suggests an easy opponent the first time the setup screen opens, to somebody
-// who has no match on this computer yet.
+// greet sets the opponent the first time the setup screen opens: an easy one for somebody
+// who has no match on this computer yet, and otherwise the one of their last match, or the
+// next level if they beat Easy or Casual.
 func (a *App) greet() {
 	if a.menu.greeted || a.cfg.SettingsPath == "" {
 		return
 	}
 	a.menu.greeted = true
-	if len(savedMatches(a.matchesDir())) == 0 {
-		a.menu.newcomer = true
-		a.menu.setup.Levels[1] = easyLevel
+	a.menu.setup.Levels[1], a.menu.tip = nextOpponent(savedMatches(a.matchesDir()))
+	a.menu.tipLevel = a.menu.setup.Levels[1]
+}
+
+// nextOpponent is the level to suggest after these matches, the newest first, and what to
+// say about it.
+func nextOpponent(played []savedMatch) (level uint8, tip string) {
+	for _, m := range played {
+		if len(m.Players) > 0 || m.Slots[0] != SlotYou || m.Slots[1] != SlotAI {
+			continue
+		}
+		st, err := decodeMatch(m.Match)
+		if err != nil || st.War != nil {
+			continue
+		}
+		switch level = st.Levels[1]; {
+		case m.Won && level == easyLevel:
+			return casualLevel, "You beat Easy. Casual makes half as much again, and attacks after six minutes."
+		case m.Won && level == casualLevel:
+			return 0, "You beat Casual. Normal makes as much as you do, and attacks when it is ready."
+		}
+		return level, ""
 	}
+	if len(played) > 0 {
+		return easyLevel, ""
+	}
+	return easyLevel, "Your first match? Easy waits ten minutes before it attacks, and comes in small groups."
 }

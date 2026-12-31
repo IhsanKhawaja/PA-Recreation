@@ -452,7 +452,7 @@ type Player struct {
 	bombers     bombers // wing.go
 	firstAttack uint64  // the tick before which it doesn't attack
 
-	easy  bool                         // level.go
+	easy  *handicap                    // level.go; nil = none
 	rests map[protocol.EntityID]uint64 // until when a factory stands, 0 while it works
 }
 
@@ -1148,8 +1148,8 @@ func (p *Player) budget() float64 {
 // and naval factories can't. While energy is short, more factories would only
 // slow the others down.
 func (p *Player) factoryCap() int {
-	if p.easy {
-		return easyFactories
+	if p.easy != nil {
+		return p.easy.factories
 	}
 	if p.energyStalled() {
 		return maxFactories
@@ -1862,7 +1862,7 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass int) []protocol.Command {
 	t, ok := p.waveTarget()
 	stop := p.mustStop()
-	if !ok || p.quiet() && !stop || p.easy && p.waves > 0 && p.tick < p.lastWave+easyRest {
+	if !ok || p.quiet() && !stop || p.easy != nil && p.waves > 0 && p.tick < p.lastWave+p.easy.waveRest {
 		return cmds
 	}
 	if stop {
@@ -1874,12 +1874,12 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 	}
 	want := min(h.firstWave+float64(h.waveStep*float64(p.waves)), max(h.waveCap, float64(h.waveIncome*p.metal.Income)))
 	most := math.Inf(1)
-	if p.easy {
-		most = float64((easyMost + float64(easyMore*float64(p.waves))) * h.easyTimes)
-		if p.tick > easyLate {
+	if p.easy != nil {
+		most = float64((p.easy.waveMost + float64(p.easy.waveMore*float64(p.waves))) * h.easyTimes)
+		if p.tick > p.easy.late {
 			most = float64(3 * most)
 		}
-		want = min(float64(want*easyWave), most)
+		want = min(float64(want*p.easy.wave), most)
 	} else if p.firstAttack > 0 && p.waves < quietWaves { // not all that has gathered in the meantime at once
 		most = float64(quietMost * want)
 	}

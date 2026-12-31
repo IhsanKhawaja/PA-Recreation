@@ -1557,7 +1557,8 @@ at home, and sticks to that one unless another is much more in need.
 ### Levels of the computer players (`client/levels.go`)
 
 A level is an income: `Config.Income` multiplies what a player's buildings make (not what is reclaimed), in ID order. The
-AI is the same at every level but the easy one (income below 1, `ai/level.go`), which is made for beginners:
+AI is the same at every level but the easy one (income below 1, `ai/level.go`), which is made for beginners, and the casual one
+(exactly `ai.CasualIncome`), which has the same limits, only wider (`handicap`). The easy one:
 
 - Its factories stand for 8 to 15 s between two units, as in Titans.
 - A wave is worth at most 400 metal, 200 more with each, and 2.5 minutes lie between two. Before, it sent all it had.
@@ -1565,6 +1566,10 @@ AI is the same at every level but the easy one (income below 1, `ai/level.go`), 
 - Until minute 25 it builds no laser satellites and nothing advanced (`simple`): somebody has to have won by then. From
   then on its army and waves grow as well.
 - Where the match doesn't say when the computers may attack, it waits ten minutes (`aiLevel.quiet`).
+
+Casual makes three quarters of the usual, waits six minutes, and stands about halfway in the rest. The setup screen opens
+with Easy for somebody new, later with the level of their last match, and one higher after they beat Easy or Casual
+(`greet`, `nextOpponent`).
 
 Levels are kept by slot like teams (`GameSetup.Levels`), and `simbench -income 1,1.5` tries one. `simbench -beginner 1` gives
 a side to somebody with slow hands (`cmd/simbench/beginner.go`): the AI at the usual income, but looking at its base only
