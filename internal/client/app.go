@@ -237,6 +237,8 @@ type App struct {
 	units      []unitView                          // this frame's interpolated units
 	rockets    liftoffs                            // rockets (liftoff.go)
 	leavers    []leaver                            // units on their way out of a factory (assembly.go)
+	liftHint   int32                               // liftLocal
+	doors      doorList                            // what others can disappear into, in the newest snapshot (combat.go)
 	loadings   []loading                           // and down the hatch of a unit cannon
 	hoverUnit  int                                 // index into units under the cursor, -1 if none
 	blipPos    []mathx.Vec3                        // scratch: this frame's radar blips (blips.go, R5)

@@ -132,7 +132,7 @@ func (a *App) noteLiftoffs(prev, curr protocol.Snapshot) {
 		}
 	}
 	// One that was shot down: what was left of its rocket comes down in pieces.
-	vanished(prev.Units, curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
+	vanished(prev.Units, curr.Units, func(u *protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
 		if u.Launch == 0 || u.Launch > 1 || bodyGone(curr, u.Body) || a.fogHidden(u.Body, u.Pos, u.Owner) {
 			return
 		}

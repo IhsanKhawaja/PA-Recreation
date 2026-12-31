@@ -271,20 +271,31 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	friends := alliesOf(&curr, me)
 	cmdr := false
 	var cmdrUnit protocol.UnitState
-	see := func(u protocol.UnitState) {
-		if !hostile(u.Owner, me) || travels(&u) || catalog[u.Def].Announced { // arrivals and launchers tell of those
+	known := protocol.DefID("") // the last kind that had nothing new to it: most come one after the other
+	see := func(u *protocol.UnitState) {
+		if u.Def == known || !hostile(u.Owner, me) || travels(u) || catalog[u.Def].Announced { // arrivals and launchers tell of those
 			return
 		}
 		if u.Def == commanderDef {
-			cmdr, cmdrUnit = true, u
-		} else if !t.seenDefs[u.Def] {
-			t.seenDefs[u.Def] = true
-			raise(alertSighted, "Enemy sighted: "+name(u.Def), u)
+			cmdr, cmdrUnit = true, *u
+			return
 		}
+		if !t.seenDefs[u.Def] {
+			t.seenDefs[u.Def] = true
+			raise(alertSighted, "Enemy sighted: "+name(u.Def), *u)
+		}
+		known = u.Def
 	}
 	taken := apart(apart(nil, prev.Units, me), curr.Units, me) // takeapart.go
 	// Both lists are sorted by ID: a merge walk, no map iteration.
 	i, j := 0, 0
+	var doors []protocol.UnitState
+	replaced := func(u *protocol.UnitState) bool {
+		if doors == nil {
+			doors = doorways(curr.Units, catalog)
+		}
+		return upgradedOver(u, doors, catalog)
+	}
 	for i < len(prev.Units) || j < len(curr.Units) {
 		switch {
 		case j >= len(curr.Units) || (i < len(prev.Units) && prev.Units[i].ID < curr.Units[j].ID):
@@ -292,38 +303,38 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			// one-shot kills included, unless the player deleted it or a
 			// finished upgrade took its place.
 			u := prev.Units[i]
-			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && !slices.Contains(taken, u.ID) && catalog[u.Def].Lifetime == 0 && !bodyGone(curr, u.Body) && !upgradedOver(&u, curr.Units, catalog) {
+			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && !slices.Contains(taken, u.ID) && catalog[u.Def].Lifetime == 0 && !bodyGone(curr, u.Body) && !replaced(&u) {
 				raise(alertLost, name(u.Def)+" lost", u)
 			}
 			delete(t.deleted, u.ID)
 			i++
 		case i >= len(prev.Units) || curr.Units[j].ID < prev.Units[i].ID:
-			see(curr.Units[j])
+			see(&curr.Units[j])
 			j++
 		default:
-			p, u := prev.Units[i], curr.Units[j]
+			p, u := &prev.Units[i], &curr.Units[j]
 			if hit := u.Owner == me && u.Built >= 1 && p.Built >= 1 && u.Health < p.Health && !slices.Contains(taken, u.ID); hit && u.Def == commanderDef {
 				if commanderStep(u.Health, u.MaxHealth) > commanderStep(p.Health, p.MaxHealth) {
 					t.has[alertOwnCommander][classUnit] = false // much worse than at the last warning
 				}
-				raise(alertOwnCommander, commanderText(&u), u)
-			} else if hit && underRocket(&prev, &curr, &u, catalog) {
-				raise(alertDamage, name(u.Def)+" hit by a falling rocket", u)
+				raise(alertOwnCommander, commanderText(u), *u)
+			} else if hit && underRocket(&prev, &curr, u, catalog) {
+				raise(alertDamage, name(u.Def)+" hit by a falling rocket", *u)
 			} else if hit {
-				raise(alertDamage, name(u.Def)+" under attack", u)
+				raise(alertDamage, name(u.Def)+" under attack", *u)
 			} else if friends && u.Health < p.Health && u.Built >= 1 && p.Built >= 1 && u.Owner != me && allied(u.Owner, me) {
-				if k, text, ok := allyHit(&curr, &p, &u, me, catalog); ok {
-					raise(k, text, u)
+				if k, text, ok := allyHit(&curr, p, u, me, catalog); ok {
+					raise(k, text, *u)
 				}
 			}
 			if u.Owner == me && u.Built >= 1 && p.Built < 1 && len(u.Queue) == 0 && classOf(catalog[u.Def]) == classFactory && catalog[u.Def].Magazine == 0 {
-				raise(alertReady, name(u.Def)+" ready", u)
+				raise(alertReady, name(u.Def)+" ready", *u)
 			}
 			if u.Owner == me && u.Ammo > p.Ammo && u.Loaded != "" {
-				raise(alertReady, name(u.Loaded)+" ready", u)
+				raise(alertReady, name(u.Loaded)+" ready", *u)
 			}
 			if u.Owner == me {
-				if s, def, ok := siteTaken(&p, &u, curr.Units, catalog); ok {
+				if s, def, ok := siteTaken(p, u, curr.Units, catalog); ok {
 					text := "Can't build " + name(def) + ": the enemy is there"
 					if catalog[def].NeedsMetalSpot {
 						text = "Metal spot already taken by the enemy"

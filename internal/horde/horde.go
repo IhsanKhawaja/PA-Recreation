@@ -29,13 +29,16 @@ type Kind struct {
 }
 
 // Kinds are the test's army sizes. Tiny: 500 enemies and as many of your own,
-// four Scrappers to a Lobber. Large: 100 a side, about 1.7 tanks wide.
+// four Scrappers to a Lobber. Bombs: 6,000 Firecrackers that run into each other
+// and blow up by the hundred, which is what players try to bring the game to its
+// knees with. Large: 100 a side, about 1.7 tanks wide.
 // Titans: 1,000 in all, 2.5 tanks wide, which is about as many as fit on the
 // half of the planet that one screen can show, so the test's world is nearly
 // all land. Colossi: the game's real titans, which take three times the ground
 // of those stand-ins, so 240 fill the same half.
 var Kinds = []Kind{
 	{Name: "tiny", Side: 500, Spacing: 9, Gap: 190, units: []*defs.Def{defs.Get(defs.BotRaider), defs.Get(defs.BotRaider), defs.Get(defs.BotRaider), defs.Get(defs.BotHeavy), defs.Get(defs.BotRaider)}},
+	{Name: "bombs", Side: 3000, Spacing: 6, Gap: 60, units: []*defs.Def{defs.Get(defs.BotBomb)}},
 	{Name: "large", Side: 100, Spacing: 23, Gap: 210, units: []*defs.Def{
 		standIn(defs.VehicleTank, "horde_large_tank", "Large tank (test)", 1.7, 1800, 300, 2, 120),
 		standIn(defs.BotHeavy, "horde_large_bot", "Large bot (test)", 2, 1200, 220, 1.5, 140),
@@ -70,7 +73,7 @@ func Find(name string) (Kind, error) {
 			return k, nil
 		}
 	}
-	return Kind{}, fmt.Errorf("unknown horde %q: want tiny, large, titans or colossi", name)
+	return Kind{}, fmt.Errorf("unknown horde %q: want tiny, bombs, large, titans or colossi", name)
 }
 
 // Infos describes the stand-ins, for the client's catalog.

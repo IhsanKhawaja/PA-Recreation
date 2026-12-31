@@ -171,18 +171,21 @@ func (u *Unit) passing() bool {
 	return false
 }
 
-// flyPass moves u one tick along its attack pass.
-func (w *World) flyPass(u *Unit) {
+// flyPass moves u one tick along its attack pass over prey, or if that is zero over where its target is.
+func (w *World) flyPass(u *Unit, prey mathx.Vec3) {
 	b, t := w.Body(u.Body), w.Unit(u.combat.target)
 	if b == nil || b.Terrain == nil || t == nil {
 		return
+	}
+	if prey == (mathx.Vec3{}) {
+		prey = t.Pos
 	}
 	up := u.Pos.Norm()
 	fwd := u.Forward.ProjectOnPlane(up).Norm()
 	if fwd == (mathx.Vec3{}) {
 		fwd = defaultForward(up)
 	}
-	to := t.Pos.Sub(u.Pos).ProjectOnPlane(up)
+	to := prey.Sub(u.Pos).ProjectOnPlane(up)
 	if d := to.Len(); d > 1e-6 && (fwd.Dot(to) > 0 || d > float64(passOut*u.Def.Weapon.Range)) {
 		fwd = turnToward(up, fwd, to.Scale(1/d), float64(passTurn*TickDT))
 	}

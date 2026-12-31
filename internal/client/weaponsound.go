@@ -1,9 +1,6 @@
 package client
 
 import (
-	"cmp"
-	"slices"
-
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
@@ -69,7 +66,7 @@ func (a *App) gunFiring(u *protocol.UnitState, s protocol.Snapshot) bool {
 	if u.WeaponTarget == 0 || !hitscan(u.Def) {
 		return false
 	}
-	i, ok := slices.BinarySearchFunc(s.Units, u.WeaponTarget, func(v protocol.UnitState, id protocol.EntityID) int { return cmp.Compare(v.ID, id) })
+	i, ok := findUnit(s.Units, u.WeaponTarget)
 	if !ok || s.Units[i].Body != u.Body {
 		return false
 	}
@@ -79,10 +76,10 @@ func (a *App) gunFiring(u *protocol.UnitState, s protocol.Snapshot) bool {
 
 // died reports whether u, gone from snapshot now, was destroyed. It wasn't if
 // it just left sight (fog of war) or the planet, gave way to its upgrade, or
-// was a building site somebody called off.
-func (a *App) died(u *protocol.UnitState, now protocol.Snapshot) bool {
+// was a building site somebody called off. doors are doorways of now.
+func (a *App) died(u *protocol.UnitState, now protocol.Snapshot, doors []protocol.UnitState) bool {
 	if u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built {
 		return false
 	}
-	return !bodyGone(now, u.Body) && !a.fogHidden(u.Body, u.Pos, u.Owner) && !leftWhole(u, now.Units, a.catalog)
+	return !bodyGone(now, u.Body) && !a.fogHidden(u.Body, u.Pos, u.Owner) && !leftWhole(u, doors, a.catalog)
 }

@@ -193,11 +193,7 @@ func (a *App) camView() camView {
 
 // projector maps world points to this frame's screen.
 func (a *App) projector() projectFunc {
-	cam := a.camera3D()
-	return func(p mathx.Vec3) screenPt {
-		s := rl.GetWorldToScreen(vec(p), cam)
-		return screenPt{float64(s.X), float64(s.Y)}
-	}
+	return lensOf(a.camera3D(), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())).toScreen
 }
 
 // projectShown finds every unit's place on the screen for clicks, icons and

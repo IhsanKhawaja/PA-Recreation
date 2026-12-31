@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"cmp"
 	"math"
 	"slices"
 
@@ -226,10 +225,22 @@ func (w *World) relaxFacing(u *Unit) {
 // for tools such as simbench's health checks.
 func (u *Unit) WeaponTarget() protocol.EntityID { return u.combat.target }
 
-// combatEntry is one unit in the target-search grid.
+// combatEntry is one unit in the target-search grid. What a search looks at
+// first is copied here, so that whoever is too far away or on the same side
+// costs no look at the unit itself.
 type combatEntry struct {
-	key uint64 // gridKey(body, layer, cell)
-	u   *Unit
+	u    *Unit
+	pos  mathx.Vec3 // its rangePos when the grid was built
+	r    float64    // its radius
+	side uint16     // 1 << its owner
+}
+
+// combatRun is one grid cell with somebody in it: entries from..to-1.
+type combatRun struct {
+	key      uint64 // gridKey(body, layer, cell)
+	x, y, z  int32
+	from, to int32
+	sides    uint16 // of everybody in it
 }
 
 // combatGrid is reusable scratch for target search: every live unit, sorted
@@ -237,10 +248,15 @@ type combatEntry struct {
 // sized for weapon ranges rather than unit radii.
 type combatGrid struct {
 	entries   []combatEntry
+	runs      []combatRun // by key
 	maxRadius float64
 	maxAlt    float64                            // highest Unit.Alt: air units are indexed at the ground point under them
 	alert     [protocol.LayerOrbital + 1]float64 // farthest a mobile unit joins a fight from (alertNear)
 	guards    []*Unit                            // fighters on guard, in ID order (callFighters)
+	friends   [MaxPlayers + 1]uint16             // per player: the sides it doesn't fight
+
+	sort  sorter
+	found []combatEntry // scratch: in ID order
 }
 
 func combatCellOf(p mathx.Vec3) (x, y, z int32) {
@@ -250,14 +266,24 @@ func combatCellOf(p mathx.Vec3) (x, y, z int32) {
 // buildCombatGrid indexes every live unit by body, layer and cell.
 func (w *World) buildCombatGrid() {
 	g := &w.cgrid
-	g.entries, g.guards = g.entries[:0], g.guards[:0]
+	g.found, g.guards, g.sort.list = g.found[:0], g.guards[:0], g.sort.list[:0]
 	g.maxRadius, g.maxAlt, g.alert = 0, 0, [protocol.LayerOrbital + 1]float64{}
+	for i := range g.friends {
+		g.friends[i] = 1 << i
+		for j := range w.Players {
+			if q := w.Players[j].ID; w.allied(protocol.PlayerID(i), q) {
+				g.friends[i] |= 1 << q
+			}
+		}
+	}
 	for _, u := range w.Units {
 		if u.Health <= 0 {
 			continue
 		}
-		x, y, z := combatCellOf(u.rangePos()) // indexed where range is measured from (G4)
-		g.entries = append(g.entries, combatEntry{key: gridKey(u.Body, u.Layer, x, y, z), u: u})
+		at := u.rangePos() // indexed where range is measured from (G4)
+		x, y, z := combatCellOf(at)
+		g.sort.list = append(g.sort.list, keyed{key: gridKey(u.Body, u.Layer, x, y, z), i: int32(len(g.found))})
+		g.found = append(g.found, combatEntry{u: u, pos: at, r: u.Def.Radius, side: 1 << u.Owner})
 		g.maxRadius = math.Max(g.maxRadius, u.Def.Radius)
 		g.maxAlt = math.Max(g.maxAlt, u.Alt)
 		if u.Def.Speed > 0 {
@@ -268,15 +294,26 @@ func (w *World) buildCombatGrid() {
 		}
 	}
 	// Units are in ID order, so a stable sort by key gives (key, ID).
-	slices.SortStableFunc(g.entries, func(a, b combatEntry) int { return cmp.Compare(a.key, b.key) })
+	g.entries, g.runs = g.entries[:0], g.runs[:0]
+	for i, k := range g.sort.sorted() {
+		e := g.found[k.i]
+		if n := len(g.runs); n == 0 || g.runs[n-1].key != k.key {
+			x, y, z := combatCellOf(e.pos)
+			g.runs = append(g.runs, combatRun{key: k.key, x: x, y: y, z: z, from: int32(i)})
+		}
+		run := &g.runs[len(g.runs)-1]
+		run.to = int32(i + 1)
+		run.sides |= e.side
+		g.entries = append(g.entries, e)
+	}
 }
 
-// seek returns the first entry at or after from whose key is at least key,
+// seek returns the first cell at or after from whose key is at least key,
 // for a loop whose keys only grow: the next column is nearly always a few
-// entries on, so it steps out from where the last one ended in doubling
+// cells on, so it steps out from where the last one ended in doubling
 // strides instead of searching the whole grid again.
 func (g *combatGrid) seek(from int, key uint64) int {
-	e := g.entries
+	e := g.runs
 	if from >= len(e) || e[from].key >= key {
 		return from
 	}
@@ -294,6 +331,21 @@ func (g *combatGrid) seek(from int, key uint64) int {
 		}
 	}
 	return hi
+}
+
+// gridSlack is added to a distance beyond which a search skips somebody without
+// a closer look, so that rounding never decides who is found.
+const gridSlack = 1e-6
+
+// beyond reports whether everybody in the cell is farther than r from at.
+func (c *combatRun) beyond(at mathx.Vec3, r float64) bool {
+	gap := func(v float64, cell int32) float64 {
+		lo := float64(float64(cell) * combatCell)
+		return math.Max(math.Max(lo-v, v-(lo+combatCell)), 0)
+	}
+	x, y, z := gap(at.X, c.x), gap(at.Y, c.y), gap(at.Z, c.z)
+	r += gridSlack
+	return float64(x*x)+float64(y*y)+float64(z*z) > float64(r*r)
 }
 
 // validTarget reports whether u's weapon may shoot t at all (ignoring range):
@@ -398,6 +450,7 @@ func (w *World) scan(u *Unit, wp *defs.Weapon, sight bool, skip protocol.EntityI
 	from := u.rangePos()
 	cx, cy, cz := combatCellOf(from)
 	far := wp.Range > u.Def.Vision()
+	friends := g.friends[u.Owner]
 	var rng, sig pick
 	for _, layer := range wp.TargetLayers.Layers() {
 		j := 0
@@ -405,17 +458,30 @@ func (w *World) scan(u *Unit, wp *defs.Weapon, sight bool, skip protocol.EntityI
 			for dy := -n; dy <= n; dy++ {
 				lo := gridKey(u.Body, layer, cx+dx, cy+dy, cz-n)
 				hi := gridKey(u.Body, layer, cx+dx, cy+dy, cz+n)
-				for j = g.seek(j, lo); j < len(g.entries) && g.entries[j].key <= hi; j++ {
-					t := g.entries[j].u
-					if !canHit(u, wp, t) || (far || t.Def.Hidden || t.Def.Sub) && !w.spotted(u, t) {
+				for j = g.seek(j, lo); j < len(g.runs) && g.runs[j].key <= hi; j++ {
+					run := &g.runs[j]
+					if run.sides&^friends == 0 || run.beyond(from, reach+g.maxRadius) {
 						continue
 					}
-					d := from.Sub(t.rangePos()).LenSq()
-					if r := wp.Range + t.Def.Radius; d <= r*r {
-						rng.offer(t, score(u, t, math.Sqrt(d), wp.Range))
-					}
-					if sight && t.ID != skip && withinSight(from, u, t) {
-						sig.offer(t, score(u, t, math.Sqrt(d), reach))
+					for i := run.from; i < run.to; i++ {
+						e := &g.entries[i]
+						if e.side&friends != 0 {
+							continue
+						}
+						d := from.Sub(e.pos).LenSq()
+						if r := reach + e.r; d > float64(r*r) {
+							continue
+						}
+						t := e.u
+						if !canHit(u, wp, t) || (far || t.Def.Hidden || t.Def.Sub) && !w.spotted(u, t) {
+							continue
+						}
+						if r := wp.Range + t.Def.Radius; d <= r*r {
+							rng.offer(t, score(u, t, math.Sqrt(d), wp.Range))
+						}
+						if sight && t.ID != skip && withinSight(from, u, t) {
+							sig.offer(t, score(u, t, math.Sqrt(d), reach))
+						}
 					}
 				}
 			}
@@ -743,24 +809,36 @@ func (w *World) alertNear(v, at *Unit) {
 	g := &w.cgrid
 	from := v.rangePos()
 	cx, cy, cz := combatCellOf(from)
+	friends := g.friends[v.Owner]
 	for layer := protocol.LayerLand; layer <= protocol.LayerOrbital; layer++ {
 		if g.alert[layer] == 0 {
 			continue // nobody there who could help
 		}
 		n := int32(math.Ceil((g.alert[layer] + g.maxRadius) / combatCell))
+		reach := float64((g.alert[layer] + gridSlack) * (g.alert[layer] + gridSlack))
 		j := 0
 		for dx := -n; dx <= n; dx++ {
 			for dy := -n; dy <= n; dy++ {
 				lo := gridKey(v.Body, layer, cx+dx, cy+dy, cz-n)
 				hi := gridKey(v.Body, layer, cx+dx, cy+dy, cz+n)
-				for j = g.seek(j, lo); j < len(g.entries) && g.entries[j].key <= hi; j++ {
-					u := g.entries[j].u
-					if u == v || u.foe(v) || u.Health <= 0 || !canEngage(u) || u.Def.Weapon.Range <= 0 {
+				for j = g.seek(j, lo); j < len(g.runs) && g.runs[j].key <= hi; j++ {
+					run := &g.runs[j]
+					if run.sides&friends == 0 || run.beyond(from, g.alert[layer]) {
 						continue
 					}
-					r := alertReach(u.Def)
-					if from.Sub(u.rangePos()).LenSq() <= r*r {
-						w.alertUnit(u, at)
+					for i := run.from; i < run.to; i++ {
+						e := &g.entries[i]
+						if e.side&friends == 0 || from.Sub(e.pos).LenSq() > reach {
+							continue
+						}
+						u := e.u
+						if u == v || u.foe(v) || u.Health <= 0 || !canEngage(u) || u.Def.Weapon.Range <= 0 {
+							continue
+						}
+						r := alertReach(u.Def)
+						if from.Sub(u.rangePos()).LenSq() <= r*r {
+							w.alertUnit(u, at)
+						}
 					}
 				}
 			}
