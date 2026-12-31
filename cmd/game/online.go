@@ -21,6 +21,8 @@ var (
 	onlineInterval = flag.Duration("online-interval", 0, "how long a tick takes in a match hosted here, for recordings (default: the game's speed)")
 	onlineAuto     = flag.Bool("online-autoplay", false, "in a match with other people the computer gives this player's orders, for tests and recordings")
 	onlineTicks    = flag.String("online-record", "", "with -record: save a match with other people only in these ticks, like 0-400,6000-6400")
+	onlineDemo     = flag.String("online-demo", "", `for tests and recordings: "Ann host 2" makes a match as Ann and starts it when 2 others are ready, or with "quit" at the end leaves the lobby then; "Bo join 127.0.0.1" joins one as Bo`)
+	onlineLeave    = flag.Uint64("online-leave", 0, "with -online-demo: leave the match at this tick")
 	onlineFilm     = flag.Uint64("online-film", 0, "with -record: from this tick on the camera follows the fighting")
 )
 
@@ -125,6 +127,7 @@ func (g onlineGame) Send(o []protocol.Command)            { g.match.Send(o) }
 
 func setupOnline(cfg *client.Config) {
 	cfg.MeetingPoint, cfg.OnlineInterval = *meetingPoint, *onlineInterval
+	cfg.OnlineDemo, cfg.OnlineLeave = *onlineDemo, *onlineLeave
 	cfg.OnlineCheck, cfg.FilmFrom = netmatch.Check, *onlineFilm
 	for _, r := range strings.FieldsFunc(*onlineTicks, func(r rune) bool { return r == ',' }) {
 		var a, b uint64

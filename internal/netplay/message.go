@@ -9,6 +9,7 @@ import (
 	"net"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -17,7 +18,7 @@ import (
 )
 
 // Version is the language two copies of the game speak. Both need the same.
-const Version = 27
+const Version = 28
 
 // MaxPlayers is how many can play in a match.
 const MaxPlayers = 8
@@ -52,7 +53,14 @@ const (
 	msgSaid   // Say, from somebody in the match
 
 	// Newer ones come last: a game of another version still has to read msgHello and msgBye.
-	msgTake // to the host: the open slot that this player would rather have
+	msgTake     // to the host: the open slot that this player would rather have
+	msgQuit     // to the host: this player leaves, it isn't the connection
+	msgNote     // note: from one guest to another, through the host
+	msgLinks    // to the host: the members that this guest has a connection of its own with
+	msgHeirs    // heirs: from the host, who takes its place
+	msgLeaving  // from the host: it leaves, the others go on without it
+	msgPeer     // peerState: between guests
+	msgTakeover // takeover: from the guest who is the host now
 )
 
 const (
@@ -61,11 +69,15 @@ const (
 	maxHello    = 1 << 10 // from somebody who isn't in yet
 	maxSettings = 32 << 10
 	ordersChunk = 64 << 10 // orders are sent in messages of about this size
+	maxNote     = 16 << 10
 
-	idleTimeout  = 15 * time.Second // nothing heard for so long: the connection is lost
 	writeTimeout = 10 * time.Second
 	beatEvery    = time.Second // how often each side is heard from at least
 )
+
+// idleTimeout is how long nothing may be heard before the connection is lost.
+// Only tests change it.
+var idleTimeout = 15 * time.Second
 
 // hello is how a player introduces themselves.
 type hello struct {
@@ -91,13 +103,18 @@ type Slot struct {
 	Name  string // of a SlotPlayer
 	Ready bool
 	Ping  int // milliseconds to the host and back
+
+	// Member is a SlotPlayer's number. It stays theirs when they change places.
+	Member int `json:",omitempty"`
 }
 
 // Lobby is a match before it starts.
 type Lobby struct {
 	Settings json.RawMessage // the application's
 	Slots    [MaxPlayers]Slot
-	You      int // the receiver's slot; slot 0 is the host's
+	You      int    // the receiver's slot; slot 0 is the host's
+	Code     string `json:",omitempty"` // what others can join by (Host.SetCode)
+	View     int    `json:",omitempty"` // how many hosts it had before this one
 }
 
 // Player is one player of a match that starts.
@@ -106,6 +123,8 @@ type Player struct {
 	Name string
 	AI   bool
 	Slot int // of the lobby
+
+	Member int `json:",omitempty"` // Slot.Member
 }
 
 // Start is what every computer makes the match from. IDs run from 1 without
@@ -306,9 +325,13 @@ func readOrders(b []byte) ([]protocol.Command, error) {
 type writer struct {
 	conn net.Conn
 	out  chan []byte
+	once sync.Once
 	quit chan struct{} // closed to send what is queued and end
 	done chan struct{} // closed once it has
 }
+
+// end sends what is queued and hangs up.
+func (w *writer) end() { w.once.Do(func() { close(w.quit) }) }
 
 const outbox = 1024 // messages
 
