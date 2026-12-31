@@ -123,3 +123,16 @@ all() {
 }
 all 1 "A B"; all 2 "B A"
 ```
+
+## Eight colors
+
+Players and teams go up to eight. `-horde-owners 8` splits the same armies over eight players, half of them on each side.
+On the cloud machine that took as long as two owners, with 227 draw calls against 194 on Low. 4 runs of 15 s; target: no
+second under 60 FPS, and no slower than two owners.
+
+```sh
+for o in 2 8; do for k in tiny titans; do
+  G -horde $k -horde-owners $o -horde-cam army -look high -fog=false -horde-warm 8 -perf 15 -perf-out R/owners$o-$k-high.txt
+done; done
+/tmp/simbench-horde -seed 5 -horde tiny,large,titans -horde-owners 8 -ticks 800 > R/sim-owners8.txt
+```
