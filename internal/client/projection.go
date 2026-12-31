@@ -265,14 +265,17 @@ type menuItem struct {
 // orbit of its own.
 func mainItems(sw, sh float64) []menuItem {
 	k := hudScaleFor(sw, sh)
-	spots := []pt2{{566, -206}, {530, -98}, {502, 10}, {484, 118}, {474, 226}, {470, 324}, {478, 412}}
+	curve := []pt2{{566, -206}, {530, -98}, {502, 10}, {484, 118}, {474, 226}, {470, 324}, {478, 412}, {486, 440}}
 	out := make([]menuItem, len(mainButtons))
+	step := (curve[len(curve)-1].y - curve[0].y) / float64(len(out)-1) // however many there are
 	for i := range out {
-		x, y := spots[i].x*k, sh/2+spots[i].y*k
-		h := 104 * k
-		if mainButtons[i].note == "" {
-			h = 84 * k
+		at, j := curve[0].y+step*float64(i), 1
+		for j < len(curve)-1 && curve[j].y < at {
+			j++
 		}
+		a, b := curve[j-1], curve[j]
+		x, y := (a.x+(b.x-a.x)*(at-a.y)/(b.y-a.y))*k, sh/2+at*k
+		h := min(step-2, 104) * k
 		out[i] = menuItem{at: rl.NewVector2(float32(x), float32(y)), hit: wRect{float32(x - 420*k), float32(y - h/2), float32(456 * k), float32(h)}}
 	}
 	return out

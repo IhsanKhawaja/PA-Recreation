@@ -254,10 +254,10 @@ const (
 
 // setupUI is the widgets of the setup screen.
 type setupUI struct {
-	systems             []planetspec.System // after "New system" in the first list
+	systems             []planetspec.System // after "New system" in the first list: those made here, then the premade ones
 	focus               focusRing
 	random, back, start Button
-	design              Button
+	design              Button // to the list of systems (systemsmenu.go)
 	system, size, metal Dropdown
 	attack              Dropdown // when the computers may first attack (styles.go)
 	rules               Dropdown // rules.go
@@ -281,7 +281,7 @@ func newSetupUI() setupUI {
 		random:  Button{Label: "Random"},
 		back:    Button{Label: "Back"},
 		start:   Button{Label: "Start"},
-		design:  Button{Label: "Design"},
+		design:  Button{Label: "Load"},
 		systems: planetspec.Premade(),
 		system:  Dropdown{Most: 9},
 		size:    Dropdown{Options: SizeNames[:]},
@@ -517,7 +517,7 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 		u.focus.Cur = suRandom
 	}
 	if u.design.Update(rest, u.focus.Cur == suDesign).Fired {
-		act = maDesign
+		act = maSystems
 	}
 	if u.back.Update(rest, u.focus.Cur == suBack).Fired {
 		act = maBack

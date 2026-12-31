@@ -321,16 +321,14 @@ func (a *App) planetDir() string {
 	return filepath.Join(filepath.Dir(a.cfg.SettingsPath), "planets")
 }
 
-// systems are the systems to choose from for a match: the premade ones, then
-// those made here, the newest first.
-func (a *App) systems() []planetspec.System {
-	out := planetspec.Premade()
-	d := designer{dir: a.planetDir()}
-	d.list()
-	for _, f := range d.files {
+// systems are the systems to choose from for a match: those made here, the
+// newest first, then the premade ones.
+func (a *App) systems() (out []planetspec.System) {
+	own, _ := savedSystems(a.planetDir())
+	for _, f := range own {
 		out = append(out, f.sys)
 	}
-	return out
+	return append(out, planetspec.Premade()...)
 }
 
 // openDesigner opens the designer where it was left, or on a new planet.
@@ -338,14 +336,14 @@ func (a *App) openDesigner() {
 	d := &a.menu.design
 	s, base, path := d.sys, d.base, d.path
 	if s == (planetspec.System{}) {
-		s = newPlanet()
-		if st := &a.menu.setup; st.New && !st.Designed { // go on from the one that is shown
-			s = *st.System()
-		}
+		s = a.freshSystem()
 		base = s
 	}
 	d.open(s, a.planetDir())
 	d.base, d.path = base, path
+	if a.matchScreen() < 0 {
+		d.use.Label = "Play"
+	}
 	a.menu.seedFocus = false
 	a.menu.push(mmDesign)
 }
@@ -359,17 +357,13 @@ func (a *App) quitMenu() {
 		quit()
 		return
 	}
-	a.menu.push(mmSetup)
+	a.openSystems()
 	a.openDesigner()
 	d.question(fmt.Sprintf("%s isn't saved.", d.title()), designAnswer{"Save", func() { d.store(quit) }}, designAnswer{label: "Cancel"}, designAnswer{"Quit", quit})
 }
 
 // useDesign is the designer's Use it: the setup plays on this planet.
-func (a *App) useDesign() {
-	s := a.menu.design.sys
-	a.menu.setup.Design, a.menu.setup.Designed, a.menu.setup.Starts = &s, true, 0
-	a.menuEscape()
-}
+func (a *App) useDesign() { a.useSystem(a.menu.design.sys) }
 
 // textFocus reports whether the keys go to a text field of the menu.
 func (a *App) textFocus() bool {
@@ -381,6 +375,8 @@ func (a *App) textFocus() bool {
 		return a.menu.seedFocus
 	case mmOnline:
 		return a.menu.online.typing()
+	case mmSystems:
+		return a.menu.systems.naming
 	}
 	return false
 }
@@ -390,7 +386,7 @@ func (a *App) textFocus() bool {
 // too close together), "designer-islands" (a planet that is refused),
 // "designer-orbits", "-hills", "-climate" (pages) and "-gas" (its second body)
 // for a system around a gas giant, "designer-ten", "-ten-orbits" and "-ten-around" for one with ten bodies,
-// "designer-small", "designer-unsaved" (the question before changes are
+// "designer-small", "systems" and "systems-premade" (the list of them), "designer-unsaved" (the question before changes are
 // dropped) or "setup-designed" (the setup screen with a designed system).
 func (m *mainMenu) demoDesign(demo string) {
 	s := planetspec.Spec{Name: "Highlands", Seed: 2, Radius: 500, Water: 0.3, Relief: 0.09, Metal: 30}.System()
@@ -429,10 +425,25 @@ func (m *mainMenu) demoDesign(demo string) {
 		m.setup.Design, m.setup.Designed = &s, true
 		m.design.sys = s
 		return
+	case "systems", "systems-premade": // the list, with three that somebody made
+		u := newSystemsUI()
+		for i, name := range []string{"Highlands", "Three Kings", "Long Way Home"} {
+			t := planetspec.Generate(uint64(3+i), 2+3*i, 1, 2)
+			t.Home.Name = name
+			t.SetStart(3, i > 0)
+			u.own = append(u.own, systemRow{sys: t, path: name})
+		}
+		u.sel[0], u.tab = 1, 0
+		if demo == "systems-premade" {
+			u.sel[1], u.tab = 6, 1
+		}
+		m.systems = u
+		m.push(mmSystems)
+		return
 	default:
 		return
 	}
-	m.push(mmSetup)
+	m.push(mmSystems)
 	m.push(mmDesign)
 	tab := m.design.tab
 	m.design.open(s, "")
@@ -443,6 +454,6 @@ func (m *mainMenu) demoDesign(demo string) {
 	}
 	if demo == "designer-unsaved" {
 		m.design.sys.Home.Water = 0.4
-		m.design.openSaved("")
+		m.design.begin(newPlanet())
 	}
 }

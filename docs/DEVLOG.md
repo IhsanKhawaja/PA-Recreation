@@ -2527,3 +2527,15 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how the bell sounds to a person (nobody has listened to it yet), and the frame rate on the Mac.
 - **Pictures:** `docs/screenshots/team-boxes.jpg`; `-demo-rules pings -ai=false -dist 1.9` with `-screenshot X -frames 110` or `-record DIR -frames 860`.
 - **How I steered / corrected the agent:** Ihsan: "Make pings have a noticeable alert sound, do it like pat how pings go in the top middle of the screen. Remove the top left numerics. [...] The team thing should be horizontal not vertical."
+
+## 2026-12-31 18:00 — The system creator in the main menu
+- **Session/branch:** client/system-creator (cloud thread)
+- **What was there:** the designer, saving, and systems of one's own in the setup and the lobby, also online. But the only way in was the small button Design in the match setup. Saved systems came after the eight premade ones in a list that shows nine lines, so nobody saw them without scrolling, and only the ten newest were in it at all. A new name made a second file instead of renaming.
+- **What was built:** System creator in the main menu opens a list of all saved systems and one of the premade ones, with a map, the types of the planets and where players can start. New system, Edit, Rename, Delete, Play. Load in the setup and the lobby opens the same list and goes back there. What is designed and not saved stands in the list as "Not saved". Premade systems can be edited, as a copy. The designer lost its own list and its Delete.
+- **Titans:** its System Designer is in the main menu and opens on the list of saved systems with New system; the host picks a system in the lobby from a list with several pages. Sources: two player guides on Steam and the guide on its own site. No picture of the present version was seen, so the layout is Orbitfall's own.
+- **The map** puts a planet's number beside it where no moon covers it, in the designer and the setup too.
+- **Tried:** by mouse in the real game: main menu, new system, two more planets to start on, saved, hosted, loaded in the lobby, joined by a second copy, which got the same system, and both chose between the three planets. Tests for renaming, taken names, deleting, 40 systems, files of all six versions, and what a guest receives.
+- **What went wrong:** the first tests clicked before the buttons had a place. Nothing else.
+- **Not known:** on a Mac or Windows, and whether a person finds their way.
+- **Pictures:** `docs/screenshots/system-creator.jpg`, `system-creator-lobby.jpg`; `-demo-menu systems` and `systems-premade`.
+- **How I steered / corrected the agent:** Ihsan: "Add the system creator to the main menu, allow for the ability to save systems and load them into games as host."

@@ -8,7 +8,6 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,7 +17,7 @@ import (
 )
 
 // The designer (PD-2, PD-3, PD-4): a screen of the main menu, opened from the
-// setup screen, that makes a solar system: the planet everybody starts on and up
+// list of systems (systemsmenu.go), that makes a solar system: the planet everybody starts on and up
 // to nine more, of any type, each around the sun or around another. The body itself
 // turns beside the panel, drawn as in a match. This file is the state and the
 // logic, designsliders.go the numbers, designpreview.go the picture and
@@ -28,8 +27,6 @@ import (
 const (
 	dsUndo = iota
 	dsRedo
-	dsSaved
-	dsDelete
 	dsName
 	dsBodies                                      // a button per body, then one that adds the next
 	dsKind   = dsBodies + 1 + planetspec.MaxMoons // the planet's type
@@ -50,12 +47,6 @@ const (
 	dsCount   = dsUse + 1
 )
 
-// savedPlanet is a system's file.
-type savedPlanet struct {
-	path string
-	sys  planetspec.System
-}
-
 // designer is the designer's state.
 type designer struct {
 	sys      planetspec.System
@@ -75,15 +66,13 @@ type designer struct {
 	typedIn      int
 	given        givenName
 
-	files  []savedPlanet     // newest first; saved lists them after "New"
-	dir    string            // where they are; "" = nowhere to save
+	dir    string            // where systems are saved; "" = nowhere
 	path   string            // the file sys came from or was saved to
 	base   planetspec.System // sys as it was opened or saved: what differs from it isn't saved
 	ask    *designQuestion   // waits for an answer; nothing else works meanwhile
 	note   string            // what the last button did
 	bad    bool              // note is a problem
 	focus  focusRing
-	saved  Dropdown
 	name   wRect
 	seed   wRect
 	undoB  Button
@@ -99,7 +88,6 @@ type designer struct {
 	orbits []int // the bodies behind around's options, 0 the sun
 	tools  [numBrushes]Button
 	styles [numStyles]Button
-	delete Button // the saved system that is open
 	slider [numSliders]Slider
 	value  [numSliders]wRect // where its number stands and can be typed
 	save   Button
@@ -113,11 +101,7 @@ type designer struct {
 	still    bool    // the player has turned the planet: it stops turning by itself
 }
 
-// maxListed is how many saved planets the list shows; more wouldn't fit the
-// smallest window.
-const maxListed = 10
-
-// open shows sys, with the systems saved in dir to choose from.
+// open shows sys, to be saved in dir.
 func (d *designer) open(sys planetspec.System, dir string) {
 	keep, back, hand := d.preview, d.backdrop, d.brush
 	if hand.tool == 0 {
@@ -125,7 +109,7 @@ func (d *designer) open(sys planetspec.System, dir string) {
 	}
 	*d = designer{dir: dir, focus: newFocusRing(dsCount), preview: keep, backdrop: back, brush: hand, zoom: 1,
 		undoB: Button{Label: "Undo"}, redoB: Button{Label: "Redo"}, random: Button{Label: "New landscape"}, start: Button{Label: "Can start here"}, first: Button{Label: "Make it 1"},
-		remove: Button{Label: "Remove"}, delete: Button{Label: "Delete"}, save: Button{Label: "Save"}, back: Button{Label: "Back"}, use: Button{Label: "Use it"}}
+		remove: Button{Label: "Remove"}, save: Button{Label: "Save"}, back: Button{Label: "Back"}, use: Button{Label: "Use it"}}
 	for i := range d.tabs {
 		d.tabs[i].Label = designTab(i).String()
 	}
@@ -133,7 +117,6 @@ func (d *designer) open(sys planetspec.System, dir string) {
 		d.tools[i].Label = brushTools[i].label
 	}
 	d.set(sys, "")
-	d.list()
 	d.show()
 }
 
@@ -242,7 +225,7 @@ func (d *designer) undo() { d.step(&d.past, &d.future) }
 func (d *designer) redo() { d.step(&d.future, &d.past) }
 
 func (d *designer) step(from, to *[]planetspec.System) {
-	if d.ask != nil || d.saved.Open || d.kind.Open || d.around.Open {
+	if d.ask != nil || d.kind.Open || d.around.Open {
 		return
 	}
 	d.remember()
@@ -325,26 +308,27 @@ func (d *designer) unask() { d.focus.Cur, d.ask = d.ask.focus, nil }
 
 func (d *designer) buttons() []*Button { return []*Button{&d.save, &d.back, &d.use} }
 
-// openSaved opens the planet saved at path, or a new one for "", and asks
-// first if that would lose changes.
+// openSaved opens the system saved at path, and asks first if that would lose changes.
 func (d *designer) openSaved(path string) {
-	open := func() {
-		s := newPlanet()
-		if path != "" {
-			var err error
-			if s, err = planetspec.Load(path); err != nil {
-				d.note, d.bad = "The system couldn't be opened: "+err.Error(), true
-				d.list()
-				return
-			}
+	d.openOther(func() {
+		s, err := planetspec.Load(path)
+		if err != nil {
+			d.note, d.bad = "The system couldn't be opened: "+err.Error(), true
+			return
 		}
 		d.set(s, path)
-	}
+	})
+}
+
+// begin opens s as a system that hasn't been saved yet, and asks first too.
+func (d *designer) begin(s planetspec.System) { d.openOther(func() { d.set(s, "") }) }
+
+func (d *designer) openOther(open func()) {
 	if !d.unsaved() {
 		open()
 		return
 	}
-	d.question(fmt.Sprintf("%s has changes that aren't saved.", d.title()),
+	d.question(fmt.Sprintf("%s has unsaved changes", d.title()),
 		designAnswer{"Save", func() { d.store(open) }}, designAnswer{label: "Cancel"}, designAnswer{"Drop them", open})
 }
 
@@ -356,60 +340,8 @@ func (d *designer) title() string {
 	return "This system"
 }
 
-// erase is the Delete button.
-func (d *designer) erase() {
-	i := slices.IndexFunc(d.files, func(f savedPlanet) bool { return f.path == d.path })
-	if i < 0 {
-		d.note, d.bad = "This system isn't saved, so there is nothing to delete.", false
-		return
-	}
-	f := d.files[i]
-	d.question(fmt.Sprintf("Delete %s for good?", f.sys.Home.Name), designAnswer{"Delete", func() {
-		if err := os.Remove(f.path); err != nil && !os.IsNotExist(err) {
-			d.note, d.bad = "The system couldn't be deleted: "+err.Error(), true
-			return
-		}
-		d.list()
-		if d.unsaved() { // what it was changed into stays, as a new planet
-			d.path = ""
-		} else {
-			d.set(newPlanet(), "")
-		}
-		d.note, d.bad = f.sys.Home.Name+" is deleted.", false
-	}}, designAnswer{label: "Cancel"})
-}
-
-// list reads the saved planets. A file that isn't one is left out.
-func (d *designer) list() {
-	d.files = nil
-	if d.dir == "" {
-		return
-	}
-	names, _ := filepath.Glob(filepath.Join(d.dir, "*.json"))
-	when := map[string]time.Time{}
-	for _, p := range names {
-		s, err := planetspec.Load(p)
-		if err != nil {
-			continue
-		}
-		if st, err := os.Stat(p); err == nil {
-			when[p] = st.ModTime()
-		}
-		d.files = append(d.files, savedPlanet{p, s})
-	}
-	slices.SortStableFunc(d.files, func(a, b savedPlanet) int { return when[b.path].Compare(when[a.path]) })
-	d.files = d.files[:min(len(d.files), maxListed)]
-}
-
 // show makes the widgets show the planet.
 func (d *designer) show() {
-	d.saved.Options, d.saved.Sel = []string{"New"}, 0
-	for i, f := range d.files {
-		d.saved.Options = append(d.saved.Options, f.sys.Home.Name)
-		if f.path == d.path {
-			d.saved.Sel = i + 1
-		}
-	}
 	d.kind.Options = d.kind.Options[:0]
 	for _, k := range d.kinds() {
 		if d.kind.Options = append(d.kind.Options, kindTitles[k]); k == d.spec().Kind {
@@ -523,26 +455,6 @@ func (d *designer) update(in wInput) menuAction {
 			return rest
 		}
 		return in
-	}
-	if r := d.saved.Update(listIn(&d.saved), d.focus.Cur == dsSaved); r.Changed {
-		path := ""
-		if i := d.saved.Sel - 1; i >= 0 {
-			path = d.files[i].path
-		}
-		d.openSaved(path)
-	} else if r.Clicked {
-		d.focus.Cur = dsSaved
-	}
-	if d.ask != nil { // the key or click that raised the question doesn't answer it
-		d.show()
-		return act
-	}
-	if d.delete.Update(rest, d.focus.Cur == dsDelete).Fired {
-		d.focus.Cur = dsDelete
-		if d.erase(); d.ask != nil {
-			d.show()
-			return act
-		}
 	}
 	for i := range d.bodies {
 		if d.shown(dsBodies+i) && d.bodies[i].Update(rest, d.focus.Cur == dsBodies+i).Fired {
@@ -670,7 +582,7 @@ func (d *designer) update(in wInput) menuAction {
 
 // openList is the list that is open, or nil.
 func (d *designer) openList() *Dropdown {
-	for _, l := range []*Dropdown{&d.saved, &d.kind, &d.around} {
+	for _, l := range []*Dropdown{&d.kind, &d.around} {
 		if l.Open {
 			return l
 		}
@@ -788,21 +700,24 @@ func (d *designer) store(then func()) {
 		return
 	}
 	if d.dir == "" {
-		fail("This computer has no folder for the game's settings, so planets can't be saved.")
+		fail("This computer has no folder for the game's settings, so systems can't be saved.")
 		return
 	}
 	path := filepath.Join(d.dir, planetFile(d.sys.Home.Name))
 	if d.path != "" && d.sys.Home.Name == d.base.Home.Name { // a file somebody named keeps its name
 		path = d.path
 	}
+	was := "" // the file that a new name leaves behind
 	write := func() {
 		if err := d.sys.Save(path); err != nil {
 			fail("The system couldn't be saved: " + err.Error())
 			return
 		}
+		if was != "" {
+			os.Remove(was)
+		}
 		d.path, d.base = path, d.sys
 		d.note, d.bad = "Saved.", false
-		d.list()
 		if then != nil {
 			then()
 		}
@@ -813,6 +728,10 @@ func (d *designer) store(then func()) {
 			name = old.Home.Name
 		}
 		d.question(fmt.Sprintf("%s is already saved. Replace it?", name), designAnswer{label: "Cancel"}, designAnswer{"Replace", write})
+		return
+	}
+	if old := d.path; old != "" && path != old {
+		d.question(fmt.Sprintf("Rename %s, or keep both?", d.base.Home.Name), designAnswer{"Rename", func() { was = old; write() }}, designAnswer{label: "Cancel"}, designAnswer{"Keep both", write})
 		return
 	}
 	write()

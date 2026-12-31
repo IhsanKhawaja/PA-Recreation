@@ -662,6 +662,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (PD-5): a placed thing can be erased but not picked up and moved.
     - [ ] Follow-up (PD-4): everybody starts on the same planet (PA can spread the players over several).
     - [ ] Follow-up (PD-4): nothing can be earned from a gas giant yet; in PA rigs in its orbit make metal and energy.
+  - [x] **PD-6: the system creator in the main menu** 👁 (Ihsan, 2026-12-31). A list of saved and premade systems with a map of each: new, edit, rename, delete, play. Load in the setup and the lobby opens it for the match. *Waits for his word on the look.*
+    - [ ] Follow-up (PD-6): sharing a system as a file or a code; a guest keeping the host's; a small picture of each planet, as in Titans.
 
   **Decisions made overnight** (for Ihsan to review):
   - PD-5: platforms can be walked onto over their ramps only, but for the lowest, which is a step high. Starts you place count when there is one for each player; who gets which is drawn. Trees and rocks are scenery as before: units walk through them, buildings clear them.

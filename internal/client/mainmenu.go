@@ -24,6 +24,7 @@ const (
 	mmTutorial // the list of lessons (tutorialmenu.go)
 	mmSaves    // the saved matches (savesmenu.go)
 	mmWar      // the war for one player (warscreen.go)
+	mmSystems  // the solar systems, saved and premade (systemsmenu.go)
 )
 
 // menuAction is a button clicked this frame, run at the start of the next.
@@ -36,10 +37,13 @@ const (
 	maQuit
 	maStart
 	maBack
-	maReturn // game over: Return to menu
-	maDesign // setup: open the planet designer
-	maUse    // designer: play on this planet
-	maOnline // main menu: Multiplayer
+	maReturn  // game over: Return to menu
+	maSystems // main menu, setup and lobby: the list of solar systems
+	maSysNew  // there: design a new one
+	maSysEdit // or the one that is picked
+	maSysUse  // or play on it
+	maUse     // designer: play on this planet
+	maOnline  // main menu: Multiplayer
 	maCreate
 	maJoin
 	maReady     // lobby: a guest is ready, or not any more
@@ -73,9 +77,10 @@ type mainMenu struct {
 	tipLevel  uint8      // that one's level
 	notice    string     // setup: why the match can't start
 	planetMap menuMap    // projection.go
-	lit       [7]float32 // how bright each entry of the main menu is, 0..1
+	lit       [8]float32 // how bright each entry of the main menu is, 0..1
 	lesson    int        // maLesson: which
 	saves     savesList  // savesmenu.go
+	systems   systemsUI  // systemsmenu.go
 }
 
 // top is the screen showing (mmOff when the menu is closed).
@@ -133,12 +138,24 @@ func (a *App) menuEscape() {
 		if a.leaveSaves() {
 			return
 		}
+	case mmSystems:
+		if a.menu.systems.stop() {
+			return
+		}
 	}
 	a.menu.pop()
+	a.menuCame()
+}
+
+// menuCame is after the menu has gone back to another screen.
+func (a *App) menuCame() {
 	a.menu.notice = ""
 	a.menu.ui.focus.Cur = -1
 	a.menu.ui.systems = a.systems() // the designer may have saved some
 	a.menu.seedFocus = false
+	if a.menu.top() == mmSystems { // what was designed is in it now
+		a.listSystems()
+	}
 	if a.menu.top() == mmMain {
 		a.menu.design.preview.drop()
 		if a.menu.design.backdrop {
@@ -192,13 +209,7 @@ func (a *App) menuFrame() {
 	a.menu.action = maNone
 	switch act {
 	case maPlay:
-		a.answerOffer()
-		a.menu.push(mmSetup)
-		a.freshSeed()
-		a.menu.ui = newSetupUI()
-		a.menu.ui.systems = a.systems()
-		a.menu.notice = ""
-		a.greet()
+		a.openSetup()
 	case maBack:
 		a.menuEscape()
 	case maSettings:
@@ -251,8 +262,11 @@ func (a *App) menuFrame() {
 		a.startWar()
 	case maNoOffer:
 		a.answerOffer()
-	case maDesign:
-		a.openDesigner()
+	case maSystems:
+		a.answerOffer()
+		a.openSystems()
+	case maSysNew, maSysEdit, maSysUse:
+		a.systemAction(act)
 	case maUse:
 		a.useDesign()
 	}
@@ -268,6 +282,9 @@ func (a *App) menuFrame() {
 		a.onlineTyping()
 	case a.menu.top() == mmSaves:
 		a.savesFrame()
+	case a.menu.top() == mmSystems:
+		a.takeDesign(a.menu.design.preview.poll())
+		a.menu.systems.typing(typed)
 	default:
 		a.takeDesign(a.menu.design.preview.poll()) // one asked for just before leaving the designer
 		if old := a.menu.setup.seedText; a.menu.seedFocus {
@@ -276,6 +293,17 @@ func (a *App) menuFrame() {
 			}
 		}
 	}
+}
+
+// openSetup shows the setup screen of a match against the computer.
+func (a *App) openSetup() {
+	a.answerOffer()
+	a.menu.push(mmSetup)
+	a.freshSeed()
+	a.menu.ui = newSetupUI()
+	a.menu.ui.systems = a.systems()
+	a.menu.notice = ""
+	a.greet()
 }
 
 // freshSeed gives the first match that is set up a solar system of its own, rather than
@@ -419,7 +447,7 @@ func (a *App) menuButton(x, y, w, h int32, label string, act menuAction, focused
 var mainButtons = []struct {
 	label, note string
 	act         menuAction
-}{{"Play", "Against the computer", maPlay}, {"War", "Seven linked matches", maWar}, {"Multiplayer", "With friends, by join code", maOnline}, {"Saved matches", "Go on, or watch one again", maSaves}, {"Tutorial", "Six short lessons", maTutorial}, {"Settings", "", maSettings}, {"Quit", "", maQuit}}
+}{{"Play", "Against the computer", maPlay}, {"War", "Seven linked matches", maWar}, {"Multiplayer", "With friends, by join code", maOnline}, {"System creator", "Your own planets", maSystems}, {"Saved matches", "Go on, or watch one again", maSaves}, {"Tutorial", "Six short lessons", maTutorial}, {"Settings", "", maSettings}, {"Quit", "", maQuit}}
 
 // mainKeys is the main menu by keyboard: Tab or the arrows move the focus,
 // Enter or Space presses the button that has it.
@@ -469,9 +497,12 @@ func (a *App) drawMenuScreen() {
 	sw, sh := int32(winW()), int32(winH())
 	fillBox(0, 0, sw+1, sh+1, rl.NewColor(0, 6, 9, 150))
 	k := hudScaleFor(float64(sw), float64(sh))
-	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby", mmTutorial: "Tutorial", mmSaves: "Saved matches", mmWar: "The war"}[a.menu.top()]
+	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby", mmTutorial: "Tutorial", mmSaves: "Saved matches", mmWar: "The war", mmSystems: "System creator"}[a.menu.top()]
+	if a.menu.top() == mmSystems && a.matchScreen() >= 0 {
+		head = "Load a system"
+	}
 	size, y := int32(54*k), sh/5-int32(26*k)
-	if t := a.menu.top(); t == mmSetup || t == mmLobby { // their panels need the room
+	if t := a.menu.top(); t == mmSetup || t == mmLobby || t == mmSystems { // their panels need the room
 		size = min(size, 44)
 		y = int32(setupPanel(sw, sh, t == mmLobby).Y) - size - 18
 		if t == mmLobby {
@@ -490,6 +521,8 @@ func (a *App) drawMenuScreen() {
 		a.drawSaves(sw, sh)
 	case mmWar:
 		a.drawWar(sw, sh)
+	case mmSystems:
+		a.drawSystems(sw, sh)
 	default:
 		a.drawSetup(sw, sh)
 	}
