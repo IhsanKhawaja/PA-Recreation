@@ -2585,3 +2585,27 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how it plays for a person, on a Mac, and between two homes.
 - **Pictures:** `docs/screenshots/drop-countdown.jpg`, `drop-pod.jpg` (`-landing -demo-players 6 -teams 111222 -planets 3 -seed 5 -demo-land-at 3`), `drop-planets.jpg` (with `-planets 6 -starts all`)
 - **How I steered / corrected the agent:** Ihsan, after a night of playing with others: "Add a commander drop sequence like in Pat so people have a chance to see where their team is landing. Add a quick count down after all players select a drop spot. [...] Everybody tends to spawn really close together. If possible have it so only teams spawn nearby and enemies spawn far". On the clip and the pictures: "Merge the drop".
+
+## 2026-12-31 16:00 — 10,000 units: the simulation
+- **Session/branch:** sim/ten-thousand (cloud thread)
+- **Why:** friends played a sandbox match with 6,000 Firecrackers (bomb bots) on mid-range computers, and it lagged. A tick has 50 ms.
+- **What was built:** nothing to see: every match comes out as before, to the last bit. A new horde, `-horde bombs`, runs two crowds of them into each other. (1) Looking for targets skips cells that hold only friends or are too far off. (2) Who touches whom is found in grids by size (`touch.go`), since beside a factory or a titan every bot looked at a hundred others. (3) Units walk side by side on all cores. (4) An army works out the shared part of its way once (`nav/shared.go`). (5) Placing a thousand units with the sandbox into a crowd (`spots.go`).
+- **Time per tick** (cloud machine, 4 slow cores, mean / 99%):
+
+  | | before | after |
+  |---|---|---|
+  | bombs, 1,000 | 4.5 / 6.2 ms | 2.8 / 4.0 ms |
+  | bombs, 6,000 | 34 / 44 ms | 15 / 26 ms |
+  | bombs, 10,000 | 63 / 81 ms | 24 / 39 ms |
+  | tiny, 10,000 | 56 / 108 ms | 23 / 51 ms |
+  | tiny, 1,000 | 4.5 / 8.6 ms | 2.9 / 4.4 ms |
+  | titans, 1,000 | 5.3 / 15.6 ms | 3.6 / 9.5 ms |
+  | sandbox, 10,000 bombs marching on a base | 170 / 197 ms | 28 / 40 ms |
+  | the tick in which these 10,000 get their order | 288 ms | 98 ms |
+  | the tick in which 1,000 are placed beside thousands | up to 590 ms | up to 32 ms |
+
+- **Simpler paths for big groups** (Ihsan's thought) were tried in two ways, no lanes of one's own and no looking ahead at all: a march of 10,000 costs the same within 2%, and only the tick of the order gets cheaper (104 → 77 and 56 ms). An army has shared one search since the streets were built, so there was little left to save. Not in the branch.
+- **Checked:** state hashes of 11 matches and battles, the sandbox march, `-tight all`, `-antiair` and 40 whole matches between computers, all the same as on main. `TestSideBySide` moves the same crowd side by side and one by one.
+- **What went wrong:** the first grid for touching looked cells up in a hash table, which was slower than what it replaced. And one of the 40 matches came out differently at first: a rocket falls where it finds room among the units, and it asked after everybody had moved instead of in the middle of it. When a rocket lets go, everybody moves one by one now.
+- **Not known:** how it runs on the Mac or on a mid-range computer.
+- **How I steered / corrected the agent:** Ihsan: "See if you can further optomize the game in any way to allow for up to 10000 units like exploding dudes at once. Maybe for large groups simplyfy the finding but that could feel bad. just food for thought". Then: "No, 10000 units on screen at once. My friends tested it with 6000 exploding bomb bots."

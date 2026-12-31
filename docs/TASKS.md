@@ -1015,3 +1015,5 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Build menu in groups** (`client/buildgroups.go`): Factories, Defense and Utility as in Titans, advanced buildings in a darker blue, shorter tooltips. Approved Dec 31.
 - **Less text on screen** (Ihsan, 2026-12-31: "reduce the amount of descriptive text in general").
   - [x] 👁 Labels on every screen, explanations under the mouse (DEVLOG, 2026-12-31 11:10).
+- **10,000 units on screen** (Ihsan, 2026-12-31: "10000 units on screen at once. My friends tested it with 6000 exploding bomb bots. And started lagging").
+  - [x] 🔒 The simulation of 10,000 takes about two fifths of the time, with the same matches (`sim/touch.go`, `sim/spots.go`, `sim/nav/shared.go`, `combatGrid` in `sim/combat.go`). `-horde bombs` and `simbench -horde bombs` stage it.
