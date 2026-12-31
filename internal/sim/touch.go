@@ -2,7 +2,6 @@ package sim
 
 import (
 	"math"
-	"math/bits"
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -21,10 +20,12 @@ import (
 type touchSize struct {
 	body  protocol.BodyID
 	layer protocol.Layer
-	size  uint8   // radii up to 2^size, and over half of that
+	size  uint8   // radii up to smallest*2^size, and over half of that but for 0
 	r     float64 // the largest radius
 	cell  float64
 	least float64 // the lowest any of them stands: all are measured at that height
+
+	from, to int32 // its cells in touchGrid.runs
 }
 
 // touchEntry is one unit: at its direction, at the height that all are measured at.
@@ -55,6 +56,10 @@ type touchGrid struct {
 // not along the tangent, up to 0.6 radians apart.
 const touchCurve = 1.06
 
+// smallest is the largest radius of the smallest size: bots, and most tanks. A size more
+// costs everybody a look into one more grid, which only pays for much larger ones.
+const smallest = 6.5
+
 func touchKey(z *touchSize, x, y, cz int32) uint64 {
 	return gridKey(z.body, z.layer|protocol.Layer(z.size<<4), x, y, cz)
 }
@@ -68,7 +73,10 @@ func (g *touchGrid) build(entries []sepEntry) {
 			g.of = append(g.of, -1)
 			continue
 		}
-		size := uint8(min(bits.Len(uint(max(math.Ceil(e.r), 1)-1)), 15))
+		size := uint8(0)
+		for top := smallest; top < e.r && size < 15; top *= 2 {
+			size++
+		}
 		k := slices.IndexFunc(g.sizes, func(z touchSize) bool { return z.size == size && z.body == e.u.Body && z.layer == e.u.Layer })
 		if k < 0 {
 			k = len(g.sizes)
@@ -102,6 +110,10 @@ func (g *touchGrid) build(entries []sepEntry) {
 			z := &g.sizes[g.of[k.i]]
 			x, y, cz := z.cellOf(e.up)
 			g.runs = append(g.runs, touchRun{key: k.key, x: x, y: y, z: cz, from: int32(n), size: g.of[k.i]})
+			if z.to == 0 {
+				z.from = int32(m)
+			}
+			z.to = int32(m + 1)
 		}
 		run := &g.runs[len(g.runs)-1]
 		run.to = int32(n + 1)
@@ -144,25 +156,53 @@ func (s *separation) pushGround() {
 	parallel((len(g.runs)+chunk-1)/chunk, func(k int) {
 		var spans [64]touchSpan
 		var near [32]int32
+		var at [9]int32
+		size := int32(-1)
 		for r := k * chunk; r < min((k+1)*chunk, len(g.runs)); r++ {
-			if g.runs[r].mobile {
-				s.pushCell(&g.runs[r], spans[:0], near[:0])
+			c := &g.runs[r]
+			if c.size != size { // the columns around the first of them; those around the next ones are farther on
+				size = c.size
+				for i := range at {
+					at[i] = g.sizes[size].from
+				}
+			}
+			if c.mobile {
+				s.pushCell(c, &at, spans[:0], near[:0])
 			}
 		}
 	})
 }
 
+// fewCells: a size with this many cells or fewer is looked through instead of looked up.
+const fewCells = 8
+
 // touchSpan is a stretch of touchGrid.list.
 type touchSpan struct{ from, to int32 }
 
-// pushCell works out the pushes on everybody in cell c. spans and near are scratch.
-func (s *separation) pushCell(c *touchRun, spans []touchSpan, near []int32) {
+// pushCell works out the pushes on everybody in cell c. at is where the search for each of the
+// nine columns around it begins; spans and near are scratch.
+func (s *separation) pushCell(c *touchRun, at *[9]int32, spans []touchSpan, near []int32) {
 	g := &s.touch
 	mine := &g.sizes[c.size]
 	// Everybody in it looks at the same cells around it.
+	take := func(r *touchRun) {
+		if n := len(spans); n > 0 && spans[n-1].to == r.from {
+			spans[n-1].to = r.to
+		} else {
+			spans = append(spans, touchSpan{r.from, r.to})
+		}
+	}
+	for k := range at { // its own size: as wide as two of them, so the next cell each way is enough
+		dx, dy := int32(k/3)-1, int32(k%3)-1
+		last := touchKey(mine, c.x+dx, c.y+dy, c.z+1)
+		j := g.seek(int(at[k]), touchKey(mine, c.x+dx, c.y+dy, c.z-1))
+		for at[k] = int32(j); j < len(g.runs) && g.runs[j].key <= last; j++ {
+			take(&g.runs[j])
+		}
+	}
 	for i := range g.sizes {
 		z := &g.sizes[i]
-		if z.body != mine.body || z.layer != mine.layer {
+		if z == mine || z.body != mine.body || z.layer != mine.layer {
 			continue
 		}
 		reach := float64((mine.r+z.r)*(1+TouchMargin)*touchCurve) + gridSlack
@@ -173,16 +213,19 @@ func (s *separation) pushCell(c *touchRun, spans []touchSpan, near []int32) {
 		x0, x1 := span(c.x)
 		y0, y1 := span(c.y)
 		z0, z1 := span(c.z)
-		j := 0
+		if z.to-z.from <= fewCells { // two commanders among thousands
+			for j := z.from; j < z.to; j++ {
+				if r := &g.runs[j]; r.x >= x0 && r.x <= x1 && r.y >= y0 && r.y <= y1 && r.z >= z0 && r.z <= z1 {
+					take(r)
+				}
+			}
+			continue
+		}
 		for x := x0; x <= x1; x++ {
 			for y := y0; y <= y1; y++ {
 				last := touchKey(z, x, y, z1)
-				for j = g.seek(j, touchKey(z, x, y, z0)); j < len(g.runs) && g.runs[j].key <= last; j++ {
-					if n := len(spans); n > 0 && spans[n-1].to == g.runs[j].from {
-						spans[n-1].to = g.runs[j].to
-					} else {
-						spans = append(spans, touchSpan{g.runs[j].from, g.runs[j].to})
-					}
+				for j := g.seek(int(z.from), touchKey(z, x, y, z0)); j < len(g.runs) && g.runs[j].key <= last; j++ {
+					take(&g.runs[j])
 				}
 			}
 		}

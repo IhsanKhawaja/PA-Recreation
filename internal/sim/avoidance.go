@@ -85,8 +85,11 @@ type sepEntry struct {
 	// For separate only.
 	pos, up mathx.Vec3 // u.Pos, and that normalized
 	r       float64    // u's radius
-	moving  bool       // u.moving()
-	mobile  bool       // it can move at all
+	id      protocol.EntityID
+	leader  protocol.EntityID // whom it follows, 0 = nobody
+	moving  bool              // u.moving()
+	mobile  bool              // it can move at all
+	gate    bool              // an open teleporter, which some walk into
 }
 
 // separation is reusable scratch for the separation pass.
@@ -296,7 +299,10 @@ func (w *World) separate() {
 			continue
 		}
 		maxR = math.Max(maxR, u.Def.Radius)
-		e := sepEntry{u: u, pos: u.Pos, up: u.Pos.Norm(), r: u.Def.Radius, moving: u.moving(), mobile: u.Def.Speed > 0}
+		e := sepEntry{u: u, pos: u.Pos, up: u.Pos.Norm(), r: u.Def.Radius, id: u.ID, moving: u.moving(), mobile: u.Def.Speed > 0, gate: u.gate.open}
+		if len(u.Orders) > 0 && u.follows(u.Orders[0].Target) {
+			e.leader = u.Orders[0].Target
+		}
 		if flies(u.Layer) {
 			e.room = u.roomNow()
 			most[u.Layer] = math.Max(most[u.Layer], math.Max(e.room, float64(u.Def.Radius*(1+TouchMargin))))
@@ -415,7 +421,7 @@ func (s *separation) interact(i, j int) {
 	if flies(a.Layer) {
 		s.drift(i, j, up, delta.Scale(1/math.Max(d, 1e-9)), d)
 	}
-	if d >= sum*(1+TouchMargin) || a.entering(b) {
+	if d >= sum*(1+TouchMargin) || eb.gate && a.entering(b) {
 		return
 	}
 	if !eb.moving && eb.mobile { // a structure in the way is no crowd to wait in
@@ -429,13 +435,13 @@ func (s *separation) interact(i, j int) {
 	if d > 1e-9 {
 		dir = delta.Scale(1 / d)
 	} else {
-		dir = coincidentDir(up, a.ID, b.ID)
+		dir = coincidentDir(up, ea.id, eb.id)
 	}
 	// The heavier one is harder to push: a titan wades through the bots around it.
 	share := float64(eb.r*eb.r) / (float64(ea.r*ea.r) + float64(eb.r*eb.r))
-	yield := a.follows(b.ID) // G5: followers make way for the unit they follow
+	yield := ea.leader == eb.id // G5: followers make way for the unit they follow
 	switch {
-	case !yield && b.follows(a.ID):
+	case !yield && eb.leader == ea.id:
 		return // b makes way for a; a is not pushed
 	case !eb.mobile || yield:
 		share = 1 // b is a structure (or a's leader): a takes the whole correction
