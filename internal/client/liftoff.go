@@ -56,7 +56,6 @@ type stage struct {
 	axis  mathx.Vec3
 	spin  float64 // rad/s
 	low   float64 // the radius at which it is gone
-	seed  float32
 	out   bool
 	last  mathx.Vec3 // where it last left smoke
 }
@@ -187,7 +186,7 @@ func (a *App) dropStage(u *protocol.UnitState, part, k int, v mathx.Vec3, tick u
 	away := f.apply(mid).Sub(whole.T).ProjectOnPlane(up).Norm()
 	g, _ := a.ground(u.Body, local)
 	fx := a.look.fx
-	s := stage{part: part, body: u.Body, owner: u.Owner, born: tick, frame: f, mid: mid, v: v, seed: float32(fx.rnd()),
+	s := stage{part: part, body: u.Body, owner: u.Owner, born: tick, frame: f, mid: mid, v: v,
 		low: g + (local.Len()-g)*stageLow*fx.span(0.8, 1.2)}
 	switch part {
 	case lookgen.RocketCore: // it lets go and tips over
@@ -366,7 +365,7 @@ func (r *lookRenderer) queueLiftoffs(a *App, cam mathx.Vec3, screenH, alpha floa
 		var place affine
 		share := 0.0
 		if v.launch <= 1 {
-			r.rocketParts(f, lod, ink, near, v.launch < boostersOff, v.launch < shroudOff, 0)
+			r.rocketParts(f, lod, rocketInk(v.state.Owner), near, v.launch < boostersOff, v.launch < shroudOff, 0)
 			if v.launch < shroudOff {
 				continue // nobody sees it
 			}
@@ -388,7 +387,7 @@ func (r *lookRenderer) queueLiftoffs(a *App, cam mathx.Vec3, screenH, alpha floa
 		f, _ := s.at((float64(a.curr.Tick-s.born) + alpha) * a.tickTime())
 		f.T = f.T.Add(a.bodyPos(s.body, alpha))
 		if l := r.some(r.rocket.parts[s.part], lodAt(f.T, pad)); l != nil {
-			r.piece(l, 0, f, launchInk{seed: s.seed, owner: float32(2 + int(s.owner)%len5)}, false)
+			r.piece(l, 0, f, rocketInk(s.owner), false)
 		}
 	}
 }
@@ -410,30 +409,36 @@ func unpack(rocket, own affine, k *lookgen.Kit, pad, R, share float64) affine {
 	return own.then(scaleAffine(size, size, size, mathx.Vec3{})).then(back)
 }
 
+// rocketInk is that of a player's rockets. They are all painted the same, so that nothing
+// changes when one leaves its pad or lets its pieces go.
+func rocketInk(owner protocol.PlayerID) launchInk {
+	return launchInk{seed: float32(unitPhase(protocol.EntityID(owner))), owner: float32(2 + int(owner)%len5)}
+}
+
 // queuePad draws the rocket on the pad of launcher v: the next one as it forms, or the one
 // that is being loaded.
 func (r *lookRenderer) queuePad(a *App, v *unitView, ink launchInk, lod int, pad float64) {
-	f := v.xform
+	f, own := v.xform, rocketInk(v.state.Owner)
 	if v.pad < 1 {
 		if v.pad <= 0 {
 			return
 		}
-		ink.cut = 100 + float32(2.25*v.pad)
+		own.cut = 100 + float32(2.25*v.pad)
 		for k := range 4 {
-			b := ink
+			b := own
 			b.cut = 100 + float32(mathx.Clamp(2.25*v.pad-0.34, 0, 1))
 			r.piece(r.some(r.rocket.parts[lookgen.RocketBooster], lod), 0, partFrame(f, lookgen.RocketBooster, k, 0), b, true)
 		}
-		r.piece(r.some(r.rocket.parts[lookgen.RocketCore], lod), 0, f, ink, true)
+		r.piece(r.some(r.rocket.parts[lookgen.RocketCore], lod), 0, f, own, true)
 		if v.state.Making == "" || v.made <= 0 {
 			for k := range 2 {
-				r.piece(r.some(r.rocket.parts[lookgen.RocketShroud], lod), 0, partFrame(f, lookgen.RocketShroud, k, 0), ink, true)
+				r.piece(r.some(r.rocket.parts[lookgen.RocketShroud], lod), 0, partFrame(f, lookgen.RocketShroud, k, 0), own, true)
 			}
 		}
 		return
 	}
 	open := shroudOpen * smoothstep(0, 0.07, v.made) * (1 - smoothstep(0.93, 0.995, v.made))
-	r.rocketParts(f, lod, ink, true, true, true, open)
+	r.rocketParts(f, lod, own, true, true, true, open)
 	kit := r.kitOf(v.state.Making)
 	if kit == nil || open == 0 {
 		return
