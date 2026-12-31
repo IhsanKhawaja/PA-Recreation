@@ -166,6 +166,9 @@ func (a *App) drawHelpLine() {
 	}
 	line, x := helpText(a.helpState(), a.keys), px(18)
 	if a.sandboxOpen() { // its menu is there
+		if a.tip != nil { // and so is what it says about a tile
+			return
+		}
 		x += podWidth()
 		line = fitText(line, lineSize(helpSize), int32(float64(rl.GetScreenWidth())-x-podWidth()))
 	}

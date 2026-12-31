@@ -81,17 +81,32 @@ func (w *World) runEconomy() {
 			used += float64(reqs[k].Metal * factors[k])
 		}
 		p.reclaimRoom = max(m.Capacity-m.Stored, 0) + float64((used-(m.Income-p.reclaimed))*TickDT)
-		for k := first; k < len(reqs); k++ {
-			want += float64(float64(reqs[k].Progress*factors[k]) * TickDT)
-		}
-		part := 1.0
-		if want > p.reclaimRoom {
-			part = max(p.reclaimRoom, 0) / want
-		}
-		got, k := 0.0, first
+		// What still stands comes down all the same, and what doesn't fit is lost: it
+		// was to go (takeapart.go). Only wrecks wait for room.
+		stands, k := 0.0, first
 		for _, j := range w.reclaims {
 			if j.unit.Owner == p.ID {
-				got += w.takeMetal(j.wreck, float64(float64(reqs[k].Progress*factors[k])*float64(TickDT*part)), p.ID)
+				if m := float64(float64(reqs[k].Progress*factors[k]) * TickDT); j.stands {
+					stands += m
+				} else {
+					want += m
+				}
+				k++
+			}
+		}
+		part := 1.0
+		if room := max(p.reclaimRoom-stands, 0); want > room {
+			part = room / want
+		}
+		got := 0.0
+		k = first
+		for _, j := range w.reclaims {
+			if j.unit.Owner == p.ID {
+				share := part
+				if j.stands {
+					share = 1
+				}
+				got += w.takeMetal(j.wreck, float64(float64(reqs[k].Progress*factors[k])*float64(TickDT*share)), p.ID)
 				k++
 			}
 		}

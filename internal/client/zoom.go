@@ -15,9 +15,15 @@ import (
 // zoom is the scale of what is being drawn now.
 var zoom = 1.0
 
-// zoomFor is the scale in a window: never below 1, and like the match's panels
-// it doesn't grow forever.
-func zoomFor(w, h float64) float64 { return math.Max(1, hudScaleFor(w, h)*1.5) }
+// zoomFor is the scale in a window. Like the match's panels it doesn't grow forever, and
+// in a window too narrow for the setup's team cards the menus shrink, as far as they can
+// still be read.
+func zoomFor(w, h float64) float64 {
+	if w < 1280 {
+		return math.Max(0.7, w/1280)
+	}
+	return math.Max(1, hudScaleFor(w, h)*1.5)
+}
 
 // zoomed runs f, which draws or reads the mouse, at the window's scale.
 func zoomed(f func()) {

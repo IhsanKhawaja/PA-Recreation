@@ -181,7 +181,7 @@ func (a *App) drawPoints(alpha float64) {
 		return screenPt{float64(s.X), float64(s.Y)}
 	}
 	w, h := float64(rl.GetScreenWidth()), hudBottom()
-	taken := a.covered(w)
+	taken := a.covered(w, float64(rl.GetScreenHeight()))
 	size := lineSize(17)
 	for i := range a.points {
 		p := &a.points[i]
