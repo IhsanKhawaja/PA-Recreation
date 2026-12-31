@@ -12,6 +12,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/war"
 )
 
@@ -57,6 +58,7 @@ type GameSetup struct {
 	Rates  [MaxSlots]int8  // how much each player makes: tenths more or less than the usual (levels.go)
 	Attack int             // index into FirstAttackChoices: when the computers may first attack
 	Rules  int             // index into matchRules: bounties, sudden death (rules.go)
+	Limit  int             // index into defs.Limits: what nobody can build
 
 	TeamCount int // how many teams the setup screen shows, those without players too
 
@@ -99,7 +101,11 @@ func defaultSetup() GameSetup {
 // System is the system to play in, a designed one or one made for the match, or nil for
 // the usual planets.
 func (st GameSetup) System() *planetspec.System {
-	return withStarts(st.system(), st.Starts)
+	base := st.system()
+	if base != nil && !leavesPlanets(st.Limit) {
+		return withStarts(base, startBits(base)) // nobody could get to the others
+	}
+	return withStarts(base, st.Starts)
 }
 
 // system is System as it was designed or made, without what the setup says of the starts.
@@ -233,6 +239,7 @@ const (
 	suMetal
 	suAttack
 	suRules
+	suLimit
 	suStarts // the map (starts.go)
 	suLand
 	suBack
@@ -255,6 +262,8 @@ type setupUI struct {
 	attack              Dropdown // when the computers may first attack (styles.go)
 	rules               Dropdown // rules.go
 	rulesRow            wRect    // its whole line, with the name
+	limit               Dropdown // what can be built (defs/limits.go)
+	limitRow            wRect
 	planets             Strip
 	teams               teamUI   // teamcards.go
 	orbits              designer // shows the system's map, no more
@@ -288,6 +297,10 @@ func newSetupUI() setupUI {
 	for _, r := range matchRules {
 		u.rules.Options = append(u.rules.Options, r.name)
 	}
+	u.rules.Px, u.limit.Px = cardPx, cardPx // two on a line
+	for _, l := range defs.Limits {
+		u.limit.Options = append(u.limit.Options, l.Name)
+	}
 	return u
 }
 
@@ -308,7 +321,7 @@ type setupDropdown struct {
 
 // dropdowns lists the dropdowns, the match's first.
 func (u *setupUI) dropdowns() []setupDropdown {
-	out := []setupDropdown{{&u.system, suSystem}, {&u.size, suSize}, {&u.metal, suMetal}, {&u.attack, suAttack}, {&u.rules, suRules}}
+	out := []setupDropdown{{&u.system, suSystem}, {&u.size, suSize}, {&u.metal, suMetal}, {&u.attack, suAttack}, {&u.rules, suRules}, {&u.limit, suLimit}}
 	for i := range MaxSlots {
 		out = append(out, setupDropdown{&u.teams.levels[i], suRow(i, rowLevel)}, setupDropdown{&u.teams.styles[i], suRow(i, rowStyle)})
 	}
@@ -316,12 +329,12 @@ func (u *setupUI) dropdowns() []setupDropdown {
 }
 
 // matchDropdowns is how many of them are the match's, in the left column.
-const matchDropdowns = 5
+const matchDropdowns = 6
 
 // order is the widgets that are there, as Tab goes through them: the left column, then
 // the teams one after the other.
 func (u *setupUI) order(st *GameSetup) []int {
-	all := []int{suSystem, suDesign, suPlanets, suSize, suSeed, suRandom, suMetal, suAttack, suRules, suStarts, suLand, suAlone, suTwo, suAddTeam}
+	all := []int{suSystem, suDesign, suPlanets, suSize, suSeed, suRandom, suMetal, suAttack, suRules, suLimit, suStarts, suLand, suAlone, suTwo, suAddTeam}
 	for t := 1; t <= st.TeamCount; t++ {
 		all = append(all, suCard(t, cardPerson), suCard(t, cardAI), suCard(t, cardRemove))
 		for _, i := range st.members(&u.teams.seats, t) {
@@ -377,7 +390,7 @@ func (u *setupUI) show(st *GameSetup) {
 	showSystems(&u.system, u.systems, st)
 	u.size.Sel, u.planets.Sel = st.Size, st.Planets-1
 	u.metal.Sel = st.Metal
-	u.attack.Sel, u.rules.Sel = st.Attack, st.Rules
+	u.attack.Sel, u.rules.Sel, u.limit.Sel = st.Attack, st.Rules, st.Limit
 	u.look(st)
 	u.teams.show(st)
 }
@@ -474,6 +487,8 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 			st.Attack = w.d.Sel
 		case f == suRules:
 			st.Rules = w.d.Sel
+		case f == suLimit:
+			st.Limit = w.d.Sel
 		default:
 			i := (f - suRows) / rowWidgets
 			switch {
@@ -579,8 +594,11 @@ func (u *setupUI) layout(st *GameSetup, sw, sh int32) setupLayout {
 	u.random.R = wRect{x + w - side, l.rowY[3], side, l.rowH}
 	u.metal.R = wRect{x, l.rowY[4], w, l.rowH}
 	u.attack.R = wRect{x, l.rowY[5], w, l.rowH}
-	u.rules.R = wRect{x, l.rowY[6], w, l.rowH}
-	u.rulesRow = wRect{l.left, l.rowY[6], setupLeftW, l.rowH}
+	half := float32(math.Floor(float64(w-7) / 2))
+	u.rules.R = wRect{x, l.rowY[6], half, l.rowH}
+	u.rulesRow = wRect{l.left, l.rowY[6], setupLabelW + half, l.rowH}
+	u.limit.R = wRect{x + w - half, l.rowY[6], half, l.rowH}
+	u.limitRow = u.limit.R
 	mid := l.panel.X + l.panel.W/2
 	u.back.R = wRect{mid - 270, by, 260, setupButtonH}
 	u.start.R = wRect{mid + 10, by, 260, setupButtonH}
@@ -636,6 +654,8 @@ func (a *App) drawSetup(sw, sh int32) {
 		a.drawNotice(l.panel, s, lightDim, "")
 	} else if s := u.rulesSay(st); s != "" {
 		a.drawNotice(l.panel, s, lightDim, "")
+	} else if st.Limit > 0 {
+		a.drawNotice(l.panel, defs.Limits[st.Limit].Says, lightDim, "")
 	} else if st.Rules > 0 {
 		a.drawNotice(l.panel, st.rulesHint(st.Rules), lightDim, "")
 	} else if a.menu.tip != "" && st.Levels[1] == a.menu.tipLevel {
@@ -676,6 +696,9 @@ func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bo
 	x := l.seed.X
 	if fixed {
 		for i, s := range []string{name, planets, size, st.seedText, u.metal.Options[st.Metal], u.attack.Options[st.Attack], u.rules.Options[st.Rules]} {
+			if i == setupRows-1 {
+				text(u.limit.Options[st.Limit], u.limit.R.X, l.rowY[i]+down, lightText)
+			}
 			text(fitText(s, wFontPx, setupLeftW-setupLabelW), x, l.rowY[i]+down, lightText)
 		}
 	} else {
@@ -704,7 +727,7 @@ func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bo
 // "setup", "setup-open" (Solar system list open), "setup-players" (four players on two
 // teams, double metal), "setup-starts" (the same with three planets to start on), "setup-eight" (eight players and ten planets), "setup-alone" (eight
 // players on eight teams), "online" (Multiplayer), "setup-slot" (a computer's levels open) or
-// "setup-metal" (the Starting metal list open), "setup-style", "setup-attack" or "setup-rules" (those lists open). Anything else stays on the
+// "setup-metal" (the Starting metal list open), "setup-style", "setup-attack" "setup-rules" or "setup-units" (those lists open). Anything else stays on the
 // main menu. The lobby's are in demolobby.go.
 func (m *mainMenu) demoSetup(demo string) {
 	m.demoDesign(demo)
@@ -713,7 +736,7 @@ func (m *mainMenu) demoSetup(demo string) {
 		m.push(mmOnline)
 	}
 	switch demo {
-	case "setup", "setup-open", "setup-players", "setup-starts", "setup-eight", "setup-alone", "setup-slot", "setup-metal", "setup-style", "setup-attack", "setup-rules":
+	case "setup", "setup-open", "setup-players", "setup-starts", "setup-eight", "setup-alone", "setup-slot", "setup-metal", "setup-style", "setup-attack", "setup-rules", "setup-units":
 		m.push(mmSetup)
 	}
 	st := &m.setup
@@ -749,6 +772,9 @@ func (m *mainMenu) demoSetup(demo string) {
 		m.ui.metal.open()
 	case "setup-attack":
 		m.ui.attack.open()
+	case "setup-units":
+		m.ui.limit.open()
+		m.ui.limit.Cursor = 4
 	case "setup-rules":
 		m.ui.rules.open()
 		m.ui.rules.Cursor = len(matchRules) - 1

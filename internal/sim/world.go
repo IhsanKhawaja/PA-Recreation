@@ -32,23 +32,26 @@ const MaxPlayers = 8
 // Config sets up a new World.
 type Config struct {
 	Seed          uint64
-	PlanetRadius  float64           // base radius of the home planet
-	Subdiv        int               // icosphere subdivision level (used when Freq is 0)
-	Freq          int               // home planet's geodesic frequency: 10·Freq²+2 cells (T1); 0 = use Subdiv. The satellites use less (satFreq).
-	WaterFraction float64           // fraction of cells below sea level, 0..1
-	MetalSpots    int               // number of metal spots on the home planet; with 3 or more players at least this many (minClusters)
-	Players       int               // number of players (IDs 1..Players), at most MaxPlayers
-	Teams         []uint8           // the players' teams in ID order, 0 = none (teams.go); nil = everybody for themselves
-	Tech          []Tech            // what sets the players' units apart, in ID order (tech.go); nil = nothing
-	Income        []float64         // what the players' metal and energy makers make, times the usual, in ID order (0 = nothing); nil = 1 for all
-	Styles        []uint8           // for whoever makes the computer players (ai.Player.Playing), the world does nothing with it: how each plays, an ai.Style, in ID order; nil = 0 for all
-	FirstAttacks  []uint64          // the same: the tick before which each doesn't attack; nil = 0 for all
-	Levels        []uint8           // the same: how good each is, an ai.Level; nil = 0 for all
-	Land          uint8             // the same: on which planet they start, an ai.LandPolicy; without the landing phase StartOn says it
-	StartOn       []protocol.BodyID // without the landing phase: the planet each player starts on, where it can (startplanets.go), in ID order; nil = the first
-	StartMetal    float64           // metal each player starts with (MN-2), also above the storage capacity; 0 = full storage
-	Bounty        float64           // what destroying a player's commander adds to the income, as a share of the usual (rules.go); 0 = nothing
-	SuddenDeath   bool              // a team is out with its first commander (rules.go)
+	PlanetRadius  float64   // base radius of the home planet
+	Subdiv        int       // icosphere subdivision level (used when Freq is 0)
+	Freq          int       // home planet's geodesic frequency: 10·Freq²+2 cells (T1); 0 = use Subdiv. The satellites use less (satFreq).
+	WaterFraction float64   // fraction of cells below sea level, 0..1
+	MetalSpots    int       // number of metal spots on the home planet; with 3 or more players at least this many (minClusters)
+	Players       int       // number of players (IDs 1..Players), at most MaxPlayers
+	Teams         []uint8   // the players' teams in ID order, 0 = none (teams.go); nil = everybody for themselves
+	Tech          []Tech    // what sets the players' units apart, in ID order (tech.go); nil = nothing
+	Income        []float64 // what the players' metal and energy makers make, times the usual, in ID order (0 = nothing); nil = 1 for all
+	Styles        []uint8   // for whoever makes the computer players (ai.Player.Playing), the world does nothing with it: how each plays, an ai.Style, in ID order; nil = 0 for all
+	FirstAttacks  []uint64  // the same: the tick before which each doesn't attack; nil = 0 for all
+	Levels        []uint8   // the same: how good each is, an ai.Level; nil = 0 for all
+	StartMetal    float64   // metal each player starts with (MN-2), also above the storage capacity; 0 = full storage
+	Bounty        float64   // what destroying a player's commander adds to the income, as a share of the usual (rules.go); 0 = nothing
+	SuddenDeath   bool      // a team is out with its first commander (rules.go)
+	Sandbox       bool      // CmdSandbox works (sandbox.go)
+
+	// For starts on several planets (startplanets.go).
+	Land    uint8             // for whoever makes the computer players too: on which planet they start, an ai.LandPolicy
+	StartOn []protocol.BodyID // without the landing phase: the planet each player starts on, where it can, in ID order; nil = the first
 
 	// Moon adds a second body (ID 2, see bodies.go): half the home radius,
 	// its own terrain from a seed-derived RNG, in a circular orbit around
@@ -139,6 +142,8 @@ type Player struct {
 	lastFoe protocol.PlayerID // the enemy who last damaged something of its
 	slayer  protocol.PlayerID // who destroyed its commander, between removeDead and updateGameOver; not hashed
 	fell    protocol.PlayerID // the ally whose commander took it out of the match
+
+	full, still bool // sandbox.go: its storage stays full, its orders don't count
 
 	tech table // its own defs, nil = the usual ones (tech.go)
 	quit bool  // gave up during the landing phase (gameover.go)

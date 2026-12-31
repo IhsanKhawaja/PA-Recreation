@@ -84,7 +84,8 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Fog of war and radar.** You see what your units see. Radar shows what is beyond that as blips.
 - **Match setup:** 2 to 8 players on up to eight teams, each a person or the computer, a new solar system of 1 to 10 planets, one of eight
   premade solar systems or your own, and how much metal everybody starts with. Two rules from Titans can be added: a bounty (whoever destroys
-  a commander makes 25% more for the rest of the match) and sudden death (a team is out with its first commander). Then you have 30 seconds to choose where your commander
+  a commander makes 25% more for the rest of the match) and sudden death (a team is out with its first commander). A sandbox match is for trying things out: while nothing is selected, the menu puts any unit or
+  building on the ground, for any side and for nothing. A match can also do without titans, missiles, aircraft or everything in orbit. Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
 - **A war to play alone** (**War** in the main menu): seven linked matches against the computer, each with a situation of its own, from bots on a small
   world to two enemies at once. You begin with bots only. Every match you win opens more units and brings one of two upgrades that stay for the rest of the war.
@@ -117,7 +118,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Right-drag in the solar-system view | Rotate the camera (trackball, no pole limit) |
 | Middle-drag | Pull the planet: the ground stays under the cursor, over the poles too; beside the planet it goes on turning. Let go while pulling and the planet turns on for a moment, as in Titans. In the solar-system view it pulls the view along |
 | Right click a teleporter with another one selected | Link the two (on itself: take the link away) |
-| Right click a teleporter, or another body, with land units selected | Send them through |
+| Right click a teleporter, or another body, with land units selected | Send them through; an ally's teleporter works too. An enemy's takes them with Q, then a click on it |
 | Right click a land unit, the ground or another body with transports selected | Pick it up, set it down, fly there and set it down |
 | Right click on another planet, on its ground or on the small map, with satellites, landers or Falcons selected | Send them there. With Shift, what you order over there next waits until they arrive. Everybody sees who is on the way to which planet, and when they are there |
 | A, then left or right click | Attack-move: the army keeps together, its front waits for the rest until it meets somebody (with Ctrl or Command each as fast as it can) |
@@ -131,7 +132,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Any circle dragged past the planet's edge | The whole planet: patrol, reclaim, repair or clear all of it |
 | B (a fabricator selected) | Its advanced factory, the way to the second tier |
 | W (an advanced fabricator selected) | Its titan |
-| C, then left-press and drag | Builders: reclaim the metal of every wreck in the circle (a click: 40 units). Right click on a wreck reclaims that one |
+| C, then left-press and drag | Builders: reclaim the metal of every wreck in the circle (a click: 40 units). Right click on a wreck reclaims that one. A click on a unit or a building, their own or an enemy's, has them take that apart for half its metal |
 | Comma, then left-press and drag | Builders: heal every damaged unit and building in the circle, for the metal and energy that building that much would cost. Right click on a damaged building heals that one |
 | Right click a unit with builders selected | They follow it, heal it and help it build |
 | P with builders selected | On patrol they heal, finish and reclaim whatever they pass |
@@ -142,7 +143,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | H | Hold position: they stay where they are and shoot only what comes within reach, until their next order. For everything that has no H of its own in the build menu or a factory's panel |
 | Backspace or Delete | Delete the selected buildings (it asks first) |
 | Select a builder | The build menu opens by itself (one tab per builder type, and all selected builders who can build it go there; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
-| Left-press and drag with a structure picked | Turn it: its front follows the mouse. Drag farther than one building and it becomes a line of them toward the mouse, built one after the other. Spots where one can't stand show red and are left out; extractors take the metal spots along the way. Right click or Esc takes the drag back |
+| Left-press and drag with a structure picked | Turn it: its front follows the mouse. Drag farther than one building and it becomes a line of them toward the mouse, built one after the other. Spots where one can't stand show red and are left out; With an extractor it is a circle: one on every free metal spot inside, the nearest first, and past the planet's edge on all of them. Right click or Esc takes the drag back |
 | Letter keys with a factory selected | Queue units (shown in the factory panel; C is its fabricator); with Shift five |
 | Ctrl or Command + click or letter, with factories selected | That unit is next, and doesn't go round when the queue repeats |
 | W, or the Repeat button, with factories selected | Repeat: what a factory finishes goes to the back of its queue again, until it is switched off |
@@ -190,7 +191,7 @@ who can't tell red from green.
 
 **Save Game** in the pause menu keeps a match as it stands. The game also keeps your last ten matches by itself, also ones
 you leave or lose, and the one you are in every two minutes, in case the computer goes off. **Saved matches** on the main menu lists them all: **Go on** continues one against the computer where
-it was left, and **Watch** shows any match from its start, without fog of war, at up to eight times the speed. At its end there are the same graphs as after playing it,
+it was left, and **Watch** shows any match from its start, without fog of war, at up to eight times the speed. A click on the line in its bar goes to that time, forward or back. At its end there are the same graphs as after playing it,
 also where you left it early.
 
 A file holds the setup and your orders, not the state: the game plays the match up to that point again, which takes a few
@@ -207,7 +208,7 @@ bomber strike comes all at once, and an expander goes for metal first.
 Every team has a card in the lobby: **+ AI** adds a computer to it, **+ Player** a place for somebody to join, the arrows (or dragging) move a player to another
 team, and the cross takes them out. **Add team** makes another one, up to eight; **Two teams** and **Free for all** sort everybody at once. Guests can take any open place.
 The same cards are there for a match against the computer alone. Allies share what they see, don't shoot at each other and win
-together, but each has their own units, metal and energy. The explosions of nukes and dying commanders hurt allies too.
+together, but each has their own units, metal and energy. Builders heal and help build an ally's things with the same clicks as your own, on your metal. The explosions of nukes and dying commanders hurt allies too.
 
 1. One player: **Multiplayer > Create match**. The lobby shows a join code, and the address for players in the same network.
 2. The others: **Multiplayer**, type the code or the address, **Join**, then **Ready**.
@@ -348,6 +349,7 @@ go run ./cmd/simbench -scenario build                # scripted opening, economy
 go run ./cmd/simbench -seeds 1-200 -ticks 40000       # AI-vs-AI sweep: wins, game length, health checks
 go run ./cmd/simbench -seeds 1-20 -ticks 40000 -styles rusher,balanced -quiet 0,5 # styles, and minutes before the first attack
 go run ./cmd/simbench -players 4 -teams 1122 -seeds 1-10 -ticks 48000 -bounty 0.25 -sudden # with bounties and sudden death
+go run ./cmd/simbench -seeds 1-10 -limit 1           # without titans (2: without missiles, up to 6)
 go run ./cmd/simbench -planet docs/planets/highlands.json -ai 1,2 # on a designed planet
 go run ./cmd/simbench -players 4 -seeds 1-20 -ticks 40000 # the same with 4 AIs in each game
 ```

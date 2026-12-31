@@ -16,6 +16,7 @@ const helpSize = 16
 type helpState struct {
 	system    bool      // solar system view
 	placing   bool      // a structure is on the cursor
+	metal     bool      // one that needs a metal spot
 	mode      orderMode // the armed order
 	units     bool      // the selection can move
 	reclaim   bool      // ... and reclaim
@@ -45,8 +46,12 @@ func helpText(s helpState, keys ActionMap) string {
 		add(k(ActMenu), "menu")
 	case s.placing:
 		add("click", "build")
-		add("drag", "turn it")
-		add("drag farther", "a line of them")
+		if s.metal {
+			add("drag", "all metal in a circle")
+		} else {
+			add("drag", "turn it")
+			add("drag farther", "a line of them")
+		}
 		add("shift", "queue more")
 		add("right-click / "+k(ActMenu), "cancel")
 		add("letters", "other structures")
@@ -137,6 +142,7 @@ func (a *App) helpState() helpState {
 	return helpState{
 		system:    a.sys.on,
 		placing:   in.placing != "",
+		metal:     cat[in.placing].NeedsMetalSpot,
 		mode:      in.mode(),
 		units:     len(mobileUnits(in.sel, units, cat, nil)) > 0,
 		reclaim:   len(reclaimers(in.sel, units, cat)) > 0,
@@ -158,5 +164,10 @@ func (a *App) drawHelpLine() {
 	if spectating(a.curr, localPlayer) || a.curr.Landing.On || len(a.input.selRows) > 0 { // landingdraw.go has its own
 		return
 	}
-	shadowText(faceBody, helpText(a.helpState(), a.keys), int32(px(18)), int32(rl.GetScreenHeight())-12-lineSize(helpSize), lineSize(helpSize), visorText)
+	line, x := helpText(a.helpState(), a.keys), px(18)
+	if a.sandboxOpen() { // its menu is there
+		x += podWidth()
+		line = fitText(line, lineSize(helpSize), int32(float64(rl.GetScreenWidth())-x-podWidth()))
+	}
+	shadowText(faceBody, line, int32(x), int32(rl.GetScreenHeight())-12-lineSize(helpSize), lineSize(helpSize), visorText)
 }

@@ -433,6 +433,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   - *Rally points (T10):* a factory with `Rally` set gives each mobile unit it spawns an `OrderMove` there
     (`Group` = `rallyGroup` 9, so units arriving one by one at a crowded point stop early instead of shoving).
     `Rally` is hashed and exported as `UnitState.Rally`.
+  - *Helping allies:* `startAssist`, `hurt`, `followAssist` and `CmdFollow` take whatever `World.allied` says is on the same side; a `BuildJob`'s
+    `Owner` is the builder's, who pays. Teleporters carry whoever has an `OrderTeleport` into them; `reach` finds ways over the own side's only.
+    `UnitState.Link` goes to allies as well.
+  - *Taking apart (`takeapart.go`):* `CmdReclaim` with the ID of a standing unit as `Target` drains its health for `WreckShare` of its cost, own
+    or an enemy's. `Unit.taken` marks the last of it, so that it leaves no wreck and doesn't explode.
   - *Standing orders (`stops.go`):* `CmdSetRally` with `Append` gives a factory another stop, up to 50 (`Unit.stops`): a move, with
     `Count` 1 an attack-move, with `Target` an own unit to follow or a factory or site to help. Each new unit gets them all (`sendOff`).
     `Rally` and `RallyRadius` mirror the first stop. `UnitState.Stops` shows them; the hash holds them only when they are more than a rally point.
@@ -1770,6 +1775,19 @@ out earns nothing. The new state is hashed only while a rule is on. `PlayerState
 
 `GameSetup.Rules` is an index into `matchRules`; it travels in the lobby's settings and in saved matches, where it is left out for the normal
 match. The war and the lessons make their own `sim.Config` and never have a rule. `game -demo-rules` shows them.
+
+### Sandbox (`sim/sandbox.go`, `client/sandbox.go`)
+
+`Config.Sandbox` lets `CmdSandbox` through: units appear in a sunflower around a spot (`bring`), units are taken away without a wreck or a loss
+(`Unit.taken`), and `Player.full` and `Player.still` keep a storage full or drop a player's commands. They are hashed only while set. The client fills the
+build menu's tabs from the catalog while nothing is selected (`sandboxMenu`), so tiles, tooltips and lines of buildings work as they do for a builder.
+Lifting the fog only changes what one's own computer shows (`fogView.SeeAll`).
+
+### What can be built (`sim/defs/limits.go`)
+
+`defs.Limits` are the choices of the setup's second list beside the rules: no titans, no missiles, neither, no orbit, basic units, land and sea. `Barred`
+finds the defs by what they do. `Config.Without` locks them for every player, like the war does (`Config.Tech`), the computers are told with `ai.Player.Without`,
+and the client takes its catalog from `fogView.Own`, so that no menu shows them.
 
 ### Chat and pings (`client/chat.go`, `client/ping.go`, `netplay.Say`, NET-3)
 

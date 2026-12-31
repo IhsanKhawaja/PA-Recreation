@@ -2,12 +2,14 @@ package client
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
 // The planets that players can start on (planetspec.Spec.Start), on the setup screen's map of
@@ -61,6 +63,11 @@ func withStarts(base *planetspec.System, flips uint16) *planetspec.System {
 	return l.is
 }
 
+// leavesPlanets reports whether anybody gets from one planet to another in a match with limit.
+func leavesPlanets(limit int) bool {
+	return limit <= 0 || !slices.Contains(defs.Barred(limit), defs.OrbitalLauncher)
+}
+
 // startBits are the planets of s that are marked, beside the first.
 func startBits(s *planetspec.System) (bits uint16) {
 	for n := 2; n <= s.Bodies(); n++ {
@@ -77,6 +84,8 @@ func (st *GameSetup) flipStart(n int) (why string) {
 	switch {
 	case s == nil || n < 1 || n > s.Bodies():
 		return ""
+	case !leavesPlanets(st.Limit):
+		return "Nothing leaves a planet in this match, so everybody starts on planet 1."
 	case n == 1:
 		return "Planet 1 has a place for everybody, so players can always start there."
 	case s.Body(n).Kind.Gas():

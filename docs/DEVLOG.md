@@ -2405,6 +2405,33 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Titans:** the leads were forum posts about its flow fields and a write-up of Supreme Commander 2's; its own numbers for how close units pass buildings aren't public.
 - **How I steered / corrected the agent:** Ihsan: "Pathfinding in bases is really bad and in tight spaces. fix that".
 
+## 2026-12-31 13:30 — Taking apart what still stands
+- **Session/branch:** sim/reclaim-standing (cloud thread)
+- **What was built:** Builders take apart standing units and buildings, their own and the enemy's: C, then a click on one. Half of what it cost comes back, less when it is damaged, at the speed and for the energy that a wreck takes. It loses health all the while, and at the end nothing is left, no wreck and no blast. The cursor says beforehand how much metal it is. Aircraft, commanders and an ally's things stay whole, and a circle still means wreckage only, so that nobody takes down an own base by accident. A repair at the same time costs twice what comes back.
+- **Titans:** the same, as players there have measured it. Whether its circle takes standing things as well I couldn't find out.
+- **What went wrong:** the client warned that the own plant was "under attack" while the own builder took it apart.
+- **Pictures:** `docs/screenshots/take-apart.jpg` (`-demo-stage take-apart`)
+
+## 2026-12-31 14:00 — Allies help each other, and teleporters serve everybody
+- **Session/branch:** sim/help-allies (cloud thread)
+- **What was built:** Builders heal an ally's units and buildings, help with its sites and factories, and follow its units, with the same clicks as for own ones. Whose builder it is pays for the work; what is made is the ally's. Land units walk through an ally's teleporters with a right click and find the way over them to another planet by themselves. An enemy's open teleporter takes them too: Q (move) and a click on it, for a right click attacks it.
+- **Titans:** all of it is so there. Builders on patrol and units that heal by themselves still look after own things only.
+- **Not known:** how it feels with two people on a team.
+- **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
+
+## 2026-12-31 15:00 — Sandbox matches
+- **Session/branch:** sim/sandbox (cloud thread)
+- **What was built:** A fifth rule of a match, "Sandbox", in the setup and the lobby. While nothing is selected the build menu holds everything there is, on eight tabs, and a click on the ground puts it there, finished and for nothing: for any side, 1, 10, 100 or 500 at a time. Buttons keep a side's metal and energy full, have a computer stand still, lift the fog, take away one thing or all of a side's. `-sandbox` starts one without the menu.
+- **Titans:** its lobby has a sandbox with a list of every unit to place, too. How its buttons are laid out I haven't copied; ours use the build menu that is there already.
+- **Good for:** trying hordes on one's own computer without playing up to them first.
+- **Not known:** how it goes with several people in one sandbox.
+- **Pictures:** `docs/screenshots/sandbox.jpg` (`-sandbox -demo-stage sandbox`)
+## 2026-12-31 13:00 — Extractors on all the metal in a circle
+- **Session/branch:** client/area-extractors (cloud thread)
+- **What was built:** With an extractor picked, a drag draws a circle around the press, and letting go orders one on every free metal spot inside, the nearest to the builder first. Past the planet's edge it is every spot of the planet, up to 100. Spots with something on them, under water or already in the queue are left out. Until now a drag took only the spots along a line.
+- **Titans:** the same drag, whole planet included. Its builders share the spots among them; ours go together from one to the next, as with every line of buildings.
+- **Not known:** whether anybody misses the line. A small drag still turns the building.
+- **Pictures:** `docs/screenshots/extractor-area.jpg` (`-demo-stage extractor-area`)
 ## 2026-12-31 07:15 — Cheaper panels, daylight at the start, markers in sight
 - **Session/branch:** client/cheaper-panels (cloud thread)
 - **What was built:** (1) The panels of a match are collected in Go and sent to the graphics card in one piece instead of corner by corner (`panelbatch.go`). (2) Every match begins in daylight: the night side is as bright as the day for three minutes, then night falls there until minute 6. (3) The arrows to other planets stay clear of the gauges, the player list and every panel.
@@ -2432,3 +2459,17 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how it feels to a person, and the frame rate on the Mac. Our bombers turn a full circle a second, those of Titans take over three (110 degrees a second).
 - **Clip:** `game -demo-stage airraid`; picture: `docs/screenshots/anti-air.jpg`
 - **How I steered / corrected the agent:** Ihsan: "anti air feels really weak since we added prediction to all units. either make anti air have slight homing or flak so it can better deal with bombers."
+
+## 2026-12-31 16:00 — A match without titans, missiles or satellites
+- **Session/branch:** client/unit-limits (cloud thread)
+- **What was built:** A second list beside the rules, in the setup and the lobby: all units, no titans, no missiles, "conventional" (neither), no orbit, basic units, land and sea. What is left out is in nobody's menus, and the computers plan without it.
+- **Titans:** its lobby has a list of every single unit to leave out. Seven choices that make a different game each fit on one line and need no explaining; a full list can come when somebody misses it.
+- **Measured:** 36 computer matches, six for each choice: all end, after 14 to 16 minutes on average.
+- **Pictures:** `docs/screenshots/unit-limits.jpg` (`-demo-menu setup-units`)
+
+## 2026-12-31 17:00 — Jumping in a match one watches
+- **Session/branch:** client/replay-jump (cloud thread)
+- **What was built:** The bar of a match being watched has a line for its length. A click on it goes to that time, forward or back. A match is kept as its orders, so it is played up to there unseen, on another core: about two seconds for the first four minutes of a small match on the cloud computer. The line shows how far it is, and the camera stays where it was.
+- **Titans:** a bar to jump back and forth in its recordings too; it keeps whole states of the match, ours plays them again.
+- **What can be better:** far back in a long match with thousands of units it takes a while. Keeping a state every few minutes would need a copy of the whole world.
+- **Pictures:** `docs/screenshots/replay-jump.jpg` (`-demo-menu watch`)

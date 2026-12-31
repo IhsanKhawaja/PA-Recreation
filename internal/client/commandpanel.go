@@ -341,7 +341,7 @@ func modeHint(m orderMode) string {
 	case modePatrol:
 		return "PATROL: press and drag a circle (Esc cancels)"
 	case modeReclaim:
-		return "RECLAIM: click wreckage, or press and drag a circle (Esc cancels)"
+		return "RECLAIM: click a unit, a building or wreckage, or drag a circle around wreckage (Esc cancels)"
 	case modeRepair:
 		return "REPAIR: click, or press and drag a circle (Esc cancels)"
 	case modeSpecial:

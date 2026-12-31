@@ -68,6 +68,11 @@ func TestSetupStarts(t *testing.T) {
 		t.Error("Right and Enter don't mark planet 2")
 	}
 
+	if st.Limit = 4; leavesPlanets(4) || st.System().Starts() != 1 {
+		t.Error("without orbit players start on more than one planet")
+	}
+	st.Limit = 0
+
 	want := *st.System()
 	b, err := encodeMatch(st)
 	if err != nil {

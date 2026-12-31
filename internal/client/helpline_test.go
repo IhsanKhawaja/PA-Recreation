@@ -14,6 +14,7 @@ var helpStates = map[string]helpState{
 	"turned":     {alerts: true, turned: true},
 	"system":     {system: true},
 	"placing":    {placing: true, selected: true, units: true},
+	"extractors": {placing: true, metal: true, selected: true, units: true},
 	"units":      {units: true, selected: true},
 	"commander":  {units: true, selected: true, reclaim: true, special: true},
 	"mixed":      {units: true, selected: true, kinds: true, reclaim: true, special: true},

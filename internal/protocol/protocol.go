@@ -107,7 +107,7 @@ const (
 	CmdSpecial // Units fire their special weapon once, at Target or else at the ground at Pos on Body, then carry on with their orders
 
 	// R6 (additive).
-	CmdReclaim // Units (builders) take the metal out of wreck Target, or of every wreck in the circle (Pos, Radius) on Body
+	CmdReclaim // Units (builders) take the metal out of wreck Target, or of a standing unit Target (own or an enemy's), or of every wreck in the circle (Pos, Radius) on Body
 
 	// G12 (additive).
 	CmdLand // Player's commander comes down at Pos on Body, in Player's own LandingZone; only while Snapshot.Landing is on
@@ -141,7 +141,12 @@ const (
 	// Hold position (additive).
 	CmdHold // Units drop all orders and stay where they are: they shoot at what comes into range and go after nobody, until their next order
 
-	CmdLast = CmdHold // the highest kind there is: new kinds go above this line
+	// CmdSandbox, in a sandbox match only (Snapshot.Sandbox): Count of Def appear, finished
+	// and for nothing, for player Target around Pos on Body; or, without a Def, Units (of anybody)
+	// vanish; or, without either, player Target has the Sandbox... flags in Count.
+	CmdSandbox
+
+	CmdLast = CmdSandbox // the highest kind there is: new kinds go above this line
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -181,6 +186,12 @@ const (
 // Valid reports whether m is one of the modes.
 func (m FireMode) Valid() bool { return m < numFireModes }
 
+// What Count is made of in a CmdSandbox about a player.
+const (
+	SandboxFull  = 1 << iota // its metal and energy never run out
+	SandboxStill             // its orders don't count: a computer stands still
+)
+
 // ProjectileID identifies a projectile in flight. Projectiles have their own
 // ID space (separate from EntityID); IDs increase monotonically and are never
 // reused.
@@ -207,6 +218,9 @@ type Snapshot struct {
 	Projectiles []ProjectileState // shots in flight (hitscan weapons never appear)
 	Waves       []WaveState       // shockwaves of big explosions under way, by ID
 	Falls       []FallState       // spent rockets on their way down, in the order they let go
+
+	// Sandbox: CmdSandbox works in this match.
+	Sandbox bool
 
 	// GameOver is set once at most one player is left alive (a commander's
 	// death eliminates its owner). From then on the sim ignores commands.
@@ -544,7 +558,7 @@ type UnitState struct {
 	// everybody who sees it.
 	Aim mathx.Vec3
 
-	// Reclaiming is the wreck (WreckState.ID) it is taking metal from this
+	// Reclaiming is the wreck (WreckState.ID) or standing unit it is taking metal from this
 	// tick (R6), 0 = none.
 	Reclaiming EntityID
 

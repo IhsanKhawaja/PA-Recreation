@@ -50,7 +50,7 @@ type Wreck struct {
 	seen [MaxPlayers]float64 // per player (index ID-1): Metal when its team last saw it, 0 = never, or known to be gone
 }
 
-// reclaimJob is one builder at work on one wreck this tick.
+// reclaimJob is one builder at work on one wreck, or standing unit, this tick.
 type reclaimJob struct {
 	unit  *Unit
 	wreck protocol.EntityID
@@ -173,6 +173,10 @@ func (w *World) applyReclaim(u *Unit, c protocol.Command) {
 		return
 	}
 	o := Order{Kind: OrderReclaim, Body: c.Body}
+	if t := w.Unit(c.Target); t != nil {
+		w.orderDismantle(u, t, c) // takeapart.go
+		return
+	}
 	if c.Target != 0 {
 		k := w.wreckAt(c.Target) // maybe gone by now: the builder finds out when it gets there
 		if k == nil || !w.knowsWreck(u.Owner, k) {
@@ -220,6 +224,10 @@ func (w *World) updateReclaim() {
 		o := &u.Orders[0]
 		if walking {
 			o = &u.Orders[1]
+		}
+		if t := w.Unit(o.Target); t != nil { // it still stands
+			w.dismantle(u, o, walking, t)
+			continue
 		}
 		k := w.reclaimable(u, o.Target)
 		if k == nil {
@@ -310,9 +318,12 @@ func reclaimRequest(u *Unit) econ.Request {
 	return econ.Request{Energy: float64(u.Def.BuildRate * u.Def.EnergyPerMetal), Progress: u.Def.BuildRate}
 }
 
-// takeMetal takes up to want metal out of the wreck with id and returns what
-// it got.
-func (w *World) takeMetal(id protocol.EntityID, want float64) float64 {
+// takeMetal takes up to want metal out of the wreck with id, or out of the unit
+// if it still stands, for player by, and returns what it got.
+func (w *World) takeMetal(id protocol.EntityID, want float64, by protocol.PlayerID) float64 {
+	if t := w.Unit(id); t != nil {
+		return w.takeFrom(t, want, by) // takeapart.go
+	}
 	k := w.Wreck(id)
 	if k == nil || want <= 0 {
 		return 0

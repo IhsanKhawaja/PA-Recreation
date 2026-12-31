@@ -9,6 +9,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
 // Building a game: from the command line flags (newGame) or from the setup
@@ -82,7 +83,8 @@ func setupConfig(st client.GameSetup, sun bool) sim.Config {
 	cfg.Income, cfg.Levels = st.Incomes(), st.PlayerLevels()
 	cfg.Styles, cfg.FirstAttacks = st.PlayerStyles(), st.FirstAttacks()
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
-	cfg.Bounty, cfg.SuddenDeath = st.RuleValues()
+	cfg.Bounty, cfg.SuddenDeath, cfg.Sandbox = st.RuleValues()
+	cfg.Without(cfg.Players, defs.Barred(st.Limit))
 	cfg.Land = st.Land
 	if cfg.Landing = !st.Spectate(); !cfg.Landing { // G12: with nobody to choose, the game starts at once
 		cfg.StartOn = computerStarts(cfg, st.System())
@@ -136,7 +138,7 @@ func newMatch(cfg sim.Config, useAI bool) (*sim.World, client.Sim, []protocol.Te
 	if home, ok := homeTerrain(terrain); useAI && ok && len(world.Players) >= 2 {
 		var ais []*ai.Player
 		for _, p := range world.Players[1:] {
-			ais = append(ais, ai.New(p.ID, home).At(cfg.Levels).Playing(cfg.Styles, cfg.FirstAttacks).Landing(cfg.Land))
+			ais = append(ais, ai.New(p.ID, home).At(cfg.Levels).Playing(cfg.Styles, cfg.FirstAttacks).Landing(cfg.Land).Without(cfg.LockedFor(p.ID)))
 		}
 		game = ai.NewDriver(world, ais...)
 	} else if zones := world.Snapshot().Landing.Zones; len(zones) > 1 { // G12: nobody chooses for the others

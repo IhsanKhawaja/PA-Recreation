@@ -126,7 +126,7 @@ func TestLineLeavesOutWhatIsBlocked(t *testing.T) {
 	if cmds := buildCommands(1, []protocol.EntityID{4}, "plant", 1, sites, true); !cmds[0].Append {
 		t.Error("with shift the first order replaces the queue")
 	}
-	if title, note, bad := buildDragText("Energy Plant", sites, false); title != "4 × Energy Plant" || !bad || !strings.Contains(note, "4 spots") {
+	if title, note, bad := buildDragText("Energy Plant", sites, false, false); title != "4 × Energy Plant" || !bad || !strings.Contains(note, "4 spots") {
 		t.Errorf("%q, %q", title, note)
 	}
 	sites = env.drag(info, at(Z, 0), at(Z, 700), nil, cat, nil) // toward the water
@@ -135,38 +135,69 @@ func TestLineLeavesOutWhatIsBlocked(t *testing.T) {
 	}
 }
 
-// A dragged extractor takes the metal spots along the way, each once.
-func TestLineOfExtractors(t *testing.T) {
-	w, env, cat := buildWorld(t, 3)
-	info := cat[defs.MetalExtractor]
-	units := w.Snapshot().Units
-	lines := 0
-	for _, c := range env.td.MetalSpots {
-		a := env.td.Cells[c]
-		for _, d := range env.td.MetalSpots {
-			b := env.td.Cells[d]
-			if far := a.AngleTo(b) * env.td.Radius; far < lineStep(info, cat) || far > 150 {
-				continue
+// A drag with an extractor takes every free metal spot in the circle, each once,
+// the nearest next; one that is taken or in the queue is left out.
+func TestAreaOfExtractors(t *testing.T) {
+	_, env, cat := buildWorld(t, 3)
+	info, r := cat[defs.MetalExtractor], env.td.Radius
+	most := 0
+	for i, c := range env.td.MetalSpots {
+		a, b := env.td.Cells[c], env.td.Cells[env.td.MetalSpots[(i*7+3)%len(env.td.MetalSpots)]]
+		angle := a.AngleTo(b)
+		if angle*r < 2*lineStep(info, cat) {
+			continue
+		}
+		sites := env.drag(info, a.Scale(env.surface[c]), b.Scale(r), nil, cat, nil)
+		most = max(most, len(sites))
+		if !sites[0].Pos.Norm().ApproxEq(a, 1e-9) {
+			t.Fatal("it doesn't begin where the button went down")
+		}
+		for k, s := range sites {
+			if !s.OK || s.Pos.Norm().AngleTo(a) > angle+1e-6 {
+				t.Fatalf("site %d: %+v", k, s)
 			}
-			sites := env.drag(info, a.Scale(env.surface[c]), b.Scale(env.surface[d]), units, cat, nil)
-			lines++
-			if len(sites) < 2 || !sites[0].Pos.Norm().ApproxEq(a, 1e-9) {
-				t.Fatalf("from spot to spot: %d sites", len(sites))
-			}
-			for i, s := range sites {
-				if !s.OK {
-					t.Errorf("a free spot is refused: %s", s.Reason)
+			for _, o := range sites[:k] {
+				if o.Pos.Norm().AngleTo(s.Pos.Norm())*r < 2*info.Radius {
+					t.Fatal("two extractors in one another")
 				}
-				for _, o := range sites[:i] {
-					if o.Pos.Norm().AngleTo(s.Pos.Norm())*env.td.Radius < 2*info.Radius {
-						t.Error("two extractors in one another")
+			}
+			if k > 0 {
+				for _, o := range sites[k+1:] {
+					if at := sites[k-1].Pos.Norm(); at.AngleTo(o.Pos.Norm()) < at.AngleTo(s.Pos.Norm())-1e-9 {
+						t.Fatal("a nearer one is built later")
 					}
 				}
 			}
 		}
 	}
-	if lines == 0 {
-		t.Fatal("no two spots near each other")
+	if most < 5 {
+		t.Fatalf("at most %d in a circle", most)
+	}
+
+	// The whole planet, but for one spot that is taken and one in the queue.
+	press := buildSite{placement: env.place(info, env.td.Cells[env.td.MetalSpots[0]].Scale(r), 1, 1, nil, cat)}
+	all := env.buildArea(info, press, math.Pi, 1, 1, nil, cat, nil)
+	if len(all) < 10 || len(all) > buildLineMax {
+		t.Fatalf("%d on the whole planet", len(all))
+	}
+	units := []protocol.UnitState{{ID: 9, Def: defs.MetalExtractor, Owner: 2, Body: 1, Pos: all[4].Pos, Built: 1}}
+	queued := []rules.Structure{{Dir: all[6].Pos.Norm(), Radius: info.Radius}}
+	rest := env.buildArea(info, press, math.Pi, 1, 1, units, cat, queued)
+	if len(rest) != len(all)-2 {
+		t.Errorf("%d of %d with two gone", len(rest), len(all))
+	}
+	env.from = all[5].Pos
+	if first := env.buildArea(info, press, math.Pi, 1, 1, nil, cat, nil)[0]; !first.Pos.ApproxEq(all[5].Pos, 1e-9) {
+		t.Error("the builder doesn't begin at the spot beside it")
+	}
+
+	// Nothing in the circle.
+	none := env.buildArea(info, buildSite{placement: placement{Pos: env.td.Cells[0].Scale(r)}}, 1e-6, 1, 1, nil, cat, nil)
+	if len(none) != 1 || none[0].OK {
+		t.Errorf("%+v in an empty circle", none)
+	}
+	if _, note, bad := buildDragText("Extractor", none, false, true); !bad || !strings.Contains(note, noMetalInside) {
+		t.Errorf("%q", note)
 	}
 }
 

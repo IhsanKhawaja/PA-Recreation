@@ -136,6 +136,11 @@ func (a *App) takeWar(s Sim) {
 		}
 		list = info.Catalog
 	}
+	if o, ok := s.(interface{ Own() []protocol.DefInfo }); ok && w.sim == nil { // what this match has none of (defs/limits.go)
+		if own := o.Own(); own != nil {
+			list = own
+		}
+	}
 	for _, d := range list {
 		a.catalog[d.ID] = d
 	}
