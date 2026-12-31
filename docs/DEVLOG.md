@@ -2201,3 +2201,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Playing with nothing but the mouse and the keys, at a beginner's pace, and writing down what was unclear at the moment it was: Easy won at 15:23 with four extractors, Normal lost at 11:04, the war's first match won at 11:52.
 - **What went wrong:** Most of what stood in the way isn't a text: the metal bar was full nearly all evening, and Normal is a far bigger step up from Easy than it sounds. Those are proposals for Ihsan, since they touch balance and controls.
 - **How I steered / corrected the agent:** Ihsan: "put yourself in the mind of a player. try to emulate how average players would play a rts like this first time around".
+
+## 2026-12-31 02:10 — Letters in the build menus that can be read
+- **Session/branch:** client/readable-build-keys (cloud thread)
+- **What was built:** In the build and factory menus the letter of a tile stood on the unit's picture, and since the pictures are pale holograms, an O or an N got lost in them. Each letter now has the top left corner of its tile, and the picture fades out into the dark glass before it gets there. Pictures, prices and places are as they were.
+- **What worked:** A temporary hook that showed the menu of every builder and factory in one run, over snow, at three window sizes. A new test keeps the letter in its corner and measures its contrast against a white picture.
+- **What went wrong:** Moving the letters alone left the N touching its factory; it needed the shade too. Seen on the way and not changed: the number of queued units (×10) has the same trouble in the other corner.
+- **Pictures:** `docs/screenshots/build-letters-before-after.jpg`
+- **How I steered / corrected the agent:** Ihsan, on the new look: "Approve, fix letters".
