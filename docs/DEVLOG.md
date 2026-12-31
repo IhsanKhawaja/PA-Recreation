@@ -2359,4 +2359,5 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What was built:** `camglide.go` (glide, wheel, flights), `planetGrab.zoomIn`, one size of notch everywhere (17%), a top speed for the arrows, the tilt cubic instead of quadratic with both ends where Ihsan put them, turning the view with Alt, a setting for the glide. The same spots now stay within a pixel until the view tilts by 45 to 70 degrees, and in the picture all the way down.
 - **What went wrong:** holding the spot exactly near the ground backs the camera away from it, as an earlier session had found; it must also get a little nearer with every notch. A spot at the planet's rim whipped the planet around by 7 degrees in a frame, so there is a most.
 - **Not known:** how it feels in the hand. No real mouse, trackpad or Mac was used; the clip is a scripted hand on a machine without a graphics card.
+- **Pictures:** `docs/screenshots/camera-zoom-to-mouse.jpg`; `-demo-camera` with `-record` films the scripted hand
 - **How I steered / corrected the agent:** Ihsan: "the camera feels really akward, look how pat does it", then "further replicate PAT overnight".
