@@ -96,7 +96,7 @@ func (w *World) startTransfer(u *Unit, c protocol.Command) {
 	}
 	spot := dir
 	if n := slices.Index(c.Units, u.ID); n > 0 {
-		dir = spread(dir, n, u.Def.Radius, to)
+		dir = spread(dir, n, u.Def.Room(), to)
 	}
 	ok := func(dir mathx.Vec3) bool {
 		return (d.LandsAs == "" || landable(to, defs.Get(d.LandsAs), dir)) && (u.cargo == 0 || !to.Terrain.WaterAt(dir))
@@ -152,8 +152,8 @@ func (w *World) orderAhead(u *Unit, c protocol.Command, m uint64) {
 
 // spread is the place of the n-th ship of a group around dir: they come out side by
 // side, in rings around the first.
-func spread(dir mathx.Vec3, n int, radius float64, to *Body) mathx.Vec3 {
-	r := float64(2.2*radius) * math.Sqrt(float64(n)) / OrbitRadius(to)
+func spread(dir mathx.Vec3, n int, room float64, to *Body) mathx.Vec3 {
+	r := float64(1.25*room) * math.Sqrt(float64(n)+1.5) / OrbitRadius(to)
 	r = math.Min(r, 1.2)
 	turn := float64(float64(n) * 2.399963229728653) // the golden angle
 	x := dir.AnyPerp().Norm()
@@ -306,7 +306,7 @@ func (w *World) arrivesIn(u *Unit) int {
 // farOff is the distance from which flights go faster, the more the farther:
 // only between planets that circle the sun apart from each other (PD-4). A
 // flight across the whole system then takes minutes, not a quarter of an hour.
-const farOff = 15000.0
+const farOff = 9500.0
 
 // cruise is how fast something that flies at speed goes with dist to go.
 func cruise(speed, dist float64) float64 {

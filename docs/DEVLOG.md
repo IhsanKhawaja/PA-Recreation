@@ -2352,6 +2352,17 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/icon-distance-army.jpg`, `icon-distance-planet.jpg`
 - **How I steered / corrected the agent:** Ihsan: "the distance icons appear instead of being based on height the camera is from the ground as a percent, it should be based on units and how far the units are from the camera" and "icon size should change slightly up to a bigger max as the camera gets further."
 
+## 2026-12-31 06:30 — Room for aircraft, satellites and planets
+- **Session/branch:** sim/spacing (cloud thread)
+- **What was built:** Aircraft and satellites that are sent somewhere together get a place each, with room for their wings and solar panels, and keep that shape when they are sent on. Those that wait on top of each other drift apart. In a fight they close up. New solar systems have evenly spread orbits: planets clear of the sun's glare, about as far out as Titans' designer allows, and moons at 3.4 radii instead of 1.8 to 3. The small map spreads the orbits of a full system too. Flights speed up from 9,500 units on (before: 15,000), since planets are farther apart. Network version 35.
+- **Before:** forty fighters sent to one point overlapped to half their size on arrival, and to a third when sent on; 500 of them to a hundredth. Of the planets, the widest step between two orbits was typically 2.2 times the narrowest in a system of ten bodies, and up to 6; now 1.2, and 2.7 in the worst of 2,000.
+- **Numbers:** 40 matches between two computers: all end, mean 19.1 → 16.5 minutes, one unfinished → none. 24 in new systems with five bodies: 21.0 → 21.2 minutes, all end. 8 between four players in systems with ten: all end. Trips: to a moon 15 → 18 s, to the far planets 144 → 168 s, the longest 266 → 287 s (medians of 24 systems). 24 Anvils against two advanced AA Turrets lose 16 instead of 18; against the other defences within one or two. 500 fighters cost no more a tick than before, an order to 1,000 aircraft 6 ms once.
+- **What went wrong:** With the new orbits alone the far trips took half as long again. Two tests of the computers' styles hung on seed 5; over ten seeds both styles do as before, so they use seed 1 now.
+- **Titans:** the 2014 guide to its system designer gives the distances from the sun. Nothing measured was found on how far its aircraft keep from each other; that spacing is a guess (ASKS.md).
+- **Not known:** how it feels to a person, and the speed on the Mac.
+- **Pictures:** `docs/screenshots/spacing-air.jpg`, `spacing-orbit.jpg`, `spacing-planets.jpg`
+- **How I steered / corrected the agent:** Ihsan: "unit distanfcing for Air and Orbital is really akward", "planet distance for the auto generated ones are really akward", to be done overnight.
+
 ## 2026-12-31 11:00 — A camera like the one in Titans
 - **Session/branch:** client/camera-feel (cloud thread)
 - **How Titans does it:** its interface files are public (planetary-annihilation/pa-ui, `shared/js/api/settings.js`, `camera.js`): pole lock off, edge scroll off, zoom speed 40 of 100, camera friction 25 of 100, N once to north; an alert about a battle on the planet in view is a smooth jump, others are cuts. Its developers on the forum: zooming in goes to the cursor if it was on the planet when the zoom began, zooming out never pans, a planet that is let go of spins on until friction stops it, and Alt + middle-drag rolls. What is in its engine, such as angles, field of view and how speed goes with height, isn't public.

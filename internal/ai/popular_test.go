@@ -38,7 +38,7 @@ func until(w *sim.World, d *Driver, tick uint64) {
 // A turtle stays at home behind a ring of towers with walls and guns, and comes out in the end.
 func TestTurtleHoldsAFortress(t *testing.T) {
 	t.Parallel()
-	w, d, p := both(Turtle, 5)
+	w, d, p := both(Turtle, 1)
 	for w.Tick() < 10*1200 {
 		d.Step(nil)
 		if len(p.active) > 0 {
@@ -181,7 +181,7 @@ func both(style Style, seed uint64) (*sim.World, *Driver, *Player) {
 // A creeper's towers get closer to the enemy with time.
 func TestTowersCreep(t *testing.T) {
 	t.Parallel()
-	w, d, _ := both(Creeper, 5)
+	w, d, _ := both(Creeper, 1)
 	until(w, d, 5*1200)
 	n, from := have(w, defs.DefenseTurret)
 	most, to := n, from

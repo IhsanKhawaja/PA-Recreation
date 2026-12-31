@@ -970,3 +970,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] `simbench -seeds` names every big army or fleet that does nothing for long (`cmd/simbench/idle.go`).
   - [x] **A commander on separate land isn't safe** ("Close the island gap", `ai/landing.go`): scouts look there once he is lost, Artillery Turrets go up on the shore
     that reaches him, and a flying fabricator puts up a teleporter over there for the army. `simbench -island 2 -ai 1` plays it, `-fort` makes him a fortress.
+- **Spacing** (Ihsan, 2026-12-31: "unit distanfcing for Air and Orbital is really akward", "planet distance for the auto generated ones are really akward").
+  - [x] 🔒👁 **Aircraft and satellites get a place each** (`sim/flock.go`, `Def.Room`). Network version 35.
+  - [x] 🔒👁 **Even orbits** in new systems (`planetspec/generate.go`), on the small map too (`client/minimap.go`), and faster long flights (`farOff`).
