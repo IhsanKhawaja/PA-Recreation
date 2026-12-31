@@ -70,7 +70,7 @@ func TestLargestSystemTravels(t *testing.T) {
 func TestMatchSettingsAreChecked(t *testing.T) {
 	good, _ := planetspec.Premade()[0].Encode()
 	bad := []string{``, `7`, `null`, `{}`, `{"Seed":1,"Size":3,"Planets":2}`, `{"Size":-1,"Planets":2}`, `{"Planets":0}`, `{"Planets":11}`, `{"Planets":2,"New":true}`, `{"Planets":2,"Cards":9}`,
-		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,9,0,0]}`, `{"Planets":2,"Levels":[0,5,0,0]}`, `{"Planets":2,"Styles":[0,5,0,0]}`, `{"Planets":2,"Attack":5}`, `{"Planets":2,"Attack":-1}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
+		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,9,0,0]}`, `{"Planets":2,"Levels":[0,5,0,0]}`, `{"Planets":2,"Styles":[0,5,0,0]}`, `{"Planets":2,"Quiet":4}`, `{"Planets":2,"Quiet":-1}`, `{"Planets":2,"Rates":[0,41,0,0]}`, `{"Planets":2,"Rates":[-11,0,0,0]}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
 		`{"Planets":2,"System":` + strings.Replace(string(good), `"radius": 500`, `"radius": 500000`, 1) + `}`}
 	for _, s := range bad[:len(bad)-1] {
 		if _, err := decodeMatch(json.RawMessage(s)); err == nil {
@@ -528,5 +528,19 @@ func TestPlayerNames(t *testing.T) {
 	}
 	if s := listed([]string{"A", "B", "C"}); s != "A, B and C" {
 		t.Error(s)
+	}
+}
+
+// Whoever takes the host's place keeps their team and what they make.
+func TestMovedToHostKeepsTheirOwn(t *testing.T) {
+	st := defaultSetup()
+	st.Teams, st.Rates = [MaxSlots]uint8{1, 2, 3}, [MaxSlots]int8{5, 0, -3}
+	raw, err := encodeMatch(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decodeMatch(movedToHost(raw, 2))
+	if err != nil || got.Teams[0] != 3 || got.Teams[2] != 1 || got.Rates[0] != -3 || got.Rates[2] != 5 {
+		t.Errorf("teams %v, rates %v, %v", got.Teams, got.Rates, err)
 	}
 }

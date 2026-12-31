@@ -46,12 +46,9 @@ func TestSetupConfig(t *testing.T) {
 			s.SetSlot(2, client.SlotAI)
 			s.Teams = [client.MaxSlots]uint8{1, 1, 2, 2}
 		}, func(c *sim.Config) { c.Players, c.Teams = 3, []uint8{1, 1, 2} }},
-		{"a hard AI", func(s *client.GameSetup) { s.Levels[1] = 2 }, func(c *sim.Config) { c.Income = []float64{1, 1.5} }},
-		{"an easy AI waits", func(s *client.GameSetup) { s.Levels[1] = 1 }, func(c *sim.Config) {
-			c.Income, c.FirstAttacks = []float64{1, 0.5}, []uint64{0, 12000}
-		}},
-		{"an easy AI, right away", func(s *client.GameSetup) { s.Levels[1], s.Attack = 1, 1 }, func(c *sim.Config) { c.Income = []float64{1, 0.5} }},
-		{"after 5 minutes", func(s *client.GameSetup) { s.Attack = 2 }, func(c *sim.Config) { c.FirstAttacks = []uint64{0, 6000} }},
+		{"a hard AI", func(s *client.GameSetup) { s.Levels[1] = 2 }, func(c *sim.Config) { c.Levels[1] = uint8(ai.Hard) }},
+		{"half the income and three times", func(s *client.GameSetup) { s.Rates = [client.MaxSlots]int8{20, -5} }, func(c *sim.Config) { c.Income = []float64{3, 0.5} }},
+		{"after 5 minutes", func(s *client.GameSetup) { s.Attack = 1 }, func(c *sim.Config) { c.FirstAttacks = []uint64{0, 6000} }},
 		{"a flyer and a rusher", func(s *client.GameSetup) {
 			s.SetSlot(2, client.SlotAI)
 			s.Styles = [client.MaxSlots]uint8{0, 3, 1, 1}
@@ -62,8 +59,12 @@ func TestSetupConfig(t *testing.T) {
 	}
 	for _, c := range cases {
 		st, want := testSetup(client.SlotYou, client.SlotAI), base
+		want.Levels = slices.Clone(base.Levels)
 		c.set(&st)
 		c.want(&want)
+		for len(want.Levels) < want.Players {
+			want.Levels = append(want.Levels, uint8(ai.Normal))
+		}
 		if got := setupConfig(st, true); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: config %+v, want %+v", c.name, got, want)
 		}

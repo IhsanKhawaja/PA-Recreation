@@ -372,7 +372,7 @@ var lessons = []lesson{
 				}},
 			{title: "Gather an army",
 				why:   "Small raids will come: your commander can handle them. Use the time for more extractors, plants or a second factory.",
-				hint:  "Is your metal gauge full? Let your commander build a second factory.",
+				hint:  "Is your metal gauge blue? Then it is full: let your commander build a second factory.",
 				done:  func(v *lessonView) bool { return len(v.fighters()) >= armyWanted },
 				count: func(v *lessonView) (int, int) { return len(v.fighters()), armyWanted },
 				next:  func(v *lessonView) move { return v.waitForArmy() }},

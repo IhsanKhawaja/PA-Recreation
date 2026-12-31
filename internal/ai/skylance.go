@@ -26,7 +26,7 @@ const skyUntil = 12 * 1200
 // notePad takes in u, if it is something of an enemy's that makes satellites, on whatever
 // body: they fly to the others.
 func (p *Player) notePad(s *protocol.Snapshot, u *protocol.UnitState, d *defs.Def) {
-	if d.Announced && p.foe(u.Owner) && !out(*s, u.Owner) && (u.Built >= 1 || p.easy == nil) { // an easy or casual one is slow to see what it means
+	if d.Announced && p.foe(u.Owner) && !out(*s, u.Owner) && (u.Built >= 1 || !p.skill.stays) { // an easy one is slow to see what it means
 		p.pads++
 	}
 }

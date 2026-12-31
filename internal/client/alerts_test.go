@@ -388,16 +388,9 @@ func TestIdleNote(t *testing.T) {
 	busy, queued, theirs, site := au(3, 1, defs.BotFabricator, 100), au(5, 1, defs.BotFactory, 100), au(6, 2, defs.BotFabricator, 100), au(7, 1, defs.BotFactory, 100)
 	busy.Orders, queued.Queue, site.Built = 1, []protocol.DefID{defs.BotFabricator}, 0.5
 	units := []protocol.UnitState{au(1, 1, defs.Commander, 100), au(2, 1, defs.BotFabricator, 100), busy, au(4, 1, defs.BotFactory, 100), queued, theirs, site, au(8, 1, "fab_bot_combat", 100)}
-	n := countIdle(units, cat, 1)
-	if got := idleText(n, "F"); got != "Commander idle (Alt+C)   1 idle fabricator (F)   1 idle factory (Shift+F2)" {
+	b, f := countIdle(units, cat, 1)
+	if got := idleText(b, f, "F"); got != "1 idle fabricator (F)   1 idle factory (Shift+F2)" {
 		t.Errorf("got %q", got)
-	}
-	if n.factories != 2 { // the one on the way is none yet
-		t.Errorf("%d factories stand", n.factories)
-	}
-	units[0].Orders = 1
-	if countIdle(units, cat, 1).commander {
-		t.Error("a commander with orders is idle")
 	}
 	// The count beside it leaves out buildings and what is theirs.
 	units = append(units, au(9, 1, "light_tank", 100), au(10, 2, "light_tank", 100))
@@ -407,10 +400,10 @@ func TestIdleNote(t *testing.T) {
 	if got := unitsText(countOwn(units, cat, 3)); got != "7 units" { // only watches
 		t.Errorf("got %q", got)
 	}
-	if got := idleText(idleCount{idle: 3}, "F"); got != "3 idle factories (Shift+F2)" {
+	if got := idleText(0, 3, "F"); got != "3 idle factories (Shift+F2)" {
 		t.Errorf("got %q", got)
 	}
-	if got := idleText(idleCount{}, "F"); got != "" {
+	if got := idleText(0, 0, "F"); got != "" {
 		t.Errorf("nobody idle, but %q", got)
 	}
 }

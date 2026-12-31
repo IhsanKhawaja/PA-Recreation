@@ -432,7 +432,7 @@ func (p *Player) sendTroops(cmds []protocol.Command, o *outpost, near, far gate,
 // homeClear reports whether the AI knows of no enemy to fight at home: no commander, and no
 // building. An easy player's army stays a small one all the same.
 func (p *Player) homeClear() bool {
-	if p.haveEnemy || p.easy != nil {
+	if p.haveEnemy || p.skill.stays {
 		return false
 	}
 	_, left := p.leftover()

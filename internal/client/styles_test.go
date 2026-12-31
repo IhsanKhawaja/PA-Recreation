@@ -19,14 +19,43 @@ func TestStylesAreTheAIs(t *testing.T) {
 			t.Errorf("%s is style %d", s.name, s.style)
 		}
 	}
-	if aiStyles[0].style != 0 || attackChoices[0].minutes != attackUsual || aiLevels[0].quiet != 0 {
+	if aiStyles[0].style != 0 || attackChoices[0].minutes != 0 {
 		t.Error("where nobody chose, the match is not the one it was before there were styles")
 	}
-	if aiLevels[easyLevel].name != "Easy AI" || aiLevels[easyLevel].quiet == 0 {
-		t.Errorf("easy: %+v", aiLevels[easyLevel])
+}
+
+// The levels are Titans', in its order, and each stands for the computer player's own.
+func TestLevelsAreTheAIs(t *testing.T) {
+	want := []string{"Easy", "Normal", "Hard", "Relentless", "Absurd"}
+	levels := []ai.Level{ai.Easy, ai.Normal, ai.Hard, ai.Relentless, ai.Absurd}
+	if len(aiLevels) != int(ai.NumLevels) || len(levelOrder) != len(aiLevels) {
+		t.Fatalf("%d choices, %d listed, for %d levels", len(aiLevels), len(levelOrder), ai.NumLevels)
 	}
-	if c := aiLevels[casualLevel]; c.name != "Casual AI" || c.income != ai.CasualIncome || c.quiet <= 0 || c.quiet >= aiLevels[easyLevel].quiet {
-		t.Errorf("casual: %+v", c)
+	for i, l := range levelOrder {
+		if c := aiLevels[l]; c.name != want[i] || c.level != levels[i] {
+			t.Errorf("line %d is %+v, want %s", i, c, want[i])
+		}
+	}
+	if aiLevels[0].name != "Normal" || aiLevels[easyLevel].name != "Easy" {
+		t.Error("the usual one or Easy is another")
+	}
+}
+
+// A level changes nobody's income, and a rate changes only its own player's.
+func TestRates(t *testing.T) {
+	st := defaultSetup()
+	st.SetSlot(2, SlotAI)
+	for l := range aiLevels {
+		if st.Levels[1] = uint8(l); st.Incomes() != nil {
+			t.Errorf("%s makes %v", aiLevels[l].name, st.Incomes())
+		}
+	}
+	st.Rates = [MaxSlots]int8{5, 0, lowRate, 7}
+	if got := st.Incomes(); !slices.Equal(got, []float64{1.5, 1, 0}) {
+		t.Errorf("incomes %v", got)
+	}
+	if rateText(0) != "1.0x" || rateText(highRate) != "5.0x" || rateText(-3) != "0.7x" {
+		t.Error(rateText(0), rateText(highRate), rateText(-3))
 	}
 }
 
@@ -67,22 +96,21 @@ func TestRandomStyle(t *testing.T) {
 // saved matches, and a match from before there was any still opens.
 func TestStylesTravel(t *testing.T) {
 	st := defaultSetup()
-	st.Styles, st.Attack = [MaxSlots]uint8{0, 2, 4, 0}, 3
+	st.Styles, st.Attack, st.Rates = [MaxSlots]uint8{0, 2, 4, 0}, 3, [MaxSlots]int8{40, -10, 0, 3}
 	b, err := encodeMatch(st)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := decodeMatch(b); err != nil || got.Styles != st.Styles || got.Attack != 3 {
+	if got, err := decodeMatch(b); err != nil || got.Styles != st.Styles || got.Attack != 3 || got.Rates != st.Rates {
 		t.Error(got, err)
 	}
 	old, err := decodeMatch([]byte(`{"Seed":3,"Size":1,"Planets":2,"Metal":0,"Teams":[0,0,0,0],"Levels":[0,1,0,0]}`))
-	if err != nil || old.Attack != 0 || old.Styles != [MaxSlots]uint8{} {
+	if err != nil || old.Attack != 0 || old.Rates != [MaxSlots]int8{} || old.Styles != [MaxSlots]uint8{} {
 		t.Error("an older match:", old, err)
 	}
 }
 
-// Somebody new gets an easy opponent. Whoever has played gets their last one, or the next
-// level after beating Easy or Casual. Their own choice stays when the screen opens again.
+// Somebody new gets an easy opponent. Whoever has played gets their last one. Their own choice stays when the screen opens again.
 func TestSetupSuggestsAnOpponent(t *testing.T) {
 	a := &App{cfg: Config{SettingsPath: t.TempDir() + "/settings.json"}}
 	a.menu.setup = defaultSetup()
@@ -112,8 +140,7 @@ func TestSetupSuggestsAnOpponent(t *testing.T) {
 		tip   bool
 	}{
 		{"lost to Easy", []savedMatch{match(easyLevel, false), match(0, true)}, easyLevel, false},
-		{"beat Easy", []savedMatch{match(easyLevel, true)}, casualLevel, true},
-		{"beat Casual", []savedMatch{match(casualLevel, true), match(easyLevel, true)}, 0, true},
+		{"beat Easy", []savedMatch{match(easyLevel, true)}, easyLevel, false},
 		{"lost to Normal", []savedMatch{match(0, false)}, 0, false},
 		{"beat Hard", []savedMatch{match(2, true)}, 2, false},
 		{"only watched and played with others", []savedMatch{watched, online}, easyLevel, false},
