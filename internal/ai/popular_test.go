@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -142,6 +143,25 @@ func TestStrikerSendsAllAtOnce(t *testing.T) {
 	}
 	if n := sent(11*1200 + 100); n != strikeFirst {
 		t.Errorf("%d of %d leave", n, strikeFirst)
+	}
+}
+
+// Bombers that had to help out at home wait for the strike again afterwards.
+func TestStrikerCallsItsBombersBack(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td).Playing([]uint8{0, uint8(Striker)}, nil)
+	sc.add(2, 100, defs.AirBomber, sc.at(10, 0), 0)
+	for i := range 20 {
+		sc.add(1, 200+protocol.EntityID(i), defs.VehicleTank, sc.at(60, float64(i)*0.1), 0)
+	}
+	p.Think(sc.snap(9 * 1200))
+	if r := p.army[0].role; r != roleDefend {
+		t.Fatalf("role %d while the base is overrun", r)
+	}
+	sc.units = slices.DeleteFunc(sc.units, func(u protocol.UnitState) bool { return u.ID >= 200 && u.ID < 220 })
+	p.Think(sc.snap(9*1200 + 200))
+	if r := p.army[0].role; r != roleHome {
+		t.Errorf("role %d afterwards", r)
 	}
 }
 

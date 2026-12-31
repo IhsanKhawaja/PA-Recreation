@@ -146,7 +146,7 @@ const (
 
 // openSky sends them, every reaimEvery ticks. Flyers do it with their own groups (bombTarget).
 func (p *Player) openSky(cmds []protocol.Command) []protocol.Command {
-	if p.style == Flyer || p.quiet() || p.tick < p.lastOpen+reaimEvery {
+	if p.flies() || p.quiet() || p.tick < p.lastOpen+reaimEvery {
 		return cmds
 	}
 	p.lastOpen = p.tick

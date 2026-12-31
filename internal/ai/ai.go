@@ -1626,7 +1626,13 @@ func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
 	var groups []group // in order of their first unit's ID
 	for i := range p.army {
 		s := &p.army[i]
-		if s.role == roleFleet || s.role == roleStrike || s.role == roleWing || s.role == roleAway || p.saved(s, serious) {
+		if s.role == roleFleet || s.role == roleStrike || s.role == roleWing || s.role == roleAway {
+			continue
+		}
+		if p.saved(s, serious) {
+			if s.role == roleDefend {
+				s.role = roleHome
+			}
 			continue
 		}
 		t, ok := th.target(s.def)

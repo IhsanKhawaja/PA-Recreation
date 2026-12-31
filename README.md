@@ -95,7 +95,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Multiplayer** for up to eight, on up to eight teams, by join code ([more below](#playing-with-others)).
 - **A computer opponent** that plays by your rules, fog included. It expands to other planets, gathers its waves before they attack,
   retreats when it is losing, brings artillery against turrets and anti-air against bombers, and builds advanced
-  factories and titans once it is rich. You choose how good it is, how it plays (balanced, rusher, builder, flyer, or one of
+  factories and titans once it is rich. You choose how good it is, how it plays (eleven styles, from rusher and turtle to artillery, swarm and bomber strike, or one of
   them at random) and when it may first attack.
 - **Everything you see is made in code:** models, textures and planets are generated in Go when the game starts. The only
   files in it are two free fonts and the sound.
@@ -195,7 +195,9 @@ seconds for each ten minutes of it. So a match can only go on in the version of 
 
 Up to eight play in one match, people and computers mixed. A computer player can be easy, normal, hard or extreme, which
 means half, once, one and a half or 2.2 times the usual metal and energy. The easy one also attacks in small groups, and not in the first ten minutes.
-Beside its level you choose how it plays: a rusher comes early with small groups, a builder digs in and comes late with a big army, a flyer sends bombers. 
+Beside its level you choose how it plays: a rusher comes early with small groups, a builder digs in and comes late with a big army, a flyer sends bombers. A turtle
+sits in a fortress, an artillery player's guns and a creeper's towers come closer step by step, a swarm floods you with cheap units, an orbital player sends laser satellites, a
+bomber strike comes all at once, and an expander goes for metal first. 
 Every team has a card in the lobby: **+ AI** adds a computer to it, **+ Player** a place for somebody to join, the arrows (or dragging) move a player to another
 team, and the cross takes them out. **Add team** makes another one, up to eight; **Two teams** and **Free for all** sort everybody at once. Guests can take any open place.
 The same cards are there for a match against the computer alone. Allies share what they see, don't shoot at each other and win

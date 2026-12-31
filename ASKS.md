@@ -37,6 +37,8 @@ delete the row. Agents: add a row whenever you guess a number.
 | Easy computer: size of its attacks and army | 400 metal, +200 each, 2.5 min apart; army 1,500 metal, +150 a minute after the 5th; no satellites or advanced things before minute 25 | Mine, tried against slow hands (`simbench -beginner`), never against a real beginner | In game |
 | When Easy first attacks | after 10 minutes | Mine; the setup screen has right away, 5, 10 and 15 | In game |
 | The styles' numbers | `ai/style.go`, `rush.go`, `wing.go` | Mine: tuned so that each wins about two matches in five or more against Balanced | In game |
+| The popular plans' numbers | `turtle.go`, `artillery.go`, `swarm.go`, `orbiter.go`, `striker.go`, `creeper.go`, `expander.go` in `ai/` | Mine: tuned so that each plays its plan and wins now and then against Balanced; the weaker ones are meant to be recognized, not to win half | In game |
+| When satellites and the bomber strike may come on the usual income | minute 10 | Ours: they end a match without a battle | In game |
 | Speed of the view at the edge of the screen | half of the arrow keys', at most 0.5 rad/s, full after 0.35 s | The playtest found it far too fast; I found no number for PA's | In game |
 | What makes an army that is announced | 15 armed units within 130 of each other, 320 or nearer to a building or the commander; news again at 1.6 times as many, or after a minute | Neither game says it; both only tell of attacks that have begun | In game |
 | When an armed satellite is announced | once it is 90 or less short of having something of yours in range, at most every 30 s | As above | In game |

@@ -80,8 +80,11 @@ func (p *Player) bombRun(cmds []protocol.Command) (_ []protocol.Command, ok bool
 			group = append(group, s)
 		}
 	}
+	// Where the commander was last, or else where there is something of the enemy's: from up
+	// there the bombers see a whole base.
+	goal, known := p.waveTarget()
 	if b.out == 0 {
-		if !p.haveEnemy || p.tick < p.surprise() || len(group) < strikeFirst+strikeMore*b.groups {
+		if !known || p.tick < p.surprise() || len(group) < strikeFirst+strikeMore*b.groups {
 			return cmds, true
 		}
 		b.out, b.found, b.run = len(group), p.tick, true
@@ -90,7 +93,7 @@ func (p *Player) bombRun(cmds []protocol.Command) (_ []protocol.Command, ok bool
 	if p.seeCmdr {
 		b.found = p.tick
 	}
-	if len(group) <= strikeLeast || p.tick > b.found+strikeGiveUp || !p.haveEnemy {
+	if len(group) <= strikeLeast || p.tick > b.found+strikeGiveUp || !known {
 		var ids []protocol.EntityID
 		for _, s := range group {
 			s.order(roleRetreat, p.rally(), 0)
@@ -103,16 +106,16 @@ func (p *Player) bombRun(cmds []protocol.Command) (_ []protocol.Command, ok bool
 		return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdMove, Units: ids, Body: p.td.Body, Pos: p.rally()}), true
 	}
 	// Together: they gather above their own base first, which is what being at home is.
-	target := protocol.EntityID(0)
+	target, at := protocol.EntityID(0), goal.pos
 	if p.seeCmdr {
-		target = p.enemyCmdr.id
+		target, at = p.enemyCmdr.id, p.enemyCmdr.pos
 	}
 	var ids []protocol.EntityID
 	for _, s := range group {
-		if s.role == roleWing && s.orders > 0 && s.aimID == target && (target != 0 || dist(s.aim, p.enemyCmdr.pos) <= reaimDist) {
+		if s.role == roleWing && s.orders > 0 && s.aimID == target && (target != 0 || dist(s.aim, at) <= reaimDist) {
 			continue
 		}
-		s.order(roleWing, p.enemyCmdr.pos, target)
+		s.order(roleWing, at, target)
 		ids = append(ids, s.id)
 	}
 	if len(ids) == 0 {
@@ -121,5 +124,5 @@ func (p *Player) bombRun(cmds []protocol.Command) (_ []protocol.Command, ok bool
 	if target != 0 {
 		return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttack, Units: ids, Target: target}), true
 	}
-	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdMove, Units: ids, Body: p.td.Body, Pos: p.enemyCmdr.pos}), true
+	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdMove, Units: ids, Body: p.td.Body, Pos: at}), true
 }
