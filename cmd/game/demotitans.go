@@ -99,7 +99,6 @@ var titansScenes = []scene{
 			ids = append(ids, s.put(defs.VehicleTank, s.me, -60+float64(i%3)*16, -40+float64(i/3)*16, 300, 0))
 		}
 		s.give(protocol.CmdMove, 0, false, 500, 60, 0, ids...)
-		s.look(-60, 90, -120, 0, 0)
 		s.play(1)
 		client.DemoGesture.Sel, client.DemoGesture.Follow = ids, true
 	}},
