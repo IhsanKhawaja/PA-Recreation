@@ -232,6 +232,7 @@ func TestAlertGoesToTheUnit(t *testing.T) {
 		t.Errorf("body %d, over %v", a.focus, a.cam.Dir)
 	}
 	a.clickAlert(alert{Kind: alertLost, Body: 1, Pos: mathx.V3(0, 0, -500), Unit: 77})
+	a.flight.land(&a.cam) // on the planet in view it flies there
 	if rl.Vector3Distance(a.cam.Dir, rl.NewVector3(0, 0, -1)) > 1e-3 {
 		t.Errorf("over %v", a.cam.Dir)
 	}

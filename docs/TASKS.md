@@ -69,6 +69,18 @@
 - [x] 👁 Zooming in goes to the ground under the mouse.
   - [ ] Follow-up: nobody has tried any of it with a real keyboard, mouse or trackpad on a Mac or on Windows.
 
+## The camera as in Titans (Ihsan, 2026-12-31: "the camera feels really akward, look how pat does it")
+- [x] 👁 What is under the mouse stays there while zooming in; the wheel glides instead of jumping, and in and out are the same size.
+- [x] 👁 The view runs on for a moment after the arrows, and a planet that is let go of while it is pulled turns on. Settings > General > Camera glide, 0 = off.
+- [x] The arrows no longer whirl the planet past from far out. Two at once are no faster than one.
+- [x] The tilt comes later on the way down; it begins and ends where it did (CAM6).
+- [x] Alt + middle-drag and Alt + left or right turn the view, Alt + up or down zoom.
+- [x] An alert on the planet in view is flown to. Other jumps stay cuts.
+- [x] A Mac's slow wheel notches count in full and its quick ones don't leap; a trackpad is four times calmer, and sideways swipes don't zoom.
+  - [ ] Follow-up: try the wheel and the trackpad on a real Mac. The numbers are from what macOS is documented to send (`wheelSense`).
+  - [ ] Follow-up: pinching does nothing. raylib doesn't pass it on, so it takes a little Mac code of our own, which has to be built and tried on a Mac.
+  - [ ] Follow-up, his call: Titans follows a group whose number is pressed twice, and what is selected with T. Here the view goes there once.
+
 ## The rest of the playtest and of the practice match (Ihsan, 2026-12-29: "fix whatever needs fixing")
 - [x] 👁 Ctrl + Shift + number adds to the group; Shift + number saves the view, as before (Ihsan). On a Mac groups are Command + number (Control is macOS's own).
 - [x] 👁 Tab goes through the selected kinds, and a click on the only kind's picture goes there.

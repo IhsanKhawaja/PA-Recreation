@@ -190,7 +190,7 @@ func (a *App) runLineup() {
 		}
 		ctl := a.camControls(false) // the player's key bindings and camera speeds (U1 settings)
 		ctl.edgePan = false         // a cursor resting at the edge would spin the lineup
-		cam.Update(float64(rl.GetFrameTime()), camRadius, ctl)
+		a.glide.frame(&cam, float64(rl.GetFrameTime()), camRadius, ctl, 0, 0, 0)
 		c3 := cam.Camera3D()
 
 		rl.BeginDrawing()
