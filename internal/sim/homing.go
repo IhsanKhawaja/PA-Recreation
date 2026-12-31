@@ -25,13 +25,17 @@ const (
 // homes reports whether p steers.
 func (p *Projectile) homes() bool { return p.Dir != (mathx.Vec3{}) }
 
+// chases reports whether wp's shots at t steer. Only aircraft are chased: shots at
+// anything else fly as they were aimed.
+func chases(wp *defs.Weapon, t *Unit) bool {
+	return wp.Homing > 0 && t.Layer == protocol.LayerAir
+}
+
 // seek makes p, a shot of wp just fired at t, a missile that steers, if wp's do.
-// Only aircraft are chased: shots at anything else fly as they were aimed.
 func (p *Projectile) seek(wp *defs.Weapon, t *Unit) {
-	if wp.Homing <= 0 || t.Layer != protocol.LayerAir {
-		return
+	if chases(wp, t) {
+		p.Dir, p.Life = p.Aim.Sub(p.Pos).Norm(), homingLife
 	}
-	p.Dir, p.Life = pathStart(p.Pos, p.Aim, 0), homingLife
 }
 
 // quarry is the unit p is after, or nil once it is dead or has left the planet.

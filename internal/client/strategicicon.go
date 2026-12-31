@@ -5,11 +5,13 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // Strategic icons (I1). Every def has a simple 2D icon: the shape says what
 // class it is, the glyph inside says what it does. The pure parts (specs,
-// zoom threshold, pixel sizes) are here; strategicicondraw.go draws them.
+// bars) are here, when they show and how large they are in icondistance.go;
+// strategicicondraw.go draws them.
 
 // iconShape is the outline of a strategic icon: one per class.
 type iconShape uint8
@@ -234,105 +236,11 @@ func iconSpecFor(d protocol.DefInfo) iconSpec {
 	return iconSpec{Shape: shapeSquare, Glyph: glyphQuestion}
 }
 
-// Zoom thresholds, in body radii of camera distance. Icon view starts a
-// little before CAM1's system view (planetEnterZoom) and ends lower than it
-// starts, so hovering at the edge does not flicker.
-const (
-	iconEnterZoom = 4.5
-	iconExitZoom  = 3.9
-)
-
-// Icon view trigger (AT1): icons switch on where the zoom tilt (CAM5) reaches
-// iconTiltDeg (90% top-down), derived from the same curve as the camera, and
-// off again iconBandFrac of the tilt range's distance span closer in.
-const (
-	iconTiltDeg  = 9.0
-	iconBandFrac = 0.03
-)
-
-// iconCurveMaxTilt is the closest-zoom tilt the icon trigger was tuned on
-// (before CAM6 raised maxTilt to 85 degrees); the trigger keeps its own curve.
-const iconCurveMaxTilt = 80 * math.Pi / 180
-
-// iconTriggerReach (I3): icons appear this many times as far out from the
-// closest zoom as before.
-const iconTriggerReach = 2.3
-
-// iconTriggerDist is the camera distance at which zoomTilt (base tilt,
-// no offset) equals iconTiltDeg, for a camera zooming from minDist to
-// farDist. 0 if the range is empty or farDist is unknown.
-func iconTriggerDist(minDist, farDist float64) float64 {
-	if farDist <= minDist {
-		return 0
-	}
-	want := iconTiltDeg * math.Pi / 180
-	z := math.Sqrt(math.Max(0, (want-defaultTilt)/(iconCurveMaxTilt-defaultTilt)))
-	return farDist - float64(z*(farDist-minDist))
-}
-
-// iconTriggerScale (AT2) moves the icon trigger further out: the trigger
-// altitude above the surface is this many times the 9-degree tilt altitude.
-const iconTriggerScale = 1.35
-
-// scaleIconTrigger returns trig moved out so its altitude above the surface
-// (trig - radius) is iconTriggerScale times larger. 0 stays 0.
-func scaleIconTrigger(trig, radius float64) float64 {
-	if trig <= 0 {
-		return 0
-	}
-	return radius + float64(iconTriggerScale*(trig-radius))
-}
-
-// nextIconMode applies the thresholds with hysteresis. dist and radius are
-// the planet camera's distance (from the body center) and the focused body's
-// radius; trigger is iconTriggerDist (0 = use the old zoom thresholds).
-// band is the hysteresis in distance units.
-func nextIconMode(on bool, dist, radius, trigger, band float64) bool {
-	if radius <= 0 {
-		return false
-	}
-	if trigger > 0 {
-		if on {
-			return dist >= trigger-band
-		}
-		return dist >= trigger
-	}
-	if on {
-		return dist > iconExitZoom*radius
-	}
-	return dist >= iconEnterZoom*radius
-}
-
 // iconAlphaScale makes icons slightly see-through.
 const iconAlphaScale = 0.9
 
 // iconAlpha applies iconAlphaScale to an alpha value.
 func iconAlpha(a uint8) uint8 { return uint8(float64(a) * iconAlphaScale) }
-
-// Icon size (AT1): a world-object-like size that shrinks with distance to the
-// camera, clamped so far icons stay readable. iconSizeNumer / distance is the
-// unit icon's pixel side; structures and the commander are larger. All
-// icon-size constants live here.
-const (
-	iconSizeNumer   = 16000.0 // unit icon px * camera distance (world units)
-	iconMinPx       = 9.0
-	iconMaxPx       = 28.0
-	iconStructScale = 1.25
-	iconCmdrScale   = 1.4
-)
-
-// iconScreenPx is the side of d's icon on screen for an object dist away
-// from the camera.
-func iconScreenPx(d protocol.DefInfo, dist float64) float64 {
-	px := iconSizeNumer / math.Max(dist, 1)
-	switch {
-	case d.ID == defs.Commander:
-		px *= iconCmdrScale
-	case d.Kind == protocol.DefStructure:
-		px *= iconStructScale
-	}
-	return math.Max(iconMinPx, math.Min(iconMaxPx, px))
-}
 
 // Icon health bar (I4): a thin bar under the icon, hidden at full health.
 const (
@@ -354,11 +262,11 @@ func iconBarVisible(u protocol.UnitState) bool {
 }
 
 // iconBarSize is the bar's width and height in whole pixels for an icon
-// size px wide: as wide as the icon (9 px at the minimum), 2 px tall at the
-// minimum, up to 4 px on the largest icons.
+// size px wide: as wide as the icon, 2 px tall on the smallest, up to 4 px on
+// the largest icons.
 func iconBarSize(size float64) (w, h float32) {
 	w = float32(math.Round(size))
-	h = float32(math.Round(iconBarMinH + (size-iconMinPx)/(iconMaxPx-iconMinPx)*(iconBarMaxH-iconBarMinH)))
+	h = float32(math.Round(mathx.Clamp(size/iconMaxPx*iconBarMaxH, iconBarMinH, iconBarMaxH)))
 	return w, h
 }
 
@@ -369,12 +277,4 @@ func iconBarFill(w float32, f float64) float32 {
 		return 0
 	}
 	return float32(math.Max(1, math.Round(float64(w)*math.Min(f, 1))))
-}
-
-// reachIconTrigger (I3) stretches trig's distance from minDist by iconTriggerReach.
-func reachIconTrigger(trig, minDist float64) float64 {
-	if trig <= 0 {
-		return 0
-	}
-	return minDist + float64(iconTriggerReach*(trig-minDist))
 }
