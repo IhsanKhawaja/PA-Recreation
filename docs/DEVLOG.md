@@ -2459,3 +2459,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how it feels to a person, and the frame rate on the Mac. Our bombers turn a full circle a second, those of Titans take over three (110 degrees a second).
 - **Clip:** `game -demo-stage airraid`; picture: `docs/screenshots/anti-air.jpg`
 - **How I steered / corrected the agent:** Ihsan: "anti air feels really weak since we added prediction to all units. either make anti air have slight homing or flak so it can better deal with bombers."
+
+## 2026-12-31 16:00 — A match without titans, missiles or satellites
+- **Session/branch:** client/unit-limits (cloud thread)
+- **What was built:** A second list beside the rules, in the setup and the lobby: all units, no titans, no missiles, "conventional" (neither), no orbit, basic units, land and sea. What is left out is in nobody's menus, and the computers plan without it.
+- **Titans:** its lobby has a list of every single unit to leave out. Seven choices that make a different game each fit on one line and need no explaining; a full list can come when somebody misses it.
+- **Measured:** 36 computer matches, six for each choice: all end, after 14 to 16 minutes on average.
+- **Pictures:** `docs/screenshots/unit-limits.jpg` (`-demo-menu setup-units`)

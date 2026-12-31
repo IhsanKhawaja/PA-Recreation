@@ -15,7 +15,7 @@ func TestRuleValues(t *testing.T) {
 		bounty float64
 		sudden bool
 		sand   bool
-	}{{"Normal", 0, false, false}, {"Bounty", 0.25, false, false}, {"Sudden death", 0, true, false}, {"Bounty and sudden death", 0.25, true, false}, {"Sandbox", 0, false, true}}
+	}{{"Normal", 0, false, false}, {"Bounty", 0.25, false, false}, {"Sudden death", 0, true, false}, {"Both", 0.25, true, false}, {"Sandbox", 0, false, true}}
 	if len(want) != len(matchRules) {
 		t.Fatal(len(matchRules), "rules")
 	}

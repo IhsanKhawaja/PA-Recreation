@@ -25,6 +25,7 @@ func withAIOver(game ai.Sim, w *sim.World, list string) (ai.Sim, error) {
 		list = allPlayers(len(w.Players), nil)
 	}
 	var players []*ai.Player
+	cfg := w.Config()
 	for _, f := range strings.Split(list, ",") {
 		n, err := strconv.Atoi(strings.TrimSpace(f))
 		if err != nil || n < 1 || n > len(w.Players) {
@@ -34,7 +35,7 @@ func withAIOver(game ai.Sim, w *sim.World, list string) (ai.Sim, error) {
 		if !ok {
 			return nil, fmt.Errorf("-ai: body %d has no terrain", homeOf(protocol.PlayerID(n)))
 		}
-		players = append(players, ai.New(protocol.PlayerID(n), td).At(w.Config().Levels).Playing(w.Config().Styles, w.Config().FirstAttacks))
+		players = append(players, ai.New(protocol.PlayerID(n), td).At(w.Config().Levels).Playing(cfg.Styles, cfg.FirstAttacks).Without(cfg.LockedFor(protocol.PlayerID(n))))
 	}
 	return ai.NewDriver(game, players...), nil
 }

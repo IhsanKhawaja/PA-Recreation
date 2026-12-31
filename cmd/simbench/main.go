@@ -16,6 +16,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
 func main() {
@@ -33,6 +34,7 @@ func main() {
 	levels := flag.String("levels", "", "how good the computer players are, in ID order: easy, normal, hard, relentless or absurd, like absurd,easy")
 	styles := flag.String("styles", "", "how the computer players play, in ID order, like rusher,balanced: "+strings.Join(styleNames, ", "))
 	bounty := flag.Float64("bounty", 0, "what destroying a commander adds to the income for the rest of the match, as a share of the usual, like 0.25")
+	limit := flag.Int("limit", 0, "what nobody can build, an index into defs.Limits: 1 no titans, 2 no missiles, 3 neither, 4 no orbit, 5 basic units, 6 land and sea")
 	sudden := flag.Bool("sudden", false, "sudden death: a team of -teams is out with its first commander")
 	quiet := flag.String("quiet", "", "the minutes before which each computer player doesn't attack, like 0,10")
 	beginner := flag.String("beginner", "", "sweep: comma-separated player IDs that a beginner plays (beginner.go), instead of the computer")
@@ -99,6 +101,7 @@ func main() {
 	}
 	cfg.StartMetal = *startMetal
 	cfg.Bounty, cfg.SuddenDeath = *bounty, *sudden
+	cfg.Without(cfg.Players, defs.Barred(*limit))
 	cfg.Moon, cfg.Bodies = *moon, *bodies
 	cfg.Sun = *sun
 	cfg.Cliffs = *cliffs
