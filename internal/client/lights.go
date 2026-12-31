@@ -66,7 +66,7 @@ var lightDecals decalCrowd
 func (a *App) drawLights(alpha float64) {
 	b := &lightDecals
 	b.reset()
-	sun := sunPosition(a.curr)
+	sun, dark := sunPosition(a.curr), 1-a.openingLight()
 	for i := range a.units {
 		v := &a.units[i]
 		if v.state.Body == 0 || v.off || v.info.Layer == protocol.LayerOrbital {
@@ -76,7 +76,7 @@ func (a *App) drawLights(alpha float64) {
 		if pm == nil {
 			continue
 		}
-		s := lightIntensity(v.up.Dot(sunDirAt(sun, v.ground))) * buildScale(v.state.Built)
+		s := lightIntensity(v.up.Dot(sunDirAt(sun, v.ground))) * buildScale(v.state.Built) * dark
 		if s < 0.01 {
 			continue
 		}

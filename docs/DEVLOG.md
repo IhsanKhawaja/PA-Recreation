@@ -2404,3 +2404,17 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how it feels by hand, the speed on the Mac, and an online match between two homes.
 - **Titans:** the leads were forum posts about its flow fields and a write-up of Supreme Commander 2's; its own numbers for how close units pass buildings aren't public.
 - **How I steered / corrected the agent:** Ihsan: "Pathfinding in bases is really bad and in tight spaces. fix that".
+
+## 2026-12-31 07:15 — Cheaper panels, daylight at the start, markers in sight
+- **Session/branch:** client/cheaper-panels (cloud thread)
+- **What was built:** (1) The panels of a match are collected in Go and sent to the graphics card in one piece instead of corner by corner (`panelbatch.go`). (2) Every match begins in daylight: the night side is as bright as the day for three minutes, then night falls there until minute 6. (3) The arrows to other planets stay clear of the gauges, the player list and every panel.
+- **Why the panels were slow:** thin lines and letters. The rim of the small map alone took about 2,500 calls from Go into raylib in every frame.
+- **Numbers:** the processor's work for the panels fell from 0.42 to 0.07 ms a frame on this machine (commander and 20 titans selected, build menu open, alerts up; health bars and icons not counted). With the drawing calls in software, 1.48 → 1.03 ms.
+- **Same picture:** 18 screens of a match (build menus, tooltips, 40 selected units, graphs, pause, the war, 960x600 to 1920x1200) drawn both ways in one frame over a striped background: not one pixel differs.
+- **Daylight:** in 300 new matches with 2, 4 and 8 players the first player stood in the dark in 144, and somebody did in 284. No turn of the planet helps everybody, since two starts are almost opposite each other, and turning it would have needed a new network version. So it is the light, by the match's clock, the same for everybody. Eight starts compared, on jungle, desert, ice, lava and metal: the dark ones come out as bright as those in the sun, and those in the sun haven't changed.
+- **Markers:** the arrow fit between the metal and the energy gauge, behind their shade. A test goes around all 360 degrees at seven window sizes and three panel sizes.
+- **What went wrong:** comparing screenshots of two runs said nothing, because the computers think beside the frame and no two runs are alike. Hence both ways in one frame. The timing of whole frames is no use here either: without a graphics card a frame takes 400 ms.
+- **Titans:** nothing found that says it lights a dark start; there it can be night too. The three minutes are our guess (ASKS.md).
+- **Not known:** the speed on the Mac (commands in `docs/measure/MEASURE.md`), and how nightfall feels to a person. On the dark side things throw no shadow in these first minutes.
+- **Pictures:** `docs/screenshots/daylight-near-before-after.jpg`, `marker-before-after.jpg`
+- **How I steered / corrected the agent:** Ihsan, going to sleep: "further replicate PAT overnight and do any changes needed / find tasks that can be done."

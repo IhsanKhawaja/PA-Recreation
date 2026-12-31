@@ -149,7 +149,7 @@ func drawGlass(g glass, r screenRect, tint rl.Color) {
 		g.w, g.h, g.soft, g.inset, g.thick, g.arm = up(g.w), up(g.h), up(g.soft), up(g.inset), g.thick*float32(zoom), g.arm*float32(zoom)
 	}
 	t, k := cachedTexture(g, g.picture), float32(zoom)
-	rl.DrawTextureEx(t, rl.NewVector2(onPixel(r.Min.X)-float32(g.pad())/k, onPixel(r.Min.Y)-float32(g.pad())/k), 0, 1/k, tint)
+	drawScaled(t, rl.NewVector2(onPixel(r.Min.X)-float32(g.pad())/k, onPixel(r.Min.Y)-float32(g.pad())/k), 1/k, tint)
 }
 
 // hairline is the width of a line of light.
@@ -234,7 +234,7 @@ func visorBar(r screenRect, col rl.Color) {
 	glow.A = uint8(int(col.A) * 70 / 255)
 	long := max(w, h)
 	shadeOval(rl.NewVector2(float32(r.Min.X)+w/2, float32(r.Min.Y)+h/2), w/2+0.06*long, h/2+0.06*long, glow)
-	rl.DrawRectangleRec(rl.NewRectangle(float32(r.Min.X), float32(r.Min.Y), w, h), col)
+	fillRect(rl.NewRectangle(float32(r.Min.X), float32(r.Min.Y), w, h), col)
 }
 
 // visorRule is a thin line of light through pts, with a dark edge so that it shows

@@ -183,7 +183,8 @@ float slantSize(vec3 p) {
     return 0.5 * log2(max(max(area / max(most, 1e-20), most * 0.04), 1e-12)) + log2(float(textureSize(detailMap, 0).x)) - 0.5;
 }
 
-struct Sky { vec3 L; vec3 up; vec3 sun; float day; };
+struct Sky { vec3 L; vec3 up; vec3 sun; float day; float open; };
+uniform float opening; // how much daylight a match begins with where the sun isn't (openingLight in sun.go)
 
 Sky skyAt(vec3 p) {
     Sky s;
@@ -193,6 +194,8 @@ Sky skyAt(vec3 p) {
     s.up = normalize(p - planetPos);
     float h = dot(s.up, s.L);
     s.day = smoothstep(-0.12, 0.25, h);
+    s.open = opening * (1.0 - s.day);
+    s.day += s.open;
     float low = 1.0 - smoothstep(0.0, 0.45, h); // the sun reddens near the horizon
     s.sun = mix(mix(vec3(1.0, 0.945, 0.86), vec3(1.0, 0.92, 0.80), field), mix(vec3(1.0, 0.56, 0.28), vec3(1.0, 0.60, 0.34), field), low * 0.75) * (4.6 + 0.1 * field) * smoothstep(-0.06, 0.12, h);
     s.sun *= eclipse(p, s.L, d);
@@ -221,10 +224,16 @@ vec3 skyLight(Sky s, vec3 d, float rough) {
 // units keep their shape in the dark. Colors pale in it. moonshine is how much light
 // and how pale.
 uniform vec2 moonshine;
+vec3 aboveNight(Sky s) { return normalize(s.up + vec3(0.42, 0.0, 0.42)); }
 vec3 moonlight(Sky s, vec3 n, vec3 dif) {
-    vec3 M = normalize(s.up + vec3(0.42, 0.0, 0.42));
+    vec3 M = aboveNight(s);
     float w = dot(n, M) * 0.5 + 0.5;
     return mix(dif, vec3(dot(dif, vec3(0.3, 0.59, 0.11))), moonshine.y) * vec3(0.46, 0.64, 1.0) * moonshine.x * w * w * (1.0 - s.day);
+}
+
+// openingSun is daylight from there while a match begins, as strong as the sun's.
+vec3 openingSun(Sky s, vec3 n, vec3 dif) {
+    return dif / PI * vec3(1.0, 0.935, 0.84) * 4.4 * max(dot(n, aboveNight(s)), 0.0) * s.open;
 }
 
 // surface is the light leaving a point: sun through a GGX lobe, plus the sky.
@@ -241,7 +250,7 @@ vec3 surface(Sky s, vec3 p, vec3 n, vec3 albedo, float metal, float rough, float
     float G = 1.0 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k) * 4.0);
     vec3 F = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
     vec3 c = (dif * (1.0 - F) / PI + min(D * G, 60.0) * F) * s.sun * nl * shade;
-    c += (dif * skyLight(s, n, 1.0) * 0.62 + moonlight(s, n, dif)) * ao;
+    c += (dif * skyLight(s, n, 1.0) * 0.62 + moonlight(s, n, dif) + openingSun(s, n, dif)) * ao;
     vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
     float a4 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
     vec2 ab = vec2(-1.04, 1.04) * a4 + r.zw;
@@ -1121,7 +1130,7 @@ void main() {
     s = skyAt(camPos); // the planet is small: light the whole dome by the sun where the camera is
     float thick = cloudAt(normalize(up + s.L * 0.035));
     vec3 V = normalize(fragPos - camPos);
-    vec3 sun = mix(vec3(1.0, 0.95, 0.87), vec3(1.0, 0.6, 0.35), 1.0 - smoothstep(0.0, 0.3, dot(s.up, s.L))) * 4.6 * s.day;
+    vec3 sun = mix(vec3(1.0, 0.95, 0.87), vec3(1.0, 0.6, 0.35), (1.0 - smoothstep(0.0, 0.3, dot(s.up, s.L))) * (1.0 - s.open)) * 4.6 * s.day;
     vec3 c = sun * mix(0.42, 0.10, thick) + sun * pow(max(dot(V, s.L), 0.0), 8.0) * (1.0 - a) * 0.5;
     c += vec3(0.30, 0.42, 0.62) * s.day;
     float d = length(fragPos - camPos);

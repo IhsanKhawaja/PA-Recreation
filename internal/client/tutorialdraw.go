@@ -177,9 +177,9 @@ func flow(ps []piece, x, y, w, v float64, col rl.Color, draw bool) float64 {
 // keyCap draws a key with its name on it.
 func keyCap(r screenRect, name string, size int32, a uint8) {
 	base := rl.NewRectangle(float32(r.Min.X), float32(r.Min.Y), float32(r.Max.X-r.Min.X), float32(r.Max.Y-r.Min.Y))
-	rl.DrawRectangleRounded(base, 0.28, 6, rl.NewColor(10, 14, 18, a))
+	fillRound(base, 0.28, 6, rl.NewColor(10, 14, 18, a))
 	top := rl.NewRectangle(base.X+1.5, base.Y+1, base.Width-3, base.Height-4)
-	rl.DrawRectangleRounded(top, 0.28, 6, rl.NewColor(214, 222, 230, a))
+	fillRound(top, 0.28, 6, rl.NewColor(214, 222, 230, a))
 	faceText(faceBold, name, int32(base.X+base.Width/2)-faceWidth(faceBold, name, size)/2, int32(top.Y+top.Height/2)-size*47/100, size, rl.NewColor(24, 30, 37, a))
 }
 
@@ -277,7 +277,7 @@ func (a *App) drawLessonPanel() {
 			col = visorWarm
 		}
 		pipX -= px(26)
-		rl.DrawRectangleRounded(rl.NewRectangle(float32(pipX), float32(y0+px(24)), float32(px(20)), float32(math.Max(px(9), 4))), 0.8, 4, col)
+		fillRound(rl.NewRectangle(float32(pipX), float32(y0+px(24)), float32(px(20)), float32(math.Max(px(9), 4))), 0.8, 4, col)
 	}
 	col := rl.White
 	if r.state == runDone && !r.skip[len(r.skip)-1] {
@@ -308,7 +308,7 @@ func (a *App) drawLessonPanel() {
 				if i < have {
 					visorBar(b, visorGood)
 				} else {
-					rl.DrawRectangleRounded(rl.NewRectangle(float32(b.Min.X), float32(b.Min.Y), float32(b.Max.X-b.Min.X), float32(b.Max.Y-b.Min.Y)), 1, 4, rl.Fade(visorIce, 0.28))
+					fillRound(rl.NewRectangle(float32(b.Min.X), float32(b.Min.Y), float32(b.Max.X-b.Min.X), float32(b.Max.Y-b.Min.Y)), 1, 4, rl.Fade(visorIce, 0.28))
 				}
 			}
 			stamp(faceBold, fmt.Sprintf("%d / %d", have, want), x+w, well.Max.Y-px(19), 24, visorText, alignRight)
@@ -405,7 +405,7 @@ func (a *App) drawGesture(c rl.Vector2, size float64, m move) {
 	case gWait:
 		for i := range 3 {
 			g := 0.35 + 0.65*math.Max(0, math.Sin(now*3-float64(i)*0.9))
-			rl.DrawCircleV(rl.NewVector2(c.X+float32((float64(i)-1)*size*0.26), c.Y), float32(size*0.085), rl.Fade(visorWarm, float32(g)))
+			fillCircle(rl.NewVector2(c.X+float32((float64(i)-1)*size*0.26), c.Y), float32(size*0.085), rl.Fade(visorWarm, float32(g)))
 		}
 		return
 	case gKey:
@@ -445,7 +445,7 @@ func (a *App) drawGesture(c rl.Vector2, size float64, m move) {
 		chevron = -chevron
 	}
 	t := cachedTexture(k, k.picture)
-	rl.DrawTextureV(t, rl.NewVector2(float32(math.Round(float64(c.X)-float64(t.Width)/2)), float32(math.Round(float64(c.Y)-float64(t.Height)/2))), rl.White)
+	drawScaled(t, rl.NewVector2(float32(math.Round(float64(c.X)-float64(t.Width)/2)), float32(math.Round(float64(c.Y)-float64(t.Height)/2))), 1, rl.White)
 	if chevron != 0 {
 		x := c.X + float32(size*0.44)
 		for i := range 2 {
@@ -576,7 +576,7 @@ func (a *App) drawLessonMarks() {
 		f := mathx.Clamp(math.Mod(now, 2.2)/1.2, 0, 1)
 		f = f * f * (3 - 2*f)
 		r := screenRect{Min: lo, Max: screenPt{lo.X + (hi.X-lo.X)*f, lo.Y + (hi.Y-lo.Y)*f}}
-		rl.DrawRectangleLinesEx(rl.NewRectangle(float32(r.Min.X), float32(r.Min.Y), float32(r.Max.X-r.Min.X), float32(r.Max.Y-r.Min.Y)), 2, visorWarm)
+		strokeRect(rl.NewRectangle(float32(r.Min.X), float32(r.Min.Y), float32(r.Max.X-r.Min.X), float32(r.Max.Y-r.Min.Y)), 2, visorWarm)
 		glowDot(rl.NewVector2(float32(r.Max.X), float32(r.Max.Y)), float32(px(26)), visorWarm)
 	case (m.do == gLine || m.do == gPlace) && len(ends) == 2 && !a.input.line.shown && !a.input.build.moved:
 		f := mathx.Clamp(math.Mod(now, 2.2)/1.4, 0, 1)
@@ -637,8 +637,8 @@ func (a *App) drawFrame(r screenRect) {
 	g := 3 + 3*pulse
 	w := math.Max(px(4), 2.5)
 	b := rl.NewRectangle(float32(r.Min.X-g), float32(r.Min.Y-g), float32(r.Max.X-r.Min.X+2*g), float32(r.Max.Y-r.Min.Y+2*g))
-	rl.DrawRectangleLinesEx(rl.NewRectangle(b.X-2, b.Y-2, b.Width+4, b.Height+4), float32(w+4), rl.Fade(visorWarm, float32(0.12+0.2*pulse)))
-	rl.DrawRectangleLinesEx(b, float32(w), visorWarm)
+	strokeRect(rl.NewRectangle(b.X-2, b.Y-2, b.Width+4, b.Height+4), float32(w+4), rl.Fade(visorWarm, float32(0.12+0.2*pulse)))
+	strokeRect(b, float32(w), visorWarm)
 }
 
 // drawChevron draws an arrow that bounces above p, and a name over it.
@@ -647,7 +647,7 @@ func (a *App) drawChevron(p screenPt, label string) {
 	y := p.Y - px(34) - px(10)*math.Abs(math.Sin(a.lessonClock()*4))
 	tri := func(grow float64, col rl.Color) {
 		l, r, b := rl.NewVector2(float32(p.X-s-grow), float32(y-s-grow*0.6)), rl.NewVector2(float32(p.X+s+grow), float32(y-s-grow*0.6)), rl.NewVector2(float32(p.X), float32(y+grow*1.4))
-		rl.DrawTriangle(l, b, r, col)
+		fillTriangle(l, b, r, col)
 	}
 	tri(3, rl.NewColor(0, 0, 0, 170))
 	tri(0, visorWarm)
@@ -680,10 +680,10 @@ func (a *App) drawAwayArrow(p pointer, label string) {
 		col  rl.Color
 	}{{4, rl.NewColor(0, 0, 0, 170)}, {0, visorWarm}} {
 		tip, l, rr, in := pt(k*1.5+q.grow*1.5, 0), pt(-k-q.grow, k+q.grow), pt(-k-q.grow, -k-q.grow), pt(-k*0.4, 0)
-		rl.DrawTriangle(tip, rr, in, q.col)
-		rl.DrawTriangle(tip, in, l, q.col)
-		rl.DrawTriangle(tip, in, rr, q.col) // whichever way around it is
-		rl.DrawTriangle(tip, l, in, q.col)
+		fillTriangle(tip, rr, in, q.col)
+		fillTriangle(tip, in, l, q.col)
+		fillTriangle(tip, in, rr, q.col) // whichever way around it is
+		fillTriangle(tip, l, in, q.col)
 	}
 	if label != "" {
 		size := visorSize(28)

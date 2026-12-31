@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"image"
 	"math"
+	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
@@ -48,7 +49,7 @@ type fontKey struct {
 // uiState is what the 2D drawing keeps between frames.
 var ui struct {
 	on    bool // the window is open and textures can be made
-	fonts map[fontKey]rl.Font
+	fonts map[fontKey]*letters
 	tex   map[any]rl.Texture2D
 	soft  rl.Texture2D // a soft line's cross section: clear, white, clear
 	dot   rl.Texture2D // a round glow
@@ -57,7 +58,7 @@ var ui struct {
 // uiOpen gets the 2D drawing ready once the window is open.
 func uiOpen() {
 	ui.on = true
-	ui.fonts = map[fontKey]rl.Font{}
+	ui.fonts = map[fontKey]*letters{}
 	ui.tex = map[any]rl.Texture2D{}
 	line := image.NewRGBA(image.Rect(0, 0, 4, 32))
 	for y := range 32 {
@@ -80,8 +81,9 @@ func uiOpen() {
 
 func uiClose() {
 	for _, f := range ui.fonts {
-		rl.UnloadFont(f)
+		rl.UnloadFont(f.font)
 	}
+	panels2D.unload()
 	uiDropTextures()
 	rl.UnloadTexture(ui.soft)
 	rl.UnloadTexture(ui.dot)
@@ -123,6 +125,7 @@ func cachedTexture(key any, make func() *image.RGBA) rl.Texture2D {
 
 func uiDropTextures() {
 	if len(ui.tex) > 0 {
+		panels2D.flush()
 		rl.DrawRenderBatchActive() // what is drawn with them so far
 	}
 	for k, t := range ui.tex {
@@ -146,15 +149,16 @@ var uiRunes = func() []rune {
 }()
 
 // fontFor is face f drawn at size pixels, exactly: letters are never scaled.
-func fontFor(f face, size int32) rl.Font {
+func fontFor(f face, size int32) *letters {
 	k := fontKey{f, size}
 	if ft, ok := ui.fonts[k]; ok {
 		return ft
 	}
 	ft := rl.LoadFontFromMemory(".ttf", [][]byte{ttfBody, ttfBold, ttfWide}[f], size, uiRunes)
 	rl.SetTextureFilter(ft.Texture, rl.FilterBilinear)
-	ui.fonts[k] = ft
-	return ft
+	l := newLetters(ft)
+	ui.fonts[k] = l
+	return l
 }
 
 // fitSize is the size of the font for text of size pixels: pixels of the screen,
@@ -170,7 +174,13 @@ func faceText(f face, s string, x, y, size int32, col rl.Color) {
 	}
 	fs := fitSize(f, size)
 	at := rl.NewVector2(onPixel(float64(x)), onPixel(float64(float32(y)-float32(size)*faceFit[f].up)))
-	rl.DrawTextEx(fontFor(f, fs), s, at, float32(float64(fs)/zoom), 0, col)
+	l := fontFor(f, fs)
+	if panels2D.on && !strings.Contains(s, "\n") {
+		l.draw(s, at, float32(float64(fs)/zoom), col)
+		return
+	}
+	panels2D.flush() // several lines are rare
+	rl.DrawTextEx(l.font, s, at, float32(float64(fs)/zoom), 0, col)
 }
 
 // faceWidth is how wide faceText draws s.
@@ -179,7 +189,7 @@ func faceWidth(f face, s string, size int32) int32 {
 		return int32(len([]rune(s))) * size / 2
 	}
 	fs := fitSize(f, size)
-	return int32(math.Ceil(float64(rl.MeasureTextEx(fontFor(f, fs), s, float32(fs), 0).X) / zoom))
+	return int32(math.Ceil(float64(fontFor(f, fs).width(s)) / zoom))
 }
 
 // drawText and measureText are raylib's DrawText and MeasureText in the game's
@@ -223,7 +233,7 @@ func glowText(f face, s string, x, y, size int32, col, light rl.Color, blur int3
 	k := glowKey{s, f, fs, blur}
 	t, ok := ui.tex[k]
 	if !ok {
-		img := rl.ImageTextEx(fontFor(f, fs), s, float32(fs), 0, rl.White)
+		img := rl.ImageTextEx(fontFor(f, fs).font, s, float32(fs), 0, rl.White)
 		pad := blur * 3
 		rl.ImageResizeCanvas(img, img.Width+2*pad, img.Height+2*pad, pad, pad, rl.NewColor(255, 255, 255, 0))
 		rl.ImageBlurGaussian(img, blur)
@@ -235,6 +245,7 @@ func glowText(f face, s string, x, y, size int32, col, light rl.Color, blur int3
 	pad := blur * 3
 	top := onPixel(float64(float32(y) - float32(size)*faceFit[f].up))
 	edge := float32(float64(pad) / zoom)
+	panels2D.flush()
 	rl.BeginBlendMode(rl.BlendAdditive)
 	rl.DrawTextureEx(t, rl.NewVector2(onPixel(float64(x))-edge, top-edge), 0, float32(1/zoom), light)
 	rl.EndBlendMode()
@@ -259,23 +270,39 @@ func softLine(pts []rl.Vector2, w float32, col rl.Color, alpha func(i int) float
 		}
 		return rl.Vector2{X: -dy / l * h, Y: dx / l * h}
 	}
-	tint := func(i int) {
+	tint := func(i int) rl.Color {
 		c := col
 		if alpha != nil {
 			c.A = uint8(float32(col.A) * min(max(alpha(i), 0), 1))
 		}
-		rl.Color4ub(c.R, c.G, c.B, c.A)
+		return c
 	}
+	if panels2D.on {
+		lo, hi := pts[0], pts[0]
+		for _, p := range pts {
+			lo.X, lo.Y, hi.X, hi.Y = min(lo.X, p.X), min(lo.Y, p.Y), max(hi.X, p.X), max(hi.Y, p.Y)
+		}
+		r := panels2D.run(ui.soft.ID, lo.X-h, lo.Y-h, hi.X+h, hi.Y+h)
+		p, c := side(0), tint(0)
+		for i := 1; i < len(pts); i++ {
+			a, b, q, d := pts[i-1], pts[i], side(i), tint(i)
+			r.corners = append(r.corners, panelCorner{a.X - p.X, a.Y - p.Y, 0.5, 0, c}, panelCorner{a.X + p.X, a.Y + p.Y, 0.5, 1, c},
+				panelCorner{b.X + q.X, b.Y + q.Y, 0.5, 1, d}, panelCorner{b.X - q.X, b.Y - q.Y, 0.5, 0, d})
+			p, c = q, d
+		}
+		return
+	}
+	set := func(c rl.Color) { rl.Color4ub(c.R, c.G, c.B, c.A) }
 	rl.SetTexture(ui.soft.ID)
 	rl.Begin(rl.Quads)
 	for i := 0; i+1 < len(pts); i++ {
 		a, b, p, q := pts[i], pts[i+1], side(i), side(i+1)
-		tint(i)
+		set(tint(i))
 		rl.TexCoord2f(0.5, 0)
 		rl.Vertex2f(a.X-p.X, a.Y-p.Y)
 		rl.TexCoord2f(0.5, 1)
 		rl.Vertex2f(a.X+p.X, a.Y+p.Y)
-		tint(i + 1)
+		set(tint(i + 1))
 		rl.TexCoord2f(0.5, 1)
 		rl.Vertex2f(b.X+q.X, b.Y+q.Y)
 		rl.TexCoord2f(0.5, 0)
@@ -302,5 +329,5 @@ func glowDot(c rl.Vector2, r float32, col rl.Color) { shadeOval(c, r, r, col) }
 // shadeOval is a soft oval: a light, or with a dark color a shade.
 func shadeOval(c rl.Vector2, rx, ry float32, col rl.Color) {
 	src := rl.NewRectangle(0, 0, float32(ui.dot.Width), float32(ui.dot.Height))
-	rl.DrawTexturePro(ui.dot, src, rl.NewRectangle(c.X-rx, c.Y-ry, 2*rx, 2*ry), rl.Vector2{}, 0, col)
+	drawPicture(ui.dot, src, rl.NewRectangle(c.X-rx, c.Y-ry, 2*rx, 2*ry), col)
 }

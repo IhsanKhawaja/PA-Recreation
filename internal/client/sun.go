@@ -73,6 +73,28 @@ func sunPosition(s protocol.Snapshot) mathx.Vec3 {
 	return home.Pos.Add(studioSunDir.Scale(sunFallbackDist * home.Radius))
 }
 
+// A match begins in daylight for everybody. The starts are far apart, so the sun can't
+// stand over all of them, and in every second match the player's own was in the dark.
+// For the first minutes the night side is as bright as the day. Then night falls there.
+// It goes by the tick, so all copies of a match show the same.
+const (
+	openingDay  = 3 * 60 // seconds until night begins to fall
+	openingDusk = 3 * 60 // and how long that takes
+)
+
+func openingAt(seconds float64) float64 {
+	return 1 - smoothstep(openingDay, openingDay+openingDusk, seconds)
+}
+
+// openingLight is how much daylight the night side has now, 0..1: none in the menus, in
+// scenes with a sun of their own and in the view of the whole system.
+func (a *App) openingLight() float64 {
+	if a.menuOn() || LookSunDir != nil || demoSunAngle >= 0 {
+		return 0
+	}
+	return openingAt(float64(a.curr.Tick)/float64(max(a.cfg.TickRate, 1))) * (1 - mathx.Clamp(a.sys.mix, 0, 1))
+}
+
 // sunRadius is the drawn (and penumbra-casting) radius of the sun.
 func sunRadius(s protocol.Snapshot) float64 {
 	if len(s.Bodies) == 0 {

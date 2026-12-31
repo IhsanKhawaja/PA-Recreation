@@ -155,3 +155,40 @@ func TestShadowsOfManyBodies(t *testing.T) {
 		t.Errorf("two bodies: %+v", occ)
 	}
 }
+
+// A match begins in daylight on the night side too, and night falls there minutes later.
+// The menus and scenes with a sun of their own keep their light.
+func TestOpeningLight(t *testing.T) {
+	a := &App{cfg: Config{TickRate: 20}}
+	at := func(minutes float64) float64 {
+		a.curr.Tick = uint64(minutes * 60 * 20)
+		return a.openingLight()
+	}
+	for _, m := range []float64{0, 0.5, 3} {
+		if got := at(m); got != 1 {
+			t.Errorf("minute %v: %v", m, got)
+		}
+	}
+	last := 1.0
+	for m := 3.0; m < 7; m += 0.05 {
+		got := at(m)
+		if got > last || last-got > 0.03 {
+			t.Fatalf("minute %v: from %v to %v at once", m, last, got)
+		}
+		last = got
+	}
+	if at(6) != 0 || at(200) != 0 {
+		t.Error("no night after minute 6")
+	}
+	a.curr.Tick = 0
+	if a.sys.mix = 1; a.openingLight() != 0 {
+		t.Error("the whole system shows where the sun is")
+	}
+	a.sys.mix = 0
+	sun := mathx.V3(0, 1, 0)
+	LookSunDir = &sun
+	defer func() { LookSunDir = nil }()
+	if a.openingLight() != 0 {
+		t.Error("a staged scene has its own light")
+	}
+}

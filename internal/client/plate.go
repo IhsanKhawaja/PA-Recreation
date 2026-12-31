@@ -112,5 +112,5 @@ func drawPlate(s plateSpec, x, y float32, tint rl.Color) {
 		s.w, s.h, s.drop, s.cut = up(s.w), up(s.h), up(s.drop), s.cut*float32(zoom)
 	}
 	t, k := cachedTexture(s, s.picture), float32(zoom)
-	rl.DrawTextureEx(t, rl.NewVector2(onPixel(float64(x))-float32(s.drop)/k, onPixel(float64(y))-float32(s.drop)/k), 0, 1/k, tint)
+	drawScaled(t, rl.NewVector2(onPixel(float64(x))-float32(s.drop)/k, onPixel(float64(y))-float32(s.drop)/k), 1/k, tint)
 }

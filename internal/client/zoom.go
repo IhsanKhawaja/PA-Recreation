@@ -46,12 +46,14 @@ func zoomedBy(k float64, f func()) {
 		return
 	}
 	was := hudK
+	place := panels2D.place
+	panels2D.place.K *= float32(k)
 	zoom, hudK = k, hudK/k
 	rl.PushMatrix()
 	rl.Scalef(float32(k), float32(k), 1)
 	f()
 	rl.PopMatrix()
-	zoom, hudK = 1, was
+	zoom, hudK, panels2D.place = 1, was, place
 }
 
 // winW and winH are the size of the window, in the pixels of what is being drawn.
