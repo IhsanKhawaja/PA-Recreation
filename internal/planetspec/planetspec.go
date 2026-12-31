@@ -179,7 +179,7 @@ func (s *Spec) Room() int {
 	if s.Kind.Gas() {
 		return 0
 	}
-	land := float64(4*math.Pi*s.Radius) * float64(s.Radius*(1-s.Water))
+	land := float64(float64(float64(4*math.Pi*s.Radius)*s.Radius) * (1 - s.Water))
 	return min(max(int(land/startLand), 1), MostStarts)
 }
 

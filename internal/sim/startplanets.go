@@ -83,8 +83,16 @@ func (w *World) placesFor(starts []int32) [][]place {
 		b := w.Bodies[i+1]
 		rng := rand.New(rand.NewPCG(w.cfg.Seed^startSalt, uint64(b.ID)))
 		cells := startsOn(rng, b.Terrain, n, startSize(w.cfg))
-		who := rng.Perm(len(starts)) // those with the fewest places first
-		slices.SortStableFunc(who, func(a, b int) int { return cmp.Compare(len(out[a]), len(out[b])) })
+		who := rng.Perm(len(starts)) // those who are to start here first, then those with the fewest places
+		wants := func(i int) int {
+			if i < len(w.cfg.StartOn) && w.cfg.StartOn[i] == b.ID {
+				return 0
+			}
+			return 1
+		}
+		slices.SortStableFunc(who, func(a, b int) int {
+			return cmp.Or(cmp.Compare(wants(a), wants(b)), cmp.Compare(len(out[a]), len(out[b])))
+		})
 		for k, c := range cells {
 			out[who[k]] = append(out[who[k]], place{i + 1, c})
 		}

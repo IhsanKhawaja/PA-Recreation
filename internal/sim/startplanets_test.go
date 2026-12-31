@@ -146,3 +146,15 @@ func TestStartOn(t *testing.T) {
 		t.Errorf("player 1 sees %+v", s.Units)
 	}
 }
+
+// Those who are to start on a planet get its places before the others do.
+func TestStartOnTakesTurns(t *testing.T) {
+	for seed := uint64(1); seed <= 4; seed++ {
+		cfg := startsConfig(seed, 4, 3, false)
+		cfg.StartOn = []protocol.BodyID{1, 2, 1, 3}
+		got := New(cfg).StartBodies()
+		if got[0] != 1 || got[2] != 1 || got[1] == 1 && len(New(startsConfig(seed, 4, 3, true)).Snapshot().Landing.Zones) == 6 {
+			t.Errorf("seed %d: they start on %v", seed, got)
+		}
+	}
+}
