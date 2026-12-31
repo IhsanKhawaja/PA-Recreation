@@ -33,7 +33,7 @@ func lightPlate(r screenRect, round float32, fill, edge uint8, hot bool) {
 	if hot {
 		lo = [3]uint8{26, 112, 104}
 	}
-	drawPlate(plateSpec{kind: plateLight, shape: shapeRound, w: int32(r.Max.X - r.Min.X), h: int32(r.Max.Y - r.Min.Y),
+	drawPlate(plateSpec{w: int32(r.Max.X - r.Min.X), h: int32(r.Max.Y - r.Min.Y),
 		cut: round, drop: 12, top: [3]uint8{lightCol.R, lightCol.G, lightCol.B}, lo: lo, fill: fill, edge: edge},
 		float32(r.Min.X), float32(r.Min.Y), rl.White)
 }

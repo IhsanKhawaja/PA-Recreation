@@ -116,7 +116,7 @@ func (a *App) layoutTempo() {
 	if t.bar = (screenRect{}); !t.shown() || !a.ownTempo() {
 		return
 	}
-	bw, gap, size := px(66), px(9), armorSize(27)
+	bw, gap, size := px(66), px(9), visorSize(27)
 	tw := float64(measureText(tempoText(t.held, keyName(a.keys.Key(ActHoldMatch))), size))
 	w := tw + px(33) + float64(len(tempos))*(bw+gap)
 	x, y := float64(rl.GetScreenWidth())/2-w/2, px(tempoBarY*1.5)
@@ -144,16 +144,16 @@ func (a *App) drawTempo() {
 	if len(t.keys) != len(tempos) || a.pause.open() || !a.ownTempo() {
 		return
 	}
-	armorPlate(t.bar, shapeCut, paintDark, 16, 14, rl.White)
-	size := armorSize(27)
+	visorPane(t.bar, rl.White)
+	size := visorSize(27)
 	text := tempoText(t.held, keyName(a.keys.Key(ActHoldMatch)))
-	col := armorText
+	col := visorText
 	if t.held {
-		col = armorAmber
+		col = visorWarm
 	}
 	drawText(text, int32(t.bar.Min.X+px(27)), int32((t.bar.Min.Y+t.bar.Max.Y)/2)-size*47/100, size, col)
 	mouse := mousePt()
 	for i, r := range t.keys {
-		uiButton(r, tempoNames[i], armorSize(24), keyState{hot: r.contains(mouse), on: i == t.at()})
+		uiButton(r, tempoNames[i], visorSize(24), keyState{hot: r.contains(mouse), on: i == t.at()})
 	}
 }

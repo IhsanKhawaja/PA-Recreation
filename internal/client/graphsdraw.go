@@ -46,7 +46,7 @@ func (a *App) drawGraphs() {
 	sw, sh := winW(), winH()
 	rl.DrawRectangle(0, 0, int32(sw)+1, int32(sh)+1, rl.NewColor(0, 0, 0, 170))
 	page, wells, back := graphsLayout(sw, sh)
-	armorPlate(page, shapeCut, paintSteel, 40, 24, rl.White)
+	visorPane(page, rl.White)
 	x := page.Min.X + 30
 	title := "HOW THE MATCH WENT"
 	if b, ok := a.verdict(); ok && a.curr.GameOver && !watching {
@@ -63,7 +63,7 @@ func (a *App) drawGraphs() {
 		me = 0
 	}
 	if s := graphStory(&a.curr, me); s != "" {
-		stampAt(faceBody, fitText(s, 20, int32(page.Max.X-x-30)), x, page.Min.Y+55, 20, armorText)
+		stampAt(faceBody, fitText(s, 20, int32(page.Max.X-x-30)), x, page.Min.Y+55, 20, visorText)
 	}
 	// Who is who: the lines' colors, with the score.
 	lx, room := x, (page.Max.X-x-30)/float64(len(a.curr.Players))-64
@@ -77,7 +77,7 @@ func (a *App) drawGraphs() {
 		if p.Kills == 1 {
 			noun = "kill"
 		}
-		lx += 30 + float64(stampAt(faceBody, fitText(fmt.Sprintf("%s: %d %s", name, p.Kills, noun), 19, int32(room)), lx+30, page.Min.Y+86, 19, armorText)) + 34
+		lx += 30 + float64(stampAt(faceBody, fitText(fmt.Sprintf("%s: %d %s", name, p.Kills, noun), 19, int32(room)), lx+30, page.Min.Y+86, 19, visorText)) + 34
 	}
 
 	h := a.curr.History
@@ -96,7 +96,7 @@ func (a *App) drawGraphs() {
 		t := uint64(first) + uint64(at*float64(last-first))
 		hint = "At " + clockText(t) + " of " + clockText(uint64(last))
 	}
-	stampAt(faceBody, hint, x, back.Min.Y+11, 19, armorDim)
+	stampAt(faceBody, hint, x, back.Min.Y+11, 19, visorDim)
 	b := Button{R: wRect{float32(back.Min.X), float32(back.Min.Y), float32(back.Max.X - back.Min.X), float32(back.Max.Y - back.Min.Y)}, Label: "Back"}
 	drawButtonW(&b, false)
 	if wHot(b.R) && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
@@ -113,11 +113,11 @@ func graphColor(id protocol.PlayerID) rl.Color {
 // drawGraph draws g in well, from tick first to last. at is the moment that the mouse is
 // at, 0..1, or less for none: the numbers at the right are then of that moment.
 func (a *App) drawGraph(g *graph, well screenRect, first, last uint32, at float64) {
-	armorWell(well, false)
+	visorWell(well)
 	p := graphPlot(well)
 	w, h := p.Max.X-p.Min.X, p.Max.Y-p.Min.Y
 	tw := faceWidth(faceBold, g.title, 20)
-	faceText(faceBold, g.title, int32(well.Min.X)+14, int32(well.Min.Y)+11, 20, armorText)
+	faceText(faceBold, g.title, int32(well.Min.X)+14, int32(well.Min.Y)+11, 20, visorText)
 	drawText(fitText(g.unit, 16, int32(well.Max.X-well.Min.X)-tw-40), int32(well.Min.X)+24+tw, int32(well.Min.Y)+14, 16, graphInk)
 
 	most := 0.0
@@ -189,7 +189,7 @@ func (a *App) drawGraph(g *graph, well screenRect, first, last uint32, at float6
 		x := int32(p.Max.X) + 12
 		rl.DrawRectangleRounded(rl.NewRectangle(float32(x), float32(y)+7, 10, 4), 1, 4, graphColor(s.Player))
 		text := short(g.of(read[i]))
-		faceText(faceBold, text, x+15, int32(y), 17, armorText)
+		faceText(faceBold, text, x+15, int32(y), 17, visorText)
 		if g.count != nil {
 			faceText(faceBody, fmt.Sprintf("(%d)", g.count(read[i])), x+19+faceWidth(faceBold, text, 17), int32(y)+1, 15, graphInk)
 		}

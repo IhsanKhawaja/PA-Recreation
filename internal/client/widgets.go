@@ -349,8 +349,8 @@ func (r wRect) screen() screenRect {
 	return boxAt(float64(r.X), float64(r.Y), float64(r.W), float64(r.H))
 }
 
-// uiText is the color of text on a panel, and of a label beside it: light in the
-// menus, white on armor.
+// uiText is the color of text on a panel, and of a label beside it: a little
+// green in the menus.
 func uiText(dim bool) rl.Color {
 	switch {
 	case inMenus && dim:
@@ -358,17 +358,9 @@ func uiText(dim bool) rl.Color {
 	case inMenus:
 		return lightText
 	case dim:
-		return armorDim
+		return visorDim
 	}
-	return armorText
-}
-
-// keyState is how a button looks.
-type keyState struct {
-	hot   bool // the cursor is on it
-	on    bool // it is what is chosen
-	focus bool // the keyboard is on it
-	off   bool // it can't be used
+	return visorText
 }
 
 // uiPanel draws the back of a menu.
@@ -377,7 +369,7 @@ func uiPanel(r screenRect) {
 		lightPlate(r, 14, 214, 120, false)
 		return
 	}
-	armorPlate(r, shapeCut, paintDark, 26, 24, rl.White)
+	visorPane(r, rl.White)
 }
 
 // uiKey draws a button without its text.
@@ -398,17 +390,7 @@ func uiKey(r screenRect, s keyState) {
 		lightPlate(r, 9, fill, edge, (s.hot || s.on) && !s.off)
 		return
 	}
-	p := paintSteel
-	switch {
-	case s.off:
-		p = paintDark
-	case s.on, s.hot, s.focus:
-		p = paintTeam
-	}
-	armorPlate(r, shapeCut, p, 12, 6, rl.White)
-	if s.focus {
-		armorLamp(boxAt(r.Min.X+12, r.Max.Y-7, r.Max.X-r.Min.X-24, 3), armorAmber)
-	}
+	visorKey(r, s)
 }
 
 // uiButton draws a button with its text in the middle.
@@ -426,6 +408,9 @@ func uiButton(r screenRect, label string, size int32, s keyState) {
 	x, y := int32((r.Min.X+r.Max.X)/2)-measureText(label, size2)/2, int32((r.Min.Y+r.Max.Y)/2)-size2*47/100
 	if !inMenus {
 		drawText(label, x, y+1, size2, rl.NewColor(0, 0, 0, 170))
+		if s.on {
+			col = mixColor(visorWarm, rl.White, 0.35)
+		}
 	}
 	drawText(label, x, y, size2, col)
 }
@@ -440,9 +425,9 @@ func uiWell(r screenRect, focused bool) {
 		lightPlate(r, 7, 235, edge, false)
 		return
 	}
-	armorWell(r, false)
+	visorWell(r)
 	if focused {
-		armorLamp(boxAt(r.Min.X+6, r.Max.Y-4, r.Max.X-r.Min.X-12, 2), armorAmber)
+		visorBar(boxAt(r.Min.X+6, r.Max.Y-4, r.Max.X-r.Min.X-12, 2), visorWarm)
 	}
 }
 
@@ -468,15 +453,16 @@ func uiTrack(x, cy, w, f float64, focused bool) {
 		}
 		return
 	}
-	armorWell(boxAt(x, cy-6, w, 12), false)
-	if f*w > 6 {
-		rl.DrawRectangleRounded(rl.NewRectangle(float32(x+3), float32(cy-3), float32(w*f-3), 6), 1, 6, armorAmber)
+	line := func(to float64) []rl.Vector2 {
+		return []rl.Vector2{{X: float32(x), Y: float32(cy)}, {X: float32(x + w*to), Y: float32(cy)}}
 	}
-	p := paintSteel
+	softLine(line(1), 2, rl.Fade(visorIce, 0.35), nil)
+	softLine(line(f), 3, visorIce, nil)
+	knob := visorText
 	if focused {
-		p = paintHot
+		knob = visorWarm
 	}
-	armorPlate(boxAt(x+w*f-8, cy-14, 16, 28), shapeCut, p, 5, 4, rl.White)
+	rl.DrawRectangleRec(rl.NewRectangle(float32(x+w*f)-2, float32(cy)-10, 4, 20), knob)
 }
 
 // drawSlider draws a Slider with its value text (caller-formatted) on the right.
@@ -528,7 +514,7 @@ func drawDropdownList(d *Dropdown) {
 	if inMenus {
 		lightPlate(box, 9, 250, 200, false)
 	} else {
-		armorPlate(box, shapeCut, paintDark, 9, 16, rl.White)
+		visorPane(box, rl.White)
 	}
 	for i, o := range d.Options {
 		r := d.ItemRect(i)

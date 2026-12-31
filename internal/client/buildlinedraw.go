@@ -253,7 +253,7 @@ func extractorRadius(catalog map[protocol.DefID]protocol.DefInfo) float64 {
 }
 
 // drawPlacingHint says beside the cursor what the picked structure does there
-// (2D pass): a line of text, or while the button is held a plate.
+// (2D pass): a line of text, or while the button is held a box.
 func (a *App) drawPlacingHint(mouse screenPt) {
 	in := &a.input
 	info, ok := a.catalog[in.placing]
@@ -264,22 +264,22 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 	if in.build.on && in.build.moved && len(in.sites) > 0 {
 		title, note, bad := buildDragText(info.Name, in.sites, shiftDown() || in.build.shift)
 		const tall, small = 27, 20
-		w := float64(max(faceWidth(faceBold, title, armorSize(tall)), faceWidth(faceBody, note, armorSize(small)))) + px(40)
+		w := float64(max(faceWidth(faceBold, title, visorSize(tall)), faceWidth(faceBody, note, visorSize(small)))) + px(40)
 		r := boxAt(min(mouse.X+px(30), sw-w-px(12)), min(mouse.Y+px(26), hudBottom()-px(86)), w, px(74))
-		armorPlate(r, shapeRound, paintDark, 10, 6, rl.White)
-		lamp, col := armorGood, armorDim
+		visorPane(r, rl.White)
+		lamp, col := visorGood, visorDim
 		if bad {
-			lamp, col = armorWarn, armorWarn
+			lamp, col = visorWarn, visorWarn
 		}
-		armorLamp(boxAt(r.Min.X+px(9), r.Min.Y+px(12), px(5), r.Max.Y-r.Min.Y-px(24)), lamp)
-		stamp(faceBold, title, r.Min.X+px(26), r.Min.Y+px(25), tall, armorText, alignLeft)
+		visorBar(boxAt(r.Min.X+px(9), r.Min.Y+px(12), px(5), r.Max.Y-r.Min.Y-px(24)), lamp)
+		stamp(faceBold, title, r.Min.X+px(26), r.Min.Y+px(25), tall, visorText, alignLeft)
 		stamp(faceBody, note, r.Min.X+px(26), r.Min.Y+px(52), small, col, alignLeft)
 		return
 	}
 	if a.mini.over || in.onButton(mouse) { // it would lie on the map or on the tiles
 		return
 	}
-	msg, col := info.Name+": click to build, drag to turn it or to build a line", armorText
+	msg, col := info.Name+": click to build, drag to turn it or to build a line", visorText
 	if in.placeShown && in.place.Assist {
 		msg = "assist: click to help build this " + info.Name
 	}

@@ -166,8 +166,8 @@ func (a *App) drawChat(sw, y int32) {
 	}
 	const w, toW = 660, 150
 	x := sw/2 - w/2
-	armorPlate(boxAt(float64(x-14), float64(y), w+28, 64), shapeCut, paintDark, 12, 10, rl.White)
-	drawText(to, x+4, y+22, 20, rl.NewColor(255, 214, 120, 255))
+	visorPane(boxAt(float64(x-14), float64(y), w+28, 64), rl.White)
+	drawText(to, x+4, y+22, 20, visorWarm)
 	hint := "Enter sends, Esc takes it back"
 	if hasAllies(&a.curr) {
 		hint = "Tab: allies or everybody"
