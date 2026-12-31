@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/connect"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -397,6 +398,125 @@ func TestSessions(t *testing.T) {
 	host.net.matchFrame(newsTime, false)
 	if len(host.net.news) > 0 {
 		t.Error("old news stay")
+	}
+}
+
+// The host of a lobby leaves, and one of the two guests has its place. Then that
+// one starts the match and leaves it too, and the last one plays on.
+func TestHostHandsOver(t *testing.T) {
+	onlineTest = func(o *connect.Options) { o.STUN, o.Loopback = []string{"stun:127.0.0.1:9"}, true } // no test goes out to the internet
+	defer func() { onlineTest = nil }()
+	var as []*App
+	for _, name := range []string{"Ann", "Bo", "Cem"} {
+		a := &App{settings: DefaultSettings()}
+		a.cfg.OnlineCheck = func() string { return "same" }
+		a.menu.setup = defaultSetup()
+		a.settings.Online.Name, a.settings.Online.MeetingPoint = name, "none"
+		as = append(as, a)
+		defer a.leaveOnline()
+	}
+	ann, bo, cem := as[0], as[1], as[2]
+	if err := ann.hostMatch(); err != nil {
+		t.Skip("the game's port is taken here:", err)
+	}
+	ann.menu.setup.Teams, ann.menu.setup.Planets = [MaxSlots]uint8{1, 2, 3}, 4
+	ann.net.sendMatch(ann.menu.setup)
+	ann.net.host.SetSlot(2, netplay.SlotOpen)
+	wait := func(what string, f func() bool) {
+		t.Helper()
+		for end := time.Now().Add(20 * time.Second); !f(); time.Sleep(2 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatal("waited in vain for", what)
+			}
+			for _, a := range as {
+				if a.net == nil || a.net.began {
+					continue
+				}
+				if a.net.net != nil {
+					if _, started := a.net.net.Started(); started { // the test begins it
+						continue
+					}
+				}
+				if a.onlineFrame(); a.net == nil {
+					t.Fatal(a.settings.Online.Name, a.menu.notice)
+				}
+			}
+		}
+	}
+	for _, a := range as[1:] {
+		a.menu.push(mmOnline)
+		a.joinMatch("127.0.0.1")
+		wait("a guest", func() bool { return a.net.net != nil && a.menu.top() == mmLobby })
+	}
+	wait("the guests' connection", func() bool { name, without := ann.net.host.Heir(); return name == "Bo" && without == nil })
+	if line := hostLeaves(ann.net.host.Heir()); line != "When you leave, your army is lost and Bo's computer keeps the match going." {
+		t.Error(line)
+	}
+	mine := bo.menu.setup
+	ann.leaveOnline()
+	wait("Bo's lobby", func() bool { return bo.net.host != nil && cem.net.net.Lobby().Slots[0].Name == "Bo" })
+	if st := bo.menu.setup; st.Teams != [MaxSlots]uint8{2, 1, 3} || st.Planets != 4 || bo.menu.top() != mmLobby || len(bo.menu.stack) != 2 {
+		t.Errorf("Bo's lobby has %+v, screens %v", st, bo.menu.stack)
+	}
+	if bo.net.note != "The host has left. You are the host now." || cem.net.note != "Bo is the host now." {
+		t.Errorf("Bo reads %q, Cem %q", bo.net.note, cem.net.note)
+	}
+	if bo.net.listen == nil {
+		t.Error("nobody can join Bo")
+	}
+	bo.menu.setup.Metal = 2
+	wait("Bo's change", func() bool { return cem.net.setup.Metal == 2 })
+	cem.net.net.Ready(true)
+	wait("the start", func() bool { return bo.net.host.Start() == nil })
+	var sims []*fakeOnline
+	for _, a := range as[1:] {
+		wait("the match", func() bool { _, on := a.net.net.Started(); return on })
+		a.net.poll()
+		a.net.began = true
+		a.net.net.Loaded()
+		sims = append(sims, &fakeOnline{Client: a.net.net})
+	}
+	run := func(n int, sims ...*fakeOnline) {
+		wait("turns", func() bool {
+			done := true
+			for _, s := range sims {
+				if s.Ready() > 0 && s.n < n {
+					s.Step(nil)
+				}
+				done = done && s.n >= n
+			}
+			return done
+		})
+	}
+	run(20, sims...)
+	bo.leaveOnline()
+	if bo.menu.setup.Slots != mine.Slots || bo.menu.setup.Teams != mine.Teams {
+		t.Error("Bo's own setup is gone")
+	}
+	run(60, sims[1])
+	cem.takeHost()
+	cem.net.matchFrame(0.01, false)
+	var said []string
+	for _, n := range cem.net.news {
+		said = append(said, n.text)
+	}
+	if s := strings.Join(said, " "); s != "Bo left. Your computer keeps the match going now." || cem.net.host == nil || cem.net.listen != nil {
+		t.Errorf("Cem reads %q", s)
+	}
+}
+
+func TestTroubleLine(t *testing.T) {
+	for want, tr := range map[string]netplay.Trouble{
+		"Waiting for Ann. The match goes on without them in 7 s.": {Host: "Ann", Next: "Bo", In: 6200 * time.Millisecond},
+		"Waiting for Ann.": {Host: "Ann", In: 6200 * time.Millisecond},
+		"Ann is gone. The match goes on in a moment.": {Host: "Ann", Gone: true},
+	} {
+		if got := troubleLine(tr); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+	if s := hostLeaves("Bo", []string{"Cem", "Dora"}); !strings.Contains(s, "it can't reach Cem and Dora") {
+		t.Error(s)
 	}
 }
 

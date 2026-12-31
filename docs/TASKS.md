@@ -763,7 +763,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **NET-1: computers play the same match** 🔒 (`CmdSurrender`). `internal/netplay` and `internal/netmatch`: the host's clock, everybody's orders, the state compared. Tried between processes with `cmd/netbench`: 2 to 4 players, whole matches, slow and late connections, somebody leaving, and armies of 1,000.
     - [ ] Follow-up (NET-1): no way back into a match after a lost connection. It needs either the whole state sent, or the match played again quickly from its orders.
     - [ ] Follow-up (NET-1): a changed copy of the game can look through the fog of war, because every computer knows the whole world.
-    - [ ] Follow-up (NET-1): when the host leaves, the match is over for everybody.
+    - [x] Follow-up (NET-1): when the host leaves, the match is over for everybody. Now another player's computer takes over (NET-4).
   - [x] **NET-2: finding each other over the internet.** `cmd/meetpoint` (join codes; only the standard library) and `internal/connect` (direct with Pion, passed on by the meeting point where that fails, or by address). Tried behind simulated home routers.
     - [x] Join codes without a server or an account (Ihsan, 2026-12-28): by public Nostr relays, `internal/nostr`. The meeting point is only for those who want one.
     - [ ] Follow-up (NET-2): players whose routers don't allow a direct connection can't play by code without a meeting point. Asking the host's router to open a port (UPnP, NAT-PMP) would help some of them.
@@ -772,10 +772,13 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (NET-3): chat, and showing allies a place.
     - [ ] Follow-up (NET-3): chat in the lobby; shared armies.
   - [x] **MN-5: eight players, eight teams, ten planets** 👁. The setup screen and the lobby have a card for each team, with + AI, + Player, move and remove; new solar systems of 1 to 10 planets are made from a seed; guests can take any open place.
-    - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: an income per player, shared armies, picking one's color, sudden death, a new host when the host leaves.
+    - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: an income per player, shared armies, picking one's color, sudden death.
     - [ ] Follow-up (MN-5): everybody starts on the first planet. Titans spreads large matches over several.
     - [ ] Follow-up (MN-5): single ticks of a match with eight computers can take longer than 50 ms, when many paths are looked for at once. Up to four have the same.
     - [ ] Follow-up (MN-5): how fast eight colors draw on a real graphics card (`docs/measure/MEASURE.md`).
+  - [x] **NET-4: the match goes on without its host** 🔒 (network version 28). Guests connect with each other beforehand; when the host leaves, crashes or stays away for ten seconds, one of them has its place, in the match and in the lobby (docs/ARCHITECTURE.md, "When the host leaves"). Tried between processes with up to 8 players, 80 ms there and back and 2% lost packets.
+    - [ ] Follow-up (NET-4): guests who can't connect with each other. Whoever has no direct connection with the new host is out; one of the others could pass their messages on.
+    - [ ] Follow-up (NET-4): a match between real homes, with the host leaving.
 - [x] **AI-7: Easy, normal, hard and extreme computer players**, chosen by slot: 0.5, 1, 1.5 and 2.2 times the usual income.
   - [ ] Follow-up (AI-7): an easy one could also react more slowly and attack later.
 - [x] **SV-1: Saved matches.** Save Game, Load Game, going on with a match and watching one again, also those with other people.
@@ -927,7 +930,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 The idle line counts the commander.
   - [ ] Follow-up, his call: an arrow to the nearest free metal spot, the camera keys at the start, a briefing in "Play", a landing mark nearer the metal, one level down after a defeat.
 - **Orbital units go up by rocket** (Ihsan, 2026-12-30: "add a rocket launch animation ... refer to PAT how it does it").
-  - [x] 🔒👁 **The ride** (`sim/liftoff.go`, `Def.Rocket`): 5 s up, 3 s to unfold, orders wait, it can be shot down on the way. Network version 28.
+  - [x] 🔒👁 **The ride** (`sim/liftoff.go`, `Def.Rocket`): 5 s up, 3 s to unfold, orders wait, it can be shot down on the way. Network version 29.
   - [x] 👁 **Rocket, flames, smoke, falling stages, seven units that unfold** (`client/liftoff.go`, `lookgen/rocket.go`, `lookgen/unfold.go`) and their sounds.
   - [ ] Follow-up, his call: in Titans the falling rocket hurts what it lands on; ours burns up in the air.
 - **Launchers are no secret** (Ihsan, 2026-12-30: "orbital fabricator buildings should be seen / alert players of the creation of one. AI should use that and build sky lancers then").

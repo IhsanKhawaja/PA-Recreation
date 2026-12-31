@@ -17,8 +17,9 @@
 // compare before a match: copies that print the same can play together.
 //
 // -lag, -jitter and -slow make this copy's connection or computer worse,
-// -leave makes it go away in the middle, and -horde plays the battles the
-// speed is tested with.
+// -leave makes it go away in the middle and -quit say goodbye first, and -horde
+// plays the battles the speed is tested with. When the host goes, one of the
+// others takes its place.
 package main
 
 import (
@@ -61,10 +62,11 @@ var (
 	teams     = flag.String("teams", "", "with -host: everybody's team, a digit each in the order of the slots, 0 = none: 1122 is two against two")
 	landing   = flag.Bool("landing", true, "with -host: begin with the landing phase")
 	hordes    = flag.String("horde", "", `with -host: a battle of "tiny", "large" or "titans"`)
-	interval  = flag.Duration("interval", netplay.DefaultInterval, "with -host: how long a tick takes; less plays faster than the game does")
+	interval  = flag.Duration("interval", netplay.DefaultInterval, "how long a tick takes where this copy hosts; less plays faster than the game does")
 
 	ticks     = flag.Uint64("ticks", 60000, "leave after this many ticks, if the match isn't over")
 	leave     = flag.Uint64("leave", 0, "cut the connection at this tick, without a goodbye")
+	quit      = flag.Uint64("quit", 0, "leave the match at this tick, as a player does")
 	lag       = flag.Duration("lag", 0, "what this copy sends and hears takes this much longer, each way")
 	jitter    = flag.Duration("jitter", 0, "and up to this much more, different every time")
 	slow      = flag.Duration("slow", 0, "every tick takes this much longer here")
@@ -144,10 +146,13 @@ func main() {
 	if err := play(c); err != nil {
 		fmt.Println("ended:", err)
 	}
-	c.Close()
+	if h == nil {
+		h = c.Host()
+	}
 	if h != nil {
 		h.Close()
 	}
+	c.Close()
 	connect.Finish(2 * time.Second)
 }
 
@@ -211,8 +216,10 @@ func host() (*netplay.Host, *netplay.Client, error) {
 }
 
 func online() connect.Options {
-	o := connect.Options{Only: connect.Way(*only), Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) }}
-	if *point == "public" {
+	o := connect.Options{Only: connect.Way(*only), Loopback: *joinAt != "" && *point == "", Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) }}
+	if *point == "" {
+		o.Point, o.Relays, o.STUN = "", nil, []string{} // everybody is in this computer's network
+	} else if *point == "public" {
 		o.Meet("")
 	} else {
 		o.Meet(*point)
@@ -249,7 +256,16 @@ func join() (*netplay.Client, error) {
 	if *lag > 0 || *jitter > 0 {
 		conn = worse(conn, *lag, *jitter)
 	}
-	c, err := netplay.Join(conn, or(*name, "Guest"), netmatch.Check())
+	reach := connect.Reach(online())
+	c, err := netplay.JoinWith(conn, netplay.JoinConfig{Name: or(*name, "Guest"), Check: netmatch.Check(), Interval: *interval,
+		Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) },
+		Reach: func(ctx context.Context, lead bool, send func([]byte), recv <-chan []byte) (net.Conn, error) {
+			c, err := reach(ctx, lead, send, recv)
+			if err == nil && (*lag > 0 || *jitter > 0) {
+				c = worse(c, *lag, *jitter)
+			}
+			return c, err
+		}})
 	if err != nil {
 		return nil, err
 	}
@@ -292,10 +308,14 @@ func play(c *netplay.Client) error {
 	rng := rand.New(rand.NewPCG(uint64(g.You), 3))
 	w := g.World
 	said := false
+	last := time.Now()
 	from, busy, given := time.Now(), time.Duration(0), 0
 	for w.Tick() < *ticks {
 		for _, l := range c.News() {
 			fmt.Printf("tick %d: %s %s\n", w.Tick(), l.Name, l.Why)
+		}
+		if n, ok := c.Successor(); ok {
+			fmt.Printf("tick %d: %s is the host now, after %v\n", w.Tick(), n.Name, time.Since(last).Round(time.Millisecond))
 		}
 		if g.Ready() == 0 {
 			if err := c.Err(); err != nil {
@@ -305,6 +325,7 @@ func play(c *netplay.Client) error {
 			continue
 		}
 		t := time.Now()
+		last = t
 		var cmds []protocol.Command
 		if w.Tick()%ai.ThinkEvery == uint64(g.You) && !*brainless {
 			cmds = orders(me, g, rng, s.Horde != "")
@@ -323,6 +344,9 @@ func play(c *netplay.Client) error {
 		}
 		if w.Tick() == *leave {
 			os.Exit(0)
+		}
+		if w.Tick() == *quit {
+			return nil
 		}
 		if over, winner, at := w.GameOver(); over && !said {
 			said = true

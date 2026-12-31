@@ -84,6 +84,19 @@ type Host struct {
 	hashes  map[uint64]uint64  // the host's own state, by tick
 	beat    time.Time          // the last ping
 	other   string             // who last tried to join with another version
+	code    string             // SetCode
+	view    int                // how many hosts there were before this one
+
+	members int       // numbers given out
+	next    heirs     // who takes the host's place, as the guests know it
+	cut     []cutting // guests whose connection broke lately
+	alone   bool      // all of them at once: it is this computer that has lost the others
+}
+
+// cutting is a guest whose connection broke.
+type cutting struct {
+	name string
+	at   time.Time
 }
 
 // otherVersion is what somebody with another version of the game is told. The
@@ -131,6 +144,16 @@ type peer struct {
 	backlog int
 	hashes  map[uint64]uint64 // waiting for the host's own
 	said    []time.Time       // when it last said something
+
+	member int
+	links  []int // the members it has a connection of its own with
+	notes  int   // that it sent through the host in the last minute
+	since  time.Time
+	gone   chan struct{} // closed once nothing more comes from it
+}
+
+func newPeer(w *writer, name string) *peer {
+	return &peer{w: w, name: name, hashes: map[uint64]uint64{}, gone: make(chan struct{})}
 }
 
 // NewHost opens a lobby. Nobody can join before Serve.
@@ -205,10 +228,11 @@ func (h *Host) greet(c net.Conn, local bool) {
 		return
 	}
 	c.SetDeadline(time.Time{})
-	p := &peer{w: newWriter(c), local: local, name: CleanName(who.Name), hashes: map[uint64]uint64{}}
+	p := newPeer(newWriter(c), CleanName(who.Name))
+	p.local = local
 	if why := h.enter(p, who); why != "" {
 		p.w.send(jsonMessage(msgBye, why))
-		close(p.w.quit)
+		p.w.end()
 		return
 	}
 	go h.hear(p, c, in)
@@ -249,8 +273,11 @@ func (h *Host) enter(p *peer, who hello) (refused string) {
 		r := []rune(base)
 		p.name = string(r[:min(len(r), MaxName-len(end))]) + end
 	}
+	h.members++
+	p.member = h.members
 	h.slots[at] = slot{kind: SlotPlayer, who: p}
 	h.tellLobby()
+	h.inherit()
 	return ""
 }
 
@@ -260,27 +287,39 @@ func (h *Host) named(name string) bool {
 
 // hear takes p's messages until the connection ends.
 func (h *Host) hear(p *peer, c net.Conn, in *bufio.Reader) {
-	why := "lost the connection"
 	for {
 		c.SetReadDeadline(time.Now().Add(idleTimeout))
 		kind, b, err := readMessage(in, maxToHost)
-		if err == nil {
-			err = h.take(p, kind, b)
-			if err != nil {
-				why = "was removed: the connection sent something wrong"
-				h.cfg.Log("netplay: %s: %v", p.name, err)
-			}
-		} else if ne := net.Error(nil); !errors.As(err, &ne) || !ne.Timeout() {
-			why = "left"
-		}
-		if err != nil {
-			break
+		if !h.heard(p, kind, b, err) {
+			return
 		}
 	}
+}
+
+// heard takes the next message from p, or that there is none, and says
+// whether to go on listening.
+func (h *Host) heard(p *peer, kind msgKind, b []byte, err error) bool {
+	why := whyCut
+	if err == nil {
+		if kind == msgQuit {
+			err, why = errors.New("goodbye"), "left"
+		} else if err = h.take(p, kind, b); err != nil {
+			why = "was removed: the connection sent something wrong"
+			h.cfg.Log("netplay: %s: %v", p.name, err)
+		}
+	}
+	if err == nil {
+		return true
+	}
+	close(p.gone)
 	h.mu.Lock()
 	h.drop(p, why)
 	h.mu.Unlock()
+	return false
 }
+
+// whyCut is why somebody is gone who didn't say goodbye.
+const whyCut = "lost the connection"
 
 // take acts on one message of p's.
 func (h *Host) take(p *peer, kind msgKind, b []byte) error {
@@ -372,6 +411,33 @@ func (h *Host) take(p *peer, kind msgKind, b []byte) error {
 		p.said = append(p.said, now)
 		s.Player, s.Name = p.player, p.name
 		h.tell(jsonMessage(msgSaid, s))
+	case msgNote:
+		var n note
+		if len(b) > maxNote {
+			return errors.New("too long a note")
+		}
+		if err := json.Unmarshal(b, &n); err != nil {
+			return err
+		}
+		now := time.Now()
+		if now.Sub(p.since) > time.Minute {
+			p.since, p.notes = now, 0
+		}
+		if p.notes++; p.notes > maxNotes {
+			return nil
+		}
+		to := h.member(n.Member)
+		if n.Member = p.member; to != nil && to != p && !to.local {
+			h.tellOne(to, jsonMessage(msgNote, n))
+		}
+	case msgLinks:
+		var l []int
+		if err := json.Unmarshal(b, &l); err != nil || len(l) > MaxPlayers {
+			return errors.New("links that can't be")
+		}
+		p.links = l
+		h.inherit()
+	case msgPeer, msgTurn, msgStart: // from before it knew that this is the host now
 	case msgPong:
 		sent := time.Duration(r.u64())
 		if err := r.done(); err != nil {
@@ -435,7 +501,7 @@ func (h *Host) drop(p *peer, why string) {
 	if i < 0 {
 		return // already gone
 	}
-	close(p.w.quit)
+	p.w.end()
 	h.slots[i].who = nil
 	switch h.phase {
 	case inLobby:
@@ -443,13 +509,40 @@ func (h *Host) drop(p *peer, why string) {
 			h.slots[i].kind = SlotOpen
 		}
 		h.tellLobby()
+		h.inherit()
 	case inMatch:
 		h.gone = append(h.gone, protocol.Command{Player: p.player, Kind: protocol.CmdSurrender})
 		if h.paused == p.name {
 			h.paused = ""
 		}
 		h.tell(jsonMessage(msgLeft, Left{Player: p.player, Name: p.name, Why: why}))
+		h.inherit()
+		if why == whyCut {
+			h.lookAlone(p.name)
+		}
 	}
+}
+
+// lookAlone ends the match here when the last of several guests is gone and
+// their connections broke at about the same time: then it is this computer
+// that has lost them, and they go on without it.
+func (h *Host) lookAlone(name string) {
+	now := time.Now()
+	h.cut = append(slices.DeleteFunc(h.cut, func(c cutting) bool { return now.Sub(c.at) > idleTimeout }), cutting{name, now})
+	if len(h.cut) < 2 || slices.ContainsFunc(h.slots[:], func(s slot) bool { return s.who != nil && !s.who.local }) {
+		return
+	}
+	h.alone = true
+	h.tell(jsonMessage(msgBye, "The connection to the other players was lost. They may play on without you."))
+}
+
+func (h *Host) member(m int) *peer {
+	for _, s := range h.slots {
+		if s.who != nil && s.who.member == m {
+			return s.who
+		}
+	}
+	return nil
 }
 
 // tell sends b to everybody.
@@ -469,11 +562,11 @@ func (h *Host) tellOne(p *peer, b []byte) {
 
 // lobby is what the player in slot you sees.
 func (h *Host) lobby(you int) Lobby {
-	l := Lobby{Settings: h.settings, You: you}
+	l := Lobby{Settings: h.settings, You: you, Code: h.code, View: h.view}
 	for i, s := range h.slots {
 		l.Slots[i] = Slot{Kind: s.kind}
 		if s.who != nil {
-			l.Slots[i] = Slot{Kind: SlotPlayer, Name: s.who.name, Ready: s.who.ready, Ping: s.who.ping}
+			l.Slots[i] = Slot{Kind: SlotPlayer, Name: s.who.name, Ready: s.who.ready, Ping: s.who.ping, Member: s.who.member}
 		}
 	}
 	return l
@@ -551,7 +644,7 @@ func (h *Host) Start() error {
 		case sl.who != nil && !sl.who.ready:
 			return fmt.Errorf("%s isn't ready", sl.who.name)
 		case sl.who != nil:
-			s.Players = append(s.Players, Player{ID: id, Name: sl.who.name, Slot: i})
+			s.Players = append(s.Players, Player{ID: id, Name: sl.who.name, Slot: i, Member: sl.who.member})
 			sl.who.player = id
 		}
 	}
@@ -578,7 +671,7 @@ func (h *Host) Tick() uint64 {
 	return h.tick
 }
 
-// Close ends the match for everybody.
+// Close leaves. The others go on without this computer (handover.go).
 func (h *Host) Close() {
 	h.mu.Lock()
 	if h.phase == isOver {
@@ -586,13 +679,16 @@ func (h *Host) Close() {
 		return
 	}
 	h.phase = isOver
-	var last []*writer
-	for i, s := range h.slots {
-		if p := s.who; p != nil {
-			p.w.send(jsonMessage(msgBye, "The host has left the match."))
-			close(p.w.quit)
-			last = append(last, p.w)
-			h.slots[i].who = nil
+	var guests []*peer
+	for _, s := range h.slots {
+		switch p := s.who; {
+		case p == nil:
+		case p.local:
+			p.w.send(jsonMessage(msgBye, "You have left the match."))
+			p.w.end()
+		default: // they hang up once they know
+			p.w.send(message(msgLeaving, nil))
+			guests = append(guests, p)
 		}
 	}
 	for _, l := range h.listen {
@@ -600,15 +696,19 @@ func (h *Host) Close() {
 	}
 	close(h.done)
 	h.mu.Unlock()
-	until := time.After(time.Second) // for the goodbye to get out
-	for _, w := range last {
+	until := time.After(goodbye)
+	for _, p := range guests {
 		select {
-		case <-w.done:
+		case <-p.gone:
 		case <-until:
-			return
+			until = time.After(0)
 		}
+		p.w.end()
 	}
 }
+
+// goodbye is how long a host that leaves waits for the others to know.
+const goodbye = time.Second
 
 // ---------------------------------------------------------------- the clock
 
@@ -630,7 +730,7 @@ func (h *Host) clock() {
 			h.tellLobby() // the pings
 		}
 		wait := h.cfg.Interval
-		if h.phase == inMatch {
+		if h.phase == inMatch && !h.alone {
 			wait = h.advance(now)
 		}
 		h.mu.Unlock()
