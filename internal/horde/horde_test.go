@@ -30,10 +30,11 @@ func TestHordes(t *testing.T) {
 				return b.Hash(), shots, b.Spawns
 			}
 			h1, shots, spawns := run()
-			if shots < 10 {
+			blowsUp := k.Name == "bombs"
+			if shots < 10 && !blowsUp {
 				t.Errorf("at most %d shots in the air: no battle", shots)
 			}
-			if k.Name == "tiny" && spawns == 0 {
+			if (k.Name == "tiny" || blowsUp) && spawns == 0 {
 				t.Error("nothing died")
 			}
 			if h2, _, _ := run(); h1 != h2 {

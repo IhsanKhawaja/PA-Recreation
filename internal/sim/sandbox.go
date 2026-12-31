@@ -59,7 +59,7 @@ func (w *World) bring(d *defs.Def, owner protocol.PlayerID, body protocol.BodyID
 	step := float64(2*d.Room()) + spotGap
 	goal := b.Terrain.CellAt(at)
 	near := &Unit{Def: d, Owner: owner, Body: body, Layer: d.Layer, Pos: at.Scale(b.Radius)}
-	taken := w.spotsNear(near, d, at, math.Min(float64(step*math.Sqrt(float64(12*n+400))), float64(b.Radius*3)))
+	taken := newSpots(w.spotsNear(near, d, at, math.Min(float64(step*math.Sqrt(float64(12*n+400))), float64(b.Radius*3))), d.Room(), b.Radius)
 	ahead := defaultForward(at)
 	left := at.Cross(ahead)
 	tries := 12*n + 400 // some are in water, on cliffs or taken
@@ -69,7 +69,7 @@ func (w *World) bring(d *defs.Def, owner protocol.PlayerID, body protocol.BodyID
 			return
 		}
 		dir, _ := advance(at, ahead.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a))), r/b.Radius)
-		if free(taken, dir, d.Room(), b.Radius) && w.canWait(b, d, dir, goal) {
+		if taken.free(dir) && w.canWait(b, d, dir, goal) {
 			w.SpawnUnit(d, owner, body, dir)
 			n--
 		}

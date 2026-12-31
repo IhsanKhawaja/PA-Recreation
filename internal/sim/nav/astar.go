@@ -125,54 +125,6 @@ type spot struct {
 	Cell int32
 }
 
-// smooth string-pulls a chain of spots into waypoints: from each it goes straight to a
-// later one, as far on as it finds one it can go straight to. The first spot is
-// not included; the last one always is. If keepFirst is set, the second (the
-// substituted passable start) is forced as the first waypoint, because the
-// segment from an impassable start is not checked.
-func (m *Mesh) smooth(g *layerGraph, way []spot, size float64, keepFirst bool) []spot {
-	if len(way) < 2 {
-		return nil
-	}
-	var out []spot
-	i := 0
-	if keepFirst {
-		out = append(out, way[1])
-		i = 1
-	}
-	for i < len(way)-1 {
-		// Look ahead in doubling steps, then close in on the last that works.
-		good, bad := i+1, len(way)
-		for step := 1; good+step < bad; step *= 2 {
-			if !m.straight(g, way, i, good+step, size) {
-				bad = good + step
-				break
-			}
-			good += step
-		}
-		if bad == len(way) && good < len(way)-1 && m.straight(g, way, i, len(way)-1, size) {
-			good = len(way) - 1
-		}
-		for bad-good > 1 {
-			if half := (good + bad) / 2; m.straight(g, way, i, half, size) {
-				good = half
-			} else {
-				bad = half
-			}
-		}
-		out = append(out, way[good])
-		i = good
-	}
-	return out
-}
-
-// straight reports whether a unit of radius size can cut straight from way[i] to
-// way[j]: over ground it can walk on, and no closer to any building than it needs or the way
-// between them goes anyway.
-func (m *Mesh) straight(g *layerGraph, way []spot, i, j int, size float64) bool {
-	return m.lineOfSight(g, way[i], way[j], size, way[i:j+1])
-}
-
 // lineOfSight reports whether the great-circle segment from a to b stays on
 // passable cells. It is exact: it walks the cells (spherical Voronoi
 // regions, i.e. what Locator.Nearest returns) that the arc passes through,
@@ -180,9 +132,9 @@ func (m *Mesh) straight(g *layerGraph, way []spot, i, j int, size float64) bool 
 // If the arc passes (within eps) through a corner, every cell meeting there
 // must be passable, so segments never clip a corner of an impassable cell.
 // Segments longer than maxSegment fail. So do those that pass a building with less
-// than size of room, unless the way around passes it as closely; size 0 leaves
-// buildings aside.
-func (m *Mesh) lineOfSight(g *layerGraph, a, b spot, size float64, way []spot) bool {
+// than size of room, unless the way around, over first and way, passes it as closely; size 0
+// leaves buildings aside.
+func (m *Mesh) lineOfSight(g *layerGraph, a, b spot, size float64, first spot, way []spot) bool {
 	pa, pb := a.At, b.At
 	total := arc(pa, pb)
 	if total > maxSegment {
@@ -198,7 +150,7 @@ func (m *Mesh) lineOfSight(g *layerGraph, a, b spot, size float64, way []spot) b
 		if steps > len(m.cells) {
 			return false // cannot happen on a valid mesh; fail safe
 		}
-		if size > 0 && m.streets != nil && !m.streets.passes(pa, pb, u, side, cur, size, way) {
+		if size > 0 && m.streets != nil && !m.streets.passes(pa, pb, u, side, cur, size, first, way) {
 			return false
 		}
 		if cur == b.Cell {
@@ -213,6 +165,9 @@ func (m *Mesh) lineOfSight(g *layerGraph, a, b spot, size float64, way []spot) b
 			// inside cur. f = A cos θ + B sin θ = R cos(θ−φ); it rises through
 			// zero at θ = φ − π/2.
 			d := m.cells[nb].Sub(pc)
+			if pb.Dot(d) < -1e-9 {
+				continue // still inside at the end: the arc doesn't get there
+			}
 			t := mathx.Atan2(u.Dot(d), pa.Dot(d)) - math.Pi/2
 			for t < theta-eps {
 				t += 2 * math.Pi
@@ -242,7 +197,7 @@ func (m *Mesh) lineOfSight(g *layerGraph, a, b spot, size float64, way []spot) b
 
 // passes is lineOfSight's look at the buildings around cell c. u is the segment's direction at
 // pa, side the normal of its plane.
-func (s *streets) passes(pa, pb, u, side mathx.Vec3, c int32, size float64, way []spot) bool {
+func (s *streets) passes(pa, pb, u, side mathx.Vec3, c int32, size float64, first spot, way []spot) bool {
 	const slack = 0.2 // world units: waypoints sit on the lattice, not in the very middle of a street
 	if s.gap[c] >= Room {
 		return true
@@ -263,7 +218,7 @@ func (s *streets) passes(pa, pb, u, side mathx.Vec3, c int32, size float64, way 
 		if d >= size-slack {
 			continue
 		}
-		closest := math.Inf(1)
+		closest := s.dist(first.At, b)
 		for i := range way {
 			closest = min(closest, s.dist(way[i].At, b))
 		}

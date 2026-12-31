@@ -21,19 +21,13 @@ const (
 	spotGap    = 1.0 // room between two units, world units
 )
 
-// spotTaken is a unit's place on the ground that nobody else can have.
-type spotTaken struct {
-	at mathx.Vec3 // direction
-	r  float64
-}
-
 // rallySpot is the place near rally for a new unit of d from factory f: rally
 // itself, or the nearest free ground around it.
 func (w *World) rallySpot(f *Unit, d *defs.Def, rally mathx.Vec3) mathx.Vec3 {
 	b := w.Body(f.Body)
 	at := rally.Norm()
 	step := float64(2*d.Room()) + spotGap
-	taken := w.spotsNear(f, d, at, float64(step*math.Sqrt(rallySpots)))
+	taken := newSpots(w.spotsNear(f, d, at, float64(step*math.Sqrt(rallySpots))), d.Room(), b.Radius)
 	goal := b.Terrain.CellAt(at)
 	if nav.Paths(moves(d)) && b.Nav != nil && !b.Nav.Passable(moves(d), goal) {
 		return rally
@@ -44,7 +38,7 @@ func (w *World) rallySpot(f *Unit, d *defs.Def, rally mathx.Vec3) mathx.Vec3 {
 		// A sunflower's seeds: evenly spread, farther out one by one.
 		a, r := float64(float64(k)*2.399963229728653), float64(step*math.Sqrt(float64(k)))
 		dir, _ := advance(at, ahead.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a))), r/b.Radius)
-		if free(taken, dir, d.Room(), b.Radius) && w.canWait(b, d, dir, goal) {
+		if taken.free(dir) && w.canWait(b, d, dir, goal) {
 			if k == 0 {
 				return rally
 			}
@@ -66,7 +60,7 @@ func (w *World) exitSpot(f *Unit, d *defs.Def, from mathx.Vec3) mathx.Vec3 {
 	left := up.Cross(ahead)
 	step := float64(2*d.Radius) + spotGap
 	first := f.Def.Radius + float64(3*d.Radius) + exitClear
-	taken := w.spotsNear(f, d, up, first+float64(step*(exitRows+exitSide)))
+	taken := newSpots(w.spotsNear(f, d, up, first+float64(step*(exitRows+exitSide))), d.Radius, b.Radius)
 	goal := b.Terrain.CellAt(from)
 	for row := range exitRows {
 		for k := range 2 * exitSide {
@@ -76,7 +70,7 @@ func (w *World) exitSpot(f *Unit, d *defs.Def, from mathx.Vec3) mathx.Vec3 {
 			}
 			x, y := first+float64(step*float64(row)), float64(step*side)
 			dir := up.Scale(b.Radius).Add(ahead.Scale(x)).Add(left.Scale(y)).Norm()
-			if free(taken, dir, d.Radius, b.Radius) && w.canWait(b, d, dir, goal) {
+			if taken.free(dir) && w.canWait(b, d, dir, goal) {
 				return dir.Scale(b.Radius)
 			}
 		}
@@ -120,14 +114,4 @@ func (w *World) spotsNear(f *Unit, d *defs.Def, dir mathx.Vec3, r float64) []spo
 		}
 	}
 	return out
-}
-
-// free reports whether nobody has the ground for a unit of radius r at dir.
-func free(taken []spotTaken, dir mathx.Vec3, r, body float64) bool {
-	for _, t := range taken {
-		if dir.Dot(t.at) > mathx.Cos((t.r+r)/body) {
-			return false
-		}
-	}
-	return true
 }
