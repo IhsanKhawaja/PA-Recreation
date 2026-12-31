@@ -2390,7 +2390,7 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Changed on purpose:** a right click on an own unit with only a factory selected used to set the rally point under it. Now new units follow it, as in Titans and StarCraft II, and a line at the cursor says so before the click.
 - **What went wrong:** a stop added to a route while the units were already on their way came in at the wrong place. Each stop has its number now.
 - **Not known:** how the lines read with many factories selected.
-- **Pictures:** `-demo-stage factory-orders` and `patrol-route`
+- **Pictures:** `docs/screenshots/factory-orders.jpg`, `patrol-route.jpg` (`-demo-stage factory-orders`, `patrol-route`)
 - **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
 ## 2026-12-31 06:50 — Units find the streets between buildings
 - **Session/branch:** fix/pathfinding-streets (cloud thread)
