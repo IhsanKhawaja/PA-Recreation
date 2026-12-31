@@ -2641,6 +2641,17 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/icons-one-size-base.jpg`, `icons-one-size-planet.jpg` (`-demo-match 9 -demo-look-at base -seed 5`), `icons-one-size-slider.jpg`, `icons-one-size-setting.jpg` (`-demo-pause gameplay`)
 - **How I steered / corrected the agent:** Ihsan: "it's mostly the icons that are the issue. [...] if you can add a setting somewhere to have icons always show, i would appreciate that. give icons no max size by the way, just always overlay on your screen at a certain size." On the pictures of the first version: "Change back to the old icon look, there was no need to change it as long as the icons were intuitive to tell what they did. Aside from that look changes keep all the new icon functionalities. Add a slider in settings to adjust the scale of icons as well".
 
+## 2026-12-31 16:30 — Settings open without a hitch, and wait for Apply
+- **Session/branch:** client/settings-apply (cloud thread)
+- **What froze:** the picture behind the settings was worked out pixel by pixel the first time it was needed, on one core: about 860,000 pixels. The pause menu's too. The same happened again for every step of the UI scale slider, and for everything on the screen at once whenever 240 pictures had been made, which a long match does through its tooltips and alerts. Changing the player colors loaded all graphics again.
+- **What was done:** only the edges of such a picture are worked out, on all cores, and the rest is copied (a test compares it with every pixel worked out, one step of 255 allowed). Pictures no longer drawn go first. Player colors are one value in the unit shader now. The fonts of the settings are made one a frame in the menu before them.
+- **Apply changes:** nothing in Settings takes effect until it is pressed, on all tabs at once, volume too. What waits is marked on its row and its tab. Leaving with changes asks: Apply changes, Discard, Keep editing (Esc).
+- **Time for the settings in the slowest frame, before → after** (cloud computer without a graphics card, 2.1 GHz; Low at 1600 x 1000, the horde Classic at 1440 x 900): opening in a match 554 → 24 ms, with 1,000 units 462 → 11, from the main menu 158 → 17; the pause menu 270 → 50 and 186 → 26. The whole frame that changes the player colors: 29 s → no longer than others on Low.
+- **Titans:** its settings screen has a Save button (a player's post on Steam). What it does when one leaves without saving I couldn't find out; the question is Orbitfall's own.
+- **Not known:** the times on a Mac, High, and with sound on. Between tabs the cloud computer showed no pause of a second, only 1 to 6 ms the first time.
+- **Pictures:** `docs/screenshots/settings-apply.jpg`
+- **How I steered / corrected the agent:** Ihsan, after playing: "I notice there's freezing whenever you open settings, change that if you can. The game stutters for a sec sometimes when going through different setting tabs. Add an apply changes button in the settings too instead of having each setting change take effect when it's changed."
+
 ## 2026-12-31 15:30 — The camera measured in Titans
 - **Session/branch:** client/camera-like-titans (cloud thread)
 - **What was there:** the camera of this morning, with angles and speeds of my own choice.

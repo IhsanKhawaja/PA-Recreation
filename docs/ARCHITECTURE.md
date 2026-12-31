@@ -1486,7 +1486,7 @@ in the match, in a lesson and during the landing there is none of it. `tempo.cal
   letters). Rebinds take effect at once and are saved. Conflicts are allowed but warned about in Controls.
   To add an action (G9 Delete): a constant, an `actionDefs` entry, and a case where keys are dispatched.
   Build and factory letters are not actions: they are catalog data (`Hotkey`). Shift is a modifier.
-- **Esc priority** is the pure `resolveEsc`: key capture → Settings (back) → pause menu (resume) → dialog →
+- **Esc priority** is the pure `resolveEsc`: key capture → changes not applied (keep editing) → Settings (back) → pause menu (resume) → dialog →
   placement → submenu → attack-move → deselect → open the pause menu. Esc never quits; Quit to Desktop does.
 - **Pause menu:** Resume, Settings, Restart Match (the game-over restart path, `App.restart`), Quit to Desktop,
   plus Save Game and Load Game (see "Saved matches").
@@ -1497,6 +1497,11 @@ in the match, in a lesson and during the landing there is none of it. `tempo.cal
   Applied now: camera rotate/zoom speed, invert zoom, edge panning, window mode (below), resolution, vsync,
   FPS cap, health-bar mode (`unitBars`), UI scale (the match's panels, `hudScale`). Saved only: audio, order lines (V2);
   MSAA after a restart.
+- **Apply** (`settingsdraft.go`): the panel edits a draft, a copy of the settings. Apply changes hands all of it to
+  `changeSettings` at once; leaving with changes asks (Apply changes, Discard, Keep editing). A new row needs nothing for this, as long as its value is
+  in one of the tabs' own structs (or `Settings.Effects`, `Keys`).
+- **No hitches:** panel and button pictures (`plate.go`, `visor.go`) are worked out at their edges only and copied in between, on all cores;
+  when there are too many, those not drawn for longest go (`staleTextures`), never the ones on the screen. `-settings-tour` times every stop.
 - **First launch** (`firstquality.go`): with no settings file yet, the main menu's frames are timed (work only, on High
   with all its pixels) and the quality saved as High or Low.
 - **Player colors** (`teamcolors.go`): `teamColors` holds one of two sets; changing it loads the renderers again.

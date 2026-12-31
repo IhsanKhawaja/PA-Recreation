@@ -186,7 +186,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | G, or the Graphs button (after game over) | How the match went: metal and energy income, army and losses of every player over time, and in a line what decided it. Hold the mouse over a graph to read a moment. G, Esc or Back closes it |
 
 Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, slash, G for the ping, D, H, Backspace,
-Delete, Enter, Tab, F1, `, Space, arrows, W for Repeat, F, backslash, minus, equals; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
+Delete, Enter, Tab, F1, `, Space, arrows, W for Repeat, F, backslash, minus, equals; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Changes take effect with Apply changes, on every tab at once. Settings are saved to
 `orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low
 instead of High when this computer needs it. Settings > Gameplay > Player colors has a set without green for people
@@ -344,6 +344,7 @@ With `-planet`, and with nearly every flag below, the game skips the main menu a
 | `-demo-transfer transit\|landed\|ready` | With `-screenshot`: show a lander in flight, landed, or ready. |
 | `-demo-pause menu\|general\|graphics\|audio\|controls\|gameplay` | With `-screenshot`: open the pause menu or a Settings tab. |
 | `-demo-graphs end\|page` | The computer plays every side to the end first (some ten seconds), then: how it ended, or the page of graphs. With `-demo-players 2` to `4` and `-fog=false`. |
+| `-settings-tour` | Go through the settings by itself, print the slowest frame at each stop and quit. On the main menu, or in a match with `-horde` or `-demo-match`. |
 | `-settings PATH` | Use this settings file. Screenshots use the defaults unless this is set. |
 | `-moon=false` | One-planet world (the moon is on by default). |
 | `-focus N` | Start with the camera on body N. |

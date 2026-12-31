@@ -337,6 +337,7 @@ func main() {
 		DemoDelete:     *demoDel,
 		DemoGraphs:     *demoGraphs == "page",
 		SettingsPath:   *settingsPath,
+		SettingsTour:   *settingsTour,
 		DemoLineup:     *lineup || *demoAnim,
 		DemoIconLegend: *demoLegend,
 		DemoAnim:       *demoAnim,
@@ -393,7 +394,7 @@ func menuSkipped() bool {
 	skip := false
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast", "mute", "window", "meeting-point", "online-interval", "online-autoplay":
+		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast", "mute", "window", "meeting-point", "online-interval", "online-autoplay", "settings-tour":
 		default:
 			skip = true
 		}

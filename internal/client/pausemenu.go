@@ -21,6 +21,7 @@ import (
 // escContext is what is open when Esc is pressed.
 type escContext struct {
 	capturing    bool // Settings > Controls is waiting for a key
+	asking       bool // Settings asks what to do with changes not applied
 	settingsOpen bool // the Settings panel replaces the pause menu
 	paused       bool // the pause menu is open
 	dialogOpen   bool // a confirmation dialog (G9 delete structures)
@@ -37,6 +38,7 @@ type escResult uint8
 const (
 	escOpenPause escResult = iota
 	escCancelCapture
+	escKeepEditing
 	escCloseSettings // back to the pause menu
 	escResume        // close the pause menu, the sim continues
 	escCloseDialog
@@ -53,6 +55,8 @@ func resolveEsc(c escContext) escResult {
 	switch {
 	case c.capturing:
 		return escCancelCapture
+	case c.asking:
+		return escKeepEditing
 	case c.settingsOpen:
 		return escCloseSettings
 	case c.paused:
@@ -92,9 +96,13 @@ type pauseState struct {
 	slider  int    // row index of the slider being dragged, -1 = none
 	saved   string // what came of Save Game
 	status  string // last message (saved, refused rebind, restart needed)
+	draft   settingsDraft
 }
 
 func (p *pauseState) open() bool { return p.screen != menuClosed }
+
+// asking: Settings is about to close with changes that aren't applied.
+func (p *pauseState) asking() bool { return p.screen == menuSettings && p.draft.asking }
 
 type pauseItemID uint8
 
@@ -483,6 +491,7 @@ type settingsLayout struct {
 	tabs  []screenRect // one per settingsTab
 	rows  []screenRect // value widget of each row of the current tab
 	back  screenRect
+	apply screenRect
 	reset screenRect
 }
 
@@ -507,6 +516,7 @@ func layoutSettings(sw, sh float64, nRows int) settingsLayout {
 		l.rows = append(l.rows, screenRect{Min: screenPt{wx, y}, Max: screenPt{wx + setWidgetW, y + h}})
 	}
 	l.back = screenRect{Min: screenPt{x0 + setPad, by}, Max: screenPt{x0 + setPad + setBtnW, by + setBtnH}}
+	l.apply = boxAt(sw/2-setBtnW/2, by, setBtnW, setBtnH)
 	rx := x0 + setPanelW - setPad - setBtnW
 	l.reset = screenRect{Min: screenPt{rx, by}, Max: screenPt{rx + setBtnW, by + setBtnH}}
 	return l

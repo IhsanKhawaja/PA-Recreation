@@ -106,35 +106,47 @@ func (g glass) picture() *image.RGBA {
 	}
 	round := math.Min(float64(g.soft)+4, math.Min(w, h)/2)
 	light, thick := [3]float64{float64(g.light.R), float64(g.light.G), float64(g.light.B)}, float64(g.thick)
-	for y := range img.Rect.Dy() {
-		for x := range img.Rect.Dx() {
-			p := pt2{float64(x-pad) + 0.5, float64(y-pad) + 0.5}
-			d, _, _ := roundDist(w, h, round, p)
-			a := 1 - smoothstep(-float64(g.inset)-0.5, float64(g.soft)+0.5, d)
-			a *= float64(g.fill) / 255 * (0.55 + 0.45*a) // the end is long and faint: no edge to see on snow
-			l := 0.0
-			for _, s := range segs {
-				far, t := segDist(p, s.a, s.b)
-				v := math.Max(0, math.Min(1, thick/2+0.5-far))
-				v = math.Max(v, 0.30*math.Exp(-math.Max(far-thick/2, 0)/(thick*0.9)))
-				if s.fade {
-					v *= smoothstep(0, 0.10, t) * (1 - smoothstep(0.90, 1, t))
-				}
-				l = math.Max(l, v)
-			}
-			l *= float64(g.light.A) / 255
-			all := l + a*(1-l)
-			if all <= 0.002 {
+	// Past the shade's edge, the lines' light and the corners' arms the middle is all the
+	// same, but for the lines that fade toward their ends.
+	deep := math.Max(math.Max(round, float64(g.inset)+1), 12*thick)
+	if g.lines&lineCorners != 0 {
+		deep = math.Max(deep, float64(g.arm)+12*thick)
+	}
+	edge := pad + int(math.Ceil(deep)) + 1
+	cols, rows := span{edge, int(g.w) + 2*pad - edge}, span{edge, int(g.h) + 2*pad - edge}
+	if g.lines&(lineUnder|lineOver) != 0 {
+		cols = span{}
+	}
+	paint(img, cols, rows, func(x, y int) {
+		p := pt2{float64(x-pad) + 0.5, float64(y-pad) + 0.5}
+		d, _, _ := roundDist(w, h, round, p)
+		a := 1 - smoothstep(-float64(g.inset)-0.5, float64(g.soft)+0.5, d)
+		a *= float64(g.fill) / 255 * (0.55 + 0.45*a) // the end is long and faint: no edge to see on snow
+		l := 0.0
+		for _, s := range segs {
+			far, t := segDist(p, s.a, s.b)
+			if far > 12*thick { // its light is long gone
 				continue
 			}
-			c := mix3(floats(g.tint), light, l/all)
-			i := img.PixOffset(x, y)
-			for k := range 3 {
-				img.Pix[i+k] = uint8(c[k])
+			v := math.Max(0, math.Min(1, thick/2+0.5-far))
+			v = math.Max(v, 0.30*math.Exp(-math.Max(far-thick/2, 0)/(thick*0.9)))
+			if s.fade {
+				v *= smoothstep(0, 0.10, t) * (1 - smoothstep(0.90, 1, t))
 			}
-			img.Pix[i+3] = uint8(all*255 + 0.5)
+			l = math.Max(l, v)
 		}
-	}
+		l *= float64(g.light.A) / 255
+		all := l + a*(1-l)
+		if all <= 0.002 {
+			return
+		}
+		c := mix3(floats(g.tint), light, l/all)
+		i := img.PixOffset(x, y)
+		for k := range 3 {
+			img.Pix[i+k] = uint8(c[k])
+		}
+		img.Pix[i+3] = uint8(all*255 + 0.5)
+	})
 	return img
 }
 

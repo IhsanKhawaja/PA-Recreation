@@ -48,15 +48,17 @@ func teamColorSet(set string) []rl.Color {
 	return cs
 }
 
-// setPlayerColors switches the set while the game runs. The renderers hold the
-// colors, so they load again.
+// setPlayerColors switches the set while the game runs. Everything reads teamColors as
+// it draws, but for the units' shader and the pictures of the player's own units.
 func (a *App) setPlayerColors(set string) {
+	own := teamColors[localPlayer]
 	teamColors = teamColorSet(set)
-	drawLoading("Changing player colors...")
-	a.unloadGraphics()
-	if got, err := a.loadGraphics(a.quality); err != nil {
-		a.pause.status = err.Error()
-		a.settings.Graphics.Quality = got.String()
+	if a.lookOn() {
+		a.look.setTeams()
+	}
+	if a.icons != nil && teamColors[localPlayer] != own {
+		a.icons.unload()
+		a.icons = newIconSet(a.unitR, a.defOrder)
 	}
 }
 

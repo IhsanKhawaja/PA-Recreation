@@ -191,3 +191,16 @@ for g in A B; do for q in low high; do for k in tiny titans; do
   /tmp/$g -mute -settings S -seed 5 -horde $k -horde-dist 2.6 -look $q -fog=false -horde-warm 8 -perf 15 -perf-out R/one-size-$g-$k-far-$q.txt
 done; done; done
 ```
+
+## Settings
+
+What the longest frame is when settings open, at each tab and when changes apply. `A` is branch `measure/settings-before` (main at 5e494b7 with
+only the timing added), `B` is branch `client/settings-apply`. Settings file `S` as above, once with `quality` high and once low, in the window size that is
+played in. Each run opens the game, goes through the settings twice by itself, prints a list and quits, in well under a minute. Report both columns.
+
+```sh
+for g in A B; do for q in high low; do
+  /tmp/$g -settings S -seed 5 -look $q -settings-tour > R/$g-menu-$q.txt
+  /tmp/$g -settings S -seed 5 -look $q -horde titans -horde-warm 5 -settings-tour > R/$g-titans-$q.txt
+done; done
+```

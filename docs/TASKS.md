@@ -1027,5 +1027,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] 👁 Follow-up, if a graphics card needs it: simpler models and shadows in very large crowds. In the front view 3,300 bombs are 1.7 million triangles, half of them shadows.
 - **Less text on screen** (Ihsan, 2026-12-31: "reduce the amount of descriptive text in general").
   - [x] 👁 Labels on every screen, explanations under the mouse (DEVLOG, 2026-12-31 11:10).
+- **Settings** (Ihsan, 2026-12-31: "there's freezing whenever you open settings, change that if you can. [...] Add an apply changes button").
+  - [x] 👁 Opens without a hitch, and changes wait for Apply changes (DEVLOG, 2026-12-31 16:30). Approved Dec 31.
+  - [ ] Follow-up: time it on the Mac (`docs/measure/MEASURE.md`, "Settings").
 - **10,000 units on screen** (Ihsan, 2026-12-31: "10000 units on screen at once. My friends tested it with 6000 exploding bomb bots. And started lagging").
   - [x] 🔒 The simulation of 10,000 takes about two fifths of the time, with the same matches (`sim/touch.go`, `sim/spots.go`, `sim/nav/shared.go`, `combatGrid` in `sim/combat.go`). `-horde bombs` and `simbench -horde bombs` stage it.

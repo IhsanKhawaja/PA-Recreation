@@ -211,7 +211,7 @@ func (a *App) menuFrame() {
 	case maBack:
 		a.menuEscape()
 	case maSettings:
-		a.pause.screen = menuSettings
+		a.openSettings()
 	case maQuit:
 		a.quitMenu()
 	case maPlayOn:
@@ -477,6 +477,7 @@ func (a *App) drawMainMenu() {
 		return
 	}
 	if a.menu.top() == mmMain {
+		zoomed(warmSettings) // settingsdraft.go
 		act := a.menu.mainKeys(readWInput())
 		if hit := a.drawMainScreen(); hit != maNone {
 			act = hit

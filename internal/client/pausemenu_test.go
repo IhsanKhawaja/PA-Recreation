@@ -22,6 +22,7 @@ func TestResolveEsc(t *testing.T) {
 		{"dialog before placement", escContext{dialogOpen: true, placing: true}, escCloseDialog},
 		{"paused: Esc resumes", escContext{paused: true, placing: true}, escResume},
 		{"settings go back to the pause menu", escContext{paused: true, settingsOpen: true}, escCloseSettings},
+		{"the question about changes goes first", escContext{paused: true, settingsOpen: true, asking: true}, escKeepEditing},
 		{"key capture cancels first", escContext{paused: true, settingsOpen: true, capturing: true}, escCancelCapture},
 	}
 	for _, tt := range tests {

@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
@@ -33,7 +34,8 @@ func (a *App) demoPause(frameNo int) {
 	a.pause.screen = menuPause
 	for i, n := range tabNames {
 		if strings.EqualFold(n, a.cfg.DemoPause) {
-			a.pause.screen, a.pause.tab = menuSettings, settingsTab(i)
+			a.openSettings()
+			a.pause.tab = settingsTab(i)
 		}
 	}
 }
@@ -47,6 +49,10 @@ func (a *App) menuKeys() {
 	for _, k := range a.pressed {
 		if a.pause.capture != ActNone {
 			a.captureKey(k)
+			continue
+		}
+		if a.pause.asking() && (k == rl.KeyEnter || k == rl.KeyKpEnter) {
+			a.answerAsk(askApply)
 			continue
 		}
 		if a.chatKey(k) {
@@ -112,6 +118,7 @@ func (a *App) escape() {
 	in := &a.input
 	switch resolveEsc(escContext{
 		capturing:    a.pause.capture != ActNone,
+		asking:       a.pause.asking(),
 		settingsOpen: a.pause.screen == menuSettings,
 		paused:       a.pause.screen == menuPause,
 		dialogOpen:   in.del.open(),
@@ -123,7 +130,9 @@ func (a *App) escape() {
 	case escCancelCapture:
 		a.pause.capture, a.pause.status = ActNone, ""
 	case escCloseSettings:
-		a.pause.screen, a.pause.slider = menuPause, -1
+		a.closeSettings()
+	case escKeepEditing:
+		a.answerAsk(askStay)
 	case escResume:
 		a.pause.screen = menuClosed
 	case escCloseDialog:
@@ -154,7 +163,7 @@ func (a *App) captureKey(k int32) {
 		a.pause.status = ""
 		return
 	}
-	keys := a.keys
+	keys := a.pause.draft.keys
 	if err := keys.Rebind(act, k); err != nil {
 		d, _ := defOf(act)
 		a.pause.status = fmt.Sprintf("%s: %s not bound (%v)", d.label, keyName(k), err)
@@ -163,10 +172,10 @@ func (a *App) captureKey(k int32) {
 		}
 		return
 	}
-	a.changeSettings(func(s *Settings) { s.Keys = keys.Export() })
+	a.editSettings(func(s *Settings) { s.Keys = keys.Export() })
 	d, _ := defOf(act)
 	a.pause.status = fmt.Sprintf("%s = %s", d.label, keyName(k))
-	if c := conflictText(a.keys, act, a.defOrder); c != "" {
+	if c := conflictText(a.pause.draft.keys, act, a.defOrder); c != "" {
 		a.pause.status += "  (warning: " + c + ")"
 	}
 }
@@ -187,7 +196,8 @@ func (a *App) camControls(paused bool) camControls {
 	}
 }
 
-// changeSettings edits the settings, applies them (bindings, window) and saves.
+// changeSettings edits the settings, applies them (bindings, window) and saves. The panel's
+// own changes come here through applyDraft (settingsdraft.go).
 func (a *App) changeSettings(edit func(*Settings)) {
 	old := a.settings
 	edit(&a.settings)
@@ -196,10 +206,13 @@ func (a *App) changeSettings(edit func(*Settings)) {
 		a.trial = speedTrial{} // chosen: no need to try (firstquality.go)
 	}
 	a.keys = ActionMapFrom(a.settings.Keys)
-	a.applyWindow(old.Graphics, a.settings.Graphics)
-	a.applyEffects()
 	if c := a.settings.Gameplay.PlayerColors; c != old.Gameplay.PlayerColors {
 		a.setPlayerColors(c)
+	}
+	a.applyWindow(old.Graphics, a.settings.Graphics)
+	a.applyEffects()
+	if a.pause.screen == menuSettings {
+		a.pause.draft.follow(&old, &a.settings)
 	}
 	if a.cfg.SettingsPath == "" {
 		return
@@ -240,8 +253,8 @@ func (a *App) applyWindow(old, cur GraphicsSettings) {
 // slideTo moves the slider of item it, whose row is r, to the cursor at x.
 func (a *App) slideTo(it settingItem, r screenRect, x float64) {
 	f := (x - r.Min.X) / (r.Max.X - r.Min.X)
-	if probe := a.settings; it.setFrac(&probe, f) { // save only when the value moves
-		a.changeSettings(func(s *Settings) { it.setFrac(s, f) })
+	if probe := a.pause.draft.s; it.setFrac(&probe, f) { // only when the value moves
+		a.editSettings(func(s *Settings) { it.setFrac(s, f) })
 	}
 }
 
@@ -264,7 +277,7 @@ func (a *App) pauseInput() {
 		case pauseResume:
 			a.pause.screen = menuClosed
 		case pauseSettings:
-			a.pause.screen, a.pause.status = menuSettings, ""
+			a.openSettings()
 		case pauseRestart:
 			a.restartReq = true // Run restarts after input, then closes the menu
 		case pauseQuit:
@@ -287,7 +300,14 @@ func (a *App) pauseInput() {
 			a.returnToMenu() // mainmenu.go (G11)
 		}
 	case menuSettings:
-		items := settingItems(a.pause.tab, a.quality)
+		if a.pause.asking() {
+			_, answers := layoutAsk(sw, sh)
+			if i := hitRow(answers[:], mouse); i >= 0 && left {
+				a.answerAsk(askChoice(i))
+			}
+			return
+		}
+		items := settingItems(a.pause.tab, a.draftQuality())
 		l := layoutSettings(sw, sh, len(items))
 		if a.pause.slider >= 0 {
 			if a.pause.slider < len(items) && rl.IsMouseButtonDown(rl.MouseButtonLeft) {
@@ -308,16 +328,18 @@ func (a *App) pauseInput() {
 			return
 		}
 		if l.back.contains(mouse) && left {
-			a.pause.screen, a.pause.capture, a.pause.slider = menuPause, ActNone, -1
+			a.closeSettings()
+			return
+		}
+		if l.apply.contains(mouse) && left {
+			a.pause.capture = ActNone
+			a.applyDraft()
 			return
 		}
 		if l.reset.contains(mouse) && left {
 			tab := a.pause.tab
-			a.pause.capture = ActNone
-			a.changeSettings(func(s *Settings) { resetTab(s, tab) })
-			if a.pause.status == "" || tab != tabGraphics {
-				a.pause.status = tabNames[tab] + " reset to defaults"
-			}
+			a.pause.capture, a.pause.status = ActNone, ""
+			a.editSettings(func(s *Settings) { resetTab(s, tab) })
 			return
 		}
 		i := hitRow(l.rows, mouse)
@@ -327,10 +349,11 @@ func (a *App) pauseInput() {
 		it := items[i]
 		switch it.kind {
 		case kindToggle, kindChoice:
-			a.changeSettings(func(s *Settings) { it.activate(s, dir) })
+			a.pause.status = ""
+			a.editSettings(func(s *Settings) { it.activate(s, dir) })
 		case kindSlider:
 			if left { // at once, not in the next frame: by then a short click is over
-				a.pause.slider = i
+				a.pause.slider, a.pause.status = i, ""
 				a.slideTo(it, l.rows[i], mouse.X)
 			}
 		case kindKey:
@@ -355,13 +378,18 @@ func (a *App) drawPauseMenu() {
 	if !a.pause.open() {
 		return
 	}
+	defer a.settingsTime(time.Now())
 	sw, sh := winW(), winH()
 	fillBox(0, 0, int32(sw)+1, int32(sh)+1, menuShade)
 	touched.on = false // what lies under the menu can't be used
 	if a.pause.screen == menuSettings {
 		a.drawSettings(sw, sh)
+		if a.pause.asking() {
+			a.drawAsk(sw, sh)
+		}
 		return
 	}
+	defer warmSettings()
 	mouse := mousePt()
 	items := a.pauseItems()
 	rects := pauseMenuRects(items, sw, sh)
@@ -404,7 +432,8 @@ func (a *App) drawPauseMenu() {
 // drawSettings draws the tabbed Settings panel.
 func (a *App) drawSettings(sw, sh float64) {
 	mouse := mousePt()
-	items := settingItems(a.pause.tab, a.quality)
+	d, q := &a.pause.draft, a.draftQuality()
+	items := settingItems(a.pause.tab, q)
 	l := layoutSettings(sw, sh, len(items))
 	uiPanel(l.panel)
 	accent := visorWarm
@@ -417,25 +446,28 @@ func (a *App) drawSettings(sw, sh float64) {
 
 	for i, r := range l.tabs {
 		uiButton(r, tabNames[i], 18, keyState{hot: r.contains(mouse), on: settingsTab(i) == a.pause.tab})
+		if d.tabs[i] {
+			fillCircle(rl.NewVector2(float32(r.Max.X)-8, float32(r.Min.Y)+8), 3.5, visorWarm)
+		}
 	}
 
 	labelX := int32(l.panel.Min.X) + setPad + 4
-	small, foot := int32(18), ""
-	if len(l.rows) > 1 { // a long tab
-		small = min(small, int32(l.rows[1].Min.Y-l.rows[0].Min.Y)-2)
-	}
+	small, foot := rowText(l), ""
 	for i, it := range items {
 		r := l.rows[i]
 		mid := int32((r.Min.Y + r.Max.Y) / 2)
 		line := func(s string, x, size int32, col rl.Color) { drawText(s, x, mid-size*47/100, size, col) }
-		line(it.label, labelX, small, uiText(false))
-		value := it.value(&a.settings, a.keys)
+		value, label := it.value(&d.s, d.keys), uiText(false)
+		if value != it.value(&a.settings, a.keys) { // waits to be applied
+			label = visorWarm
+		}
+		line(it.label, labelX, small, label)
 		switch it.kind {
 		case kindSlider:
 			if r.contains(mouse) {
 				touch(r)
 			}
-			uiTrack(r.Min.X, float64(mid), r.Max.X-r.Min.X, it.frac(&a.settings), false)
+			uiTrack(r.Min.X, float64(mid), r.Max.X-r.Min.X, it.frac(&d.s), false)
 			line(value, int32(r.Max.X)+18, small, uiText(false))
 		case kindInfo:
 			line(value, int32(r.Min.X)+8, small, uiText(true))
@@ -452,11 +484,11 @@ func (a *App) drawSettings(sw, sh float64) {
 		}
 		if (screenRect{Min: screenPt{l.panel.Min.X, r.Min.Y}, Max: screenPt{l.panel.Max.X, r.Max.Y}}).contains(mouse) {
 			if foot = it.note; it.noteOf != nil {
-				foot = it.noteOf(&a.settings)
+				foot = it.noteOf(&d.s)
 			}
 		}
 		if it.kind == kindKey {
-			if c := conflictText(a.keys, it.action, a.defOrder); c != "" {
+			if c := conflictText(d.keys, it.action, a.defOrder); c != "" {
 				line(fitText(c, min(16, small), int32(l.panel.Max.X)-noteX-setPad), noteX, min(16, small), visorWarn)
 			}
 		}
@@ -468,5 +500,6 @@ func (a *App) drawSettings(sw, sh float64) {
 	}
 	drawText(fitText(foot, 16, setPanelW-2*setPad), labelX, footY, 16, accent)
 	uiButton(l.back, "Back", 18, keyState{hot: l.back.contains(mouse)})
+	uiButton(l.apply, "Apply changes", 18, keyState{hot: l.apply.contains(mouse), on: d.changed, off: !d.changed})
 	uiButton(l.reset, resetLabel(a.pause.tab), 18, keyState{hot: l.reset.contains(mouse)})
 }
