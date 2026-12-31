@@ -111,7 +111,7 @@ func TestKeysMoveTheViewTheirWay(t *testing.T) {
 			x, y float32
 		}{{"left", camControls{left: true}, -1, 0}, {"right", camControls{right: true}, 1, 0}, {"up", camControls{up: true}, 0, 1}, {"down", camControls{down: true}, 0, -1}} {
 			c := o
-			k.ctl.rotate = 1
+			k.ctl.rotate, k.ctl.friction = 1, frictionFull
 			new(camGlide).frame(&c, 0.01/panRate(1), o.Dist/2, k.ctl, 0, 0, 0)
 			went := rl.Vector3Subtract(c.Dir, o.Dir)
 			if x, y := rl.Vector3DotProduct(went, o.Right()), rl.Vector3DotProduct(went, o.Up); math.Abs(float64(x-0.01*k.x)) > 1e-4 || math.Abs(float64(y-0.01*k.y)) > 1e-4 {

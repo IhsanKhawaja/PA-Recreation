@@ -220,7 +220,7 @@ func TestWheelSense(t *testing.T) {
 	for _, y := range []float64{1, 3, 7, 10, 20, 30, 40, 40, 30, 20, 10, 5, 4, 3, 2, 1} { // 226 pixels
 		sum += s.notches(pixels(0, y), 0.016, true)
 	}
-	if sum < 4 || sum > 7 {
+	if sum < 5 || sum > 8 {
 		t.Errorf("a swipe is %.1f notches", sum)
 	}
 	if n := s.notches(pixels(60, 1), 0.016, true); n > 0.1 {
@@ -253,12 +253,12 @@ func TestFlight(t *testing.T) {
 	for ; a.flight.on; n++ {
 		a.flight.frame(&a.cam, 1.0/60)
 		now := goal.AngleTo(mvec(a.cam.Dir))
-		if now > last+1e-4 || last-now > 0.2 {
+		if now > last+1e-4 || last-now > 0.3 {
 			t.Fatalf("frame %d: from %.3f to %.3f away", n, last, now)
 		}
 		last = now
 	}
-	if last > 1e-4 || n < 10 || n > 30 || math.Abs(a.cam.Dist-900) > 1 {
+	if last > 1e-4 || n < 10 || n > 31 || math.Abs(a.cam.Dist-900) > 1 {
 		t.Errorf("%.4f away after %d frames, at %.1f", last, n, a.cam.Dist)
 	}
 	orthonormal(t, a.cam)

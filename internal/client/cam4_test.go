@@ -1,9 +1,14 @@
 package client
 
 import (
+	"math"
+	"slices"
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 func screenRight(c rl.Camera3D) rl.Vector3 {
@@ -98,5 +103,57 @@ func TestClosestZoomStaysAboveGround(t *testing.T) {
 	up := rl.Vector3Normalize(cam.Position)
 	if rl.Vector3DotProduct(look, up) >= 0 {
 		t.Fatal("looking above the horizon")
+	}
+}
+
+// From the planet into the solar system and back is one zoom: the eye goes as far as the
+// wheel says from the first frame on, and nothing waits or jumps where one camera takes
+// over from the other.
+func TestOneZoomIntoTheSystem(t *testing.T) {
+	a := markApp()
+	a.curr.Bodies[0].Pos = mathx.V3(12000, 0, 0)
+	a.cam.Target = vec(a.curr.Bodies[0].Pos)
+	a.lookAt(mathx.V3(300, 200, 100))
+	a.cam.Dist = planetEnterZoom * a.cam.Radius
+	eye := func() mathx.Vec3 { return mvec(a.camera3D().Position) }
+	far := func() float64 { return eye().Dist(a.curr.Bodies[0].Pos) / a.cam.Radius }
+
+	was := eye()
+	a.setSystemView(true)
+	if d := eye().Dist(was); d > 1 {
+		t.Errorf("going out it jumps by %.1f", d)
+	}
+	a.sys.mix = 0.05
+	a.sys.cam.zoomBy(-1, 0)
+	if want := planetEnterZoom * 1.15; math.Abs(far()-want) > 0.02 {
+		t.Errorf("a notch out: %.2f radii away, want %.2f", far(), want)
+	}
+	a.sys.cam.zoomBy(3, 0)
+	was = eye()
+	a.focusFromSystem(1, 0)
+	if d := eye().Dist(was); d > 1 {
+		t.Errorf("coming in it jumps by %.1f", d)
+	}
+	at := far()
+	a.sys.mix = 0.9
+	a.cam.zoomBy(1, a.cam.Radius)
+	if want := 1 + (at-1)/1.15; math.Abs(far()-want) > 0.02 {
+		t.Errorf("a notch in: %.2f radii away, want %.2f", far(), want)
+	}
+}
+
+// After two presses of a group's number the camera goes along with what can move of it
+// on the planet in view, and stays for a group that can't.
+func TestTrack(t *testing.T) {
+	a := markApp()
+	for _, u := range a.curr.Units {
+		a.units = append(a.units, unitView{state: u})
+	}
+	if a.track(selection{4}); a.follow.on() {
+		t.Error("follows a factory")
+	}
+	a.track(selection{2, 3, 4})
+	if !slices.Equal(a.follow.ids, []protocol.EntityID{2, 3}) || a.follow.at.AngleTo(mathx.V3(1, 0, 1)) > 1e-6 {
+		t.Errorf("follows %v at %v", a.follow.ids, a.follow.at)
 	}
 }

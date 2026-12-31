@@ -131,7 +131,7 @@ func TestGroupTwice(t *testing.T) {
 
 	a := markApp()
 	a.setFocus(2)
-	a.cam.Dist = 200
+	a.cam.Dist = 230
 	a.curr.Units = append(a.curr.Units, // two more beside 3, one far off, one in space
 		protocol.UnitState{ID: 5, Owner: 1, Def: "tank", Body: 1, Built: 1, Pos: mathx.V3(10, 0, 500)},
 		protocol.UnitState{ID: 6, Owner: 1, Def: "tank", Body: 1, Built: 1, Pos: mathx.V3(-10, 0, 500)},

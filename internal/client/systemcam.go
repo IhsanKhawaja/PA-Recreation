@@ -315,11 +315,12 @@ func (a *App) setSystemView(on bool) {
 	if on && homeR <= 0 {
 		return
 	}
+	from := a.camera3D() // still of the view as it is
 	a.sys.on, a.sys.hold, a.sys.over = on, zoomHold{}, false
 	if on {
 		// CAM4: keep the eye and look direction of the view as it is, also in the
 		// middle of the change back from the system view.
-		a.sys.cam = enterSystemCam(a.camera3D(), vec(a.bodyPos(a.focus, 1)), homeR)
+		a.sys.cam = enterSystemCam(from, vec(a.bodyPos(a.focus, 1)), homeR)
 		if a.sys.mix > 0 {
 			a.sys.mix = 1
 		}

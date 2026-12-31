@@ -36,7 +36,7 @@ const (
 	maxTilt  = 85 * math.Pi / 180 // with TiltOff
 )
 
-// clampTilt keeps a tilt over the horizon.
+// clampTilt keeps a tilt between straight down and just under the horizon.
 func clampTilt(t float64) float64 { return math.Max(0, math.Min(maxTilt, t)) }
 
 // leanAt is the lean of a camera h over the ground.
