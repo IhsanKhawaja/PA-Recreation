@@ -452,6 +452,10 @@ type Player struct {
 	bombers     bombers // wing.go
 	firstAttack uint64  // the tick before which it doesn't attack
 
+	assisting []protocol.UnitState // builders told to help a factory (race.go)
+	raced     bool                 // it has had what it races for once (race.go)
+	flownAt   uint64               // when its last missile flew off (race.go)
+
 	easy  bool                         // level.go
 	rests map[protocol.EntityID]uint64 // until when a factory stands, 0 while it works
 }
@@ -520,7 +524,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.alive = false
 	p.structs = p.structs[:0]
 	p.builders, p.salvagers, p.working = p.builders[:0], p.salvagers[:0], p.working[:0]
-	p.factories = p.factories[:0]
+	p.factories, p.assisting = p.factories[:0], p.assisting[:0]
 	p.enemies = p.enemies[:0]
 	p.wrecks = s.Wrecks // shared and never written: fine to keep until the next look
 	p.turrets = p.turrets[:0]
@@ -724,6 +728,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.rememberTurrets(s)
 	p.gatherIntel(&s)
 	p.watchSky(&s)
+	p.raced = p.raced || p.flownAt > 0 || p.racing() != nil && slices.ContainsFunc(p.army, func(s soldier) bool { return p.isTitan(&s) })
 	p.watchSea()
 	if commander == nil {
 		p.alive = false
@@ -829,6 +834,7 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 	}
 	p.breakOffSalvage()
 	p.breakOffMending()
+	p.breakOffHelp()
 	for _, b := range p.builders {
 		leash := spotRadius
 		if b.ID == p.commander && p.hadFab {
@@ -930,7 +936,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{p.secondFactory(), factories < minFactories && extractors >= h.landAt, 0},
 		{defs.AirFactory, wantAir, 0},
 		{defs.NavalFactory, wantNaval, 0},
-		{launcher, noLauncher && (p.orbitReady() && (floating || h.orbitAt > 0 && p.tick >= h.orbitAt) || p.wantGuard()), 0},
+		{launcher, noLauncher && (p.orbitReady() && !p.raceFirst() && (floating || h.orbitAt > 0 && p.tick >= h.orbitAt) || p.wantGuard()), 0},
 		{p.nextFactory(), factories < p.factoryCap() && floating, 0},
 		{defs.DefenseTurret, p.count(defs.DefenseTurret) < h.turrets, 0},
 	}
@@ -1153,6 +1159,9 @@ func (p *Player) budget() float64 {
 func (p *Player) factoryCap() int {
 	if p.easy {
 		return easyFactories
+	}
+	if p.raceFirst() {
+		return minFactories
 	}
 	if p.energyStalled() {
 		return maxFactories
@@ -1390,7 +1399,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				}
 				// Orbital strike units are expensive: only a few, and only
 				// while the economy is established (T9c).
-				if isStrike(id) && (p.myStrike >= maxStrike || !p.orbitReady() || p.simple()) {
+				if isStrike(id) && (p.myStrike >= maxStrike || !p.orbitReady() || p.simple() || p.raceFirst()) {
 					continue
 				}
 				if d.Weapon.SelfDestruct {
@@ -1406,7 +1415,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case p.hold && (ao == "" || !p.wantAO()):
 			continue // the urgent build needs the metal (T19)
 		case fd.Advanced && fab != "":
-			if p.advFabs < advFabs && (p.advFabs == 0 || p.produced%4 == 0) {
+			if p.advFabs < p.advFabsWanted() && (p.advFabs == 0 || p.racing() != nil || p.produced%4 == 0) {
 				item = fab
 				p.advFabs++
 				break
@@ -1416,7 +1425,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				p.myAA++
 				break
 			}
-			if len(combat) == 0 {
+			if len(combat) == 0 || p.saves() {
 				continue
 			}
 			item = p.pick(f.Def, combat)
@@ -1454,7 +1463,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case healer != "" && p.wantHealer():
 			item = healer
 			p.healersMade++
-		case p.full():
+		case p.full() || p.saves():
 			continue
 		case fd.Layer == protocol.LayerNaval:
 			if item = p.pickShip(fd); item == "" {
@@ -1865,7 +1874,7 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass int) []protocol.Command {
 	t, ok := p.waveTarget()
 	stop := p.mustStop()
-	if !ok || p.quiet() && !stop || p.easy && p.waves > 0 && p.tick < p.lastWave+easyRest {
+	if !ok || p.quiet() && !stop || p.raceFirst() && !stop && !p.allOut() && !p.bombed() || p.easy && p.waves > 0 && p.tick < p.lastWave+easyRest {
 		return cmds
 	}
 	if stop {
@@ -1905,7 +1914,7 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 			}
 		}
 	}
-	if stop {
+	if stop || p.allOut() {
 		if len(ids) == 0 {
 			return cmds
 		}

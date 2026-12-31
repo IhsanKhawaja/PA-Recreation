@@ -62,6 +62,7 @@ type playerStats struct {
 	water    float64 // fraction of cells within startNear of the start that are water
 	income5  float64 // metal income at 5 min (tick 6000)
 	maxInc   float64 // peak metal income
+	heavy    heavies // heavy.go
 	built    map[protocol.DefID]int
 	lost     int
 	kills    int    // enemy units and structures destroyed (T15 kill attribution)
@@ -412,6 +413,11 @@ func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerI
 				if len(u.Def.Builds) > 0 && u.Def.Kind == protocol.DefStructure && r.players[u.Owner-1].firstFac == 0 {
 					r.players[u.Owner-1].firstFac = t
 				}
+			}
+		}
+		if t%20 == 0 && *matrixFlag != "" {
+			for pi := range r.players {
+				r.players[pi].heavy.note(w, protocol.PlayerID(pi+1))
 			}
 		}
 		if t%checkEvery != 0 {

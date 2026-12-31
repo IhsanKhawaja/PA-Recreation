@@ -83,6 +83,7 @@ func runMatrix(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, spec st
 	won, played, open := map[[2]string]int{}, map[[2]string]int{}, map[[2]string]int{}
 	metal := map[string]map[protocol.DefID]float64{}
 	mins := map[string][]float64{}
+	heavy := map[string][]*heavies{}
 	for _, j := range jobs {
 		if j.err != nil {
 			return j.err
@@ -99,6 +100,7 @@ func runMatrix(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, spec st
 				won[[2]string{s, o}]++
 			}
 			mins[s] = append(mins[s], float64(j.r.tick)*sim.TickDT/60)
+			heavy[s] = append(heavy[s], &j.r.players[i].heavy)
 			if metal[s] == nil {
 				metal[s] = map[protocol.DefID]float64{}
 			}
@@ -154,6 +156,10 @@ func runMatrix(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, spec st
 			parts = append(parts, fmt.Sprintf("%s %.0f%%", defs.Get(d).Name, 100*metal[a][d]/sum))
 		}
 		fmt.Fprintf(out, "%-10s %s\n", a, strings.Join(parts, ", "))
+	}
+	fmt.Fprintln(out, "when they first had what (share of games, median minute, earliest):")
+	for _, a := range all {
+		printHeavies(out, a, heavy[a])
 	}
 	return nil
 }

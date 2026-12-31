@@ -20,7 +20,7 @@ const (
 
 // wantShipyard reports whether it is time for the advanced naval factory.
 func (p *Player) wantShipyard() bool {
-	if p.mine[defs.NavalFactory] == 0 || p.energyStalled() || p.urgent() {
+	if p.mine[defs.NavalFactory] == 0 || p.energyStalled() || p.urgent() || p.raceFirst() {
 		return false
 	}
 	return p.mine[defs.AdvNavalFactory] == 0 && p.budget() >= shipIncome

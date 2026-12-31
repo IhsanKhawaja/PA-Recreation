@@ -99,6 +99,9 @@ func (p *Player) sortBuilder(u *protocol.UnitState) {
 		if o := u.OrderQueue; len(o) > 0 && o[0].Kind == protocol.OrderRepair && o[0].Target == p.commander {
 			p.menders = append(p.menders, *u)
 		}
+		if o := u.OrderQueue; len(o) > 0 && o[0].Kind == protocol.OrderAssist {
+			p.assisting = append(p.assisting, *u)
+		}
 		if p.salvaging[u.ID] {
 			p.salvagers = append(p.salvagers, *u)
 		}

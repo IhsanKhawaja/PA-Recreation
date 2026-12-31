@@ -155,6 +155,9 @@ func (p *Player) gateSite(o *outpost, from mathx.Vec3) (mathx.Vec3, bool) {
 // wantHomeGate reports whether a teleporter that is of use on another body
 // still needs its other end at home.
 func (p *Player) wantHomeGate() bool {
+	if p.raceFirst() {
+		return false
+	}
 	n := 0
 	for i := range p.others {
 		o := &p.others[i]

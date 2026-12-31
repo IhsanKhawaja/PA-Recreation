@@ -190,8 +190,9 @@ func (p *Player) missiles(cmds []protocol.Command) []protocol.Command {
 		d := defs.Get(l.Def)
 		if d.Special.Range > 0 && l.Ammo > 0 {
 			across := defs.Get(l.Loaded) != nil && defs.Get(l.Loaded).Interplanetary
-			if t, ok := p.bestStrike(l.Pos, across); ok && !p.quiet() && l.Orders == 0 && (across || t.fresh || p.tick >= p.readyAt+nukeWait) {
+			if t, ok := p.bestStrike(l.Pos, across); ok && !p.quiet() && p.mayLaunch() && l.Orders == 0 && (across || t.fresh || p.tick >= p.readyAt+p.looksFor()) {
 				cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdSpecial, Units: []protocol.EntityID{l.ID}, Body: t.body, Pos: t.pos})
+				p.flownAt = p.tick
 			}
 			continue
 		}
@@ -210,6 +211,22 @@ func (p *Player) missiles(cmds []protocol.Command) []protocol.Command {
 		cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdQueueUnit, Units: []protocol.EntityID{l.ID}, Def: item, Count: 1, Append: true})
 	}
 	return cmds
+}
+
+// mayLaunch reports whether it is late enough for a missile: a racer's could be ready
+// before anybody had the time to find its silo.
+func (p *Player) mayLaunch() bool {
+	r := p.racing()
+	return r == nil || p.tick >= r.launchFrom
+}
+
+// looksFor is how long a missile that is ready waits for a look at a commander. A racer
+// has bet everything on it, and might not live that long.
+func (p *Player) looksFor() uint64 {
+	if p.racing() != nil {
+		return raceLook
+	}
+	return nukeWait
 }
 
 // needsLook reports whether a missile is ready and waits for a look at an enemy

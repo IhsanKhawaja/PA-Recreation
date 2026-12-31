@@ -74,7 +74,7 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 	}
 	cmd := protocol.Command{Player: p.id, Kind: protocol.CmdBuild, Units: []protocol.EntityID{b.ID}, Body: p.td.Body}
 	factories, titan, busy, dir := 0, p.orbit.frame != 0, false, b.Pos.Norm()
-	rich := p.rich()
+	rich := p.rich() || p.racing() != nil
 	for _, s := range p.structs {
 		d := defs.Get(s.def)
 		if s.owner != p.id || !d.Advanced {
@@ -101,6 +101,12 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 		if d.Magazine > 0 || d.Holds > 0 {
 			most = titanHelpers
 		}
+		if n := p.raceHands(s.def); n > 0 {
+			most = n
+		}
+		if p.digs(b) && (d.Becomes != "" || s.def == defs.NukeLauncher) {
+			continue
+		}
 		if s.built < 1 && (rich || b.ID != p.commander) && p.workers(s.id) < most && dir.AngleTo(s.dir)*p.td.Radius < leash {
 			p.helping[b.ID] = s.id
 			cmd.Kind, cmd.Target = protocol.CmdAssist, s.id
@@ -121,6 +127,22 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 			return cmd, true
 		}
 	}
+	if r := p.racing(); r != nil && !p.digs(b) && (!p.wantEnergy() || defs.Get(b.Def).Advanced) { // everybody loads the silo
+		for _, f := range p.factories { // the commander is quick, and seldom has a better thing to do
+			if b.ID == p.commander && len(f.Queue) > 0 && isAdvFactory(defs.Get(f.Def)) && len(defs.Get(f.Queue[0]).Builds) > 0 && defs.Get(f.Queue[0]).Weapon.Range <= 0 {
+				p.helping[b.ID] = f.ID
+				cmd.Kind, cmd.Target = protocol.CmdAssist, f.ID
+				return cmd, true
+			}
+		}
+		for _, l := range p.launchers {
+			if l.Def == defs.NukeLauncher && len(l.Queue) > 0 && p.workers(l.ID) < r.hands && dir.AngleTo(l.Pos.Norm())*p.td.Radius < leash {
+				p.helping[b.ID] = l.ID
+				cmd.Kind, cmd.Target = protocol.CmdAssist, l.ID
+				return cmd, true
+			}
+		}
+	}
 	if !defs.Get(b.Def).Advanced {
 		return protocol.Command{}, false
 	}
@@ -129,6 +151,10 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 			cmd.Def, cmd.Pos = defs.AdvPlant, site
 			return cmd, true
 		}
+	}
+	if def, site, ok := p.raceOn(b); ok {
+		cmd.Def, cmd.Pos = def, site
+		return cmd, true
 	}
 	arms := p.arsenal()
 	if arms != "" {
@@ -216,6 +242,9 @@ func (p *Player) advFrom() float64 {
 // fabsWanted is how many basic fabricators the AI keeps: more once there is more
 // metal to spend than two of them, always on their way somewhere, can put to use.
 func (p *Player) fabsWanted() int {
+	if p.easy && p.how().race != nil { // it has nothing to race for yet
+		return wantFabs
+	}
 	return p.how().fabs + min(moreFabs, int(max(0, p.budget()-fabFrom)/fabStep))
 }
 

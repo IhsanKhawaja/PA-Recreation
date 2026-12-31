@@ -57,6 +57,8 @@ type habits struct {
 	airfields   func(p *Player) int            // how many air factories, whatever else there is
 	nextFactory func(p *Player) protocol.DefID // nil = bots and vehicles in turn
 
+	race *race // what it puts everything into (race.go), nil = nothing
+
 	// What a style does that the numbers above can't say; nil = as everybody does.
 	works func(p *Player, b *protocol.UnitState) (protocol.DefID, mathx.Vec3, bool)         // what idle builder b builds before the usual list, if anything (it is asked after advance)
 	picks func(p *Player, f protocol.DefID, combat []protocol.DefID) (protocol.DefID, bool) // what a factory of f makes next of what it could
