@@ -7,6 +7,7 @@ import (
 	"math"
 	"runtime"
 	"sync"
+	"time"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
@@ -264,6 +265,30 @@ func bomb(id, plane protocol.DefID, metal, part, gap float64, leave bool, lane i
 	return out
 }
 
+// crowd times a fight of 250 bombers over 250 Skyhooks, Threshers and Needlers, all of
+// which last for ever, and counts the shots in the air.
+func crowd(out io.Writer) {
+	r := newAirRange(false)
+	kinds := []protocol.DefID{defs.VehicleAA, defs.VehicleAA, defs.VehicleFlak, defs.BotAA, defs.AATurret}
+	var planes []*sim.Unit
+	for i := range 250 {
+		sturdy(r.put(kinds[i%len(kinds)], 1, float64(i%16)*16-120, float64(i/16)*16-120))
+		planes = append(planes, r.put(defs.AirBomber, 2, float64(i%16)*16-120, float64(i/16)*16+180))
+		sturdy(planes[i])
+	}
+	r.step(r.order(protocol.CmdAttackMove, planes, 0, 0))
+	var ms []float64
+	shots := 0
+	for range 30 * sim.TickRate {
+		from := time.Now()
+		r.step()
+		ms = append(ms, time.Since(from).Seconds()*1000)
+		shots = max(shots, len(r.w.Projectiles))
+	}
+	mean, p50, p99, top := spread(ms)
+	fmt.Fprintf(out, "\n250 bombers over 250 anti-air units: ms per tick %.2f mean, %.2f p50, %.2f p99, %.2f max, up to %d shots in the air\n", mean, p50, p99, top, shots)
+}
+
 func runAntiAir(out io.Writer) {
 	each := func(n int, f func(int)) {
 		var wg sync.WaitGroup
@@ -339,4 +364,5 @@ func runAntiAir(out io.Writer) {
 		}
 		fmt.Fprintln(out)
 	}
+	crowd(out)
 }
