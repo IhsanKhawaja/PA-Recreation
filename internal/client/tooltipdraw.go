@@ -78,7 +78,6 @@ func (a *App) drawTip() {
 		a.tipSpot = tipPlace{}
 		return
 	}
-	a.tip = nil
 	t.anchor = t.anchor.scaled(1 / zoom)
 	model, hasModel := a.icons.icon(t.c.Def) // I1: the 3D model, top-right
 	lines, lh := layoutTooltip(t.c, t.extra, hasModel,
