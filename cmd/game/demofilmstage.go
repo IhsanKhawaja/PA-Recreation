@@ -27,7 +27,7 @@ var filmScenes = []scene{
 			}
 		}
 		for i := range 6 {
-			s.put(defs.VehicleTank, s.me, -262-float64(i/3)*14, float64(i%3)*14-14, 0, 0)
+			s.put(defs.VehicleAssault, s.me, -266-float64(i/3)*18, float64(i%3)*18-18, 0, 0)
 		}
 		var still []protocol.Command
 		for _, u := range s.w.Units {

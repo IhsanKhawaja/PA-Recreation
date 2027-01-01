@@ -50,7 +50,9 @@ func filmBurnWalk(f *film) {
 func filmBurnButton(f *film) {
 	f.skip(5)
 	id, p := f.bomb()
-	f.facing(p(0, 0, 80), p(0, 0, 90).Sub(p(0, 0, 80)), 1.95)
+	f.facing(p(0, 0, 105), p(0, 0, 115).Sub(p(0, 0, 105)), 1.95)
+	f.a.cam.Tilt = 0.8
+	f.a.input.sel = nil
 	f.give(protocol.CmdMove, p(0, 0, 130), id)
 	f.pointer = true
 	f.xy(1, float32(rl.GetScreenWidth())*0.4, float32(rl.GetScreenHeight())*0.8)
@@ -90,11 +92,10 @@ func filmBurnEdge(f *film) {
 	}
 	f.skip(20)
 	f.give(protocol.CmdDetonate, mathx.Vec3{}, id)
-	f.skip(85)
+	f.skip(95)
 	f.give(protocol.CmdMove, p(0, 0, -40), tanks...)
-	f.skip(25)
 	f.shoot(func(t float64) (at, to, u mathx.Vec3, fovy float64) {
-		return p(-62+3*t, 19, -214+2*t), p(4, 22, -100), up, 50
+		return p(-62+3*t, 19, -214+2*t), p(30, 20, -120), up, 50
 	})
 	f.wait(360)
 }
@@ -120,9 +121,11 @@ func filmBurnFar(f *film) {
 // What the player's radar finds: -fog=true. The same with -fog=false shows what walks there, 4 s.
 func filmBurnRadar(f *film) {
 	f.skip(5)
+	f.pointer = false
 	r := f.first("radar")
 	p := f.frameAt(r.Pos.Norm(), r.Forward)
 	f.facing(p(0, 0, 110), p(0, 0, 120).Sub(p(0, 0, 110)), 1.6)
+	f.a.input.sel = nil
 	f.skip(60)
 	f.wait(240)
 }
