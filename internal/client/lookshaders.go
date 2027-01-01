@@ -125,6 +125,10 @@ float wide(vec3 p, vec3 b, float l) {
     if (b.z > 0.0) c += textureLod(detailMap, p.yx + vec2(0.71, 0.23), l).g * b.z;
     return c;
 }
+// wideAuto does the same where the card picks the mipmap.
+float wideAuto(vec3 p, vec3 b) {
+    return texture(detailMap, p.zy).g * b.x + texture(detailMap, p.xz + vec2(0.37, 0.61)).g * b.y + texture(detailMap, p.yx + vec2(0.71, 0.23)).g * b.z;
+}
 // Two copies of which one is turned like this have no repeat in common.
 const mat3 turned = mat3(0.36, 0.48, -0.80, -0.80, 0.60, 0.0, 0.48, 0.64, 0.60);
 vec3 sidesAt(vec3 up) { vec3 b = pow(abs(up), vec3(6.0)); return sides(b / (b.x + b.y + b.z)); }
@@ -141,17 +145,15 @@ float cloudAt(vec3 up) {
     if (field > 0.5) {
         float l = log2(max(length(fwidth(up)) * float(textureSize(detailMap, 0).x), 1e-6)) - 0.5;
         b = sides(b);
-        float n = sided(detailMap, p, b, l + 0.2).g * 0.58 + sided(detailMap, q, b, l + 2.04).g * 0.30;
+        float n = wide(p, b, l + 0.2) * 0.58 + wide(q, b, l + 2.04) * 0.30;
 #ifdef UNIT
         n += 0.06; // on a unit nobody sees its finest shapes
 #else
-        n += sided(detailMap, r, b, l + 3.7).g * 0.12;
+        n += wide(r, b, l + 3.7) * 0.12;
 #endif
         return smoothstep(0.50, 0.74, n);
     }
-    float n = (texture(detailMap, p.zy).g * b.x + texture(detailMap, p.xz).g * b.y + texture(detailMap, p.xy).g * b.z) * 0.58;
-    n += (texture(detailMap, q.zy).g * b.x + texture(detailMap, q.xz).g * b.y + texture(detailMap, q.xy).g * b.z) * 0.30;
-    n += (texture(detailMap, r.zy).g * b.x + texture(detailMap, r.xz).g * b.y + texture(detailMap, r.xy).g * b.z) * 0.12;
+    float n = wideAuto(p, b) * 0.58 + wideAuto(q, b) * 0.30 + wideAuto(r, b) * 0.12;
     return smoothstep(0.50, 0.74, n);
 }
 

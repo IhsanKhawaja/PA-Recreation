@@ -171,10 +171,12 @@ func (p *pointed) fadeOf(tick uint64) float32 {
 	return min(1, float32(p.until-tick)/alertFade)
 }
 
-// drawPoints draws a pin over each place, or an arrow toward it at the edge of the
-// screen, and what the cursor does.
-func (a *App) drawPoints(alpha float64) {
-	if a.ping.armed {
+// drawPoints draws a pin over each place that is in view. They come before the panels:
+// a pin stands on the ground, so the panels lie over it, and its tile (pingtiles.go) and
+// the map still show the place. With away it draws the rest, after the panels: an arrow at
+// the edge of the screen toward each place out of view, and what the cursor does.
+func (a *App) drawPoints(alpha float64, away bool) {
+	if away && a.ping.armed {
 		a.cursorText("Ping", mousePt(), visorGood)
 	}
 	if len(a.points) == 0 || a.sys.on {
@@ -199,7 +201,9 @@ func (a *App) drawPoints(alpha float64) {
 		}
 		pt, ang, off := edgeMarker(cam, project, world, w, h, bodyMarkerMargin)
 		behind := p.body != a.focus || beyond(cam.Pos, center, world)
-		if !off && !behind {
+		if inView := !off && !behind; inView == away {
+			continue
+		} else if inView {
 			drawPin(rl.NewVector2(float32(pt.X), float32(pt.Y)), float32(px(15)), col, ink)
 			shadowText(faceBold, who, int32(pt.X)-faceWidth(faceBold, who, size)/2, int32(pt.Y-px(58))-size, size, ink)
 			continue

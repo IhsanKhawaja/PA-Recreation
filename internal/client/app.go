@@ -1011,19 +1011,21 @@ func (a *App) draw(alpha float64) {
 		return
 	}
 
-	a.drawTrips(alpha)        // tripsdraw.go: what flies between the planets
-	panels2D.begin()          // panelbatch.go
-	a.drawInfo()              // hudraw.go
-	a.drawPlayers()           // playerlist.go
-	a.drawBodyMarkers(alpha)  // bodymarkerdraw.go: arrows to off-screen bodies
-	a.drawLandingTimes(alpha) // nuke.go
+	a.drawTrips(alpha)         // tripsdraw.go: what flies between the planets
+	panels2D.begin()           // panelbatch.go
+	a.drawLandingTimes(alpha)  // nuke.go; this and the next two belong to places on the ground, so the panels lie over them
+	a.drawPoints(alpha, false) // ping.go
+	a.drawWarMarks()           // warhud.go
+	a.drawInfo()               // hudraw.go
+	a.drawPlayers()            // playerlist.go
+	a.drawBodyMarkers(alpha)   // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawSelectionOverlay()
 	a.drawHUD()
 	a.drawArrival()             // hudraw.go: the menu's light fades
 	zoomed(a.drawDeleteDialog)  // deletedialog.go
 	a.drawAlerts()              // alertsdraw.go (AL1)
 	a.drawPingTiles()           // pingtiles.go
-	a.drawPoints(alpha)         // ping.go
+	a.drawPoints(alpha, true)   // ping.go: the arrows, which keep clear of the panels
 	a.drawBreakLines()          // planetbreak.go
 	a.drawMarkNote()            // bookmarks.go
 	zoomed(a.drawLandingBanner) // landingdraw.go (G12)
@@ -1031,7 +1033,6 @@ func (a *App) draw(alpha float64) {
 		tourHand.draw() // a recording has no pointer of its own
 	}
 	a.drawLessonMarks()    // tutorialdraw.go
-	a.drawWarMarks()       // warhud.go
 	zoomed(a.drawGameOver) // gameover.go: on top of the game
 	if a.graphsUp() {
 		zoomed(a.drawGraphs) // graphsdraw.go
