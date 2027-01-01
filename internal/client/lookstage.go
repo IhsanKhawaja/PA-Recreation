@@ -170,9 +170,9 @@ func (a *App) stageLook(alpha float64) {
 }
 
 // lookTour is -look-shot tour: the biomes it visits, for tourStop seconds each.
-var lookTour = []string{"forest", "desert", "ice", "jungle", "volcanic", "savanna", "tundra", "taiga"}
+var lookTour = []string{"forest", "desert", "ice", "jungle", "volcanic", "savanna"}
 
-const tourStop = 3.0
+const tourStop = 2.0
 
 // SiteReach is how much of the biome the building site of -look-shot site:...
 // is looked for in the middle of.
@@ -239,6 +239,10 @@ func (a *App) recordFrame() bool {
 	if a.cfg.RecordDir == "" {
 		return false
 	}
+	if a.film != nil {
+		a.film.save()
+		return false
+	}
 	name := fmt.Sprintf("f%05d.png", a.frameNo)
 	if a.net != nil && a.net.began {
 		name = fmt.Sprintf("m%06d.png", a.net.frames) // the same frame has the same name on every computer
@@ -275,6 +279,7 @@ func (a *App) offFilm() bool {
 
 // drawCursor is the mouse for recordings, which otherwise don't show it.
 func (a *App) drawCursor() {
+	a.film.drawPointer()
 	if a.cfg.RecordDir == "" || a.cfg.RecordTicks == nil || a.lookCam != nil {
 		return
 	}

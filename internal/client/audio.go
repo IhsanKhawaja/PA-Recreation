@@ -186,6 +186,10 @@ func (a *App) updateAudio(frame float64) {
 		return
 	}
 	au.mix.now += frame
+	if a.film != nil {
+		a.film.hear()
+		return
+	}
 	a.applyVolumes()
 	au.takeLoaded(4)
 	for _, l := range au.due() {
@@ -269,6 +273,10 @@ func (a *App) playAt(id sfxID, gain, pan float64) {
 	}
 	c, stop, ok := au.mix.ask(id, gain, pan)
 	if !ok {
+		return
+	}
+	if a.film != nil {
+		a.film.sound.play(c, audioSFX*a.settings.Audio.loudness(id)*c.gain)
 		return
 	}
 	if stop != nil {
