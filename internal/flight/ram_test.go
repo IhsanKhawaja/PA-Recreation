@@ -46,7 +46,7 @@ func TestRam(t *testing.T) {
 			}
 			at := r.At(f, g, r.Done(float64(k)))
 			step := at.Dist(last)
-			if k > 1 && math.Abs(step-lastStep) > 0.15*lastStep+2 || step > 100 {
+			if k > 1 && math.Abs(step-lastStep) > 0.15*lastStep+2 || step > 220 {
 				t.Fatalf("%d: a step of %.1f after one of %.1f, %d of %d (from %v to %v, %v)", i, step, lastStep, k, n, from, to, dir)
 			}
 			if d := at.Dist(g); d < touch-1e-6 {
@@ -59,6 +59,43 @@ func TestRam(t *testing.T) {
 			if k == n && at.Dist(g.Add(dir.Scale(touch))) > 1e-6 {
 				t.Fatalf("%d: it ends %.1f beside its aim", i, at.Dist(g.Add(dir.Scale(touch))))
 			}
+		}
+	}
+}
+
+// A moon that is sent elsewhere goes around its own planet, wherever that is, and as gently.
+func TestRamAround(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 4))
+	some := func(r float64) mathx.Vec3 {
+		return mathx.V3(rng.NormFloat64(), 0.1*rng.NormFloat64(), rng.NormFloat64()).Norm().Scale(r)
+	}
+	for i := range 2000 {
+		planet := some(10000 + 25000*rng.Float64())
+		to := some(10000 + 25000*rng.Float64())
+		if planet.Dist(to) < 7000 {
+			continue
+		}
+		size := 400 + 300*rng.Float64()
+		from := planet.Add(some(size + 800 + 2500*rng.Float64()))
+		if i%2 == 0 { // right behind it
+			from = planet.Add(planet.Sub(to).Norm().Scale(from.Dist(planet)))
+		}
+		r := NewRam(0, 20, from, to, mathx.V3(0, 1, 0), 700, true).Around(from, to, planet, size+Clear)
+		last, lastStep, least := from, 0.0, math.Inf(1)
+		for k := 1; k <= int(r.End); k++ {
+			at := r.At(from, to, r.Done(float64(k)))
+			step := at.Dist(last)
+			if k > 1 && math.Abs(step-lastStep) > 0.15*lastStep+2 {
+				t.Fatalf("%d: a step of %.1f after one of %.1f, %d of %d", i, step, lastStep, k, r.End)
+			}
+			least = math.Min(least, at.Dist(planet))
+			last, lastStep = at, step
+		}
+		if least < size+Clear/2 {
+			t.Errorf("%d: %.0f from the middle of its planet of %.0f, from %v to %v", i, least, size, from.Sub(planet), to.Sub(planet))
+		}
+		if last.Dist(to.Add(mathx.V3(0, 700, 0))) > 1e-6 {
+			t.Fatalf("%d: it ends elsewhere", i)
 		}
 	}
 }

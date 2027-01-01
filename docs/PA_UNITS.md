@@ -522,7 +522,7 @@ begun. Ours works the same way. What nobody has written down, or what we do diff
 
 From players' guides and posts of Titans' makers (forums.planetaryannihilation.com, steamcommunity.com/app/386070), since we can't run it:
 
-- **Every body says how many it takes**, 1 to 25, or that nothing moves it. Asteroids take one. Everybody sees each from its first stone.
+- **Every body says how many it takes**, 1 to 25, or that nothing moves it. Here an asteroid takes 3 and a moon 5 to 7 by its size (Ihsan). Everybody sees each from its first stone.
 - **The order** is given in the view of the system: the body, the place on it, and off it goes. Allies' engines count together.
 - **Both bodies end**, whatever their sizes, with all that is on them, above them and around them.
 - **On its way** nobody new can be sent there, but what is on its way arrives and who is there can leave.
@@ -703,7 +703,7 @@ Read on palobby.com, 2026-12-29 (Sentry Gun: 2026-12-14).
 | Shroud | `tank_jammer` | Nyx | 500 | 1,000 | 10 | the same within 75, 700 energy a second; radar 260 | |
 | Thresher | `tank_flak` | Storm | 750 | 400 | 10 | 60 a second at aircraft, range 100; splash 10, full within 40, to 80 | shells fly at 250 instead of 100 and burst beside their target |
 | Reckoner | `tank_nuke` | Manhattan | 8,000 | 15,000 | 10 | goes off within 40 of an enemy, or when destroyed: a shockwave of 33,000 to 150, friends too; radar 150 | not amphibious |
-| Drone Burner | `bot_burner` | not in PA | 9,000 | 720 | 12 | goes off on order, at its target, or when destroyed: a shockwave of 40,000 to 150, then radiation of 500 a second in the same circle for 10 s, friends too; enemy radar finds it at 20% of its range; radar 150 | Ihsan's own unit, 2027-01-01, see below |
+| Drone Burner | `bot_burner` | not in PA | 9,000 | 720 | 12 | goes off on order, at its target, or when destroyed: a shockwave of 40,000 to 150, then radiation of 500 every half second in the same circle for 10 s, friends too; enemy radar finds it at 20% of its range | Ihsan's own unit, 2027-01-01, see below |
 | Adjutant | `support_commander` | Colonel | 6,000 | 8,000 | 12 | 400 a second with splash at land, sea and air, range 100; builds at 80 within 45 | not amphibious; no orbital or titan jobs |
 
 The **Drone Burner** is two bots with one bomb, asked for by Ihsan: like the Manhattan, "but faster, more damage, less health",

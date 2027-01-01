@@ -19,7 +19,7 @@ func TestDesignerBelt(t *testing.T) {
 	}
 	was := d.sys
 	d.slide(slBeltCount, d.sys, 4)
-	if b := d.sys.Belt; b.Count != 4 || b.Every == 0 || b.Engines != 1 || d.sys.Check() != nil || !d.shown(dsSliders+slBeltSize) {
+	if b := d.sys.Belt; b.Count != 4 || b.Every == 0 || b.Engines != 3 || d.sys.Check() != nil || !d.shown(dsSliders+slBeltSize) {
 		t.Fatalf("belt %+v: %v", b, d.sys.Check())
 	}
 	for i, v := range map[int]float64{slBeltFirst: 480, slBeltEvery: 150, slBeltSize: 200, slBeltPush: 3} {

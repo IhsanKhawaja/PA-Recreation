@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -34,11 +35,13 @@ const (
 	smashIncome  = 110.0     // metal per second to spend before the first engine
 	smashLeast   = 70.0      // ... late
 	smashGoOn    = 50.0      // ... and to go on with one
-	smashSoon    = 720.0     // all engines have to be paid for in this many seconds ...
+	smashSoon    = 1000.0    // all engines have to be paid for in this many seconds ...
+	smashMany    = 480.0     // ... and if it takes more than an asteroid does, or the match is over before they stand
 	smashPatient = 1200.0    // ... late
 	smashWorth   = 15000.0   // metal that a launch has to take from the enemies, beyond what it costs the AI
 	smashOwn     = 1.5       // what it loses itself counts this many times
-	smashCrew    = 3         // advanced fabricators in a load for an engine
+	smashCrew    = 3         // advanced fabricators in a load, for each engine ...
+	smashMost    = 9         // ... but no more than that
 	smashGuard   = 3         // and those who guard them
 	smashAgain   = 5 * 1200  // where one of its engines was destroyed it builds no other for this long
 	huntShare    = 0.5       // of the army at home goes for an engine on another planet
@@ -231,7 +234,11 @@ func (p *Player) findAnvil() *outpost {
 			continue
 		}
 		cost := float64(float64(m.needs) * defs.Get(halley).Cost.Metal)
-		if cost > float64(patience*p.budget()) {
+		soon := patience
+		if m.needs > planetspec.AsteroidEngines && p.tick < smashLate {
+			soon = smashMany
+		}
+		if cost > float64(soon*p.budget()) {
 			continue
 		}
 		for _, s := range o.structs {

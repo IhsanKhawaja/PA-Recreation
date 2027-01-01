@@ -88,19 +88,19 @@ delete the row. Agents: add a row whenever you guess a number.
 | The galactic war: how often each technology is offered | basic factories near the start, complete ones far out, another place mostly when all are taken; the rest as in `galaxy.Techs` | The pattern is Titans' (its cards' `chance`), the numbers are mine | In game |
 | The galactic war: what technologies do | 50% more health, 30% more damage, 30% faster, 25% cheaper; heavy guns 75% and towers 50% cheaper | Titans: 50%, 25%, 50% (aircraft 25%), 25%; 75% and 50%. Faster by less, since our armies stay together | In game |
 | The galactic war: neutral stars, several planets, more than one commander | nobody next to the start, and one star in ten; 20 to 50% of systems with more planets; another commander in 10 to 60% of stars from the third on | Mine | In game |
-| Asteroid belt: how many, when and how large | 3, 5 or 8; the first after 10 minutes, then one every 3; radius 150, 6 metal spots, 1 engine | Titans' belts send one asteroid after the other, and its moons and asteroids take few engines; I found no times for a usual system | In game |
+| Asteroid belt: how many, when and how large | 3, 5 or 8; the first after 10 minutes, then one every 3; radius 150, 6 metal spots | Titans' belts send one asteroid after the other; I found no times for a usual system | In game |
 | Asteroid belt: where | the free orbit nearest to 1.6 times planet 1's, 1,500 clear of every planet | Mine | In game |
 | Asteroid belt: how an asteroid comes | 14 s out of the belt to its place, seen by everybody | Mine; not copied from anything | In game |
 | The galactic war: which systems have a belt | from the third step on, every third one with several planets: 3 asteroids, 5 at a leader's | Mine | In game |
 | Two planets on one path: when they hit | as the creator says, 14:57 in Collision Course | Ihsan: "15 minutes ish" | In game |
 | Planet Engine: cost and health | 40,000 metal, 20,000 health, advanced fabricators | Titans' Halley (palobby.com/units/json) | In game |
-| Planet Engine: how many a body takes | 1 for an asteroid, 3 for a moon of radius under 250 in a made-up system, as the creator says elsewhere, none for planets | Titans' old rule was 3 below 250, 25 below 350 and none above (forum, before systems could say it) | In game |
-| A body on its way: how long it takes | 75 s for a moon onto its own planet, up to 5 minutes across the system | Mine; I found no numbers | In game |
+| Planet Engine: how many a body takes | 3 for an asteroid; for a moon 5 below radius 200, 6 below 250 and 7 above, all moons with ground in made-up systems; as the creator says elsewhere; none for planets | Ihsan: "3 for asteroids and 5 - 7 for moons depending on size"; the sizes are mine | In game |
+| A body on its way: how long it takes | 32 s for a close moon onto its own planet, 2:30 around the sun, never more than 2:45; nearly three times as fast at the end as on average when it is close, twice from far away | Ihsan found 75 s slow "for one so close"; the numbers are mine, I found none of Titans' | In game |
 | A body on its way: until when it can be stopped | until 5 s before it hits | Mine, as with the Worldbreaker | In game |
 | The landing phase before two planets meet | they stand still, so the 15 minutes begin with the match | Mine | In game |
 | Drone Burner: price | 9,000 metal | Ihsan: "slightly more expensive than the manhattan", which costs 8,000 | In game |
 | Drone Burner: blast | 40,000 to 150 | Ihsan: "more damage" than the Manhattan's 33,000; as far, since 150 is already a third of a small planet's radius | In game |
-| Drone Burner: radiation | 500 a second for everybody within 150, the same up to the edge, 10 s from when the blast has run over all of it | Ihsan: a circle that lingers for 10 seconds; the amount is mine: it kills a Warhammer in 3 seconds and costs a titan a tenth | In game |
+| Drone Burner: radiation | 500 every half second for 10 s are Ihsan's ("500 damage every half second for 10 seconds"); mine is that it reaches 150, the same up to the edge, and starts when the blast has run over all of it | Two seconds kill a Warhammer, all ten take 10,000 from a titan | In game |
 | Drone Burner: when it goes off on an attack-move | what it would take is worth more than its price and its own side's losses, or a commander is there | Mine: otherwise the first scout would set off 9,000 metal | In game |
 
 ## The camera (2026-12-31)

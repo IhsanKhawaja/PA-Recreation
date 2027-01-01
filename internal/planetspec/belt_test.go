@@ -60,7 +60,7 @@ func TestBeltNumbers(t *testing.T) {
 	}
 }
 
-// Made-up systems have no belt by themselves, and their small moons can be moved.
+// Made-up systems have no belt by themselves, and their moons can be moved.
 func TestMadeUpEngines(t *testing.T) {
 	for seed := range uint64(200) {
 		s := Generate(seed, 1+int(seed%16), int(seed%3), 2+int(seed%7))
@@ -68,7 +68,11 @@ func TestMadeUpEngines(t *testing.T) {
 			t.Fatalf("seed %d has a belt", seed)
 		}
 		for i, m := range s.All() {
-			if want := s.Parent(i+2) != 0 && m.Radius < MovedByFew && !m.Kind.Gas(); (m.Engines != 0) != want {
+			want := 0
+			if s.Parent(i+2) != 0 && !m.Kind.Gas() {
+				want = MoonEngines(m.Radius)
+			}
+			if m.Engines != want || want != 0 && (want < 5 || want > 7) {
 				t.Errorf("seed %d: body %d, radius %v, takes %d engines", seed, i+2, m.Radius, m.Engines)
 			}
 		}

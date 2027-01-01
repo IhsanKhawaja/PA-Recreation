@@ -1482,10 +1482,9 @@ var All = []Def{
 		Radius: 9, MaxHealth: 720, Speed: 12, TurnRate: turnStd / 2, Accel: 30, ArriveDist: arriveStd, Cost: cost(9000, 0),
 		Weapon:       Weapon{Damage: 10, Range: 30, Reload: 1, ProjectileSpeed: 20, TargetLayers: surface, Splash: 10, SplashRadius: 15, SplashFull: 10, Stomp: true, SelfDestruct: true, Muzzle: Muzzle{Height: 2}},
 		Blast:        Blast{Damage: 40000, Radius: 150},
-		Fallout:      Fallout{Damage: 500, Radius: 150, Seconds: 10},
+		Fallout:      Fallout{Damage: 1000, Radius: 150, Seconds: 10}, // "500 damage every half second for 10 seconds"
 		Trigger:      true,
 		RadarSeen:    0.2,
-		RadarRadius:  150,
 		SightRange:   60,
 		VisionRadius: 100,
 	},

@@ -533,7 +533,8 @@ type RamState struct {
 	Start, End  uint64     // ticks
 	From        mathx.Vec3 // where its old orbit would have it now, in system coordinates
 	Touch, Turn float64
-	Via         mathx.Vec3
+	Via, Aside  mathx.Vec3
+	Over        float64
 }
 
 // Gone reports whether there is nothing of b as of tick: it has broken apart, or isn't there yet.

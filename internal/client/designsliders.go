@@ -237,6 +237,9 @@ func (s *designSlider) change(sys planetspec.System, body int, v float64) planet
 			b.Angle = planetspec.AngleRange.Max // 0 would be wherever its seed says
 		}
 	case s.is(slSize):
+		if b.Engines != 0 && b.Engines == planetspec.MoonEngines(b.Radius) { // as it is unless somebody says so
+			b.Engines = planetspec.MoonEngines(v)
+		}
 		b.Radius = v
 		return sys.Settle(body + 1)
 	default:
