@@ -542,7 +542,7 @@ func (a *App) drawReturnToMenu() {
 		if a.war.match != nil && !watching {
 			label = "Back to the war"
 		}
-		x, y := int32(winW()/2), int32(winH()/2)+gameOverBandH/2+15
+		x, y := int32(winW()/2), int32(winH()/2)+gameOverBand(len(a.curr.Players))/2+15
 		back := a.cfg.MenuBackground != nil
 		switch graphs := a.graphsOffered(); {
 		case graphs && back:

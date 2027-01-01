@@ -26,6 +26,11 @@ const (
 	seatComputer          // a computer player
 )
 
+// manyPlayers is from how many players on a match is hard work for a computer: 32 on two teams
+// have 4,800 units after a quarter of an hour, and a step of the game takes 24 ms of the 50
+// that there are on a cloud computer with four cores (docs/measure/MEASURE.md, "More players").
+const manyPlayers = 16
+
 // seats are all of a match's, by slot.
 type seats [MaxSlots]seatKind
 
@@ -215,6 +220,13 @@ type teamUI struct {
 	ai, person, drop [maxTeams + 1]Button // by team
 	add, alone, two  Button
 
+	count   Stepper // how many players there are
+	area    wRect   // where the cards show; more of them than fit scroll
+	scroll  float32
+	most    float32 // how far they can
+	bar     wRect   // the part of the scroll bar that says where, empty without one
+	barHeld float32 // while it is dragged: where on it the mouse is, plus 1; 0 = it isn't
+
 	held int // the slot that is being dragged to another card, 0 = none
 	heat struct{ x, y float32 }
 }
@@ -360,8 +372,23 @@ func (u *setupUI) look(st *GameSetup) {
 }
 
 // updateTeams runs one frame of the cards' input.
-func (u *setupUI) updateTeams(st *GameSetup, in wInput) {
+// cards is the input for what scrolls with them (scrolled).
+func (u *setupUI) updateTeams(st *GameSetup, in, cards wInput) {
 	c := &u.teams
+	n := c.seats.count()
+	c.count.Value, c.count.Min, c.count.Max = n, min(n, 2), MaxSlots
+	r := c.count.Update(in, u.focus.Cur == suPlayers)
+	if r.Clicked {
+		u.focus.Cur = suPlayers
+	}
+	if r.Changed {
+		if c.count.Value > n {
+			u.more(st)
+		} else {
+			u.fewer(st)
+		}
+		return
+	}
 	fired := func(b *Button, f int) bool {
 		if !u.has(st, f) || !b.Update(in, u.focus.Cur == f).Fired {
 			return false
@@ -381,6 +408,7 @@ func (u *setupUI) updateTeams(st *GameSetup, in wInput) {
 		st.twoTeams(&c.seats)
 		return
 	}
+	in = cards
 	for t := 1; t <= st.TeamCount; t++ {
 		switch {
 		case fired(&c.ai[t], suCard(t, cardAI)):
@@ -422,7 +450,14 @@ func (u *setupUI) updateTeams(st *GameSetup, in wInput) {
 // dragTeams moves a player to the card that their row is dragged to.
 func (u *setupUI) dragTeams(st *GameSetup, in wInput) {
 	c := &u.teams
-	c.heat.x, c.heat.y = in.MouseX, in.MouseY
+	if c.heat.x, c.heat.y = in.MouseX, in.MouseY; c.held > 0 && in.MouseX >= 0 { // on to the cards out of sight
+		const edge = 30
+		if in.MouseY < c.area.Y+edge {
+			c.scroll -= 8
+		} else if in.MouseY > c.area.Y+c.area.H-edge {
+			c.scroll += 8
+		}
+	}
 	if in.Pressed {
 		c.held = 0
 		for i, k := range c.seats {
@@ -455,8 +490,104 @@ func (u *setupUI) onRowWidget(st *GameSetup, i int, in wInput) bool {
 	return false
 }
 
+// more puts a computer on the team with the fewest players, or on a new one where everybody
+// is alone.
+func (u *setupUI) more(st *GameSetup) {
+	c := &u.teams
+	least, most, at := MaxSlots, 0, 1
+	for t := 1; t <= st.TeamCount; t++ {
+		n := len(st.members(&c.seats, t))
+		if most = max(most, n); n < least {
+			least, at = n, t
+		}
+	}
+	if least == 1 && most == 1 && st.TeamCount < maxTeams {
+		st.TeamCount++
+		at = st.TeamCount
+	}
+	u.fill(st, at, false)
+}
+
+// fewer takes the last computer or open place away, and its team where it was alone among
+// people who all are.
+func (u *setupUI) fewer(st *GameSetup) {
+	c := &u.teams
+	i := len(c.seats) - 1
+	for i > 0 && c.seats[i] != seatComputer && c.seats[i] != seatOpen {
+		i--
+	}
+	if i == 0 {
+		return
+	}
+	t, alone := int(st.Teams[i]), true
+	for o := 1; o <= st.TeamCount; o++ {
+		alone = alone && len(st.members(&c.seats, o)) == 1
+	}
+	if u.clear(st, i); alone && st.TeamCount > 2 {
+		st.dropTeam(t)
+		u.look(st)
+	}
+}
+
+// scrolled moves the cards with the wheel and the bar beside them, and returns what of in is
+// for them: no mouse where they don't show. in keeps the rest.
+func (u *teamUI) scrolled(in *wInput) (cards wInput) {
+	if u.most <= 0 {
+		u.barHeld = 0
+		return *in
+	}
+	here := u.area.contains(in.MouseX, in.MouseY)
+	if here && in.Wheel != 0 {
+		u.scroll -= in.Wheel * 2 * cardRow
+	}
+	if here {
+		in.Wheel = 0 // not for the numbers it passes
+	}
+	wide := wRect{u.bar.X - 4, u.area.Y, u.bar.W + 8, u.area.H}
+	switch {
+	case in.Pressed && wide.contains(in.MouseX, in.MouseY):
+		if u.barHeld = in.MouseY - u.bar.Y + 1; !u.bar.contains(u.bar.X, in.MouseY) { // beside the handle: it jumps there
+			u.barHeld = u.bar.H/2 + 1
+		}
+	case !in.Down:
+		u.barHeld = 0
+	}
+	if cards = *in; u.barHeld > 0 {
+		u.scroll = (in.MouseY - u.barHeld + 1 - u.area.Y) / max(u.area.H-u.bar.H, 1) * u.most
+		cards = in.noMouse()
+	} else if !here && u.held == 0 {
+		cards = in.noMouse()
+	}
+	u.scroll = min(max(u.scroll, 0), u.most)
+	return cards
+}
+
+// reveal scrolls to the widget that the keys are at.
+func (u *teamUI) reveal(f int) {
+	var r wRect
+	switch {
+	case f >= suRows && f < suCards:
+		r = u.rowR[(f-suRows)/rowWidgets]
+	case f >= suCards && f < suAddTeam:
+		r = u.drop[(f-suCards)/cardWidgets+1].R
+	default:
+		return
+	}
+	if d := u.area.Y + 6 - r.Y; d > 0 {
+		u.scroll -= d
+	} else if d := r.Y + r.H + 6 - u.area.Y - u.area.H; d > 0 {
+		u.scroll += d
+	}
+}
+
+// hot reports whether the cursor is on r where it shows.
+func (u *teamUI) hot(r wRect) bool { return wHot(r) && (u.most == 0 || wHot(u.area)) }
+
 // over is the team whose card is at x, y, 0 for none.
 func (u *teamUI) over(x, y float32) int {
+	if !u.area.contains(x, y) {
+		return 0
+	}
 	for _, k := range u.cards {
 		if k.r.contains(x, y) {
 			return k.team
@@ -474,6 +605,7 @@ const (
 	cardGap  = 8
 	cardPad  = 10
 	rateW    = 76 // a player's rate
+	barW     = 9  // the scroll bar
 )
 
 // cardColumns is the column, 0 or 1, of each card so high: the one with more room, one card
@@ -488,7 +620,7 @@ func cardColumns(high []float32, room float32) []int {
 		end[out[i]] += h + cardGap
 	}
 	least := max(end[0], end[1])
-	if least-cardGap <= room {
+	if least-cardGap <= room || len(high) > 10 { // more than that scroll anyway
 		return out
 	}
 	for way := range 1 << len(high) {
@@ -507,11 +639,10 @@ func cardColumns(high []float32, room float32) []int {
 }
 
 // layoutTeams places the cards of st's teams in r, in two columns, each in the one with
-// more room.
+// more room. What doesn't fit scrolls.
 func (u *setupUI) layoutTeams(st *GameSetup, r wRect) {
 	c := &u.teams
-	c.cards = c.cards[:0]
-	w := (r.W - cardGap) / 2
+	c.cards, c.area = c.cards[:0], r
 	var high [maxTeams + 1]float32
 	for t := 1; t <= st.TeamCount; t++ {
 		if high[t] = cardHead + 6; len(st.members(&c.seats, t)) > 0 {
@@ -519,7 +650,21 @@ func (u *setupUI) layoutTeams(st *GameSetup, r wRect) {
 		}
 	}
 	cols := cardColumns(high[1:st.TeamCount+1], r.H)
-	end := [2]float32{r.Y, r.Y}
+	var full [2]float32
+	for i, col := range cols {
+		full[col] += high[i+1] + cardGap
+	}
+	c.most = max(full[0], full[1]) - cardGap - r.H
+	if c.bar = (wRect{}); c.most <= 0 {
+		c.most, c.scroll = 0, 0
+	} else {
+		c.scroll = min(max(c.scroll, 0), c.most)
+		r.W -= barW + 5
+		long := max(r.H*r.H/(r.H+c.most), 30)
+		c.bar = wRect{r.X + r.W + 5, r.Y + (r.H-long)*c.scroll/c.most, barW, long}
+	}
+	w := (r.W - cardGap) / 2
+	end := [2]float32{r.Y - c.scroll, r.Y - c.scroll}
 	for t := 1; t <= st.TeamCount; t++ {
 		k := teamCard{team: t, rows: st.members(&c.seats, t)}
 		col, h := cols[t-1], high[t]
@@ -583,16 +728,25 @@ func (a *App) drawTeams(u *setupUI, st *GameSetup, l *netplay.Lobby, change bool
 	if c.held > 0 {
 		over = c.over(c.heat.x, c.heat.y)
 	}
+	if c.most > 0 {
+		fillRound(wRect{c.bar.X + c.bar.W/2 - 1, c.area.Y, 2, c.area.H}.rl(), 1, 4, rl.Fade(lightDim, 0.25))
+		col := lightDim
+		if c.barHeld > 0 || wHot(c.bar) {
+			col = rl.White
+		}
+		fillRound(c.bar.rl(), 1, 4, rl.Fade(col, 0.8))
+		rl.BeginScissorMode(scissorPx(c.area.X)-2, scissorPx(c.area.Y), scissorPx(c.area.W)+2, scissorPx(c.area.H))
+	}
 	small := func(b *Button, f int) {
 		if change && u.has(st, f) {
-			uiButton(b.R.screen(), b.Label, cardPx, keyState{hot: wHot(b.R), focus: u.focus.Cur == f})
+			uiButton(b.R.screen(), b.Label, cardPx, keyState{hot: c.hot(b.R), focus: u.focus.Cur == f})
 		}
 	}
 	sign := func(b *Button, f int, draw func(x, y float32, col rl.Color)) {
 		if !change || !u.has(st, f) {
 			return
 		}
-		hot := wHot(b.R)
+		hot := c.hot(b.R)
 		uiKey(b.R.screen(), keyState{hot: hot, focus: u.focus.Cur == f})
 		col := lightDim
 		if hot {
@@ -601,12 +755,15 @@ func (a *App) drawTeams(u *setupUI, st *GameSetup, l *netplay.Lobby, change bool
 		draw(b.R.X+b.R.W/2, b.R.Y+b.R.H/2, col)
 	}
 	for _, k := range c.cards {
+		if k.r.Y+k.r.H < c.area.Y || k.r.Y > c.area.Y+c.area.H {
+			continue // scrolled out of sight
+		}
 		edge := uint8(95)
 		if over == k.team {
 			edge = 255
 		}
 		lightPlate(k.r.screen(), 9, 150, edge, over == k.team)
-		name := teamLabels[k.team]
+		name := teamLabel(k.team)
 		if len(k.rows) == 0 {
 			name += " (empty)"
 		}
@@ -624,10 +781,16 @@ func (a *App) drawTeams(u *setupUI, st *GameSetup, l *netplay.Lobby, change bool
 			drawText(word, x, int32(k.r.Y)+12, 16, lightDim)
 		}
 		for _, i := range k.rows {
+			if r := c.rowR[i]; r.Y+r.H < c.area.Y || r.Y > c.area.Y+c.area.H {
+				continue
+			}
 			a.drawSeat(u, st, l, i, change)
 			sign(&c.move[i], suRow(i, rowMove), drawMove)
 			sign(&c.remove[i], suRow(i, rowRemove), drawCross)
 		}
+	}
+	if c.most > 0 {
+		rl.EndScissorMode()
 	}
 	if i := c.held - 1; i >= 0 {
 		r := wRect{c.heat.x - 12, c.heat.y - 12, 24, 24}
@@ -683,7 +846,7 @@ func (a *App) drawSeat(u *setupUI, st *GameSetup, l *netplay.Lobby, i int, chang
 	case seatOpen:
 		if !change {
 			b := &u.lobby.take[i]
-			uiButton(b.R.screen(), b.Label, cardPx, keyState{hot: wHot(b.R)})
+			uiButton(b.R.screen(), b.Label, cardPx, keyState{hot: c.hot(b.R)})
 		}
 		name("Open place", rl.Fade(lightDim, 0.8))
 	case seatHost, seatPerson:
@@ -732,17 +895,17 @@ func (u *setupUI) teamHint(st *GameSetup) string {
 	for i, k := range c.seats {
 		switch {
 		case k == seatNone:
-		case u.has(st, suRow(i, rowRate)) && wHot(c.rates[i].R):
+		case u.has(st, suRow(i, rowRate)) && c.hot(c.rates[i].R):
 			return "Metal and energy income"
-		case u.has(st, suRow(i, rowMove)) && wHot(c.move[i].R):
+		case u.has(st, suRow(i, rowMove)) && c.hot(c.move[i].R):
 			return "Move to the next team"
-		case u.has(st, suRow(i, rowRemove)) && wHot(c.remove[i].R):
+		case u.has(st, suRow(i, rowRemove)) && c.hot(c.remove[i].R):
 			return "Remove player"
 		}
 	}
 	for t := 1; t <= st.TeamCount; t++ {
 		switch {
-		case u.has(st, suCard(t, cardRemove)) && wHot(c.drop[t].R):
+		case u.has(st, suCard(t, cardRemove)) && c.hot(c.drop[t].R):
 			return "Remove team"
 		}
 	}

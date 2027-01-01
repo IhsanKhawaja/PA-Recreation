@@ -153,7 +153,7 @@ func TestDesignerLayout(t *testing.T) {
 	for _, list := range []struct {
 		d    Dropdown
 		rows int
-	}{{d.kind, len(designKinds)}, {d.around, planetspec.MaxMoons + 1}} {
+	}{{d.kind, len(designKinds)}, {d.around, min(planetspec.MaxMoons+1, aroundMost)}} {
 		if end := list.d.R.Y + list.d.R.H*float32(list.rows+1); end > 800 {
 			t.Errorf("a list ends at %v", end)
 		}
@@ -806,7 +806,7 @@ func TestSetupWithDesign(t *testing.T) {
 	if !st.Designed || *st.Design != planetspec.Premade()[0] || u.system.Sel != 1 || st.System().Moons != 2 {
 		t.Errorf("the first premade system chosen: %+v", st)
 	}
-	update(clickAt(u.planets.ItemRect(7))) // the system has its own
+	update(clickAt(u.planets.more())) // the system has its own
 	update(clickAt(u.size.R))
 	if u.size.Open || st.Planets != 2 {
 		t.Error("the planets can be changed for a system that says")
@@ -817,19 +817,23 @@ func TestSetupWithDesign(t *testing.T) {
 	}
 }
 
-// The map of the orbits has every one of ten bodies on it, apart from each other and large
+// The map of the orbits has every one of ten or sixteen bodies on it, apart from each other and large
 // enough to click.
-func TestDesignerMapOfTen(t *testing.T) {
+func TestDesignerMapOfMany(t *testing.T) {
 	d := openTestDesigner("")
 	r := wRect{0, 0, designMap, designMap}
 	for seed := range uint64(200) {
-		d.sys = planetspec.Generate(seed, planetspec.MaxBodies, 1, 2)
+		n, least := 10, float32(2.5)
+		if seed >= 100 {
+			n, least = planetspec.MaxBodies, 2
+		}
+		d.sys = planetspec.Generate(seed, n, 1, 2)
 		bodies := d.orbitMap(r)
 		for n, b := range bodies {
 			if b.at.X-b.r < 0 || b.at.Y-b.r < 0 || b.at.X+b.r > designMap || b.at.Y+b.r > designMap {
 				t.Fatalf("seed %d: body %d is off the map: %+v", seed, n, b)
 			}
-			if b.r < 2.5 {
+			if b.r < least {
 				t.Errorf("seed %d: body %d is only %.1f pixels large", seed, n, 2*b.r)
 			}
 			for m, o := range bodies[:n] {

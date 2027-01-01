@@ -4,7 +4,6 @@ import (
 	"math"
 	"slices"
 
-	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -47,7 +46,7 @@ func (p *Player) Landed(starts []mathx.Vec3, on []protocol.BodyID, terrain []pro
 	if home := p.startBody(p.id); home != p.td.Body && len(on) > 0 {
 		for _, td := range terrain {
 			if td.Body == home {
-				p.td, p.loc, p.paths = td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), newWalkMap(&td)
+				p.td, p.loc, p.paths = td, locatorOf(&td), newWalkMap(&td)
 				p.others = slices.DeleteFunc(p.others, func(o outpost) bool { return o.td.Body == home })
 			}
 		}

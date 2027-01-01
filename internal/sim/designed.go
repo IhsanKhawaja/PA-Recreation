@@ -78,7 +78,7 @@ func fillSize(pl *planet.Planet) int {
 			size = n
 		}
 	}
-	return max(size, planet.ClusterSizeFor(len(pl.Cells)))
+	return max(size, pl.ClusterSize())
 }
 
 func shapeOf(k planetspec.Knobs) planet.Shape {

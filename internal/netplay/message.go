@@ -18,10 +18,11 @@ import (
 )
 
 // Version is the language two copies of the game speak. Both need the same.
-const Version = 48
+const Version = 49
 
-// MaxPlayers is how many can play in a match.
-const MaxPlayers = 8
+// MaxPlayers is how many can play in a match, sim.MaxPlayers. Sets of them are bits of a
+// uint64, with bit 0 for something else.
+const MaxPlayers = 32
 
 // MaxName is the longest player name, in characters.
 const MaxName = 20
@@ -154,8 +155,8 @@ type Watcher struct {
 	Key    []byte `json:",omitempty"` // Player.Key, once the match has begun
 }
 
-// MaxWatchers is how many can watch a match.
-const MaxWatchers = 3
+// MaxWatchers is how many can watch a match: as many as Titans' servers usually let.
+const MaxWatchers = 5
 
 // Player is one player of a match that starts.
 type Player struct {

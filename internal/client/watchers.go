@@ -92,7 +92,7 @@ func (u *watchUI) layout(l *netplay.Lobby, host bool) {
 	if u.canWatch(l, host) {
 		end = u.watch.R.X - 8
 	}
-	each, after := (end-x)/netplay.MaxWatchers, float32(watchGap)
+	each, after := (end-x)/float32(max(len(l.Watchers), 3)), float32(watchGap)
 	if host {
 		after = watchCross
 	}

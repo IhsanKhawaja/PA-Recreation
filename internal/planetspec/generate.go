@@ -15,16 +15,31 @@ import (
 const MaxBodies = 1 + MaxMoons
 
 // mostPlayers is how many players Generate can make room for on the first planet.
-const mostPlayers = 8
+const mostPlayers = 32
 
 // firstRadius is how large the planet everybody starts on is, by the size that is
-// asked for, and at least for so many players. None reaches the radius at which the
+// asked for, and at least for so many players. None has a radius at which the
 // ground gets metal in clusters of six: a spec's metal is counted in spots, and what
 // a player needs is clusters (clusterSpots).
 var (
 	firstRadius = [3]int{480, 600, 750}
-	roomFor     = [mostPlayers + 1]int{0, 0, 0, 450, 500, 550, 600, 650, 700}
 )
+
+// roomFor is the radius that gives so many players room: 50 more for each up to eight, and
+// from there on 18, which keeps what each of them has at about 400,000 square units of land.
+func roomFor(players int) int {
+	switch {
+	case players <= 2:
+		return 0
+	case players <= 8:
+		return 300 + 50*players
+	}
+	r := 700 + 18*(players-8)
+	if r > 780 { // none between: there the ground would have clusters of six (clusterSpots)
+		r = max(r, 810)
+	}
+	return (r + 5) / 10 * 10
+}
 
 // Generate is a new solar system for a match: planets bodies in all, 1 to MaxBodies,
 // around one sun. size is how large the planet everybody starts on is (0 small, 1
@@ -78,6 +93,9 @@ func (g maker) chance(percent int) bool { return g.IntN(100) < percent }
 // pick is one of kinds, those that are in it twice twice as often.
 func (g maker) pick(kinds ...Kind) Kind { return kinds[g.IntN(len(kinds))] }
 
+// manyBodies is how many bodies fit into a system as far across as Titans' usually are.
+const manyBodies = 10
+
 // clusterSpots is how many metal spots a cluster has on a planet of this radius
 // (planet.ClusterSizeFor at the usual cells per radius).
 func clusterSpots(radius int) int {
@@ -89,7 +107,7 @@ func clusterSpots(radius int) int {
 
 // first is the planet everybody starts on.
 func (g maker) first(size, players int) Spec {
-	r := max(firstRadius[size]+10*g.between(-2, 2), roomFor[players])
+	r := max(firstRadius[size]+10*g.between(-2, 2), roomFor(players))
 	s := Spec{Name: g.name(), Seed: g.Uint64N(1_000_000), Radius: float64(r)}
 	s = s.Typical(g.pick(Earth, Earth, Earth, Lush, Lush, Lush, Desert, Desert, Ice, Volcano, Volcano, Barren))
 	// Armies have to reach each other: less water than such a planet can have, and
@@ -169,11 +187,16 @@ func (g maker) family(n int) [MaxBodies + 1]place {
 			if p == 1 || f[p].gas {
 				most = 2 + b/8
 			}
+			if b > manyBodies { // the last ones are moons rather than planets
+				if most++; p == 1 {
+					most = 4 // it can be large, and then a fifth would be too far out
+				}
+			}
 			if moons[p] < most {
 				room = append(room, p)
 			}
 		}
-		if len(room) > 0 && (len(suns) >= 6 || g.chance(45)) {
+		if len(room) > 0 && (len(suns) >= 6 || b > manyBodies && len(suns) >= 5 || g.chance(45)) {
 			p := room[g.IntN(len(room))]
 			f[b].around = p
 			moons[p]++
@@ -267,6 +290,7 @@ const (
 	sunFirst = 10000 // the innermost planet's orbit
 	sunLeast = 7000  // the same in a full system, while that makes enough room
 	sunLast  = 37500 // the outermost one's, about
+	sunFar   = 52000 // the same with more than manyBodies
 	sunNext  = 4500  // from one orbit to the next, at least while there is room for it
 	sunRoom  = 1000  // between what circles one planet and what circles the next
 	sunEven  = 80    // percent of the widest step that the others have at least
@@ -308,7 +332,11 @@ func (g maker) lay(s *System, order []int) {
 		spare += step[i] - need[i]
 		sum += step[i]
 	}
-	over := sum - sunLast // of a full system: closer to the sun, and closer together
+	last := sunLast
+	if s.Bodies() > manyBodies {
+		last = sunFar
+	}
+	over := sum - last // of a full system: closer to the sun, and closer together
 	in := func(least int) {
 		n := max(0, min(over, at-max(first, least)))
 		at, over = at-n, over-n

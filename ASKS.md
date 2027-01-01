@@ -17,6 +17,8 @@ delete the row. Agents: add a row whenever you guess a number.
 | Sentinel against aircraft | its one gun, 100 a second, sends homing missiles at them | PA's has a gun for the surface (75 a second) and a rack against aircraft (62.5, range 120); ours has one place for a second weapon, and that is its torpedoes | https://palobby.com/units/unit/frigate |
 | Tempest's missile rack | flies at 250 from the start | PA's speeds up from 25 to 250 | https://palobby.com/units/unit/missile_ship |
 | Metal clusters with 3 or 4 players | 3 per player | PA scatters far more metal than we do; three is the fewest that gave fair starts on all 40 seeds | In game |
+| First planet of a new system for 9 to 32 players | radius 700 + 18 for each player (Medium; up to 1,130), three metal clusters of four spots for each | Titans leaves it to who makes the map: "up to 32 FFA on custom designed systems", without sizes. This leaves everybody about the room that eight have, with starts at least 300 apart | https://planetaryannihilation.com/?p=1939 |
+| Colors of players 9 to 32 | mine: the ones farthest from each other and from the first eight | Titans lets everybody pick from a palette; I found no list of it | In game |
 | Time a teleporter needs per unit | half a tick per unit of its radius (Bulwark 0.15 s) | PA lists none, and a forum post guesses one unit a second; ours is faster so that a big army gets through | In game |
 | Energy to reclaim, all builders | the same per metal as building | Forum posts say reclaiming costs energy like building, without a number | In game |
 | Platforms: 4 to 44 high, ramps climb 0.45 | mine | PA's metal structures are shapes that a system's maker brings along; there is no list of sizes | In game |

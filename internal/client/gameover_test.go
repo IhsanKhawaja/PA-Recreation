@@ -173,7 +173,7 @@ func TestGameOverSaysHowLong(t *testing.T) {
 
 // The kills of eight players fit in the panel, and so does who of a large team is left.
 func TestGameOverWithEight(t *testing.T) {
-	for players, want := range map[int]int{0: 1, 2: 1, 4: 1, 5: 2, 8: 2} {
+	for players, want := range map[int]int{0: 1, 2: 1, 4: 1, 5: 2, 8: 2, 9: 2, 12: 2, 13: 3, 32: 6} {
 		if got := killRows(players); got != want {
 			t.Errorf("%d players' kills take %d rows, want %d", players, got, want)
 		}

@@ -13,6 +13,10 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 )
 
+// crowd is the most players on a planet as large as the setup screen's are for so many; beyond
+// it they get larger (TestGeneratedSystemsWork).
+const crowd = 8
+
 // homeStarts is startsOf without the rest of the world, which takes longer.
 func homeStarts(cfg Config) ([]int32, *planet.Planet) {
 	_, rng := newRNG(cfg.Seed)
@@ -40,7 +44,7 @@ func startSpread(pl *planet.Planet, cells []int32) (diff, closest float64) {
 // landmass and far enough apart, at every size of the setup screen.
 func TestCrowdStartsAreFair(t *testing.T) {
 	for _, m := range []struct{ freq, seeds int }{{45, 12}, {64, 6}, {80, 4}} {
-		for players := 5; players <= MaxPlayers; players++ {
+		for players := 5; players <= crowd; players++ {
 			t.Run(fmt.Sprintf("freq=%d/players=%d", m.freq, players), func(t *testing.T) {
 				t.Parallel()
 				worst, least := 0.0, math.Inf(1)
@@ -72,10 +76,10 @@ func TestCrowdStartsAreFair(t *testing.T) {
 
 // Everybody has the same chance of the best start.
 func TestCrowdStartsAreDrawn(t *testing.T) {
-	first := make([]int, MaxPlayers)
+	first := make([]int, crowd)
 	for seed := uint64(1); seed <= 40; seed++ {
 		cfg := DefaultConfig()
-		cfg.Seed, cfg.Players, cfg.Freq = seed, MaxPlayers, 24
+		cfg.Seed, cfg.Players, cfg.Freq = seed, crowd, 24
 		cells, _ := homeStarts(cfg)
 		first[slices.Index(cells, slices.Min(cells))]++
 	}
@@ -260,19 +264,19 @@ func TestTeamsTogetherOnOtherPlanets(t *testing.T) {
 func TestEightPlayers(t *testing.T) {
 	play := func() *World {
 		cfg := DefaultConfig()
-		cfg.Players, cfg.Cliffs = MaxPlayers, true
+		cfg.Players, cfg.Cliffs = crowd, true
 		w := New(cfg)
-		if len(w.Units) != MaxPlayers {
+		if len(w.Units) != crowd {
 			t.Fatalf("%d commanders", len(w.Units))
 		}
-		for p := protocol.PlayerID(1); p <= MaxPlayers; p++ {
+		for p := protocol.PlayerID(1); p <= crowd; p++ {
 			if n := len(w.SnapshotFor(p).Units); n != 1 {
 				t.Fatalf("player %d sees %d units", p, n)
 			}
 		}
-		for p := protocol.PlayerID(1); p <= MaxPlayers; p++ { // a tank of the next player beside each commander, on its last legs
+		for p := protocol.PlayerID(1); p <= crowd; p++ { // a tank of the next player beside each commander, on its last legs
 			c := cmdr(w, p)
-			tank := spawn(t, w, defs.VehicleTank, p%MaxPlayers+1, at(w, c.Pos.Norm(), 40, 0))
+			tank := spawn(t, w, defs.VehicleTank, p%crowd+1, at(w, c.Pos.Norm(), 40, 0))
 			tank.Health = 1
 		}
 		for range 200 {
@@ -284,10 +288,10 @@ func TestEightPlayers(t *testing.T) {
 	if w.Hash() != again.Hash() {
 		t.Error("the same match twice ends differently")
 	}
-	if len(w.Wrecks) != MaxPlayers {
+	if len(w.Wrecks) != crowd {
 		t.Fatalf("%d wrecks", len(w.Wrecks))
 	}
-	for p := protocol.PlayerID(1); p <= MaxPlayers; p++ {
+	for p := protocol.PlayerID(1); p <= crowd; p++ {
 		if n := len(w.wreckStates(p)); n != 2 { // the one it made and its own tank's
 			t.Errorf("player %d knows of %d wrecks", p, n)
 		}
