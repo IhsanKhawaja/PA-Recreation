@@ -184,7 +184,7 @@ func (p *Player) breakWorld(cmds []protocol.Command) []protocol.Command {
 	o := p.crewFor()
 	crew, guard := breakCrew, breakGuard
 	if o != nil && p.anvil() == o { // nobody is there: fewer will do, and sooner
-		crew, guard = smashCrew, smashGuard
+		crew, guard = min(smashCrew*p.mover(o.td.Body).needs, smashMost), smashGuard
 	}
 	switch aimed := c.Rally != (mathx.Vec3{}); {
 	case aimed && c.Held == 0: // that was the last of them
