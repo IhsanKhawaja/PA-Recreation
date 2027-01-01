@@ -23,7 +23,8 @@ import (
 // 5 has more than five moons or more metal on the first planet than fitted before, 6 has more
 // than one planet to start on, 7 has more than nine moons, a first planet or metal on it for more than
 // eight players, names of planets, a moon turned into the first planet, equal parts, deep or shallow
-// water or places on the orbits, 8 has planets that go around the other way. A file from a newer game than this one is refused, because it would
+// water or places on the orbits, 8 has
+// planets that go around the other way or can be moved by engines, and asteroid belts. A file from a newer game than this one is refused, because it would
 // come out as something else.
 const Version = 8
 
@@ -39,6 +40,7 @@ type System struct {
 	Home  Spec
 	Moon  [MaxMoons]Moon
 	Moons int
+	Belt  Belt // belt.go
 }
 
 // What a body that isn't the first planet can be, and where any can circle.
@@ -319,7 +321,10 @@ func (s System) Check() error {
 			return fmt.Errorf("%s: orbit is %v, want %v to %v", s.called(n), o, r.Min, r.Max)
 		}
 	}
-	return s.checkOrbits()
+	if err := s.checkOrbits(); err != nil {
+		return err
+	}
+	return s.checkBelt()
 }
 
 // called is body n in a sentence: the number it has in a match.
@@ -378,10 +383,12 @@ const orbitStep = 50
 // farther out where that is the choice. Body keep (0 = none) stays where it is, if there is room for it
 // there. When everything doesn't fit, Check still says so.
 func (s System) Settle(keep int) System {
-	if t := s.settle(keep); keep == 0 || t.checkOrbits() == nil {
-		return t
+	t := s.settle(keep)
+	if keep != 0 && t.checkOrbits() != nil {
+		t = s.settle(0)
 	}
-	return s.settle(0)
+	t.settleBelt()
+	return t
 }
 
 // Beside is s with body n on the free orbit nearest to the one that it has, in steps of step
@@ -518,6 +525,7 @@ func (s System) Fit() System {
 	for i := range s.All() {
 		s.Moon[i] = s.Moon[i].FitMoon()
 	}
+	s.Belt = s.Belt.fitBelt()
 	return s
 }
 
@@ -529,6 +537,19 @@ type file struct {
 	Name    string `json:"name"`
 	bodyFile
 	Moons []bodyFile `json:"moons,omitempty"`
+	Belt  *beltFile  `json:"belt,omitempty"`
+}
+
+// beltFile is the asteroid belt.
+type beltFile struct {
+	Count   int     `json:"asteroids"`
+	Orbit   float64 `json:"orbit"`
+	First   float64 `json:"first"` // minutes
+	Every   float64 `json:"every"`
+	Radius  float64 `json:"radius"`
+	Metal   int     `json:"metal"`
+	Engines int     `json:"engines"`
+	Seed    uint64  `json:"seed"`
 }
 
 // bodyFile is one body. What came with version 3 is left out where it is as
@@ -551,6 +572,7 @@ type bodyFile struct {
 	Parts  int                `json:"parts,omitempty"`
 	Angle  float64            `json:"angle,omitempty"`
 	Back   bool               `json:"back,omitempty"`
+	Engine int                `json:"engines,omitempty"`
 }
 
 // usualKind is the kind of a body that doesn't say: what all of them were
@@ -589,7 +611,7 @@ func (s *System) encode(n int) (bodyFile, bool) {
 		}
 	}
 	f.Stamps, f.Start = b.Stamps.text(), b.Start
-	f.Called, f.Moved, f.Parts, f.Angle, f.Back = b.Called, b.Moved, b.Parts, b.Angle, b.Back
+	f.Called, f.Moved, f.Parts, f.Angle, f.Back, f.Engine = b.Called, b.Moved, b.Parts, b.Angle, b.Back, b.Engines
 	if !home { // what a moon could be in version 2
 		more = more || b.Radius > 400 || b.Metal > 40 || b.Orbit < 1500 || b.Orbit > 7000
 	}
@@ -601,7 +623,7 @@ func (f *bodyFile) decode(home bool) (Spec, error) {
 		return Spec{}, errMissing
 	}
 	b := Spec{Seed: *f.Seed, Radius: *f.Radius, Water: *f.Water, Relief: *f.Relief, Metal: *f.Metal, Kind: usualKind(home), Start: f.Start,
-		Called: f.Called, Moved: f.Moved, Parts: f.Parts, Angle: f.Angle, Back: f.Back}
+		Called: f.Called, Moved: f.Moved, Parts: f.Parts, Angle: f.Angle, Back: f.Back, Engines: f.Engine}
 	if f.Orbit != nil {
 		b.Orbit = *f.Orbit
 	}
@@ -673,7 +695,7 @@ func (s System) Encode() ([]byte, error) {
 		if b.Called != "" || b.Moved || b.Parts != 0 || b.Angle != 0 || b.Knobs[depthKnob] != 0 {
 			f.Version = max(f.Version, 7)
 		}
-		if b.Back {
+		if b.Back || b.Engine != 0 {
 			f.Version = 8
 		}
 		if n == 1 {
@@ -684,6 +706,10 @@ func (s System) Encode() ([]byte, error) {
 	}
 	if s.Moons > 9 || s.Home.Radius > 800 || s.Home.Metal > 120 {
 		f.Version = max(f.Version, 7)
+	}
+	if s.Belt.Count > 0 {
+		b := beltFile(s.Belt)
+		f.Version, f.Belt = 8, &b
 	}
 	b, err := json.MarshalIndent(f, "", "  ")
 	return append(b, '\n'), err
@@ -730,6 +756,9 @@ func Decode(b []byte) (System, error) {
 			return System{}, fmt.Errorf("planet %d: %w", i+2, err)
 		}
 		s.Add(m)
+	}
+	if f.Belt != nil {
+		s.Belt = Belt(*f.Belt)
 	}
 	for n := 1; n <= s.Bodies(); n++ { // "around": "1" says no more than leaving it out
 		if b := s.Body(n); b.Around == 1 && n > 1 {
