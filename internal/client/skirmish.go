@@ -295,9 +295,7 @@ func newSetupUI() setupUI {
 	for _, c := range attackChoices {
 		u.attack.Options = append(u.attack.Options, c.name)
 	}
-	for _, r := range matchRules {
-		u.rules.Options = append(u.rules.Options, r.name)
-	}
+	u.rules.Options = ruleNames(false)
 	u.rules.Px, u.limit.Px = cardPx, cardPx // two on a line
 	for _, l := range defs.Limits {
 		u.limit.Options = append(u.limit.Options, l.Name)
@@ -394,6 +392,10 @@ func (u *setupUI) show(st *GameSetup) {
 	showSystems(&u.system, u.systems, st)
 	u.size.Sel, u.planets.Sel = st.Size, st.Planets-1
 	u.metal.Sel = st.Metal
+	u.rules.Options = ruleNames(u.lobby != nil)
+	if u.lobby == nil && st.Alliances() {
+		st.Rules = 0 // from a lobby before
+	}
 	u.attack.Sel, u.rules.Sel, u.limit.Sel = st.Attack, st.Rules, st.Limit
 	u.look(st)
 	u.teams.show(st)

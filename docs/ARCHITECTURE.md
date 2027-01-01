@@ -1842,6 +1842,16 @@ out earns nothing. The new state is hashed only while a rule is on. `PlayerState
 `GameSetup.Rules` is an index into `matchRules`; it travels in the lobby's settings and in saved matches, where it is left out for the normal
 match. The war and the lessons make their own `sim.Config` and never have a rule. `game -demo-rules` shows them.
 
+### Alliances in a match (`sim/alliances.go`, `client/pacts.go`)
+
+With `Config.Alliances`, in a free-for-all only, `CmdAlly` offers player Target an alliance (Count 1) or ends it (Count 0). Two who have both offered are
+allied: `World.allied` and `Unit.foe` say so, so everything that holds for a team holds for them. Unlike a team it is between two, a bit for each player in `Player.pacts`
+and in each unit. Sight is therefore shared pair by pair, and the match is over when everybody left is allied with everybody else (`decided`).
+Only the two know of it (`pactState`) until the match is over.
+
+In the lobby it is the rule "Alliances" (`matchRules`, the last one; the setup screen leaves it out, because computers make none). The marks under the players' boxes
+(`drawPact`) offer, accept and end them, and `pactNews` tells of it.
+
 ### Sandbox (`sim/sandbox.go`, `client/sandbox.go`)
 
 `Config.Sandbox` lets `CmdSandbox` through: units appear in a sunflower around a spot (`bring`), units are taken away without a wreck or a loss

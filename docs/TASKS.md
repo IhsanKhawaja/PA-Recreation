@@ -801,7 +801,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (NET-3): chat, and showing allies a place.
     - [x] 👁 Follow-up (NET-3): pings as in Titans (G or the pin over the map, then a click), and a list of who plays at the top left (Ihsan, 2026-12-31).
     - [x] 👁 Follow-up: a ping's alert at the top middle with a bell, the players as a row of boxes that can be clicked, no numbers at the top left (Ihsan, 2026-12-31).
-    - [ ] Follow-up (NET-3): chat in the lobby; shared armies; alliances made during a match, as in Titans' free-for-all.
+    - [ ] Follow-up (NET-3): chat in the lobby; shared armies.
   - [x] **MN-5: eight players, eight teams, ten planets** 👁. The setup screen and the lobby have a card for each team, with + AI, + Player, move and remove; new solar systems of 1 to 10 planets are made from a seed; guests can take any open place.
     - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: shared armies, picking one's color.
     - [x] 🔒👁 **Bounty and sudden death** (`sim/rules.go`, `client/rules.go`): the Rules list of the setup and the lobby, normal by default.
@@ -1005,6 +1005,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Jumping in a match one watches**: `client/replayjump.go`. `-demo-menu watch`.
     - [ ] Follow-up: a state every few minutes, so that going far back in a long match takes no time.
   - [x] 👁 **Extractors on all the metal in a circle**, or on the whole planet: `buildArea` (`client/buildline.go`). `-demo-stage extractor-area`.
+  - [x] 🔒👁 **Alliances made and ended during a free-for-all** (network version 50): `CmdAlly`, `sim/alliances.go`, `client/pacts.go`. `-demo-rules alliances`.
 - **Pathfinding in bases** (Ihsan, 2026-12-31: "Pathfinding in bases is really bad and in tight spaces. fix that").
   - [x] **Streets** (`sim/nav/streets.go`): ways between buildings by the size of the unit, one search for an army, passing on the right, pushing by weight.
   - [x] **Factory doors** stay free in computers' bases, and a blocked factory lets its units out at the side.

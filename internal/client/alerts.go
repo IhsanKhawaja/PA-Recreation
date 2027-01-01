@@ -37,12 +37,13 @@ const (
 	alertBreaker                        // a Worldbreaker, and what it does to a planet (planetbreak.go)
 	alertLaunch                         // an enemy builds what sends up satellites, or has finished it (launchalert.go)
 	alertBounty                         // somebody has earned one (rules.go)
+	alertPact                           // an alliance is offered, made or over (pacts.go)
 	alertKinds
 )
 
 // alertCooldown is the minimum ticks between two alerts of one kind, so a big
 // fight does not spam. Indexed by alertKind (20 ticks = 1 second).
-var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0, alertComing: 60, alertBreaker: 0, alertLaunch: 0, alertBounty: 0}
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0, alertComing: 60, alertBreaker: 0, alertLaunch: 0, alertBounty: 0, alertPact: 0}
 
 // Damage and losses are counted apart for units, structures and factories, as
 // StarCraft keeps "forces" and "base" apart: a lost scout must not be why nobody
@@ -126,7 +127,7 @@ func (a *alert) weight() int {
 	switch a.Kind {
 	case alertNuke, alertOwnCommander, alertBreaker:
 		return 3
-	case alertArmy, alertFleet, alertOrbit, alertAllyCommander, alertOut, alertComing, alertLaunch, alertBounty:
+	case alertArmy, alertFleet, alertOrbit, alertAllyCommander, alertOut, alertComing, alertLaunch, alertBounty, alertPact:
 		return 2
 	case alertDamage, alertLost:
 		if a.class != classUnit {
@@ -355,6 +356,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	t.arrivals(&curr, me, catalog, raise)
 	outOf(&prev, &curr, me, raise)
 	bounties(&prev, &curr, me, raise)
+	pactNews(&prev, &curr, me, raise)
 	last := protocol.ProjectileID(0) // both lists are sorted by ID, and IDs only grow
 	if n := len(prev.Projectiles); n > 0 {
 		last = prev.Projectiles[n-1].ID

@@ -2677,3 +2677,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The first version drew the arrows before the panels as well, and the shade around the panels dimmed them.
 - **Not known:** the speed on a real graphics card; the shader reads the texture as often as before. The tutorial's marks over places on the ground can still lie over a panel: left alone, since there they are the instruction. From orbit the clouds use a pattern of their own, in which no mirror image could be seen, so it is unchanged.
 - **How I steered / corrected the agent:** Ihsan: "Fix both".
+
+## 2026-12-31 22:50 — Alliances during a free-for-all
+- **Session/branch:** `sim/alliances` (cloud thread)
+- **How Titans has it** (its own guide to the controls): an option of the free-for-all. Players ally and end it during the match; ending it ends it for both, nobody sees other players' alliances, and computers never answer.
+- **What was built:** The rule "Alliances" in the lobby, and two rings under the box of each other person at the top left: a click offers, takes back or accepts; linked rings are an alliance, and two clicks end it. Offers, new allies and ended alliances come as a line on the left.
+- **Mine, not Titans':** allies share what a team shares. When everybody who is left is allied with everybody else, the match is over and they win.
+- **What worked:** Teams were asked about in so few places (`allied`, `foe`) that fights stop and start again with the alliance. 40 matches between computers are the same to the bit as on main.
+- **Not known:** how it plays with people. It can't be combined with bounty, sudden death or the sandbox, which share the same list.
+- **Pictures:** `docs/screenshots/alliances.jpg` (`-demo-rules alliances -ai=false`)
+- **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] etc."

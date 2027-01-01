@@ -13,22 +13,31 @@ import (
 // playerTeams are everybody's teams in the match, by player, 0 = none.
 var playerTeams [MaxSlots + 1]uint8
 
+// playerPacts are the alliances that the reader knows of, by player, a bit for each ally (pacts.go).
+var playerPacts [MaxSlots + 1]uint64
+
 // learnTeams takes them from a snapshot.
 func learnTeams(s *protocol.Snapshot) {
-	playerTeams = [MaxSlots + 1]uint8{}
+	playerTeams, playerPacts = [MaxSlots + 1]uint8{}, [MaxSlots + 1]uint64{}
 	for _, p := range s.Players {
 		if int(p.ID) < len(playerTeams) {
 			playerTeams[p.ID] = p.Team
+			for q := range playerPacts {
+				if p.Allies&(1<<q) != 0 { // the other one's snapshot says nothing of it
+					playerPacts[p.ID] |= 1 << q
+					playerPacts[q] |= 1 << p.ID
+				}
+			}
 		}
 	}
 }
 
-// allied reports whether a and b are one player or on one team.
+// allied reports whether a and b are one player, on one team, or have an alliance.
 func allied(a, b protocol.PlayerID) bool {
 	if a == b {
 		return true
 	}
-	return int(a) < len(playerTeams) && int(b) < len(playerTeams) && playerTeams[a] != 0 && playerTeams[a] == playerTeams[b]
+	return int(a) < len(playerTeams) && int(b) < len(playerTeams) && (playerTeams[a] != 0 && playerTeams[a] == playerTeams[b] || playerPacts[a]&(1<<b) != 0)
 }
 
 // hostile reports whether owner is somebody player fights. What belongs to

@@ -114,7 +114,7 @@ func (g *Game) tellBeaten() {
 	}
 	ends := uint16(0)
 	for i := range g.World.Players {
-		if p := &g.World.Players[i]; p.Alive && oneSide(g.World.Players, p.ID) {
+		if p := &g.World.Players[i]; p.Alive && g.World.OneSide(p.ID) {
 			ends |= 1 << p.ID
 		}
 	}
@@ -122,21 +122,6 @@ func (g *Game) tellBeaten() {
 		g.seen = now
 		g.net.Beaten(out, over, ends)
 	}
-}
-
-// oneSide reports whether at most one player or team is left without the player without.
-func oneSide(ps []sim.Player, without protocol.PlayerID) bool {
-	var first *sim.Player
-	for i := range ps {
-		switch p := &ps[i]; {
-		case !p.Alive || p.ID == without:
-		case first == nil:
-			first = p
-		case p.Team == 0 || p.Team != first.Team:
-			return false
-		}
-	}
-	return true
 }
 
 // LastTurn is what the last Step played, if it played one.
