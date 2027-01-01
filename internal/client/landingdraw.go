@@ -150,7 +150,7 @@ func (a *App) drawLanding(alpha float64) {
 	zones := landingZones(a.curr.Landing, localPlayer)
 	choosing := a.curr.Landing.Stage == protocol.LandingChoice
 	for _, z := range a.curr.Landing.Zones { // the player's, and the allies'; an onlooker's are everybody's
-		own := z.Player == localPlayer || onlooker
+		own := z.Player == localPlayer && z.Seat == localSeat || onlooker
 		if z.Body != a.focus || !choosing && !z.Chosen {
 			continue
 		}
@@ -165,7 +165,9 @@ func (a *App) drawLanding(alpha float64) {
 			if !own {
 				ring.A = 150
 			}
-			b.ring(surf, origin, z.Center, z.Radius, w, decalMaxPoints, ring)
+			if z.Seat == 0 || own { // an army's are one and the same place
+				b.ring(surf, origin, z.Center, z.Radius, w, decalMaxPoints, ring)
+			}
 		}
 		if !own && !z.Chosen {
 			continue // only offered to them
@@ -325,9 +327,13 @@ func (a *App) drawZoneChip(r screenRect, z protocol.LandingZone, inView bool) {
 func (a *App) drawLandingNames() {
 	cam := a.camera3D()
 	eye := mvec(cam.Position).Sub(a.bodyPos(a.focus, 1))
+	var drawn []screenRect
 	for _, z := range a.curr.Landing.Zones {
-		own := z.Player == localPlayer && !watching
-		if z.Body != a.focus || own && (!hasAllies(&a.curr) || a.curr.Landing.Stage == protocol.LandingDrop) || a.curr.Landing.Stage != protocol.LandingChoice && !z.Chosen {
+		own := z.Player == localPlayer && z.Seat == localSeat && !watching
+		if !own && !z.Chosen && (z.Player == localPlayer || z.Seat > 0) { // one name over the place is enough
+			continue
+		}
+		if z.Body != a.focus || own && (!hasMates(&a.curr) || a.curr.Landing.Stage == protocol.LandingDrop) || a.curr.Landing.Stage != protocol.LandingChoice && !z.Chosen {
 			continue
 		}
 		at := z.Spot
@@ -338,17 +344,30 @@ func (a *App) drawLandingNames() {
 			continue
 		}
 		p := rl.Vector2Scale(rl.GetWorldToScreen(vec(at.Add(a.bodyPos(a.focus, 1))), cam), float32(1/zoom))
-		name, col := playerName(z.Player), teamColors[int(z.Player)%len(teamColors)]
+		name, col := personName(z.Player, z.Seat), teamColors[int(z.Player)%len(teamColors)]
 		if own && playerNames[z.Player] == "" {
 			name = "You"
 		}
 		const size = 18
 		w := float64(faceWidth(faceBold, name, size))
-		r := boxAt(float64(p.X)-w/2-14, float64(p.Y)-58, w+28, 28)
+		r := above(drawn, boxAt(float64(p.X)-w/2-14, float64(p.Y)-58, w+28, 28))
+		drawn = append(drawn, r)
 		visorKey(r, keyState{on: z.Chosen})
 		visorBar(boxAt(r.Min.X+5, r.Min.Y+6, 4, 16), col)
 		faceText(faceBold, name, int32(r.Min.X)+17, int32(r.Min.Y)+4, size, rl.White)
 	}
+}
+
+// above is r, moved up until it covers none of drawn: partners land next to each other.
+func above(drawn []screenRect, r screenRect) screenRect {
+	for i := 0; i < len(drawn); i++ {
+		if d := drawn[i]; r.Min.X < d.Max.X && d.Min.X < r.Max.X && r.Min.Y < d.Max.Y && d.Min.Y < r.Max.Y {
+			h := r.Max.Y - r.Min.Y
+			r.Max.Y = d.Min.Y - 3
+			r.Min.Y, i = r.Max.Y-h, -1 // and from the start again
+		}
+	}
+	return r
 }
 
 // drawCountdown is the seconds until the commanders drop, large, each with a small jump. They

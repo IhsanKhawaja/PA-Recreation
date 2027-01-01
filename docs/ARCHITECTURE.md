@@ -1247,6 +1247,7 @@ of it (enemies' too: it stands there for all to see, unlike their queue). `build
   many holograms are shown, and they never hide what is behind them. A site queued by several selected builders is drawn once.
 - `queueChain` + `queueArc` + `decalBatch.polyline` draw the line builder → each item (sites and
   holograms) as great-circle arcs projected with V1's `projectPoint`, in one decal batch.
+- Settings > Gameplay > Build previews (`GameplaySettings.BuildPreviews`) shows every builder's, the selected ones' or none.
 - No client state: a started build turns into the normal construction visual, and a cancelled one
   disappears, on the next snapshot.
 
@@ -1287,6 +1288,10 @@ V2 order markers and V3 holograms are meant to reuse them.
   aimed at (`iconPick`). The size (`iconSide`, `unitView.iconPx`) depends on the kind of unit, the window and Settings > Gameplay > Icon size, never on the camera. A model up to
   a fifth larger than its icon isn't drawn (`modelTooSmall`). While the model stands out more, the unit keeps the bar over it; after
   that it is the icon's (`iconAlone`). `projectShown` finds the units' places on the screen, also for those who only watch.
+- **Marks on metal (`metalmarks.go`).** The gold pads on deposits come from 420 units away on, or while something is placed on metal. `growMetal` keeps them
+  at least `metalMarkPx` wide on the screen, at most five times their size. Settings > Gameplay > Metal marks: always, with a builder selected, never.
+  `noteHolds` learns from the snapshot and its ghosts who has each deposit: the player's and allies' have no mark (`hostile` in `teams.go`), an enemy's a small one
+  beside the extractor and its icon (`markAside`), all others the full one.
 
 **Order lines (`orderlines.go`, V2).** Where own units are going, drawn through the surface decals.
 - `orderChain` turns a unit's `OrderQueue` into legs (pure, tested): unit → first destination → second …,
@@ -1379,6 +1384,9 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   - It goes into a texture (`mapPainter`), new every second frame on High, every fourth on Low, and every frame with the mouse on it.
     The speed test times it as "map".
   - The compass in its corner (`drawCompass`) is drawn over the texture every frame, and the clicks on it aren't the map's.
+- **Assist, Load and Unload** (`areahelp.go`) are order modes of their own, for a click or a circle. The simulation takes them for one target only, so the client
+  shares a circle out: `assistArea` gives each builder the thing with the fewest helpers, then the other building sites, and a factory last;
+  `loadArea` each empty transport the closest unit left, fighters before builders; `unloadArea` spreads the set-down spots over dry land.
 - **Order buttons** (`commandpanel.go`, `commandpaneldraw.go`, `ordericons.go`): two columns of five beside the map, drawn from lines and
   shapes. Their names and keys are in the tooltip, and the line under the selection names keys as well.
 - **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, Ctrl + Shift adds to it, the number alone selects it, twice within 0.4 s goes to its biggest crowd, `thickOf`) and camera spots (Shift
@@ -1854,6 +1862,20 @@ Lifting the fog only changes what one's own computer shows (`fogView.SeeAll`).
 `defs.Limits` are the choices of the setup's second list beside the rules: no titans, no missiles, neither, no orbit, basic units, land and sea. `Barred`
 finds the defs by what they do. `Config.Without` locks them for every player, like the war does (`Config.Tech`), the computers are told with `ai.Player.Without`,
 and the client takes its catalog from `fogView.Own`, so that no menu shows them.
+
+### Shared armies (`sim/shared.go`, `netplay/shared.go`, `netmatch/shared.go`, `client/shared.go`)
+
+The people of a team play one army together, as Titans' lobby offers it. To the simulation that army is one player with several commanders
+(`Config.Commanders`, `Player.kings`): one storage and one income, and it is out when the last of its commanders is gone. Everybody lands a
+commander of their own in the army's zones (`LandingZone.Seat`, and the seat in `CmdLand.Target`). Each brings the metal a match starts
+with, and the home planet has metal for the people rather than for the armies (`Config.people`). Sudden death takes the army with its first commander, a bounty is for its last.
+
+Online everybody keeps an ID of their own, `netplay.Player.ID`, for turns, hashes, chat and coming back; `netplay.Player.Army` says whose army they
+play (`ArmyOf`, `SeatOf`, `Armies`). Only `netmatch.Game.orders` knows both: it turns a person's order into the army's. When one of several leaves,
+nothing happens to the army; the last one's leaving gives it up.
+
+In the client `localPlayer` is the army, `localPerson` who sits here and `localSeat` their commander, where F1 and the match begin. `GameSetup.Shared` has
+a bit for each team, set by "Share army" on its card in the lobby, where only people are in it. Computers have armies of their own, as in Titans.
 
 ### Chat and pings (`client/chat.go`, `client/ping.go`, `netplay.Say`, NET-3)
 

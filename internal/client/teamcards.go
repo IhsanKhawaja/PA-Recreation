@@ -114,12 +114,18 @@ func (st *GameSetup) settle(s *seats) {
 		st.Teams[i] = uint8(min(t, maxTeams))
 		st.TeamCount = max(st.TeamCount, int(st.Teams[i]))
 	}
+	for t := 1; t <= maxTeams; t++ { // shared.go
+		if st.shares(t) && (t > st.TeamCount || !st.canShare(s, t)) {
+			st.Shared &^= 1 << t
+		}
+		st.sameRate(s, t, -1)
+	}
 }
 
 // everyoneAlone gives each player a team, two teams one half of them each. There are
 // no others.
 func (st *GameSetup) everyoneAlone(s *seats) {
-	st.TeamCount = 0
+	st.TeamCount, st.Shared = 0, 0
 	for i, k := range s {
 		if k != seatNone {
 			st.TeamCount++
@@ -150,6 +156,8 @@ func (st *GameSetup) dropTeam(t int) {
 			st.Teams[i]--
 		}
 	}
+	low := uint64(1)<<t - 1
+	st.Shared = st.Shared&low | st.Shared>>1&^low
 	st.TeamCount--
 }
 
@@ -193,8 +201,9 @@ const (
 
 	cardAI      = 0
 	cardPerson  = 1
-	cardRemove  = 2
-	cardWidgets = 3
+	cardShare   = 2 // one army for all in it (shared.go)
+	cardRemove  = 3
+	cardWidgets = 4
 )
 
 func suRow(i, w int) int  { return suRows + i*rowWidgets + w }
@@ -218,6 +227,7 @@ type teamUI struct {
 	rowR           [MaxSlots]wRect
 
 	ai, person, drop [maxTeams + 1]Button // by team
+	share            [maxTeams + 1]Button
 	add, alone, two  Button
 
 	count   Stepper // how many players there are
@@ -251,7 +261,7 @@ func newTeamUI() (u teamUI) {
 		u.styles[i].Most = 8
 	}
 	for t := range u.ai {
-		u.ai[t].Label, u.person[t].Label = "+ AI", "+ Player"
+		u.ai[t].Label, u.person[t].Label, u.share[t].Label = "+ AI", "+ Player", "Share army"
 	}
 	return u
 }
@@ -309,6 +319,10 @@ func (u *setupUI) has(st *GameSetup, f int) bool {
 		case w == cardRemove:
 			return int(st.Teams[0]) != t && st.TeamCount > 1
 		case w == cardPerson && !online:
+			return false
+		case w == cardShare:
+			return online && st.canShare(&c.seats, t) && len(st.members(&c.seats, t)) > 0
+		case w == cardAI && st.shares(t):
 			return false
 		}
 		return c.seats.free() >= 0
@@ -417,6 +431,9 @@ func (u *setupUI) updateTeams(st *GameSetup, in, cards wInput) {
 		case fired(&c.person[t], suCard(t, cardPerson)):
 			u.fill(st, t, true)
 			return
+		case fired(&c.share[t], suCard(t, cardShare)):
+			st.share(&c.seats, t)
+			return
 		case fired(&c.drop[t], suCard(t, cardRemove)):
 			out := st.members(&c.seats, t)
 			for _, i := range slices.Backward(out) {
@@ -440,7 +457,11 @@ func (u *setupUI) updateTeams(st *GameSetup, in, cards wInput) {
 			continue
 		}
 		r := s.Update(in, u.focus.Cur == suRow(i, rowRate))
-		if st.Rates[i] = int8(s.Value); r.Clicked {
+		if st.Rates[i] != int8(s.Value) {
+			st.Rates[i] = int8(s.Value)
+			st.sameRate(&c.seats, int(st.Teams[i]), i)
+		}
+		if r.Clicked {
 			u.focus.Cur = suRow(i, rowRate)
 		}
 	}
@@ -678,8 +699,12 @@ func (u *setupUI) layoutTeams(st *GameSetup, r wRect) {
 			x += 58
 		}
 		if c.ai[t].R = (wRect{x, y, 58, small}); u.lobby != nil {
-			c.person[t].R = wRect{x, y, 84, small}
-			c.ai[t].R.X += 84 + 4
+			c.person[t].R = wRect{x, y, 78, small}
+			c.ai[t].R.X += 78 + 4
+			c.share[t].R = wRect{c.ai[t].R.X, y, 100, small}
+			if !st.shares(t) {
+				c.share[t].R.X += 58 + 4 // a computer could still join
+			}
 		}
 		for n, i := range k.rows {
 			rr := wRect{k.r.X + 5, k.r.Y + cardHead + float32(n*cardRow), w - 10, cardRow}
@@ -706,14 +731,22 @@ func (u *setupUI) layoutTeams(st *GameSetup, r wRect) {
 }
 
 // seatID is the player that slot i becomes, which is their color, or 0 for a place
-// that is still open.
-func (u *teamUI) seatID(i int) int {
+// that is still open. Those who share an army are one player.
+func (u *teamUI) seatID(st *GameSetup, i int) int {
 	if !u.seats.playing(i) {
 		return 0
 	}
-	id := 1
-	for j := range i {
-		if u.seats.playing(j) {
+	army := func(j int) int { // the first slot of its army
+		for k := range j {
+			if u.seats.playing(k) && st.Teams[k] == st.Teams[j] && st.shares(int(st.Teams[j])) {
+				return k
+			}
+		}
+		return j
+	}
+	id, first := 1, army(i)
+	for j := range first {
+		if u.seats.playing(j) && army(j) == j {
 			id++
 		}
 	}
@@ -770,13 +803,22 @@ func (a *App) drawTeams(u *setupUI, st *GameSetup, l *netplay.Lobby, change bool
 		drawText(name, int32(k.r.X)+12, int32(k.r.Y)+10, cardPx, lightCol)
 		small(&c.ai[k.team], suCard(k.team, cardAI))
 		small(&c.person[k.team], suCard(k.team, cardPerson))
+		if f := suCard(k.team, cardShare); change && u.has(st, f) {
+			b := &c.share[k.team]
+			uiButton(b.R.screen(), b.Label, cardPx, keyState{hot: wHot(b.R), focus: u.focus.Cur == f, on: st.shares(k.team)})
+		} else if st.shares(k.team) {
+			drawText("Shared army", int32(k.r.X)+84, int32(k.r.Y)+10, cardPx, rateColor)
+		}
 		sign(&c.drop[k.team], suCard(k.team, cardRemove), drawCross)
 		if len(k.rows) > 0 {
-			const word = "Income"
+			word := "Income"
 			w, r := measureText(word, 16), c.rates[k.rows[0]].R
 			x := int32(r.X+r.W/2) - w/2
 			if !change { // there they are at the end of the rows
 				x = int32(k.r.X+k.r.W) - 11 - w
+			}
+			if b := &c.share[k.team]; change && u.has(st, suCard(k.team, cardShare)) && float32(x) < b.R.X+b.R.W+6 {
+				word = "" // a narrow window
 			}
 			drawText(word, x, int32(k.r.Y)+12, 16, lightDim)
 		}
@@ -794,7 +836,7 @@ func (a *App) drawTeams(u *setupUI, st *GameSetup, l *netplay.Lobby, change bool
 	}
 	if i := c.held - 1; i >= 0 {
 		r := wRect{c.heat.x - 12, c.heat.y - 12, 24, 24}
-		fillRect(r.rl(), teamColors[c.seatID(i)])
+		fillRect(r.rl(), teamColors[c.seatID(st, i)])
 		strokeRect(r.rl(), 2, rl.White)
 	}
 }
@@ -805,7 +847,7 @@ func (a *App) drawSeat(u *setupUI, st *GameSetup, l *netplay.Lobby, i int, chang
 	r := c.rowR[i]
 	y := int32(r.Y) + 9
 	at := wRect{r.X + 6, r.Y + 9, 18, 18}
-	id := c.seatID(i)
+	id := c.seatID(st, i)
 	if id > 0 {
 		fillRect(at.rl(), teamColors[id])
 	} else {
@@ -907,6 +949,8 @@ func (u *setupUI) teamHint(st *GameSetup) string {
 		switch {
 		case u.has(st, suCard(t, cardRemove)) && c.hot(c.drop[t].R):
 			return "Remove team"
+		case u.has(st, suCard(t, cardShare)) && wHot(c.share[t].R):
+			return "One army for the whole team, with a commander for each player"
 		}
 	}
 	return ""

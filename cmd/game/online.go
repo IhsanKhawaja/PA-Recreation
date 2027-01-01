@@ -42,8 +42,9 @@ func onlineConfig(st client.GameSetup) sim.Config {
 }
 
 // withSlots gives each player the team and the income of their slot, and a computer player
-// its level and style.
-func withSlots(cfg sim.Config, st client.GameSetup, players []netplay.Player) sim.Config {
+// its level and style. People who share an army are one player.
+func withSlots(cfg sim.Config, st client.GameSetup, people []netplay.Player) sim.Config {
+	players := netplay.Armies(people) // of those who share one, the first: netplay/shared.go
 	cfg.Teams, cfg.Income = make([]uint8, len(players)), make([]float64, len(players))
 	cfg.Styles, cfg.FirstAttacks, cfg.Levels = make([]uint8, len(players)), make([]uint64, len(players)), make([]uint8, len(players))
 	for i, p := range players {
@@ -89,6 +90,7 @@ type autoplay struct {
 	terrain []protocol.TerrainData
 	landed  bool
 	said    bool
+	helps   bool // somebody else gives the orders of the army that they share: it only lands
 }
 
 func (p *autoplay) orders(s protocol.Snapshot, w *sim.World) []protocol.Command {
@@ -96,6 +98,9 @@ func (p *autoplay) orders(s protocol.Snapshot, w *sim.World) []protocol.Command 
 		if !p.landed { // known once everybody has
 			p.landed = true
 			p.me.Landed(w.StartPositions(), w.StartBodies(), p.terrain)
+		}
+		if p.helps {
+			return nil
 		}
 		return p.me.Think(s)
 	}
@@ -146,7 +151,7 @@ func setupOnline(cfg *client.Config) {
 		m := netmatch.New(c, begin, withSlots(onlineConfig(st), st, begin.Players), nil)
 		g := onlineGame{fogView{m, m, m.You, new(bool), m.World.CatalogFor(m.You)}, m, nil}
 		if *onlineAuto && m.You != 0 {
-			g.auto = &autoplay{me: ai.New(m.You, m.Terrain[0]), terrain: m.Terrain}
+			g.auto = &autoplay{me: ai.New(m.You, m.Terrain[0]), terrain: m.Terrain, helps: netplay.SeatOf(begin.Players, begin.You) > 0}
 		}
 		return g, m.Terrain
 	}

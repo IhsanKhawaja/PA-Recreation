@@ -78,6 +78,9 @@ delete the row. Agents: add a row whenever you guess a number.
 | How long a match waits for a player whose connection broke | 3 minutes in all for one player, unless somebody presses Play on; the place is kept for 10 | Titans: 180 seconds in ranked matches, then they lose; elsewhere the army blew up after 10 minutes. Orbitfall has one kind of match, so it has both | https://steamcommunity.com/app/233250/discussions/0/624076027467650413 , https://planetaryannihilation.com/category/news/page/4 |
 | How many can watch a match | 3, in the lobby or later; players don't hear them | Titans' public servers allow 3, and its watchers have a chat of their own unless the host changes that. There one can also begin to watch in the middle | https://wiki.palobby.com/wiki/Planetary_Annihilation_Custom_/_Dedicated_/_LAN_/_Local_Servers |
 | How far behind the match watchers are | 3 minutes; the host can choose none, 1 or 5 | Nothing found that Titans has a delay. League of Legends has 3 minutes, players of Age of Empires II name the same, Beyond All Reason asks its tournament casters for 2 | https://wiki.leagueoflegends.com/en-us/Spectator_Mode |
+| How far apart the commanders of a shared army come down if nobody chooses | 45 units, in the same zone | Nothing found; each player can pick a spot anywhere in the zone | In game |
+| The metal on the home planet with shared armies | as much as if each of the people had an army of their own | Nothing found. Titans gives everybody the spawn places of the whole team | In game |
+| What an army of several begins with | the starting metal and storage once for each commander | Nothing found about the metal; that each player brings a commander, and with it its storage and income, is in Titans' own text | https://planetaryannihilation.com/?p=1531 |
 
 ## The camera (2026-12-31)
 

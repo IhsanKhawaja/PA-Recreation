@@ -110,7 +110,7 @@ const (
 	CmdReclaim // Units (builders) take the metal out of wreck Target, or of a standing unit Target (own or an enemy's), or of every wreck in the circle (Pos, Radius) on Body
 
 	// G12 (additive).
-	CmdLand // Player's commander comes down at Pos on Body, in Player's own LandingZone; only while Snapshot.Landing is on
+	CmdLand // Player's commander comes down at Pos on Body, in Player's own LandingZone; only while Snapshot.Landing is on. Of a shared army's commanders the one with seat Target
 
 	// Teleporters (additive).
 	CmdLink     // Units (one DefInfo.Teleporter) and Target, another own one, become a pair; Target zero or itself takes its link away
@@ -270,7 +270,7 @@ type LandingState struct {
 	On        bool
 	Stage     LandingStage
 	TicksLeft int           // of the stage: until the choice is over, chosen or not, until the commanders drop, until they are down
-	Zones     []LandingZone // the Viewer's own, one for each planet it can start on, the first planet's first, and its allies'; for Viewer 0 everybody's; by player ID
+	Zones     []LandingZone // the Viewer's own, one for each planet it can start on, the first planet's first, and its allies'; for Viewer 0 everybody's; by player ID. A shared army has as many of each as it has commanders
 }
 
 // LandingStage is how far the landing phase is.
@@ -298,6 +298,8 @@ type LandingZone struct {
 	Cells  []int32    // the cells a commander can land on, ascending; shared between snapshots: never write to it
 	Spot   mathx.Vec3 // planet-local: the chosen spot, or the one it is offered. Without choosing it lands on that of its first zone
 	Chosen bool       // at most one of a player's
+
+	Seat int // of a shared army: whose commander it is for, from 0. Its zones on one planet are the same place
 }
 
 // WreckState is what is left of a destroyed unit or structure (R6). It has no
@@ -643,8 +645,12 @@ type PlayerState struct {
 	Alive  bool  // false once the player's commander has died
 	Kills  int   // enemy units and structures this player destroyed (the lethal hit was theirs; T15)
 
-	Bounty float64  // what destroying commanders has added to this player's income, as a share of the usual (0.25 = 25% more)
-	Fell   PlayerID // sudden death: the ally whose commander's end took this player out of the match, 0 = none
+	Bounty float64 // what destroying commanders has added to this player's income, as a share of the usual (0.25 = 25% more)
+	// Commanders are a shared army's, by seat (Command.Target of a CmdLand), 0 = gone. nil for
+	// a player with one commander, and for an enemy's army.
+	Commanders []EntityID
+
+	Fell PlayerID // sudden death: the ally whose commander's end took this player out of the match, 0 = none
 }
 
 // Resource is the flow-economy state for one resource type. Rates are per second.

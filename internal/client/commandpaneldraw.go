@@ -189,6 +189,10 @@ func modeColor(m orderMode) rl.Color {
 		return orderReclaimColor
 	case modeRepair:
 		return orderRepairColor
+	case modeAssist, modeLoad:
+		return orderFollowColor
+	case modeUnload:
+		return orderTeleportColor
 	case modeSpecial:
 		return orderSpecialColor
 	}
@@ -215,6 +219,11 @@ func (a *App) modeClick(mouse screenPt, shift bool) {
 		in.patrol = patrolDrag{on: true, body: body, center: pos, start: mouse}
 		if h := a.hoveredTakeable(); in.reclaimMode && h != nil {
 			in.patrol.unit = h.ID
+		}
+	case modeAssist, modeLoad, modeUnload:
+		in.patrol = patrolDrag{on: true, body: body, center: pos, start: mouse}
+		if a.hoverUnit >= 0 {
+			in.patrol.unit = a.units[a.hoverUnit].state.ID
 		}
 	case modeAttack: // a click is an attack-move, a drag the circle to clear
 		in.patrol = patrolDrag{on: true, body: body, center: pos, start: mouse}
@@ -313,6 +322,9 @@ func (a *App) updatePatrolDrag(mouse screenPt, shift bool) {
 	if !p.on {
 		return
 	}
+	if demoArea.mode != "" {
+		return // the -demo-area screenshot holds its drag
+	}
 	if p.whole = false; a.hover.ok && a.hover.planet.body == p.body {
 		p.radius = patrolRadius(p.center, a.hover.local, a.bodyRadius(p.body))
 	} else if !a.hover.ok && !a.mini.over && p.start.dist(mouse) >= dragThreshold { // past its edge, as in Titans
@@ -329,6 +341,11 @@ func (a *App) updatePatrolDrag(mouse screenPt, shift bool) {
 		}
 		return
 	}
+	if m := a.input.mode(); (m == modeAssist || m == modeLoad || m == modeUnload) && p.start.dist(mouse) < dragThreshold {
+		a.pending = append(a.pending, a.helpOne(m, p.unit, p.body, p.center, shift)...)
+		a.input.orderGiven(shift)
+		return
+	}
 	if p.unit != 0 && p.start.dist(mouse) < dragThreshold {
 		a.dismantle(p.unit, shift)
 		return
@@ -341,6 +358,11 @@ func (a *App) updatePatrolDrag(mouse screenPt, shift bool) {
 // keeps the mode armed while it is down.
 func (a *App) givePatrol(body protocol.BodyID, center mathx.Vec3, radius float64, shift bool) {
 	in := &a.input
+	if cmds := a.helpArea(in.mode(), body, center, radius, shift); in.help != modeNone {
+		a.pending = append(a.pending, cmds...)
+		in.orderGiven(shift)
+		return
+	}
 	give := patrolCommand
 	if in.reclaimMode { // R6: the same circle, for the builders
 		give = reclaimCommand

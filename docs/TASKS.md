@@ -804,9 +804,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (NET-3): chat, and showing allies a place.
     - [x] 👁 Follow-up (NET-3): pings as in Titans (G or the pin over the map, then a click), and a list of who plays at the top left (Ihsan, 2026-12-31).
     - [x] 👁 Follow-up: a ping's alert at the top middle with a bell, the players as a row of boxes that can be clicked, no numbers at the top left (Ihsan, 2026-12-31).
-    - [ ] Follow-up (NET-3): chat in the lobby; shared armies; alliances made during a match, as in Titans' free-for-all.
+    - [x] 👁 Follow-up (NET-3): shared armies, several people with one army, as in Titans (network version 49).
+      - [ ] Follow-up: who gave an order, or has what selected, isn't shown to the others in the army. I found nothing about that in Titans.
+    - [ ] Follow-up (NET-3): chat in the lobby; alliances made during a match, as in Titans' free-for-all.
   - [x] **MN-5: eight players, eight teams, ten planets** 👁. The setup screen and the lobby have a card for each team, with + AI, + Player, move and remove; new solar systems of 1 to 10 planets are made from a seed; guests can take any open place.
-    - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: shared armies, picking one's color.
+    - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: picking one's color.
     - [x] 🔒👁 **Bounty and sudden death** (`sim/rules.go`, `client/rules.go`): the Rules list of the setup and the lobby, normal by default.
       (`removeDead` runs twice in that tick, and `updateGameOver` looks at the second only). Older than the rules.
     - [x] 👁 **Starts on several planets** (`sim/startplanets.go`, `ai/planets.go`, `client/starts.go`): the planets marked on the setup's map or in the designer are places to start, each player picks one when landing, and a computer with nobody else on its planet settles it and invades. The usual match still has only the first.
@@ -1008,6 +1010,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Jumping in a match one watches**: `client/replayjump.go`. `-demo-menu watch`.
     - [ ] Follow-up: a state every few minutes, so that going far back in a long match takes no time.
   - [x] 👁 **Extractors on all the metal in a circle**, or on the whole planet: `buildArea` (`client/buildline.go`). `-demo-stage extractor-area`.
+  - [x] 👁 **Assist, Load and Unload for everything in a circle** (`client/areahelp.go`), with buttons, `[` and `]`. `-demo-area assist`, `load`, `unload`.
+  - [x] 👁 **Settings for metal marks and build previews** (`client/metalmarks.go`, `holograms.go`): always, selected, never. Marks keep a size on the screen from far away; an enemy's deposit has a small one, the own side's none.
 - **Pathfinding in bases** (Ihsan, 2026-12-31: "Pathfinding in bases is really bad and in tight spaces. fix that").
   - [x] **Streets** (`sim/nav/streets.go`): ways between buildings by the size of the unit, one search for an army, passing on the right, pushing by weight.
   - [x] **Factory doors** stay free in computers' bases, and a blocked factory lets its units out at the side.

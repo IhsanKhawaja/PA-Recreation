@@ -18,6 +18,9 @@ const (
 	picPatrol                  // there and back
 	picReclaim                 // wreckage goes in
 	picRepair                  // a wrench
+	picAssist                  // a plus beside a building
+	picLoad                    // up into a hold
+	picUnload                  // down out of it
 	picSpecial                 // a burst
 	picMissile
 	picStop
@@ -87,6 +90,19 @@ func drawOrderPic(k orderPic, c rl.Vector2, r float32, col rl.Color) {
 		line(w*1.7, at(-0.72, 0.72), at(0.2, -0.2))
 		w *= 1.35
 		arc(0.45, -0.45, 0.42, -10, 280)
+	case picAssist:
+		line(w, at(-0.95, 0.9), at(-0.95, -0.25), at(-0.35, -0.8), at(0.2, -0.25), at(0.2, 0.9), at(-0.95, 0.9))
+		line(w*1.3, at(0.68, -0.95), at(0.68, -0.15))
+		line(w*1.3, at(0.28, -0.55), at(1.08, -0.55))
+	case picLoad, picUnload:
+		line(w, at(-0.9, -0.3), at(-0.9, -0.9), at(0.9, -0.9), at(0.9, -0.3))
+		if k == picLoad {
+			line(w*1.2, at(0, 1), at(0, 0.2))
+			head(0, -0.5, -90, 0.75)
+		} else {
+			line(w*1.2, at(0, -0.45), at(0, 0.3))
+			head(0, 1, 90, 0.75)
+		}
 	case picSpecial:
 		for i := range 8 {
 			a, l := float64(i)*math.Pi/4, float32(1)

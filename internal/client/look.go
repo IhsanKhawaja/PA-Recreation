@@ -734,7 +734,9 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 			r.drawPatches(b.plates, r.ground.mat.Material, center, see)
 		}
 	}
-	r.drawSpots(pm, center, a.unitR, a.catalog[a.input.placing].NeedsMetalSpot || a.curr.Landing.On && a.curr.Landing.Stage != protocol.LandingDrop)
+	near, far := a.metalMarked()
+	a.growMetal(pm, cam.Pos, cam.Forward.Cross(cam.Up), center)
+	r.drawSpots(pm, center, a.unitR, near || far && r.dist > spotPadDist)
 	if pm.body == a.focus && !a.skips("plants") {
 		r.drawProps(center, nil, r.q == QualityHigh && effects.on(effGrass))
 		r.drawFlora(center, nil, 0)

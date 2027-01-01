@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +31,7 @@ func main() {
 	scenario := flag.String("scenario", "", `scripted scenario: "build" (commander builds an economy and a bot factory, prints the economy every 10 s)`)
 	stopOnEnd := flag.Bool("stop", false, "stop as soon as the game is over (a commander died and at most one player is left)")
 	teams := flag.String("teams", "", "the players' teams, a digit each or numbers with commas, 0 = none: 1122 or 1,1,2,2 is two against two; 2x16 is two teams of 16")
+	commanders := flag.String("commanders", "", "how many commanders each player has, a digit each or numbers with commas: 22 are two armies that two people share each")
 	income := flag.String("income", "", "what the players make, times the usual, like 1,1.5")
 	levels := flag.String("levels", "", "how good the computer players are, in ID order: easy, normal, hard, relentless or absurd, like absurd,easy")
 	styles := flag.String("styles", "", "how the computer players play, in ID order, like rusher,balanced: "+strings.Join(styleNames, ", "))
@@ -94,6 +96,10 @@ func main() {
 	}
 	if n := len(cfg.Teams); n > 0 && n != cfg.Players {
 		fmt.Fprintf(os.Stderr, "-teams %s: %d players in teams, but there are %d\n", *teams, n, cfg.Players)
+		os.Exit(2)
+	}
+	if cfg.Commanders, err = sim.ParseTeams(*commanders); err != nil || slices.Contains(cfg.Commanders, 0) {
+		fmt.Fprintf(os.Stderr, "-commanders %s: want a number from 1 on for each player\n", *commanders)
 		os.Exit(2)
 	}
 	cfg.StartMetal = *startMetal

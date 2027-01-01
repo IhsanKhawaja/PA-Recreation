@@ -439,6 +439,9 @@ func (s *Start) Check() error {
 			return errors.New("two players in one place")
 		}
 	}
+	if err := checkArmies(s.Players); err != nil {
+		return err
+	}
 	if s.Delay < 0 || s.Delay > MaxDelay || s.Seats < 0 || s.Seats > MaxWatchers {
 		return errors.New("watchers that can't be")
 	}

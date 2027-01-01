@@ -473,7 +473,7 @@ func (a *App) drawInfo() {
 		builders, factories := countIdle(a.curr.Units, a.catalog, localPlayer)
 		a.idle.next, a.idle.text = t+idleEvery, idleText(builders, factories, keyName(a.keys.Key(ActIdleBuilders)))
 		for _, pm := range a.planets {
-			pm.noteTaken(&a.curr, a.catalog)
+			pm.noteHolds(&a.curr, a.catalog)
 		}
 	}
 	what := ""
@@ -611,6 +611,7 @@ func (a *App) demoSetup() {
 		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
 	}
 	a.demoPatrolSetup() // G14, commandpaneldraw.go
+	a.demoAreaSetup()
 	a.demoGestureSetup()
 }
 

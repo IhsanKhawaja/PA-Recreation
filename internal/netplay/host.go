@@ -829,7 +829,11 @@ func (h *Host) SetSettings(s json.RawMessage) {
 }
 
 // Start begins the match, or says why it can't.
-func (h *Host) Start() error {
+func (h *Host) Start() error { return h.StartShared(nil) }
+
+// StartShared is Start for a match in which the people in slots with the same number in share,
+// which isn't 0, play one army together (shared.go).
+func (h *Host) StartShared(share []uint8) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.phase != inLobby {
@@ -851,7 +855,7 @@ func (h *Host) Start() error {
 	if h.slots[0].who == nil {
 		return errors.New("the host isn't there")
 	}
-	if len(s.Players) < 2 {
+	if armies(s.Players, share); len(Armies(s.Players)) < 2 {
 		return errors.New("a match needs two players")
 	}
 	for _, p := range h.watch {

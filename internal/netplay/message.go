@@ -18,7 +18,7 @@ import (
 )
 
 // Version is the language two copies of the game speak. Both need the same.
-const Version = 49
+const Version = 50
 
 // MaxPlayers is how many can play in a match, sim.MaxPlayers. Sets of them are bits of a
 // uint64, with bit 0 for something else.
@@ -164,6 +164,10 @@ type Player struct {
 	Name string
 	AI   bool
 	Slot int // of the lobby
+
+	// Army is the player of the match whose army they play, in which several share one
+	// (shared.go); 0 = nobody does, and it is ID.
+	Army protocol.PlayerID `json:",omitempty"`
 
 	Member int    `json:",omitempty"` // Slot.Member
 	Key    []byte `json:",omitempty"` // the public one that they come back with (back.go)

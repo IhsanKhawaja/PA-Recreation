@@ -40,6 +40,7 @@ type Config struct {
 	MetalSpots    int       // number of metal spots on the home planet; with 3 or more players at least this many (minClusters)
 	Players       int       // number of players (IDs 1..Players), at most MaxPlayers
 	Teams         []uint8   // the players' teams in ID order, 0 = none (teams.go); nil = everybody for themselves
+	Commanders    []uint8   // how many commanders each player has, in ID order: several people share an army that has more than one (shared.go); nil = 1 for all
 	Tech          []Tech    // what sets the players' units apart, in ID order (tech.go); nil = nothing
 	Income        []float64 // what the players' metal and energy makers make, times the usual, in ID order (0 = nothing); nil = 1 for all
 	Styles        []uint8   // for whoever makes the computer players (ai.Player.Playing), the world does nothing with it: how each plays, an ai.Style, in ID order; nil = 0 for all
@@ -156,10 +157,11 @@ type Body struct {
 type Player struct {
 	ID        protocol.PlayerID
 	Alive     bool
-	Commander protocol.EntityID // the player's commander (its death loses the game)
-	Team      uint8             // 0 = none (teams.go)
-	Lost      int               // units and structures of this player destroyed so far (stats)
-	Kills     int               // enemy units and structures this player destroyed (its hit was the lethal one; T15)
+	Commander protocol.EntityID   // the player's commander (its death loses the game); of a shared army's the first that is left
+	kings     []protocol.EntityID // a shared army's commanders by seat, 0 = gone; nil = there is only Commander (shared.go)
+	Team      uint8               // 0 = none (teams.go)
+	Lost      int                 // units and structures of this player destroyed so far (stats)
+	Kills     int                 // enemy units and structures this player destroyed (its hit was the lethal one; T15)
 
 	// The match's rules (rules.go). With both off they are 0 and not hashed.
 	bounty  float64           // what its bounties add to its income
@@ -311,6 +313,7 @@ func New(cfg Config) *World {
 		}
 		w.startBodies = append(w.startBodies, 1)
 	}
+	w.addPartners() // shared.go
 	making.Wait()
 	w.Bodies = append(w.Bodies, others...)
 	w.updateBodies(false)
@@ -321,7 +324,7 @@ func New(cfg Config) *World {
 		} else {
 			for i := range places {
 				if p := w.startPlace(i, places[i]); p.body > 0 {
-					w.settle(i, p.body, w.Bodies[p.body].Terrain.Cells[p.cell])
+					w.settleAll(i, p)
 				}
 			}
 		}
@@ -341,6 +344,7 @@ func (cfg Config) clone() Config {
 	}
 	cfg.Moons = slices.Clone(cfg.Moons)
 	cfg.Teams, cfg.Income = slices.Clone(cfg.Teams), slices.Clone(cfg.Income)
+	cfg.Commanders = slices.Clone(cfg.Commanders)
 	cfg.Tech, cfg.StartOn = slices.Clone(cfg.Tech), slices.Clone(cfg.StartOn)
 	for i := range cfg.Tech {
 		cfg.Tech[i] = cfg.Tech[i].clone()
