@@ -32,7 +32,7 @@ type bodyVision struct {
 	body protocol.BodyID
 	land *planet.Planet
 	st   []*vision.Stamper // per player, made when first needed: the teams' grids are worked out side by side
-	seen [][]uint64        // per player (index ID-1), per cell: 1 + tick last in vision, 0 = never
+	seen [][]uint64        // per player (index ID-1), per cell: 1 + tick last in vision, 0 = never; the same one for all of a team
 	eyes [][]vision.Eye    // per player: updateVision's scratch
 }
 
@@ -48,9 +48,13 @@ func (w *World) initVision() {
 		}
 		t := b.Terrain
 		bv := bodyVision{body: b.ID, land: t}
-		for range w.Players {
+		for i := range w.Players {
 			bv.st = append(bv.st, nil)
-			bv.seen = append(bv.seen, make([]uint64, len(t.Cells)))
+			if lead := int(w.lead(protocol.PlayerID(i+1))) - 1; lead < i { // a team has one grid between them
+				bv.seen = append(bv.seen, bv.seen[lead])
+			} else {
+				bv.seen = append(bv.seen, make([]uint64, len(t.Cells)))
+			}
 			bv.eyes = append(bv.eyes, nil)
 		}
 		w.vis = append(w.vis, bv)
@@ -100,10 +104,10 @@ func (w *World) updateVision() {
 		}
 		cells := bv.st[team].Union(bv.eyes[team])
 		for p := range bv.seen {
-			if !w.allied(protocol.PlayerID(team+1), protocol.PlayerID(p+1)) {
+			seen := bv.seen[p]
+			if !w.allied(protocol.PlayerID(team+1), protocol.PlayerID(p+1)) || p != team && &seen[0] == &bv.seen[team][0] {
 				continue
 			}
-			seen := bv.seen[p]
 			for _, c := range cells {
 				seen[c] = mark
 			}
