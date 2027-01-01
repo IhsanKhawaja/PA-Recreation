@@ -30,6 +30,10 @@ const (
 	fleeWith     = 3         // landers that are to follow him, at once
 	fleeAgain    = 10 * 20   // the army is told to go this often (ticks)
 	fledFresh    = 240 * 20  // a transport that left this long ago says where he went (ticks)
+	trappedArmy  = 1500.0    // metal in the army is enough for a landing when there is no time to lose
+	trappedGate  = 45.0      // metal per second for a teleporter then
+	trappedFrom  = 32.0      // and for the launcher ...
+	trappedSpots = 5         // ... with so many extractors
 )
 
 // king is one of the AI's commanders, on whatever body.

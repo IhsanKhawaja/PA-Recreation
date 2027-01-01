@@ -872,6 +872,15 @@ without the client importing the sim.
     friend is. Against an enemy's, on its own body, every wave goes at once and for it alone (`mustStop`), satellites take it
     first, and troops on another body too. In a long match it also no longer gives a planet up after three lost landers
     (`landersFor`), and lands the next ones as far from the enemy as it gets.
+  - *Planets pushed into planets (`halley.go`, `mover.go`):* only in a system with a body that engines can move. From minute 20 (15 for
+    Relentless and Absurd, more or less by style) and with the metal for all of a body's engines, the AI throws a crew at the cheapest one without
+    an enemy commander and builds them there. It sends the body at the planet where the enemies have most, commanders first, when nothing else is
+    in the way (`wayTo`), and never where a commander of its side is or where it loses more than they do. After minute 30, with all enemies on its own planet,
+    it may leave and do that to its own. Against an enemy's engines: at home like against a Worldbreaker, elsewhere a landing, half the army
+    through teleporters, laser satellites and missiles. An easy one does none of this.
+  - *Leaving a planet (`leave.go`):* when something is on its way to the AI's planet, the commander goes to the safest other one through a
+    teleporter or in an Orbital Transport, and the army after him. The AI goes on from there (`moveHome`) with what it knew. If two planets will meet on their orbits it has teleporters
+    out ten minutes before; with nowhere to go it lands at the enemy's early and throws everything at his commander in the last seven minutes.
   - *Defence:* an enemy silo in sight or remembered, or anybody else's missile in the air, sets `alarm` for good: then an advanced
     factory comes at 60 metal a second and an Aegis Battery is the first thing its fabricator builds. Satellites go for silos first.
   - *Advanced ships* (`ships.go`): at 110 metal a second the naval factory makes one Shipwright, which builds the advanced naval factory
