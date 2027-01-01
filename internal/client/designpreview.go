@@ -202,7 +202,7 @@ func (a *App) designKey() designKey {
 
 // nowhere is s without its orbit and its own name: with others it is no other planet.
 func nowhere(s planetspec.Spec) planetspec.Spec {
-	s.Around, s.Orbit, s.Tilt, s.Angle, s.Called = 0, 0, 0, 0, ""
+	s.Around, s.Orbit, s.Tilt, s.Angle, s.Back, s.Called = 0, 0, 0, 0, false, ""
 	return s
 }
 
@@ -420,6 +420,14 @@ func (m *mainMenu) demoDesign(demo string) {
 		}
 		s.Home.Called, s.Moon[1].Called = "Dustfall", "Deepwater"
 		s.SetStart(3, true)
+	case "designer-path", "setup-path": // two planets that will hit each other
+		all := planetspec.Premade()
+		if s, m.design.tab = all[len(all)-1], tabOrbit; demo == "setup-path" {
+			m.push(mmSetup)
+			m.setup.Design, m.setup.Designed = &s, true
+			m.design.sys = s
+			return
+		}
 	case "designer-parts", "designer-metal", "designer-select":
 		s.Home.Parts, s.Home.Called = 4, "Evenwood"
 		if demo == "designer-metal" {

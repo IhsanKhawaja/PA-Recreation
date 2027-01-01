@@ -23,8 +23,8 @@ import (
 // 5 has more than five moons or more metal on the first planet than fitted before, 6 has more
 // than one planet to start on, 7 has more than nine moons, a first planet or metal on it for more than
 // eight players, names of planets, a moon turned into the first planet, equal parts, deep or shallow
-// water or places on the orbits, 8 has an
-// asteroid belt or bodies that engines can move. A file from a newer game than this one is refused, because it would
+// water or places on the orbits, 8 has an asteroid belt, or bodies that engines can move or that go
+// around the other way. A file from a newer game than this one is refused, because it would
 // come out as something else.
 const Version = 8
 
@@ -363,8 +363,13 @@ func (s *System) checkOrbits() error {
 			return fmt.Errorf("%s is too close to what it circles: move it farther out", s.called(n))
 		}
 		for m := 1; m < n; m++ {
-			if s.Parent(m) == s.Parent(n) && math.Abs(o-s.OrbitOf(m)) < s.reach(m)+s.reach(n) {
+			if s.Parent(m) == s.Parent(n) && !s.meet(m, n) && math.Abs(o-s.OrbitOf(m)) < s.reach(m)+s.reach(n) {
 				return fmt.Errorf("%s and %s are too close together: move one of them", s.called(m), s.called(n))
+			}
+			if s.meet(m, n) {
+				if t, _ := s.Meets(n); t == 0 {
+					return fmt.Errorf("%s and %s begin on top of each other: change an angle", s.called(m), s.called(n))
+				}
 			}
 		}
 	}
@@ -393,7 +398,7 @@ func (s System) Beside(n int, step, most float64) (System, bool) {
 			if can.Clamp(o) != o {
 				continue
 			}
-			if s.Body(n).Orbit = o; s.checkOrbits() == nil {
+			if s.SetOrbit(n, o); s.checkOrbits() == nil {
 				return s, true
 			}
 		}
@@ -425,44 +430,59 @@ func (s *System) depth(n int) int {
 // settleAround is Settle for what circles p.
 func (s *System) settleAround(p, keep int) {
 	var kids []int
+	var with [MaxMoons + 2]int // who shares its path, and goes where it goes
 	for n := 1; n <= s.Bodies(); n++ {
-		if s.Parent(n) == p {
-			kids = append(kids, n)
+		if s.Parent(n) != p {
+			continue
 		}
+		if m := s.Against(n); m > 0 && (m == keep || m < n && n != keep) {
+			with[m] = n
+			continue
+		}
+		kids = append(kids, n)
 	}
 	if len(kids) == 0 {
 		return
 	}
+	reach := func(n int) float64 {
+		if m := with[n]; m > 0 {
+			return math.Max(s.reach(n), s.reach(m))
+		}
+		return s.reach(n)
+	}
+	closest := func(n int) float64 { return s.closest(n) - s.reach(n) + reach(n) }
 	slices.SortStableFunc(kids, func(a, b int) int { return cmp.Compare(s.OrbitOf(a), s.OrbitOf(b)) })
 	ceil := func(v float64) float64 { return float64(math.Ceil(v/orbitStep) * orbitStep) }
 	set := func(n int, o float64) {
 		if o != s.OrbitOf(n) {
-			s.Body(n).Orbit = o
+			if s.Body(n).Orbit = o; with[n] > 0 {
+				s.Body(with[n]).Orbit = o
+			}
 		}
 	}
 	low := func(i int) float64 { // the closest that kid i can be, with those before it where they are
-		l := math.Max(s.closest(kids[i]), s.OrbitRangeOf(kids[i]).Min)
+		l := math.Max(closest(kids[i]), s.OrbitRangeOf(kids[i]).Min)
 		if i > 0 {
-			l = math.Max(l, s.OrbitOf(kids[i-1])+s.reach(kids[i-1])+s.reach(kids[i]))
+			l = math.Max(l, s.OrbitOf(kids[i-1])+reach(kids[i-1])+reach(kids[i]))
 		}
 		return l
 	}
 	at := slices.Index(kids, keep)
 	if at > 0 { // the ones inside its orbit make room for it, inward, or else it can't stay
-		need := s.closest(kids[0])
+		need := closest(kids[0])
 		for i := 1; i <= at; i++ {
-			need += s.reach(kids[i-1]) + s.reach(kids[i])
+			need += reach(kids[i-1]) + reach(kids[i])
 		}
 		for need > s.OrbitOf(keep) && at > 0 { // too little: the one next to it goes outside
 			kids[at-1], kids[at] = kids[at], kids[at-1]
 			at--
-			need = s.closest(kids[0])
+			need = closest(kids[0])
 			for i := 1; i <= at; i++ {
-				need += s.reach(kids[i-1]) + s.reach(kids[i])
+				need += reach(kids[i-1]) + reach(kids[i])
 			}
 		}
 		for i := at - 1; i >= 0; i-- {
-			if most := s.OrbitOf(kids[i+1]) - s.reach(kids[i+1]) - s.reach(kids[i]); s.OrbitOf(kids[i]) > most {
+			if most := s.OrbitOf(kids[i+1]) - reach(kids[i+1]) - reach(kids[i]); s.OrbitOf(kids[i]) > most {
 				set(kids[i], float64(math.Floor(most/orbitStep)*orbitStep))
 			}
 		}
@@ -477,7 +497,7 @@ func (s *System) settleAround(p, keep int) {
 		n := kids[i]
 		most := s.OrbitRangeOf(n).Max
 		if i+1 < len(kids) {
-			most = math.Min(most, s.OrbitOf(kids[i+1])-s.reach(kids[i+1])-s.reach(n))
+			most = math.Min(most, s.OrbitOf(kids[i+1])-reach(kids[i+1])-reach(n))
 		}
 		if s.OrbitOf(n) > most {
 			set(n, float64(math.Floor(most/orbitStep)*orbitStep))
@@ -549,6 +569,7 @@ type bodyFile struct {
 	Moved  bool               `json:"moved,omitempty"`
 	Parts  int                `json:"parts,omitempty"`
 	Angle  float64            `json:"angle,omitempty"`
+	Back   bool               `json:"back,omitempty"`
 
 	Engines int `json:"engines,omitempty"`
 }
@@ -589,7 +610,7 @@ func (s *System) encode(n int) (bodyFile, bool) {
 		}
 	}
 	f.Stamps, f.Start = b.Stamps.text(), b.Start
-	f.Called, f.Moved, f.Parts, f.Angle = b.Called, b.Moved, b.Parts, b.Angle
+	f.Called, f.Moved, f.Parts, f.Angle, f.Back = b.Called, b.Moved, b.Parts, b.Angle, b.Back
 	f.Engines = b.Engines
 	if !home { // what a moon could be in version 2
 		more = more || b.Radius > 400 || b.Metal > 40 || b.Orbit < 1500 || b.Orbit > 7000
@@ -602,7 +623,7 @@ func (f *bodyFile) decode(home bool) (Spec, error) {
 		return Spec{}, errMissing
 	}
 	b := Spec{Seed: *f.Seed, Radius: *f.Radius, Water: *f.Water, Relief: *f.Relief, Metal: *f.Metal, Kind: usualKind(home), Start: f.Start,
-		Called: f.Called, Moved: f.Moved, Parts: f.Parts, Angle: f.Angle, Engines: f.Engines}
+		Called: f.Called, Moved: f.Moved, Parts: f.Parts, Angle: f.Angle, Back: f.Back, Engines: f.Engines}
 	if f.Orbit != nil {
 		b.Orbit = *f.Orbit
 	}
@@ -672,7 +693,10 @@ func (s System) Encode() ([]byte, error) {
 			f.Version = max(f.Version, 6)
 		}
 		if b.Called != "" || b.Moved || b.Parts != 0 || b.Angle != 0 || b.Knobs[depthKnob] != 0 {
-			f.Version = 7
+			f.Version = max(f.Version, 7)
+		}
+		if b.Back {
+			f.Version = 8
 		}
 		if n == 1 {
 			f.bodyFile = b
@@ -681,7 +705,7 @@ func (s System) Encode() ([]byte, error) {
 		}
 	}
 	if s.Moons > 9 || s.Home.Radius > 800 || s.Home.Metal > 120 {
-		f.Version = 7
+		f.Version = max(f.Version, 7)
 	}
 	if b := s.Belt; b.Is() {
 		f.Version = 8
@@ -819,7 +843,19 @@ func replaceFile(path string, b []byte) error {
 // Premade are the systems that come with the game:
 // new ones go last, since the first is what tests and pictures use.
 func Premade() []System {
-	return append(slices.Clone(premade), fourForts(), stoneRain)
+	return append(slices.Clone(premade), fourForts(), stoneRain, collisionCourse())
+}
+
+// collisionCourse is two planets alike on one path, coming toward each other: they meet after
+// 15 minutes, and whoever is still on them is gone. Players start on both.
+func collisionCourse() System {
+	a := Spec{Name: "Collision Course", Called: "Castor", Seed: 12, Radius: 500, Water: 0.2, Relief: 0.06, Metal: 36, Kind: Lush, Knobs: Knobs{Rough: 0.1, Trees: 0.3}, Orbit: 24250, Angle: 90}
+	b := a
+	b.Name, b.Called, b.Around, b.Angle, b.Back = "", "Pollux", AroundSun, 270, true
+	b.Start, b.Moved = true, true // the same ground as the first
+	s := a.System()
+	s.Add(b)
+	return s
 }
 
 // stoneRain has a belt and a small moon that two engines move: what Halleys are for.

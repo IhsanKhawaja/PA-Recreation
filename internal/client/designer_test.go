@@ -99,7 +99,7 @@ func TestDesignerLayout(t *testing.T) {
 				d.tab = tab
 				l := d.layout(1280, 800)
 				rects := map[int]wRect{dsUndo: d.undoB.R, dsRedo: d.redoB.R, dsName: d.name, dsCalled: d.called, dsCopy: d.copy.R, dsKeep: d.keep.R, dsParts: d.parts.R, dsOther: d.other.R, dsKind: d.kind.R, dsStart: d.start.R, dsFirst: d.first.R,
-					dsRemove: d.remove.R, dsSeed: d.seed, dsRandom: d.random.R, dsAround: d.around.R, dsSave: d.save.R, dsBack: d.back.R, dsUse: d.use.R}
+					dsRemove: d.remove.R, dsSeed: d.seed, dsRandom: d.random.R, dsAround: d.around.R, dsWay: d.way.R, dsSave: d.save.R, dsBack: d.back.R, dsUse: d.use.R}
 				for i, b := range d.bodies {
 					rects[dsBodies+i] = b.R
 				}

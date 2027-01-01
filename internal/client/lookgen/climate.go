@@ -72,6 +72,9 @@ func (c Clime) grassHeight() float64 {
 
 // climate works out the climate along d, where the ground is at radius h.
 func (s *Surface) climate(d mathx.Vec3, h, inland float64) Clime {
+	if s.pits != nil { // the ground shader knows it by this
+		return Clime{Temp: 0.5, Wet: 0.3, Wood: 1}
+	}
 	if s.kind == protocol.KindMoon || s.kind == protocol.KindMetal {
 		return Clime{Temp: 0.5, Wet: 0.3}
 	}
@@ -127,6 +130,9 @@ func (s *Surface) cover(d mathx.Vec3, h, inland float64, c Clime) weights {
 	high += 0.05 * Fbm(d.Scale(s.td.Radius/40).Add(s.off), 3) // bands along the hills should not be level lines
 	if s.kind == protocol.KindMetal {                         // the shader makes it decks
 		return weights{2: 1}
+	}
+	if s.pits != nil {
+		return s.rubbleCover(d)
 	}
 	if s.kind == protocol.KindMoon {
 		w.to(1, sstep(0.40, 0.55, high)*0.65)
@@ -199,6 +205,9 @@ func (s *Surface) Stretch(name string, reach float64) (at, toward mathx.Vec3) {
 // away, 0..255 each, for a small map: what it is made of in its climate.
 func (s *Surface) MapColor(f int32, w [3]float64) mathx.Vec3 {
 	_, _, m, c := s.spot(int(f), w[0], w[1], w[2])
+	if s.pits != nil {
+		return V(104, 94, 84).Lerp(V(62, 57, 54), m[2]).Lerp(V(128, 114, 98), m[3])
+	}
 	hot := c.hot()
 	grass := V(96, 126, 58).Lerp(V(104, 104, 66), 1-sstep(0.30, 0.44, c.Temp))
 	grass = grass.Lerp(V(168, 146, 82).Lerp(V(50, 112, 44), sstep(0.44, 0.62, c.Wet)), hot)

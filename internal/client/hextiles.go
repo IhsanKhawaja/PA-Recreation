@@ -133,6 +133,8 @@ func kindColor(td *protocol.TerrainData, i int, col mathx.Vec3) mathx.Vec3 {
 	switch k := td.Look.Kind; {
 	case td.Ground != nil && td.Ground[i] != td.Heights[i]: // a platform
 		return mathx.V3(118, 128, 142)
+	case lookgen.IsAsteroid(td):
+		return moonLand(col).Lerp(mathx.V3(92, 82, 72), 0.72)
 	case k == protocol.KindMoon && !td.Water[i]:
 		return moonLand(col)
 	case k == protocol.KindVolcano && td.Water[i]:
