@@ -89,7 +89,7 @@ func (s *System) Alone(n int) Spec {
 }
 
 func (s Spec) alone() Spec {
-	s.Name, s.Around, s.Orbit, s.Tilt, s.Angle, s.Start = "", 0, OrbitRange.Min, 0, 0, false
+	s.Name, s.Around, s.Orbit, s.Tilt, s.Angle, s.Back, s.Start = "", 0, OrbitRange.Min, 0, 0, false, false
 	return s
 }
 

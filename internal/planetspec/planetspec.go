@@ -87,6 +87,7 @@ type Spec struct {
 	Orbit  float64 // from the middle of that to its own, world units; 0 for the first planet = UsualSunOrbit
 	Tilt   float64 // of the orbit against the equator, degrees
 	Angle  float64 // where on its orbit a match finds it, degrees, more than 0; 0 = its seed says
+	Back   bool    // it goes around the other way (against.go)
 }
 
 // Moon is any body but the first planet.
@@ -336,6 +337,9 @@ func (s *Spec) hashMore(h uint64) uint64 {
 	}
 	if s.Angle != 0 {
 		h = fold(h, 0x616e676c65, math.Float64bits(s.Angle)) // "angle"
+	}
+	if s.Back {
+		h = fold(h, 0x6261636b) // "back"
 	}
 	if s.Start {
 		h = fold(h, 0x7374617274) // "start"
