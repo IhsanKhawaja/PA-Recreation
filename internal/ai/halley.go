@@ -236,7 +236,7 @@ func (p *Player) findAnvil() *outpost {
 		}
 		for _, s := range o.structs {
 			if p.foe(s.owner) {
-				cost += 2 * defs.Get(s.def).Cost.Metal
+				cost += float64(2 * defs.Get(s.def).Cost.Metal)
 			}
 		}
 		if _, ok := p.aimFrom(m.body); ok && (best == nil || cost < least) {
