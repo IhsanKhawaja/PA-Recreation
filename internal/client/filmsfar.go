@@ -54,35 +54,33 @@ func (f *film) burn(from protocol.BodyID, n int) {
 	f.wait(n)
 }
 
-// behind follows from into target.
-func (f *film) behind(from, target protocol.BodyID) {
-	f.shoot(func(t float64) (at, to, u mathx.Vec3, fovy float64) {
-		d := f.a.bodyPos(target, 1).Sub(f.a.bodyPos(from, 1)).Norm()
-		r := f.a.bodyRadius(from)
-		side := d.Cross(mathx.V3(0, 1, 0)).Norm()
-		return d.Scale(-4.6 * r).Add(side.Scale(2.8 * r)).Add(mathx.V3(0, 1.6*r, 0)), d.Scale(2 * r), mathx.V3(0, 1, 0), 48
-	})
-}
-
 func (f *film) hitAt(from protocol.BodyID, ticks int) {
 	f.hidden = true
 	f.until(40000, func() bool { return f.hitIn(from) < ticks })
 	f.hidden = false
 }
 
-// beside watches the hit from space, from the side of where it is.
-func (f *film) beside(from, target protocol.BodyID, far float64) {
-	b, _ := findBody(f.a.curr, from)
-	site := b.Ram.At
-	came := f.a.bodyPos(from, 1).Sub(f.a.bodyPos(target, 1)).Norm()
-	side := came.Cross(site)
-	if side.Len() < 0.05 {
-		side = site.AnyPerp()
-	}
-	side = side.Norm()
-	r := f.a.bodyRadius(target)
+// beside watches from on its way from the side, the camera at rest against target: mid is where it looks, from
+// target to where from is now.
+func (f *film) beside(from, target protocol.BodyID, mid, far, over float64) {
+	came := f.a.bodyPos(from, 1).Sub(f.a.bodyPos(target, 1))
+	side := came.Cross(mathx.V3(0, 1, 0)).Norm()
+	to := came.Scale(mid)
+	f.shoot(func(t float64) (at, look, u mathx.Vec3, fovy float64) {
+		return to.Add(side.Scale(far)).Add(mathx.V3(0, over, 0)), to, mathx.V3(0, 1, 0), 48
+	})
+}
+
+// along flies beside from, so that it stays where it is in the picture while it turns and goes.
+func (f *film) along(from, target protocol.BodyID, far float64) {
+	r := f.a.bodyRadius(from)
+	fs := f.a.foresight()
+	w := fs.under(fs.find(from))
+	d := w.at(9).Sub(w.at(5)).Norm() // where it is off to
+	side := d.Cross(mathx.V3(0, 1, 0)).Norm()
 	f.shoot(func(t float64) (at, to, u mathx.Vec3, fovy float64) {
-		return site.Scale(1.2 * r).Add(side.Scale((far + 0.04*t) * r)), site.Scale(1.15 * r), mathx.V3(0, 1, 0), 48
+		o := f.a.bodyPos(from, f.a.frameAlpha).Sub(f.a.bodyPos(f.a.focus, f.a.frameAlpha))
+		return o.Add(side.Scale(far * r)).Add(mathx.V3(0, 0.25*far*r, 0)).Add(d.Scale(-0.75 * far * r)), o, mathx.V3(0, 1, 0), 48
 	})
 }
 
@@ -92,11 +90,15 @@ func filmFar(part int) func(f *film) {
 		f.part, f.now = part, 1
 		f.pointer = true
 		f.aimAt(target, 16)
-		if f.scene(2) {
+		if f.scene(2) { // it turns, from the side
 			return
 		}
-		f.burn(from, 200)
-		if f.scene(3) {
+		f.a.leaveSystemView()
+		f.a.setFocus(target)
+		f.skip(4)
+		f.along(from, target, 5)
+		f.wait(420)
+		if f.scene(3) { // around the sun
 			return
 		}
 		f.playerCam()
@@ -107,34 +109,53 @@ func filmFar(part int) func(f *film) {
 		c.Dist = 46000
 		f.a.sys.cam = c
 		f.skip(4)
-		f.lapse = 16
-		f.until(40000, func() bool { return f.hitIn(from) < 78*20 })
-		if f.scene(4) {
-			return
-		}
-		f.until(40000, func() bool { return f.hitIn(from) < 11*20 })
+		f.lapse = 6
+		f.until(40000, func() bool { return f.hitIn(from) < 9*20 })
 		f.lapse = 1
-		if f.scene(5) {
+		if f.scene(4) { // the last seconds, over its shoulder
 			return
 		}
 		f.a.leaveSystemView()
-		f.a.setFocus(from)
-		f.skip(14)
-		f.behind(from, target)
-		f.wait(330)
-		if f.scene(6) {
-			return
-		}
-		f.hitAt(from, 4*20)
 		f.a.setFocus(target)
-		f.skip(14)
-		f.beside(from, target, 5)
-		f.wait(200)
-		if f.scene(7) {
+		f.skip(4)
+		R := f.a.bodyRadius(from)
+		f.shoot(func(t float64) (at, to, u mathx.Vec3, fovy float64) {
+			o := f.a.bodyPos(from, f.a.frameAlpha).Sub(f.a.bodyPos(target, f.a.frameAlpha))
+			d := o.Norm().Neg()
+			side := d.Cross(mathx.V3(0, 1, 0)).Norm()
+			return o.Add(d.Scale(-3.6 * R)).Add(side.Scale(3.4 * R)).Add(mathx.V3(0, 1.3*R, 0)), o.Add(d.Scale(2.5 * R)), mathx.V3(0, 1, 0), 48
+		})
+		f.until(40000, func() bool { return f.hitIn(from) < 3*20 })
+		if f.scene(5) { // the hit
 			return
 		}
-		f.wait(300)
+		f.hitAt(from, 2*20)
+		b, _ := findBody(f.a.curr, from)
+		r := f.a.bodyRadius(target)
+		site := b.Ram.At
+		side := site.Cross(mathx.V3(0, 1, 0)).Norm()
+		f.shoot(func(t float64) (at, to, u mathx.Vec3, fovy float64) {
+			return site.Scale(1.6 * r).Add(side.Scale((5.5 + 0.04*t) * r)).Add(mathx.V3(0, r, 0)), site.Scale(1.5 * r), mathx.V3(0, 1, 0), 48
+		})
+		f.wait(440)
 	}
+}
+
+// filmSky is the player on a moon that turns, out into space, and back.
+func filmSky(f *film) {
+	const from, target = protocol.BodyID(3), protocol.BodyID(1)
+	f.aimAt(target, 16)
+	f.now = 2
+	f.playerCam()
+	f.a.leaveSystemView()
+	f.a.setFocus(from)
+	f.a.cam.Dist = 3.2 * f.a.cam.Radius
+	f.now = 0
+	f.wait(240)
+	f.wheel(-14, 6)
+	f.wait(200)
+	f.wheel(30, 6)
+	f.wait(200)
 }
 
 func filmNear(part int) func(f *film) {
@@ -143,26 +164,21 @@ func filmNear(part int) func(f *film) {
 		f.part, f.now = part, 1
 		f.pointer = true
 		f.aimAt(target, 0)
-		if f.scene(2) {
+		if f.scene(2) { // all of it, from the side
 			return
 		}
 		f.pointer = false
-		f.hitAt(from, 15*20)
 		f.a.leaveSystemView()
 		f.a.setFocus(target)
-		f.skip(14)
-		f.beside(from, target, 6.5)
+		f.skip(4)
+		f.beside(from, target, 0.5, 2.1*f.a.bodyPos(from, 1).Dist(f.a.bodyPos(target, 1)), 500)
 		f.hud = true
-		f.wait(360)
+		f.until(40000, func() bool { return f.hitIn(from) < 6*20 })
 		if f.scene(3) {
 			return
 		}
-		f.wait(360)
+		f.until(40000, func() bool { return f.hitIn(from) < 1 })
 		if f.scene(4) {
-			return
-		}
-		f.wait(160)
-		if f.scene(5) {
 			return
 		}
 		f.wait(260)

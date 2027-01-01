@@ -33,6 +33,7 @@ type FilmConfig struct {
 }
 
 type film struct {
+	begun     bool
 	a         *App
 	cfg       FilmConfig
 	next      func() (struct{}, bool)
@@ -137,7 +138,11 @@ func (f *film) leftOut() bool {
 func (f *film) counts() bool { return !f.hidden && f.part == f.now && f.n%f.lapse == 0 }
 
 func (f *film) save() {
-	if f.leftOut() || f.n <= 1 { // the first picture is still that of the loading screen
+	if f.leftOut() {
+		return
+	}
+	if !f.begun { // the first picture is still that of the loading screen
+		f.begun = true
 		return
 	}
 	f.saved++

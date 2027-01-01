@@ -48,8 +48,8 @@ func stageEngine(w *sim.World, game client.Sim, focus *int) {
 	side := sun.Cross(mathx.V3(0, 1, 0)).Norm()
 	best, up := -9.0, mathx.V3(0, 1, 0)
 	want := sun.Scale(0.62).Add(side.Scale(0.78)).Norm()
-	if *filmName != "" { // behind it, when it comes down
-		want = sun.Scale(0.45).Add(side.Scale(0.1)).Add(mathx.V3(0, 0.88, 0)).Norm()
+	if *filmName != "" { // not behind it: it has to turn
+		want = sun.Scale(0.55).Add(side.Scale(0.6)).Add(mathx.V3(0, 0.5, 0)).Norm()
 	}
 	for i, c := range b.Terrain.Cells {
 		if b.Terrain.Cliff[i] || b.Terrain.Heights[i] <= b.Terrain.SeaLevel {
