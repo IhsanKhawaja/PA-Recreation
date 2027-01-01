@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
@@ -34,6 +35,7 @@ type ramWatch struct {
 	moving []protocol.BodyID // by place in World.Bodies: where it is on its way to
 	met    []protocol.BodyID // and what it is going to hit, as last known
 	hit    []bool
+	cross  bool                                  // two of them meet on their own orbits
 	last   uint64                                // tick of the last smash
 	state  map[protocol.EntityID]int             // engine: 1 begun, 2 finished (lookup only)
 	on     map[protocol.EntityID]protocol.BodyID // commander: where it was last (lookup only)
@@ -69,10 +71,11 @@ func (x *ramWatch) look(w *sim.World) {
 			x.on[u.ID] = u.Body
 		}
 	}
-	if c.begun == 0 {
+	if t > 1 && c.begun == 0 && !x.cross {
 		return
 	}
 	s := w.Snapshot()
+	x.cross = x.cross || slices.ContainsFunc(s.Bodies, func(b protocol.BodyState) bool { return b.Crossing })
 	for i := range s.Bodies {
 		b := &s.Bodies[i]
 		to := b.Ram.To
@@ -84,7 +87,7 @@ func (x *ramWatch) look(w *sim.World) {
 			x.hit[i], x.last = true, t
 			c.smashed++
 			note("body %d hits %d", b.ID, x.met[i])
-		case x.moving[i] == 0 && to != 0 && b.Ram.By == 0: // it has lost what it circled
+		case x.moving[i] == 0 && to != 0 && b.Ram.By == 0: // it has lost what it circled, or they meet on their own orbits
 			x.hit[i], x.last = true, t
 			c.drifted++
 			note("body %d drifts into %d", b.ID, to)
@@ -115,7 +118,7 @@ func printRams(out io.Writer, results []gameResult) {
 		one := ramCount{begun: min(r.rams.begun, 1), sent: min(r.rams.sent, 1), smashed: min(r.rams.smashed, 1)}
 		in.add(one)
 	}
-	if sum.begun == 0 {
+	if sum.begun+sum.drifted == 0 {
 		return
 	}
 	fmt.Fprintf(out, "planet engines: %d begun in %d matches, %d finished; %d bodies sent off in %d matches, %d stopped, %d hit in %d matches, %d drifted into another; %d matches ended by one; %d commanders got away\n",
