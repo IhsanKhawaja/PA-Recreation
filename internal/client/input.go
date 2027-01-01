@@ -255,6 +255,13 @@ func (a *App) handleInput(alpha float64) {
 	if a.curr.Left() < 2 { // nowhere to send an IPBM
 		in.roles.factoryMenu = slices.DeleteFunc(in.roles.factoryMenu, func(d protocol.DefInfo) bool { return d.Interplanetary })
 	}
+	if !slices.ContainsFunc(a.curr.Bodies, func(b protocol.BodyState) bool { return b.Engines > 0 && !b.Broken(a.curr.Tick) }) { // nothing to push
+		for i := range in.roles.tabs {
+			t := &in.roles.tabs[i]
+			t.menu = slices.DeleteFunc(t.menu, func(d protocol.DefInfo) bool { return d.Engine })
+			t.groups = groupSpans(t.menu)
+		}
+	}
 	in.tab = activeTab(in.roles.tabs, in.kind)
 	in.menuOpen = in.tab >= 0 // the build menu follows the selection (U2)
 	in.panelOfKind(a.curr.Units, a.catalog)

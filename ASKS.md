@@ -93,6 +93,11 @@ delete the row. Agents: add a row whenever you guess a number.
 | Asteroid belt: how an asteroid comes | 14 s out of the belt to its place, seen by everybody | Mine; not copied from anything | In game |
 | The galactic war: which systems have a belt | from the third step on, every third one with several planets: 3 asteroids, 5 at a leader's | Mine | In game |
 | Two planets on one path: when they hit | as the creator says, 14:57 in Collision Course | Ihsan: "15 minutes ish" | In game |
+| Planet Engine: cost and health | 40,000 metal, 20,000 health, advanced fabricators | Titans' Halley (palobby.com/units/json) | In game |
+| Planet Engine: how many a body takes | 1 for an asteroid, 3 for a moon of radius under 250 in a made-up system, as the creator says elsewhere, none for planets | Titans' old rule was 3 below 250, 25 below 350 and none above (forum, before systems could say it) | In game |
+| A body on its way: how long it takes | 75 s for a moon onto its own planet, up to 5 minutes across the system | Mine; I found no numbers | In game |
+| A body on its way: until when it can be stopped | until 5 s before it hits | Mine, as with the Worldbreaker | In game |
+| The landing phase before two planets meet | they stand still, so the 15 minutes begin with the match | Mine | In game |
 
 ## The camera (2026-12-31)
 

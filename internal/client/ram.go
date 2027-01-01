@@ -272,27 +272,32 @@ func ramLines(s *protocol.Snapshot, me protocol.PlayerID, catalog map[protocol.D
 		out = append(out, l)
 	}
 	slices.SortStableFunc(out, func(a, b topLine) int { return a.left - b.left })
-	for i := range s.Bodies { // engines
-		b := &s.Bodies[i]
-		if b.Engines == 0 || b.Ram.To != 0 || b.Gone(s.Tick) {
+	if !slices.ContainsFunc(s.Bodies, func(b protocol.BodyState) bool { return b.Engines > 0 }) {
+		return out
+	}
+	var sites []*protocol.UnitState // engines that are being built, the farthest of each body
+	for i := range s.Units {
+		u := &s.Units[i]
+		if u.Built >= 1 || u.Body == 0 || !catalog[u.Def].Engine {
 			continue
 		}
-		var best *protocol.UnitState
-		for j := range s.Units {
-			if u := &s.Units[j]; u.Body == b.ID && catalog[u.Def].Engine && u.Built < 1 && (best == nil || u.Built > best.Built) {
-				best = u
-			}
+		if k := slices.IndexFunc(sites, func(o *protocol.UnitState) bool { return o.Body == u.Body }); k < 0 {
+			sites = append(sites, u)
+		} else if u.Built > sites[k].Built {
+			sites[k] = u
 		}
-		if best == nil {
+	}
+	for _, u := range sites {
+		b, ok := findBody(*s, u.Body)
+		if !ok || b.Ram.To != 0 || b.Gone(s.Tick) {
 			continue
 		}
-		have := enginesOn(s, b.ID, best.Owner, catalog)
-		text := fmt.Sprintf("%s on %s: %.0f%% built", engineOwner(best.Owner, me), bodyLabel(b.ID, *s), math.Floor(100*best.Built))
+		text := fmt.Sprintf("%s on %s: %.0f%% built", engineOwner(u.Owner, me), bodyLabel(b.ID, *s), math.Floor(100*u.Built))
 		if b.Engines > 1 {
-			text += fmt.Sprintf(", %d of %d ready", have, b.Engines)
+			text += fmt.Sprintf(", %d of %d ready", enginesOn(s, b.ID, u.Owner, catalog), b.Engines)
 		}
-		out = append(out, topLine{text: text, done: best.Built, hostile: hostile(best.Owner, me),
-			alert: alert{Kind: alertBreaker, Body: b.ID, Pos: best.Pos, Unit: best.ID}})
+		out = append(out, topLine{text: text, done: u.Built, hostile: hostile(u.Owner, me),
+			alert: alert{Kind: alertBreaker, Body: b.ID, Pos: u.Pos, Unit: u.ID}})
 	}
 	return out
 }

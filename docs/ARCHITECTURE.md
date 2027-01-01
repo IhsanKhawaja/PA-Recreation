@@ -582,6 +582,16 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       checks who has lost. A ship on its way there goes to the parent, or to the closest body left. `World.Bodies` never
       shrinks: `World.Body(id)` is nil for a body that is gone, `anyBody` finds it all the same, since its moons go on around
       it. Everybody has `BodyState.Ends`, sees the structure through the fog, and reads `UnitState.Breaks`.
+    - **Bodies that run into each other (`ram.go`, `crossing.go`, `flight/ram.go`):** `CmdRam` for finished Planet Engines
+      (`Def.Engine`, only on bodies with `Body.Engines`) gives a body a `ram`. Its way is a closed form of the tick, of its old
+      orbit and of the target's (`flight.Ram`), so nothing adds up and ships on their way know where it will be (`posAt`). It
+      is stopped by `CmdStop` or by too few engines: `settleBody` gives it an orbit around the sun from there, and a `slip`
+      in which it loses the rest of its speed. Only bodies that have left their first orbit (`loose`) are looked at:
+      `foresee` finds what each will run into and when (`hit`, `hitAt`), again whenever a way changes and every 20 seconds.
+      Five seconds before, `Ends` is set for both, and the rest is `breakApart`. Two bodies on one path in opposite
+      directions (`Orbit.Back`) are found at the start (`findCrossings`), and stand still during the landing phase. Asteroids are made
+      with the world and aren't there before `Body.Comes`: `World.Body(id)` is nil until then, and `BodyState.Gone` is true.
+      The client works out the same ways from a snapshot alone (`client/ram.go`, `foresight`), also for a body that is only being aimed.
     - **Shockwaves (`shockwave.go`):** a missile that lands, and a unit with a `Def.Blast` that dies (`updateBlasts`,
       before the dead are removed), hurt nobody at once. They start a wave whose front runs out at `waveSpeed` (120 a
       second, faster than any unit) to the missile's `SplashRadius` or the `Blast.Radius`. `updateWaves`, first in

@@ -72,6 +72,9 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   An orbital fabricator puts together the Corona: what walks into a teleporter linked with it comes out on the ground below it.
   The last one, the Worldbreaker, ends a planet: everybody sees it being built and has three minutes to stop it, then the planet
   breaks apart with all that is on it.
+- **Planets into planets.** Asteroids drift out of a belt one after the other. Land on one, or on a small moon, build Planet Engines
+  there and send it into the enemy's planet: both are gone. Everybody sees it coming and can still stop the engines. Two planets can also
+  share a path in opposite directions, as in the system Collision Course: 15 minutes to win before they meet, or it is a tie.
 - **The big guns.** Siege Cannons reach a third of the planet, with radar to aim by. The Doomsday Silo builds ICBMs for its
   own planet and IPBMs for the others, and the Aegis Battery shoots them down.
 - **Under water.** Submarines hunt ships and shell coasts. Only torpedoes hit them, and only ships and torpedo launchers find them.
