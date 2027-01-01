@@ -568,3 +568,69 @@ func TestAlongTheBelt(t *testing.T) {
 		}
 	}
 }
+
+// A body on its way turns until its engines are behind it, and keeps them there, and it gets faster until it hits:
+// near and far, seen from where it goes.
+func TestRamFacesAhead(t *testing.T) {
+	for name, c := range map[string]struct {
+		body, to protocol.BodyID
+		at       mathx.Vec3
+	}{"its own planet": {2, 1, mathx.V3(0.2, 0.9, 0.3)}, "across": {4, 1, mathx.V3(1, 0, 0)}, "far": {2, 3, mathx.V3(0, 1, 0)}} {
+		w := stoneWorld(t)
+		b, to := w.Body(c.body), w.Body(c.to)
+		w.Step(ramTo(1, engines(w, 1, c.body, 2), c.to, c.at))
+		i := w.bodyIndex(c.body)
+		push, was, top, face := b.ram.Push, b.Pos.Sub(to.Pos), 0.0, mathx.Quat{}.One()
+		swung := math.Max(0.12*float64(b.ram.End-b.ram.Start), 50) + 1
+		if push.Len() < 0.99 || !w.facing(i).Turn(push).ApproxEq(push, 0.01) {
+			t.Fatalf("%s: pushed to %v, and turned already", name, push)
+		}
+		rideOut(t, w, 3000, func() bool {
+			if w.Body(c.body) == nil {
+				return true
+			}
+			now := b.Pos.Sub(to.Pos)
+			step := now.Sub(was)
+			was = now
+			q := w.facing(i)
+			if d := q.Turn(push).AngleTo(face.Turn(push)); d > 0.2 {
+				t.Errorf("%s: it turns by %.2f at once", name, d)
+			}
+			face = q
+			if gone := w.tick - b.ram.Start; float64(gone) > swung {
+				if off := q.Turn(push).AngleTo(step); off > 0.06 && step.Len() > 1 {
+					t.Errorf("%s: tick %d: it looks %.2f off its way", name, gone, off)
+				}
+			}
+			if step.Len() < 0.97*top-1 {
+				t.Errorf("%s: tick %d: %.1f after %.1f", name, w.tick-b.ram.Start, step.Len(), top)
+			}
+			top = math.Max(top, step.Len())
+			return false
+		})
+		t.Logf("%s: %.0f s, turned after %.1f s, %.0f a second at the end", name, float64(b.ram.End-b.ram.Start)/TickRate, swung/TickRate, top*TickRate)
+	}
+}
+
+// One that is called off turns back.
+func TestFaceAfterStop(t *testing.T) {
+	w := stoneWorld(t)
+	ids := engines(w, 1, 4, 2)
+	w.Step(ramTo(1, ids, 1, mathx.V3(1, 0, 0)))
+	for range 250 {
+		w.Step(nil)
+	}
+	i := w.bodyIndex(4)
+	before := w.facing(i)
+	w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdStop, Units: ids[:1]}})
+	x := mathx.V3(0, 1, 0)
+	if now := w.facing(i); before.Still() || now.Turn(x).AngleTo(before.Turn(x)) > 0.1 {
+		t.Errorf("%v, and then %v", before, now)
+	}
+	for range 9 * TickRate {
+		w.Step(nil)
+	}
+	if !w.facing(i).Still() || !w.Snapshot().Bodies[i].Face.Still() {
+		t.Error("it stays turned")
+	}
+}
