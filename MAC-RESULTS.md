@@ -367,3 +367,30 @@ All pass: `go vet` clean, gofmt empty, 29 packages ok. Took 187 s.
 ## 4. Speed: a note first
 
 `/tmp/perf.json` as written in job 4 (`{"vsync":false,"fps_cap":0}`) leaves vsync on, because the game reads those two under `"graphics"` (internal/client/settings.go). Every run came out at 55 FPS. It is running again with `{"graphics":{"vsync":false,"fps_cap":0}}`; the numbers follow in the next commit.
+
+## 4. Speed (5a5c485, nothing else running, vsync really off)
+
+`-settings` with `{"graphics":{"vsync":false,"fps_cap":0}}`, 1280x800, 20 s each (the smash 40 s). 322 s in all.
+
+| run | FPS | slowest frame ms | slowest second FPS |
+|---|---|---|---|
+| tiny-none low | 350.9 | 8.48 | 300 (second 20) |
+| tiny-belt low | 330.1 | 7.52 | 279 (second 20) |
+| tiny-main low | 350.0 | 7.34 | 305 (second 20) |
+| titans-none low | 255.1 | 9.18 | 239 (second 13) |
+| titans-belt low | 251.7 | 8.48 | 238 (second 18) |
+| smash low | 612.9 | 11.01 | 514 (second 24) |
+| tiny-none high | 117.6 | 15.47 | 106 (second 20) |
+| tiny-belt high | 113.4 | 13.51 | 104 (second 19) |
+| tiny-main high | 114.8 | 15.41 | 106 (second 18) |
+| titans-none high | 108.9 | 17.09 | 99 (second 20) |
+| titans-belt high | 109.2 | 14.75 | 98 (second 19) |
+| smash high | 159.5 | 12.80 | 152 (second 23) |
+
+"tiny-main" is main (20229a7). The belt costs about 6% with tiny on Low and little elsewhere; this branch and main are level. The smash (whole flight and crash): slowest second 514 FPS on Low and 152 on High, no frame over 13 ms on High.
+
+Smash on High, FPS / worst ms / shots for each of the 40 seconds:
+
+```
+    176/11/0 171/11/0 166/11/0 166/11/0 164/10/0 163/11/0 161/10/0 157/11/0 156/12/0 158/12/0 161/12/0 161/12/0 160/11/0 158/12/0 158/12/0 157/12/0 155/12/0 153/12/0 155/13/0 156/12/0 154/12/0 153/12/0 152/12/0 152/12/0 154/11/0 157/11/0 158/13/0 159/12/0 158/12/0 159/12/0 156/12/0 154/12/0 154/11/0 155/12/0 160/12/0 161/12/0 163/11/0 163/12/0 162/11/0 163/11/0
+```
