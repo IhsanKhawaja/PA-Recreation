@@ -89,10 +89,10 @@ func (r Ram) swing(way float64) float64 {
 	return float64(16 * float64(u*u) * float64((1-u)*(1-u)))
 }
 
-// ramTicks is how long a body takes for that much way: little more than half a minute for a moon that falls
+// ramTicks is how long a body takes for that much way: 25 seconds for a moon that falls
 // on its own planet, one to two and a half around the sun.
 func ramTicks(way, rate float64) uint64 {
-	return uint64(math.Round(float64(mathx.Clamp(27+way/400, 32, 165) * rate)))
+	return uint64(math.Round(float64(mathx.Clamp(20+way/380, 25, 160) * rate)))
 }
 
 // way is about how far it is from from to to, around the sun.
