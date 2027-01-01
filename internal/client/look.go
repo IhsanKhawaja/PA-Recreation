@@ -553,7 +553,7 @@ func softCells(in []bool, neighbors [][]int32) []float32 {
 
 // sceneUniforms gives every look shader this frame's camera and sun.
 func (r *lookRenderer) sceneUniforms(a *App, alpha float64, cam rl.Camera3D) {
-	sun := sunPosition(a.curr)
+	sun := a.sunAt()
 	occ := sceneOccluders(a.curr, a.focus, sun, func(id protocol.BodyID) mathx.Vec3 { return a.bodyPos(id, alpha) })
 	flat := make([]float32, 4*maxOccluders)
 	n := min(len(occ), maxOccluders)
@@ -788,24 +788,29 @@ func (r *lookRenderer) drawWater(a *App, alpha float64) {
 	if a.skips("water") {
 		return
 	}
-	cam := a.camView()
-	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
 	rl.DisableDepthMask()
 	for _, pm := range a.planets {
 		b := r.bodies[pm.body]
 		if b == nil {
 			continue
 		}
-		center := a.bodyPos(pm.body, alpha)
-		rl.SetShaderValue(r.water.Shader, r.water.planetPos, v3f(center), rl.ShaderUniformVec3)
-		r.setVeil(&r.water, &pm.terrain)
-		rl.SetShaderValue(r.water.Shader, rl.GetShaderLocation(r.water.Shader, "sea"), []float32{seaStyle(b.kind)}, rl.ShaderUniformFloat)
-		rl.SetShaderValue(r.water.Shader, rl.GetShaderLocation(r.water.Shader, "tint"), []float32{float32(pm.terrain.Look.Heat)}, rl.ShaderUniformFloat)
-		r.drawPatches(b.water, r.water.mat.Material, center, func(p *lookPatch) bool {
-			return inView(cam, aspect, center.Add(p.center), p.radius, center, pm.terrain.Radius)
-		})
+		a.within(pm.body, alpha, func() { r.drawSea(a, pm, b, alpha) })
 	}
 	rl.EnableDepthMask()
+}
+
+// drawSea is the water of one body.
+func (r *lookRenderer) drawSea(a *App, pm *planetMesh, b *lookBody, alpha float64) {
+	cam := a.camView()
+	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
+	center := a.bodyPos(pm.body, alpha)
+	rl.SetShaderValue(r.water.Shader, r.water.planetPos, v3f(center), rl.ShaderUniformVec3)
+	r.setVeil(&r.water, &pm.terrain)
+	rl.SetShaderValue(r.water.Shader, rl.GetShaderLocation(r.water.Shader, "sea"), []float32{seaStyle(b.kind)}, rl.ShaderUniformFloat)
+	rl.SetShaderValue(r.water.Shader, rl.GetShaderLocation(r.water.Shader, "tint"), []float32{float32(pm.terrain.Look.Heat)}, rl.ShaderUniformFloat)
+	r.drawPatches(b.water, r.water.mat.Material, center, func(p *lookPatch) bool {
+		return inView(cam, aspect, center.Add(p.center), p.radius, center, pm.terrain.Radius)
+	})
 }
 
 // clouds is how far from the focused body's center its clouds hang and how
@@ -830,14 +835,16 @@ func (r *lookRenderer) drawClouds(a *App, alpha float64) {
 	if fade <= 0 {
 		return
 	}
-	c := a.bodyPos(a.focus, alpha)
-	rl.SetShaderValue(r.cloud.Shader, rl.GetShaderLocation(r.cloud.Shader, "fade"), []float32{float32(fade)}, rl.ShaderUniformFloat)
-	k := float32(base)
-	rl.DisableDepthMask()
-	rl.DisableBackfaceCulling()
-	rl.DrawMesh(r.shell, r.cloud.mat.Material, rl.MatrixMultiply(rl.MatrixScale(k, k, k), rl.MatrixTranslate(float32(c.X), float32(c.Y), float32(c.Z))))
-	rl.EnableBackfaceCulling()
-	rl.EnableDepthMask()
+	a.within(a.focus, alpha, func() {
+		c := a.bodyPos(a.focus, alpha)
+		rl.SetShaderValue(r.cloud.Shader, rl.GetShaderLocation(r.cloud.Shader, "fade"), []float32{float32(fade)}, rl.ShaderUniformFloat)
+		k := float32(base)
+		rl.DisableDepthMask()
+		rl.DisableBackfaceCulling()
+		rl.DrawMesh(r.shell, r.cloud.mat.Material, rl.MatrixMultiply(rl.MatrixScale(k, k, k), rl.MatrixTranslate(float32(c.X), float32(c.Y), float32(c.Z))))
+		rl.EnableBackfaceCulling()
+		rl.EnableDepthMask()
+	})
 }
 
 // drawLowShadows renders the units' depth as the sun sees it, once, for Low.
@@ -956,9 +963,9 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 		r.terrain = pm.surfaceNear
 	}
 	if r.q == QualityHigh {
-		r.casts = newSunMaps(sunDirAt(sunPosition(a.curr), r.focus), a.bodyPos(a.focus, alpha), r.focus, r.dist)
+		r.casts = newSunMaps(sunDirAt(a.sunAt(), r.focus), a.bodyPos(a.focus, alpha), r.focus, r.dist)
 	} else {
-		r.casts = lowSunMap(sunDirAt(sunPosition(a.curr), r.focus), a.bodyPos(a.focus, alpha), r.focus, r.dist)
+		r.casts = lowSunMap(sunDirAt(a.sunAt(), r.focus), a.bodyPos(a.focus, alpha), r.focus, r.dist)
 	}
 	if a.exactTiming() {
 		r.far.drawn = false
