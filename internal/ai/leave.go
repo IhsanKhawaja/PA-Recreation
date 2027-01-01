@@ -24,6 +24,7 @@ const (
 	leaveLast    = 3 * 1200  // he leaves this long before the crash when an enemy commander is on the only planet left
 	escapeBefore = 10 * 1200 // teleporters that lead away are built this long before it
 	allInBefore  = 7 * 1200  // so long before the crash that it can't leave, everything goes for the enemy commanders
+	allInFocus   = 600.0     // and from this far on they shoot at nobody else
 	gateTrust    = 45 * 20   // the way through the teleporters hasn't worked when he is still there after this long (ticks)
 	seekEvery    = 180 * 20  // another planet is looked at for a lost enemy this often (ticks)
 	lastPlace    = 1000.0    // what a refuge loses for an enemy commander on it

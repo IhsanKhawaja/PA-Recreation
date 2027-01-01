@@ -310,13 +310,17 @@ func (p *Player) kingToTake(o *outpost, from mathx.Vec3, power strength, reach f
 
 // takeKing has the troops on o that are near an enemy commander in sight there shoot at him.
 func (p *Player) takeKing(cmds []protocol.Command, o *outpost) []protocol.Command {
+	reach := focusDist
+	if p.desperate() { // nothing else counts any more
+		reach = allInFocus
+	}
 	for _, f := range o.army.foes {
 		if f.def != defs.Commander {
 			continue
 		}
 		c := protocol.Command{Player: p.id, Kind: protocol.CmdAttack, Target: f.id}
 		for i := range o.army.troops {
-			if s := &o.army.troops[i]; dist(s.pos, f.pos) <= focusDist && canHit(s.def, f.layer) {
+			if s := &o.army.troops[i]; dist(s.pos, f.pos) <= reach && canHit(s.def, f.layer) {
 				if s.orders == 0 || dist(s.aim, f.pos) > reaimDist {
 					c.Units = append(c.Units, s.id)
 				}

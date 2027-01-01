@@ -330,7 +330,7 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 		}
 		target, threat, found := p.quarry(o, from, power)
 		guard := p.strengthOn(o, target, raidGuard)
-		if linked && found && (threat || !p.quiet()) && 8*p.crossing(o) <= len(a.troops) && p.tick >= a.restTo {
+		if linked && found && (threat || !p.quiet()) && (p.desperate() || 8*p.crossing(o) <= len(a.troops) && p.tick >= a.restTo) {
 			cmds = p.sendTroops(cmds, o, near, far, target, power, guard)
 		}
 		crossing := p.crossing(o)
@@ -421,8 +421,9 @@ func (p *Player) sendTroops(cmds []protocol.Command, o *outpost, near, far gate,
 	a := &o.army
 	need := float64(holdRatio * guard.value())
 	clear, least, wait := p.homeClear(), sortieMin, uint64(sortieGather)
+	all := p.desperate()
 	free := func(s *soldier) bool { // to go: with nobody to fight at home those in the waves too, who only search
-		return (s.role == roleHome || clear && s.role == roleWave && dist(s.pos, near.pos) <= sortieFrom) &&
+		return (s.role == roleHome || s.role == roleWave && (all || clear && dist(s.pos, near.pos) <= sortieFrom)) &&
 			!s.guard && s.layer == protocol.LayerLand && canHit(s.def, protocol.LayerLand)
 	}
 	if clear { // there is more over there than meets the eye, and the army has nothing else to do
@@ -445,7 +446,6 @@ func (p *Player) sendTroops(cmds []protocol.Command, o *outpost, near, far gate,
 		}
 		least = max(sortieMin, int(huntShare*float64(n)))
 	}
-	all := p.desperate()
 	if all { // nothing that stays at home is of any use
 		least, need = sortieMost, 0
 	}

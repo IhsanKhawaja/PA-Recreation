@@ -995,6 +995,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 	factories := p.count(defs.BotFactory) + p.count(defs.VehicleFactory)
 	h := p.how()
 	wantAir := p.count(defs.AirFactory) < h.airfields(p) || p.opening && p.tries > 0 && p.count(defs.AirFactory) < openFields || p.count(defs.AirFactory) < 1 && (factories >= minFactories && extractors >= airAfter && p.tick >= h.noAir || p.enemyAir > 0 || p.wantLanding())
+	wantAir = wantAir && !(p.trapped() && p.alone()) // none of them gets to the enemy in time
 	wantNaval := p.count(defs.NavalFactory) < 1 && factories >= minFactories && extractors >= airAfter && p.tick >= h.noSea
 	floating := p.floating()
 	energyTight := p.wantEnergy()
