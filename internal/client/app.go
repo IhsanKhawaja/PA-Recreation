@@ -940,9 +940,11 @@ func (a *App) draw(alpha float64) {
 	if high { // raylib's own shapes write light too
 		rl.BeginShaderMode(a.look.overlay)
 	}
-	a.drawSkybox(cam)   // SK1
-	a.beginScene(alpha) // sundraw.go (S1): sun position and shadow casters
-	a.drawSun(cam)
+	a.drawSkybox(cam)      // SK1
+	a.beginScene(alpha)    // sundraw.go (S1): sun position and shadow casters
+	if !a.planetHidden() { // the creator's map has a sun of its own
+		a.drawSun(cam)
+	}
 	if a.sys.mix > 0 {
 		a.drawOrbitRings(alpha) // CAM1: always drawn in system view
 	}

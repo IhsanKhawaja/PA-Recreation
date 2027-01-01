@@ -37,7 +37,7 @@ var (
 	EngineRange      = Range{1, 25} // Titans' system designer has no more either
 	BeltCountRange   = Range{0, MaxAsteroids}
 	usualBeltOrbit   = 16000.0
-	usualMoonEngines = 3
+	UsualMoonEngines = 3
 )
 
 // BeltWidth is how far the rocks of a belt are from its middle, at most.
@@ -138,7 +138,7 @@ func (s System) BeltAt(orbit float64) System {
 func (s System) Movable() System {
 	for i := range s.All() {
 		if m := &s.Moon[i]; !m.Kind.Gas() && s.Parent(i+2) != 0 && m.Radius < MovedByFew {
-			m.Engines = usualMoonEngines
+			m.Engines = UsualMoonEngines
 		}
 	}
 	return s

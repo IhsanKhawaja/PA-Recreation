@@ -138,3 +138,11 @@ func drawBand(mid rl.Vector2, r, half float32) {
 		fillRect(rl.NewRectangle(mid.X+float32(far*c)-k/2, mid.Y+float32(far*s)-k/2, k, k), rl.Fade(mapStone, float32(0.4+0.5*hash1(i, 35))))
 	}
 }
+
+// withBelt is text about the planets of s, for a list, with the belt if there is one.
+func withBelt(s *planetspec.System, text string) string {
+	if s.Belt.Is() {
+		text += ", belt"
+	}
+	return text
+}
