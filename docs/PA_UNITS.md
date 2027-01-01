@@ -708,8 +708,8 @@ Read on palobby.com, 2026-12-29 (Sentry Gun: 2026-12-14).
 
 The **Drone Burner** is two bots with one bomb, asked for by Ihsan: like the Manhattan, "but faster, more damage, less health",
 "slightly more expensive". His numbers: health ("double 360 health", 360 being the Mauler's), speed ("Speed 12") and the radar
-("20%, very stealthy"; sight finds it as usual), the 10 seconds of radiation. Claude's, next to the Manhattan's 8,000 metal and
-33,000 to 150: 9,000 metal, 40,000 to 150, 500 a second. On an attack-move it goes off once what it would take is worth its price
+("20%, very stealthy"; sight finds it as usual) and the radiation ("500 damage every half second for 10 seconds"). Claude's, next to the Manhattan's 8,000 metal and
+33,000 to 150: 9,000 metal and 40,000 to 150. On an attack-move it goes off once what it would take is worth its price
 and its own side's losses, or a commander is there. Idle or only moving, it never goes off by itself.
 
 ### More in the air, a repair barge and a missile bot (TT-7)

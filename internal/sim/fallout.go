@@ -9,19 +9,19 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// Fallout: some explosions leave the ground radiating (Def.Fallout, the Drone Burner's). It is
-// a column over a circle, from the ground up through the sky, and whoever is in it is hurt twice
-// a second, friends too: "no, death blasts should damage friendly units". Nothing falls off toward
-// the edge, so the line that is drawn is the line that counts. It opens with the explosion's
-// wave (shockwave.go), which has hurt everybody there by then, and lasts Def.Fallout.Seconds from
-// the moment it is fully open. What is in orbit is out of it.
+// Fallout: some explosions leave a small sun where they went off (Def.Fallout, the Drone Burner's): "a mini
+// blue sun, not radiation on the ground but blinding light constant emitting in a sphere from detonation
+// point". Whoever is in the sphere is hurt twice a second, in the air too, and friends too: "no, death blasts
+// should damage friendly units". Nothing falls off toward the edge, so the edge that is drawn is the
+// one that counts. It opens with the explosion's wave (shockwave.go), which has hurt everybody there by
+// then, and lasts Def.Fallout.Seconds from the moment it is fully open. What is in orbit is out of it.
 //
 // The bomb that leaves it goes off on orders (Def.Trigger, protocol.CmdDetonate).
 
 // falloutEvery is the ticks between two hits: half a second.
 const falloutEvery = 10
 
-// fallout is one circle that radiates.
+// fallout is one sphere that radiates.
 type fallout struct {
 	id      protocol.WaveID // its wave's
 	from    *defs.Def
@@ -52,7 +52,7 @@ func (w *World) radiate(u *Unit) {
 		opens: opens, ends: opens + int32(math.Round(float64(d.Seconds*TickRate)))})
 }
 
-// updateFallouts hurts whoever is on radiating ground. The combat grid has to be up to date.
+// updateFallouts hurts whoever is in one. The combat grid has to be up to date.
 func (w *World) updateFallouts() {
 	w.fallouts = slices.DeleteFunc(w.fallouts, func(f fallout) bool { return f.age >= f.ends })
 	for i := range w.fallouts {
@@ -63,7 +63,6 @@ func (w *World) updateFallouts() {
 		}
 		d := &f.from.Fallout
 		dmg := float64(d.Damage * falloutEvery * TickDT)
-		// Up in the air the circle is as wide as on the ground, seen from the middle of the body.
 		w.around(f.body, f.at, float64(d.Radius*1.25), groundWave, 0, func(t *Unit) {
 			if f.covers(t) {
 				w.hit(t, dmg, f.owner, 0) // no shooter: there is nobody left to go after
@@ -72,11 +71,9 @@ func (w *World) updateFallouts() {
 	}
 }
 
-// covers reports whether t is in the column: its hit sphere touches it, over the ground.
+// covers reports whether t is in the sphere: its hit sphere touches it.
 func (f *fallout) covers(t *Unit) bool {
-	r := f.at.Len()
-	arc := float64(r * mathx.Atan2(f.at.Cross(t.Pos).Len(), f.at.Dot(t.Pos)))
-	return arc <= f.from.Fallout.Radius+t.Def.Radius
+	return hitCenter(t).Dist(f.at) <= f.from.Fallout.Radius+t.Def.Radius
 }
 
 // falloutStates is what everybody sees of them.
