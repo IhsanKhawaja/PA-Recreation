@@ -3,8 +3,69 @@ package lookgen
 import (
 	"math"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
+
+// asteroidRadius is the largest that a barren body can be to look like an asteroid: dark
+// rubble with craters in it instead of the plains of a moon. Moons of the game's own systems
+// are larger.
+const asteroidRadius = 175
+
+// IsAsteroid reports whether td is drawn as one.
+func IsAsteroid(td *protocol.TerrainData) bool {
+	return td.Look.Kind == protocol.KindMoon && td.Radius <= asteroidRadius
+}
+
+// pit is a crater in the drawn ground. It is too shallow to matter to what drives through it.
+type pit struct {
+	at   mathx.Vec3
+	r    float64 // as an angle
+	deep float64 // world units
+}
+
+// asteroidPits are the craters of an asteroid: a few large ones and many small, as it is hit.
+func asteroidPits(seed int32, radius float64) []pit {
+	out := make([]pit, 90)
+	for i := range out {
+		h := func(k int32) float64 { return Hash3(seed+int32(i), k, 41) }
+		z, t := 2*h(1)-1, 2*math.Pi*h(2)
+		q := math.Sqrt(1 - z*z)
+		size := 4 + 26*math.Pow(h(3), 4) // world units
+		out[i] = pit{at: V(q*math.Cos(t), z, q*math.Sin(t)), r: size / radius, deep: 0.21 * size * (0.7 + 0.5*h(4))}
+	}
+	return out
+}
+
+// pitted is how much the craters raise or lower the ground along d, and how much it is the
+// floor of one, or its rim, 0..1.
+func (s *Surface) pitted(d mathx.Vec3) (high, floor, rim float64) {
+	for i := range s.pits {
+		p := &s.pits[i]
+		x := d.Dist(p.at) / p.r
+		if x > 1.7 {
+			continue
+		}
+		x *= 1 + 0.16*Fbm(d.Scale(2.2/p.r).Add(s.off), 2) // none is quite round
+		bowl := 1 - sstep(0.35, 1.0, x)
+		wall := sstep(0.72, 1.0, x) * (1 - sstep(1.0, 1.65, x))
+		high += p.deep * (0.45*wall - bowl)
+		floor, rim = math.Max(floor, 1-sstep(0.45, 0.8, x)), math.Max(rim, wall)
+	}
+	return high, floor, rim
+}
+
+// rubbleCover is what an asteroid is made of along d: gravel over rock, rock bare on the rims,
+// and dust in the craters.
+func (s *Surface) rubbleCover(d mathx.Vec3) weights {
+	_, floor, rim := s.pitted(d)
+	w := weights{1: 1}
+	n := Fbm(d.Scale(s.td.Radius/30).Add(s.off), 4)
+	w.to(2, sstep(-0.05, 0.35, n)*0.8)
+	w.to(2, rim*0.85)
+	w.to(3, floor*0.5)
+	return w
+}
 
 // Asteroid is a rock that floats in space, about one unit large in every direction: a lump
 // with a few flat breaks and craters in it. n is how often its faces are divided: 1 for one
