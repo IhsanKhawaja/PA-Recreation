@@ -493,6 +493,8 @@ type Player struct {
 	movers     []mover              // the bodies that can move
 	crashes    []crash              // the planets whose orbits lead into each other
 	engines    []engine             // everybody's engines, by ID
+	pushing    []engine             // its own, as of the last look
+	lostOn     []lostEngine         // where it lost one
 	anvilOn    protocol.BodyID      // the body it makes ready to send into another, as of anvilAt; 0 = none
 	anvilAt    uint64
 	kings      []king               // its commanders on all bodies

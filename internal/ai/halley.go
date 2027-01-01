@@ -40,6 +40,7 @@ const (
 	smashOwn     = 1.5       // what it loses itself counts this many times
 	smashCrew    = 3         // advanced fabricators in a load for an engine
 	smashGuard   = 3         // and those who guard them
+	smashAgain   = 5 * 1200  // where one of its engines was destroyed it builds no other for this long
 	huntShare    = 0.5       // of the army at home goes for an engine on another planet
 	huntSats     = 2         // laser satellites go for one from this many on
 	leaveBefore  = 5 * 1200  // the commander leaves a planet that will run into another so long before, and nobody settles there any more
@@ -66,6 +67,27 @@ func (p *Player) observeEngines(s *protocol.Snapshot) {
 			p.engines = append(p.engines, engine{u.ID, u.Body, u.Owner, u.Pos, u.Built})
 		}
 	}
+	for _, e := range p.pushing {
+		if !slices.ContainsFunc(p.engines, func(n engine) bool { return n.id == e.id }) {
+			if i := slices.IndexFunc(p.lostOn, func(l lostEngine) bool { return l.body == e.body }); i >= 0 {
+				p.lostOn[i].at = p.tick
+			} else {
+				p.lostOn = append(p.lostOn, lostEngine{e.body, p.tick})
+			}
+		}
+	}
+	p.pushing = p.pushing[:0]
+	for _, e := range p.engines {
+		if e.owner == p.id {
+			p.pushing = append(p.pushing, e)
+		}
+	}
+}
+
+// lostEngine is when an engine of the AI's on a body was destroyed last.
+type lostEngine struct {
+	body protocol.BodyID
+	at   uint64
 }
 
 // noteBodies keeps those bodies apart that aren't there yet: asteroids come out of the belt one
@@ -204,7 +226,8 @@ func (p *Player) findAnvil() *outpost {
 	least := 0.0
 	for _, m := range p.movers {
 		o := p.outpost(m.body)
-		if o == nil || m.to != 0 || p.ends(m.body) || p.ruled(o) || o.doom.ally || p.enemyEngine(m.body) != nil {
+		if o == nil || m.to != 0 || p.ends(m.body) || p.ruled(o) || o.doom.ally || p.enemyEngine(m.body) != nil || len(o.army.foes) > 0 && o.doom.crew == 0 ||
+			slices.ContainsFunc(p.lostOn, func(l lostEngine) bool { return l.body == m.body && p.tick < l.at+smashAgain }) {
 			continue
 		}
 		cost := float64(float64(m.needs) * defs.Get(halley).Cost.Metal)

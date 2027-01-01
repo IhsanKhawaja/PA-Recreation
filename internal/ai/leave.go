@@ -396,7 +396,7 @@ func (p *Player) settleOn(o *outpost) {
 			n.others = append(n.others, p.others[i])
 		}
 	}
-	n.later, n.crashes = p.later, p.crashes
+	n.later, n.crashes, n.lostOn = p.later, p.crashes, p.lostOn
 	*p = *n
 }
 
