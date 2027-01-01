@@ -535,3 +535,36 @@ func TestAcrossTheSun(t *testing.T) {
 		}
 	}
 }
+
+// An asteroid can be sent at any other one of its belt, over those in between.
+func TestAlongTheBelt(t *testing.T) {
+	s, err := planetspec.Find("Stone Rain")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := DefaultConfig()
+	cfg.Sun = true
+	cfg.SetSystem(&s)
+	w := New(cfg)
+	w.tick = 30000
+	for i := range w.Bodies {
+		w.Bodies[i].Pos = w.posAt(i, w.tick)
+	}
+	for _, b := range w.Bodies {
+		if b.Comes == 0 {
+			continue
+		}
+		ids := engines(w, 1, b.ID, b.Engines)
+		for _, to := range w.Bodies {
+			if to == b || to.ID == 1 || to.ID == 3 {
+				continue
+			}
+			orbit := *b.Orbit
+			w.startRam(w.Unit(ids[0]), ramTo(1, ids, to.ID, mathx.V3(0.3, 0.9, 0.2))[0])
+			if b.hit != to.ID {
+				t.Errorf("from %d to %d it hits %d", b.ID, to.ID, b.hit)
+			}
+			b.ram, b.loose, b.Orbit = nil, false, &orbit
+		}
+	}
+}
