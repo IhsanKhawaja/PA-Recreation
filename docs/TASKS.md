@@ -801,9 +801,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (NET-3): chat, and showing allies a place.
     - [x] 👁 Follow-up (NET-3): pings as in Titans (G or the pin over the map, then a click), and a list of who plays at the top left (Ihsan, 2026-12-31).
     - [x] 👁 Follow-up: a ping's alert at the top middle with a bell, the players as a row of boxes that can be clicked, no numbers at the top left (Ihsan, 2026-12-31).
-    - [ ] Follow-up (NET-3): chat in the lobby; shared armies; alliances made during a match, as in Titans' free-for-all.
+    - [x] 👁 Follow-up (NET-3): shared armies, several people with one army, as in Titans (network version 49).
+      - [ ] Follow-up: who gave an order, or has what selected, isn't shown to the others in the army. I found nothing about that in Titans.
+    - [ ] Follow-up (NET-3): chat in the lobby; alliances made during a match, as in Titans' free-for-all.
   - [x] **MN-5: eight players, eight teams, ten planets** 👁. The setup screen and the lobby have a card for each team, with + AI, + Player, move and remove; new solar systems of 1 to 10 planets are made from a seed; guests can take any open place.
-    - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: shared armies, picking one's color.
+    - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: picking one's color.
     - [x] 🔒👁 **Bounty and sudden death** (`sim/rules.go`, `client/rules.go`): the Rules list of the setup and the lobby, normal by default.
       (`removeDead` runs twice in that tick, and `updateGameOver` looks at the second only). Older than the rules.
     - [x] 👁 **Starts on several planets** (`sim/startplanets.go`, `ai/planets.go`, `client/starts.go`): the planets marked on the setup's map or in the designer are places to start, each player picks one when landing, and a computer with nobody else on its planet settles it and invades. The usual match still has only the first.
@@ -1033,5 +1035,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] Follow-up: time it on the Mac (`docs/measure/MEASURE.md`, "Settings").
 - **10,000 units on screen** (Ihsan, 2026-12-31: "10000 units on screen at once. My friends tested it with 6000 exploding bomb bots. And started lagging").
   - [x] 🔒 The simulation of 10,000 takes about two fifths of the time, with the same matches (`sim/touch.go`, `sim/spots.go`, `sim/nav/shared.go`, `combatGrid` in `sim/combat.go`). `-horde bombs` and `simbench -horde bombs` stage it.
+- **More players** (Ihsan, 2026-12-31: "Adding support for more players and ai / removing limits maybe").
+  - [x] 👁 🔒 **Up to 32 players and teams, 16 planets and 5 spectators** (network version 49, DEVLOG 2026-12-31 22:30), the most that Titans allows. Waits for Ihsan's word.
+  - [ ] Follow-up: time 24 and 32 players on the Mac and on a mid-range PC (`docs/measure/MEASURE.md`, "More players").
+  - [ ] Follow-up: nobody has played with more than eight people between homes.
 - **Faults seen while filming** (Ihsan, 2026-12-31: "Fix both").
   - [x] 👁 Clouds on High without a mirror image, and pings and the war's target names under the panels (DEVLOG, 2026-12-31 20:10). Approved Dec 31.
+  - [x] The game ends with a message when it can't open its window, in place of a crash (DEVLOG, 2026-12-31 22:00).
+    - [ ] Follow-up: look at the dialog once on Windows and once on a Mac.
+  - [x] 👁 Snow stays white, and trees, boulders and grass out of sight are as dark as the ground (DEVLOG, 2026-12-31 22:00). Approved Jan 1.

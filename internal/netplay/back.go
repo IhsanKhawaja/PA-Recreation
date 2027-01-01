@@ -1005,7 +1005,7 @@ func (c *Client) Search() (Search, bool) {
 // Beaten tells the host on this computer whose armies are gone, a bit for each
 // player, so that nobody waits for one of them. all: the match is decided. ends are those
 // with whom it would be, if they left now.
-func (c *Client) Beaten(who uint16, all bool, ends uint16) {
+func (c *Client) Beaten(who uint64, all bool, ends uint64) {
 	if all {
 		who = 1<<(MaxPlayers+1) - 1
 	}
@@ -1019,6 +1019,6 @@ func (c *Client) Beaten(who uint16, all bool, ends uint16) {
 
 func (c *Client) tellBeaten() {
 	if c.line != nil && c.me == c.host {
-		c.line.send(message(msgBeaten, binary.AppendUvarint(binary.AppendUvarint(nil, uint64(c.beaten)), uint64(c.ends))))
+		c.line.send(message(msgBeaten, binary.AppendUvarint(binary.AppendUvarint(nil, c.beaten), c.ends)))
 	}
 }

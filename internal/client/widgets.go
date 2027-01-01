@@ -2,7 +2,6 @@ package client
 
 import (
 	"math"
-	"strconv"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
@@ -264,40 +263,6 @@ func (b *Button) Update(in wInput, focused bool) wResult {
 	if focused && in.key(wkEnter) {
 		res.Fired = true
 	}
-	return res
-}
-
-// ---------------------------------------------------------------- Strip
-
-// Strip picks one of the numbers 1 to N, all of them in a row.
-type Strip struct {
-	R   wRect
-	N   int
-	Sel int // from 0
-}
-
-// ItemRect is number i+1's.
-func (s *Strip) ItemRect(i int) wRect {
-	const gap = 3
-	w := (s.R.W + gap) / float32(s.N)
-	return wRect{s.R.X + float32(i)*w, s.R.Y, w - gap, s.R.H}
-}
-
-// Update picks the number that is clicked; while focused Left and Right go to the next.
-func (s *Strip) Update(in wInput, focused bool) (res wResult) {
-	was := s.Sel
-	for i := range s.N {
-		if in.Pressed && s.ItemRect(i).contains(in.MouseX, in.MouseY) {
-			s.Sel, res.Clicked = i, true
-		}
-	}
-	if focused && in.key(wkLeft) {
-		s.Sel = max(s.Sel-1, 0)
-	}
-	if focused && in.key(wkRight) {
-		s.Sel = min(s.Sel+1, s.N-1)
-	}
-	res.Changed = s.Sel != was
 	return res
 }
 
@@ -639,14 +604,6 @@ func drawDropdown(d *Dropdown, focused bool) {
 	x, y := int32(mid)-measureText(txt, px)/2, int32(d.R.Y+d.R.H/2)-px*47/100
 	drawText(txt, x, y, px, uiText(false))
 	softLine([]rl.Vector2{{X: cx - 6, Y: cy - 3}, {X: cx, Y: cy + 3}, {X: cx + 6, Y: cy - 3}}, 2, uiText(true), nil)
-}
-
-// drawStrip draws a Strip.
-func drawStrip(s *Strip, focused bool) {
-	for i := range s.N {
-		r := s.ItemRect(i)
-		uiButton(r.screen(), strconv.Itoa(i+1), 20, keyState{hot: wHot(r), on: i == s.Sel, focus: focused && i == s.Sel})
-	}
 }
 
 func drawDropdownList(d *Dropdown) {

@@ -1,8 +1,10 @@
 package client
 
 import (
+	"cmp"
 	"fmt"
 	"math"
+	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -17,10 +19,11 @@ var (
 )
 
 // graphsLayout is the page on a sw x sh window: its plate and the four wells.
-func graphsLayout(sw, sh float64) (page screenRect, wells [4]screenRect, back screenRect) {
+func graphsLayout(sw, sh float64, players int) (page screenRect, wells [4]screenRect, back screenRect) {
 	w, h := math.Min(sw-32, 1200), math.Min(sh-32, 744)
 	page = boxAt(math.Round((sw-w)/2), math.Round((sh-h)/2), w, h)
-	const pad, gap, head, foot = 28.0, 14.0, 118.0, 66.0
+	const pad, gap, foot = 28.0, 14.0, 66.0
+	head := 118 + 20*float64(max(killRows(players)-2, 0))
 	cw, ch := math.Floor((w-2*pad-gap)/2), math.Floor((h-head-foot-gap)/2)
 	for i := range wells {
 		wells[i] = boxAt(page.Min.X+pad+float64(i%2)*(cw+gap), page.Min.Y+head+float64(i/2)*(ch+gap), cw, ch)
@@ -45,7 +48,7 @@ func (a *App) drawGraphsButton(x, y, w int32) {
 func (a *App) drawGraphs() {
 	sw, sh := winW(), winH()
 	fillBox(0, 0, int32(sw)+1, int32(sh)+1, rl.NewColor(0, 0, 0, 170))
-	page, wells, back := graphsLayout(sw, sh)
+	page, wells, back := graphsLayout(sw, sh, len(a.curr.Players))
 	visorPane(page, rl.White)
 	x := page.Min.X + 30
 	title := "HOW THE MATCH WENT"
@@ -79,16 +82,21 @@ func (a *App) drawGraphs() {
 			lx, ly = x, ly+20
 		}
 		fillRound(rl.NewRectangle(float32(lx), float32(ly)+7, 22, 5), 1, 4, graphColor(p.ID))
-		name := sideName(&a.curr, p.ID)
+		name, size := sideName(&a.curr, p.ID), int32(19)
+		if n > 8 { // no room for whose side they are on
+			name, size = playerName(p.ID), 17
+		}
 		if p.ID == localPlayer && !watching {
-			name += " (you)"
+			if name += " (you)"; n > 8 {
+				name = "You"
+			}
 		}
 		noun := "kills"
 		if p.Kills == 1 {
 			noun = "kill"
 		}
-		text := fitText(fmt.Sprintf("%s: %d %s", name, p.Kills, noun), 19, int32(room))
-		wide := float64(stampAt(faceBody, text, lx+30, ly, 19, visorText))
+		text := fitText(fmt.Sprintf("%s: %d %s", name, p.Kills, noun), size, int32(room))
+		wide := float64(stampAt(faceBody, text, lx+30, ly, size, visorText))
 		if rows > 1 { // in columns
 			wide = room
 		}
@@ -198,8 +206,19 @@ func (a *App) drawGraph(g *graph, well screenRect, first, last uint32, at float6
 		fillCircle(c, 3.5, graphColor(s.Player))
 		ys[i] = float64(c.Y) - 9
 	}
-	row := math.Min(18, (h+6)/float64(len(ys)))
-	for i, y := range spread(ys, row, p.Min.Y-10, p.Max.Y-4) {
+	named := leading(len(ys), int((h+6)/14), func(i int) float64 {
+		if a.curr.History[i].Player == localPlayer {
+			return math.Inf(1)
+		}
+		return g.of(read[i])
+	})
+	tops := make([]float64, len(named))
+	for k, i := range named {
+		tops[k] = ys[i]
+	}
+	row := math.Min(18, (h+6)/float64(len(named)))
+	for k, y := range spread(tops, row, p.Min.Y-10, p.Max.Y-4) {
+		i := named[k]
 		s := a.curr.History[i]
 		x := int32(p.Max.X) + 12
 		fillRound(rl.NewRectangle(float32(x), float32(y)+7, 10, 4), 1, 4, graphColor(s.Player))
@@ -209,4 +228,19 @@ func (a *App) drawGraph(g *graph, well screenRect, first, last uint32, at float6
 			faceText(faceBody, fmt.Sprintf("(%d)", g.count(read[i])), x+19+faceWidth(faceBold, text, 17), int32(y)+1, 15, graphInk)
 		}
 	}
+}
+
+// leading are those of n lines, in order, that get their number beside the graph: all, or the
+// most ones with the highest values where there is no room for more.
+func leading(n, most int, value func(i int) float64) []int {
+	out := make([]int, n)
+	for i := range out {
+		out[i] = i
+	}
+	if n > most {
+		slices.SortStableFunc(out, func(a, b int) int { return cmp.Compare(value(b), value(a)) })
+		out = out[:max(most, 0)]
+		slices.Sort(out)
+	}
+	return out
 }

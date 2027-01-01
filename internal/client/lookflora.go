@@ -69,6 +69,7 @@ type felled struct {
 type flora struct {
 	plants  []lookgen.Plant
 	mats    []rl.Matrix // planet-local
+	feet    []fogFoot   // where they stand, for the fog (lookfog.go)
 	gone    []bool
 	patches []*floraPatch
 	at      map[floraKey]*floraPatch
@@ -133,10 +134,10 @@ func plantMatrix(p *lookgen.Plant, tip affine, k float64) rl.Matrix {
 	return m
 }
 
-// setClime puts a climate in m's bottom row. The first number stays under
-// 0.5: above that the shadow shader takes it for a building going up.
+// setClime puts a climate in m's bottom row, with the whole of it in sight (setSight).
+// The first number stays under 0.5: above that the shadow shader takes it for a building going up.
 func setClime(m *rl.Matrix, c lookgen.Clime) {
-	m.M3, m.M7, m.M11, m.M15 = -float32(c.Wood), float32(c.Temp), float32(c.Wet), float32(c.Ash)
+	m.M3, m.M7, m.M11, m.M15 = -float32(c.Wood)-2*sightSteps, float32(c.Temp), float32(c.Wet), float32(c.Ash)
 }
 
 // near calls do for every standing plant whose foot is within r of p (planet-local).
@@ -156,6 +157,14 @@ func (f *flora) near(p mathx.Vec3, r float64, do func(i int32, q *lookgen.Plant)
 				}
 			}
 		}
+	}
+}
+
+// stand notes where the plants stand on s.
+func (f *flora) stand(s *lookgen.Surface) {
+	f.feet = make([]fogFoot, len(f.plants))
+	for i := range f.plants {
+		f.feet[i] = footOf(s, f.plants[i].Pos)
 	}
 }
 
@@ -223,12 +232,16 @@ const (
 )
 
 // step moves the falling plants on and throws their dust. It reports the
-// instances through put.
-func (f *flora) step(fx *lookFX, body protocol.BodyID, dt float64, put func(p *lookgen.Plant, m rl.Matrix)) {
+// instances through draw.
+func (f *flora) step(fx *lookFX, body protocol.BodyID, dt float64, draw func(p *lookgen.Plant, m rl.Matrix)) {
 	live := f.falls[:0]
 	for _, x := range f.falls {
 		x.age += dt
 		p := &f.plants[x.plant]
+		put := func(p *lookgen.Plant, m rl.Matrix) {
+			setSight(&m, sightOf(&f.mats[x.plant]))
+			draw(p, m)
+		}
 		up := p.Up
 		if x.age < 0 { // shivers just before it goes
 			k := 0.02 * math.Sin(x.age*70) * math.Max(0, 1+x.age*4)

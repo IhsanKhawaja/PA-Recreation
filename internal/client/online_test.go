@@ -3,6 +3,7 @@ package client
 import (
 	"encoding/json"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -69,8 +70,8 @@ func TestLargestSystemTravels(t *testing.T) {
 // The settings come from somebody else's computer.
 func TestMatchSettingsAreChecked(t *testing.T) {
 	good, _ := planetspec.Premade()[0].Encode()
-	bad := []string{``, `7`, `null`, `{}`, `{"Seed":1,"Size":3,"Planets":2}`, `{"Size":-1,"Planets":2}`, `{"Planets":0}`, `{"Planets":11}`, `{"Planets":2,"New":true}`, `{"Planets":2,"Cards":9}`,
-		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,9,0,0]}`, `{"Planets":2,"Levels":[0,5,0,0]}`, `{"Planets":2,"Styles":[0,12,0,0]}`, `{"Planets":2,"Quiet":4}`, `{"Planets":2,"Quiet":-1}`, `{"Planets":2,"Rates":[0,41,0,0]}`, `{"Planets":2,"Rates":[-11,0,0,0]}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
+	bad := []string{``, `7`, `null`, `{}`, `{"Seed":1,"Size":3,"Planets":2}`, `{"Size":-1,"Planets":2}`, `{"Planets":0}`, `{"Planets":17}`, `{"Planets":2,"New":true}`, `{"Planets":2,"Cards":33}`,
+		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,33,0,0]}`, `{"Planets":2,"Levels":[0,5,0,0]}`, `{"Planets":2,"Styles":[0,12,0,0]}`, `{"Planets":2,"Quiet":4}`, `{"Planets":2,"Quiet":-1}`, `{"Planets":2,"Rates":[0,41,0,0]}`, `{"Planets":2,"Rates":[-11,0,0,0]}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
 		`{"Planets":2,"System":` + strings.Replace(string(good), `"radius": 500`, `"radius": 500000`, 1) + `}`}
 	for _, s := range bad[:len(bad)-1] {
 		if _, err := decodeMatch(json.RawMessage(s)); err == nil {
@@ -199,29 +200,32 @@ func TestLobbyCards(t *testing.T) {
 	click(c.person[1].R)
 	click(c.add.R)
 	const o, a, x = netplay.SlotOpen, netplay.SlotAI, netplay.SlotClosed
-	kinds := func() (out [MaxSlots - 1]netplay.SlotKind) {
+	kinds := func() (out [7]netplay.SlotKind) {
 		for i := range out {
 			out[i] = k[i+1].Kind
 		}
+		if slices.ContainsFunc(k[8:], func(s netplay.Slot) bool { return s.Kind != x }) {
+			t.Errorf("one of the later slots isn't closed: %v", k)
+		}
 		return out
 	}
-	if kinds() != [MaxSlots - 1]netplay.SlotKind{o, a, o, o, x, x, x} || st.Teams != [MaxSlots]uint8{1, 2, 2, 1, 3} {
+	if kinds() != [7]netplay.SlotKind{o, a, o, o, x, x, x} || st.Teams != [MaxSlots]uint8{1, 2, 2, 1, 3} {
 		t.Fatalf("slots %v, teams %v", kinds(), st.Teams)
 	}
 	k[1] = netplay.Slot{Kind: netplay.SlotPlayer, Name: "Bo"}
 	click(c.remove[1].R) // Bo has to go, and nobody else moves up
 	click(c.move[2].R)
-	if kinds() != [MaxSlots - 1]netplay.SlotKind{x, a, o, o, x, x, x} || st.Teams != [MaxSlots]uint8{1, 0, 3, 1, 3} {
+	if kinds() != [7]netplay.SlotKind{x, a, o, o, x, x, x} || st.Teams != [MaxSlots]uint8{1, 0, 3, 1, 3} {
 		t.Fatalf("without Bo: slots %v, teams %v", kinds(), st.Teams)
 	}
 	click(c.drop[3].R)
-	if kinds() != [MaxSlots - 1]netplay.SlotKind{x, x, o, x, x, x, x} || st.Teams != [MaxSlots]uint8{1, 0, 0, 1} || st.TeamCount != 2 {
+	if kinds() != [7]netplay.SlotKind{x, x, o, x, x, x, x} || st.Teams != [MaxSlots]uint8{1, 0, 0, 1} || st.TeamCount != 2 {
 		t.Fatalf("without team 3: slots %v, teams %v of %d", kinds(), st.Teams, st.TeamCount)
 	}
 	for range MaxSlots {
 		click(c.ai[2].R)
 	}
-	if c.seats.count() != MaxSlots || c.seatID(3) != 0 || c.seatID(4) != 4 {
+	if c.seats.count() != MaxSlots || c.seatID(&st, 3) != 0 || c.seatID(&st, 4) != 4 {
 		t.Errorf("full: %v", c.seats)
 	}
 	if act := click(u.start.R); act != maStart {
@@ -230,7 +234,7 @@ func TestLobbyCards(t *testing.T) {
 
 	// A guest can only take a place, and say that they are ready.
 	lu.now.You = 1
-	if act := lu.updateGuest(clickAt(lu.take[3].R)); act != maNone || lu.taken != 3 {
+	if act := lu.updateGuest(clickAt(lu.take[3].R), clickAt(lu.take[3].R)); act != maNone || lu.taken != 3 {
 		t.Errorf("a guest took %d, action %v", lu.taken, act)
 	}
 }

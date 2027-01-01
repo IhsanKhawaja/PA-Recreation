@@ -26,7 +26,8 @@ const (
 type pointed struct {
 	body        protocol.BodyID
 	pos         mathx.Vec3
-	who         protocol.PlayerID
+	who         protocol.PlayerID // whose color it has
+	name        string
 	next, until uint64 // tick of the next ring, and of the end
 }
 
@@ -45,9 +46,12 @@ func (a *App) canPing() bool {
 	return online && a.net.broke == "" && !watching && !a.curr.GameOver && !a.menuOn() && peopleOnTeam(&a.curr, localPlayer)
 }
 
-// peopleOnTeam reports whether me has an ally who isn't a computer. One who is out of the
+// peopleOnTeam reports whether me has an ally who isn't a computer, or somebody to share the army with. One who is out of the
 // match still sees pings.
 func peopleOnTeam(s *protocol.Snapshot, me protocol.PlayerID) bool {
+	if me == localPlayer && partners() > 0 {
+		return true
+	}
 	for i := range s.Players {
 		if id := s.Players[i].ID; id != me && allied(id, me) && playerKinds[id] == "" {
 			return true
@@ -132,19 +136,23 @@ func (a *App) pingInput() bool {
 	return false
 }
 
-// showPoint puts up a place that s's player shows.
-func (a *App) showPoint(s netplay.Say) {
+// showPoint puts up a place that s's player shows, mine if that is the reader.
+func (a *App) showPoint(s netplay.Say, mine bool) {
 	if _, ok := findBody(a.curr, s.Body); !ok {
 		return
 	}
 	if len(a.points) >= pointMost {
 		a.points = a.points[1:]
 	}
-	a.points = append(a.points, pointed{body: s.Body, pos: s.Pos, who: s.Player, next: a.curr.Tick, until: a.curr.Tick + pointFor})
-	if s.Player != localPlayer {
+	name := s.Name
+	if mine {
+		name = "You"
+	}
+	a.points = append(a.points, pointed{body: s.Body, pos: s.Pos, who: s.Player, name: name, next: a.curr.Tick, until: a.curr.Tick + pointFor})
+	if !mine {
 		a.alerts.place(alert{Kind: alertPoint, Text: "Ping: " + s.Name, At: a.curr.Tick, Body: s.Body, Pos: s.Pos})
 	}
-	a.ping.tiles = addTile(a.ping.tiles, pingTile{who: s.Player, body: s.Body, pos: s.Pos, at: a.curr.Tick, born: rl.GetTime()}, tileRoom(float64(rl.GetScreenWidth())))
+	a.ping.tiles = addTile(a.ping.tiles, pingTile{who: s.Player, name: name, body: s.Body, pos: s.Pos, at: a.curr.Tick, born: rl.GetTime()}, tileRoom(float64(rl.GetScreenWidth())))
 	a.play(alertSound[alertPoint], 0.85)
 }
 
@@ -195,10 +203,7 @@ func (a *App) drawPoints(alpha float64, away bool) {
 		center := a.bodyPos(p.body, alpha)
 		world := center.Add(p.pos)
 		col, ink := rl.Fade(p.color(), p.fadeOf(a.curr.Tick)), rl.Fade(rl.White, p.fadeOf(a.curr.Tick))
-		who := playerName(p.who)
-		if p.who == localPlayer {
-			who = "You"
-		}
+		who := p.name
 		pt, ang, off := edgeMarker(cam, project, world, w, h, bodyMarkerMargin)
 		behind := p.body != a.focus || beyond(cam.Pos, center, world)
 		if inView := !off && !behind; inView == away {

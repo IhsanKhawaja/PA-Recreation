@@ -65,13 +65,48 @@ func TestPlayerBoxes(t *testing.T) {
 	}
 }
 
+// Many players get rows, where the boxes are still large enough to click, clear of each other
+// and of the gauges. Two large teams have a row each.
+func TestManyBoxesFit(t *testing.T) {
+	defer func(k float64) { hudK = k }(hudK)
+	for _, sz := range [][2]float64{{1024, 640}, {1280, 720}, {1280, 800}, {1920, 1080}, {2560, 1440}, {3440, 1440}} {
+		for n := oneRow + 1; n <= MaxSlots; n++ {
+			for name, gap := range map[string]func(i int) bool{"alone": func(i int) bool { return i == 1 }, "pairs": func(i int) bool { return i%2 == 0 }, "two": func(i int) bool { return i == n/2 }} {
+				hudK = hudScaleFor(sz[0], sz[1])
+				boxes := make([]playerBox, n)
+				for i := range boxes {
+					boxes[i].gap = i > 0 && gap(i)
+				}
+				all := placeBoxes(boxes, sz[0])
+				if gauges := resourceBarRects(sz[0])[0].Min.X - px(30); all.Max.X > gauges || all.Max.Y > px(boxTop+rowsHigh)+1 {
+					t.Errorf("%v, %d %s: the boxes end at %v, the gauges begin at %.0f", sz, n, name, all.Max, gauges)
+				}
+				for i := range boxes {
+					r := boxes[i].r
+					if r.Max.X-r.Min.X < 10 {
+						t.Errorf("%v, %d %s: box %d is %v", sz, n, name, i, r)
+					}
+					for j := range i {
+						if o := boxes[j].r; r.Min.X < o.Max.X && o.Min.X < r.Max.X && r.Min.Y < o.Max.Y && o.Min.Y < r.Max.Y {
+							t.Fatalf("%v, %d %s: box %d is over box %d", sz, n, name, i, j)
+						}
+					}
+				}
+				if name == "two" && n >= 20 && sz[0] < 3000 && boxes[n/2].r.Min.Y == boxes[0].r.Min.Y {
+					t.Errorf("%v, %d: both teams in one row", sz, n)
+				}
+			}
+		}
+	}
+}
+
 // Eight players in eight teams stay clear of the gauges, and large enough to click.
 func TestBoxesFit(t *testing.T) {
 	defer func(k float64) { hudK = k }(hudK)
 	for _, sz := range [][2]float64{{960, 600}, {1024, 640}, {800, 600}, {1280, 800}, {1920, 1080}, {2560, 1440}, {3440, 1440}} {
 		for _, own := range []float64{0.75, 1, 1.25} {
 			hudK = hudScaleFor(sz[0], sz[1]) * own
-			boxes := make([]playerBox, MaxSlots)
+			boxes := make([]playerBox, oneRow)
 			for i := range boxes {
 				boxes[i].gap = i > 0
 			}

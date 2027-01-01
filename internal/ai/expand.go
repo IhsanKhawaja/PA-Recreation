@@ -56,7 +56,7 @@ func (p *Player) AddTerrain(td protocol.TerrainData) {
 	if found {
 		return
 	}
-	p.others = slices.Insert(p.others, i, outpost{td: td, loc: geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), walkFrom: -1})
+	p.others = slices.Insert(p.others, i, outpost{td: td, loc: locatorOf(&td), walkFrom: -1})
 }
 
 // reset clears what observe rebuilds and drops expired reservations.

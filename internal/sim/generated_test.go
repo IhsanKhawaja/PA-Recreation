@@ -21,10 +21,14 @@ func TestGeneratedSystemsWork(t *testing.T) {
 	if testing.Short() {
 		seeds = 2
 	}
-	for players := 2; players <= 8; players++ {
+	for _, players := range []int{2, 3, 4, 5, 6, 7, 8, 9, 12, 16, 20, 24, 28, MaxPlayers} {
 		t.Run(fmt.Sprintf("%d players", players), func(t *testing.T) {
 			t.Parallel()
-			for i := range 3 * seeds {
+			n := 3 * seeds
+			if players > 8 { // large planets
+				n = seeds
+			}
+			for i := range n {
 				seed, size := i*7919+uint64(players), int(i%3)
 				s := planetspec.Generate(seed, 1, size, players)
 				cfg := systemConfig(seed*31, s)
@@ -37,18 +41,13 @@ func TestGeneratedSystemsWork(t *testing.T) {
 				} else if n := placesNearMetal(pl, 3*spawnClose); n < players {
 					t.Errorf("seed %d, size %d: only %d places far enough apart", seed, size, n)
 				}
-				if players <= generatedFair {
-					if _, err := Preview(cfg); err != nil {
-						t.Errorf("seed %d, size %d: %v", seed, size, err)
-					}
+				if _, err := Preview(cfg); err != nil {
+					t.Errorf("seed %d, size %d: %v", seed, size, err)
 				}
 			}
 		})
 	}
 }
-
-// generatedFair is up to how many players are checked for fair starts.
-const generatedFair = 8
 
 // placesNearMetal is how many metal clusters worth starting at there are on one landmass, all
 // at least gap apart.

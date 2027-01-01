@@ -270,6 +270,9 @@ func (v *unitView) describe(s *protocol.Snapshot) string {
 	if name == "" {
 		name = string(v.state.Def)
 	}
+	if seat, ok := seatOf(s, v.state.Owner, v.state.ID); ok {
+		return name + "   " + personName(v.state.Owner, seat)
+	}
 	return name + "   " + sideName(s, v.state.Owner)
 }
 

@@ -26,7 +26,7 @@ func TestGenerate(t *testing.T) {
 		if s.Fit() != s || s.Settle(0) != s {
 			fail("something had to be put right")
 		}
-		if s.Bodies() != n || s.Parent(1) != 0 || s.Home.Radius < float64(roomFor[players]) {
+		if s.Bodies() != n || s.Parent(1) != 0 || s.Home.Radius < float64(roomFor(players)) {
 			fail("not what was asked for")
 		}
 		if name := s.Home.Name; utf8.RuneCountInString(name) < 5 || strings.TrimSpace(name) != name {
@@ -62,7 +62,7 @@ func TestGenerate(t *testing.T) {
 		if n >= 8 {
 			giants[gas]++
 		}
-		if far > 39000 {
+		if far > 39000 && n <= manyBodies || far > 56000 {
 			fail("%v from the sun", far)
 		}
 	}
@@ -120,7 +120,7 @@ func TestGeneratedOrbitsAreEven(t *testing.T) {
 func TestGenerateIsTheSameEverywhere(t *testing.T) {
 	var h uint64
 	for seed := range uint64(300) {
-		s := Generate(seed, 1+int(seed%MaxBodies), int(seed%3), 1+int(seed%mostPlayers))
+		s := Generate(seed, 1+int(seed%10), int(seed%3), 1+int(seed%8)) // as many as there could be at first
 		h = fold(h, s.Home.Hash())
 		for _, m := range s.All() {
 			h = fold(h, m.HashMoon())
@@ -140,7 +140,7 @@ func TestGenerateIsTheSameEverywhere(t *testing.T) {
 			t.Errorf("%v", b.Check())
 		}
 	}
-	if s := Generate(1, 99, 7, 99); s.Bodies() != MaxBodies || math.Abs(s.Home.Radius-750) > 20 {
+	if s := Generate(1, 99, 7, 99); s.Bodies() != MaxBodies || s.Home.Radius != 1130 {
 		t.Errorf("the most there is: %d bodies, radius %v", s.Bodies(), s.Home.Radius)
 	}
 }

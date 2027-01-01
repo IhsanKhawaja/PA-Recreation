@@ -16,17 +16,13 @@ var landingFlag = flag.Bool("landing", false, "without the menu: choose where to
 // For pictures of the landing.
 var (
 	demoLandAt = flag.Float64("demo-land-at", 0, "with -landing: player 1 takes the marked spot by itself after this many seconds, and the allies one after the other before")
-	demoTeams  = flag.String("teams", "", `without the menu, with -demo-players: the players' teams, a digit each, like 1122`)
+	demoTeams  = flag.String("teams", "", `without the menu, with -demo-players: the players' teams, a digit each, like 1122, or 1,1,12, or 4x8 for four teams of eight`)
 )
 
 // demoTeamsConfig is Config.Teams from -teams.
 func demoTeamsConfig(cfg *sim.Config) {
-	if len(*demoTeams) != cfg.Players {
-		return
-	}
-	cfg.Teams = nil
-	for _, c := range *demoTeams {
-		cfg.Teams = append(cfg.Teams, uint8(c-'0'))
+	if t, err := sim.ParseTeams(*demoTeams); err == nil && len(t) == cfg.Players {
+		cfg.Teams = t
 	}
 }
 

@@ -21,7 +21,7 @@ import (
 var (
 	hordeKind   = flag.String("horde", "", "speed test: stage a battle between two huge armies, 'tiny' (500 small units a side), 'bombs' (3,000 Firecrackers a side, blowing up), 'large' (100 a side) or 'titans' (1,000 titan-size units in all)")
 	hordeSide   = flag.Int("horde-n", 0, "with -horde: units in each army (0 = the kind's own)")
-	hordeOwners = flag.Int("horde-owners", 2, "with -horde: how many players the units belong to, 2 to 8, half of them on each side")
+	hordeOwners = flag.Int("horde-owners", 2, "with -horde: how many players the units belong to, 2 to 32, half of them on each side")
 	hordeCam    = flag.String("horde-cam", "army", "with -horde: 'army' (both armies in view), 'front' (over the front line) 'close' (in the thick of it) or 'film' (from one to the other, for clips)")
 	hordeDist   = flag.Float64("horde-dist", 0, "with -horde: the camera this many planet radii from the planet's middle instead")
 	hordeWarm   = flag.Float64("horde-warm", 0, "with -horde: fight this many seconds before the window opens")

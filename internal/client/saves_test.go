@@ -185,7 +185,7 @@ func TestMatchesAreKept(t *testing.T) {
 func TestOddOrdersInAFile(t *testing.T) {
 	a := savesApp(t)
 	for i, c := range []protocol.Command{
-		{Player: 1, Kind: protocol.CmdMove, Pos: mathx.Vec3{X: 1e300}}, {Player: 9, Kind: protocol.CmdMove}, {Player: 1, Kind: 250},
+		{Player: 1, Kind: protocol.CmdMove, Pos: mathx.Vec3{X: 1e300}}, {Player: MaxSlots + 1, Kind: protocol.CmdMove}, {Player: 1, Kind: 250},
 		{Player: 1, Kind: protocol.CmdPatrol, Radius: -5}, {Player: 1, Kind: protocol.CmdMove, Units: []protocol.EntityID{3, 3}},
 		{Player: 1, Kind: protocol.CmdMove, Units: []protocol.EntityID{3, 4}, Pos: mathx.Vec3{X: 500.1}}, // a good one
 	} {
