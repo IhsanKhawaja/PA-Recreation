@@ -30,11 +30,11 @@ func TestFalloutViews(t *testing.T) {
 	}
 }
 
-// The beam is at its widest right at the start, gets thinner all the time, and ends with the circle.
+// The beam is at its widest when the sphere is open, gets thinner from then on, and ends with the circle.
 func TestFalloutBeam(t *testing.T) {
 	v := falloutView{radius: 150, opens: 1.25, lasts: 10}
 	was := math.Inf(1)
-	for v.t = 0.3; v.t < 11.25; v.t += 0.1 {
+	for v.t = v.opens; v.t < 11.25; v.t += 0.1 {
 		wide, power := v.beam()
 		if wide >= was || power <= 0 {
 			t.Fatalf("at %.1f s it is %v wide, after %v, and has %v", v.t, wide, was, power)

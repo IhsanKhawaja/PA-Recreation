@@ -75,6 +75,7 @@ func (v *falloutView) beam() (wide, power float64) {
 	rise := smoothstep(0, 0.15, v.t)
 	end := smoothstep(0, 0.7, v.left())
 	wide = (0.80 + 0.20*v.share() + 0.9*math.Exp(-1.8*v.t)) * (0.1 + 0.9*end)
+	wide = math.Min(wide, 0.35+1.9*v.front()) // no wider than the sphere while that opens
 	power = (1 + 0.8*math.Exp(-2.2*v.t)) * rise * end
 	return wide, power
 }
@@ -238,6 +239,7 @@ func (a *App) drawFallouts(alpha float64) {
 		s.set("hull", float32(hull))
 		s.set("power", float32(power))
 		s.set("top", float32(v.radius*v.front()))
+		s.set("joint", float32(0.55*smoothstep(0.5, 1, v.front())))
 		s.set("clock", float32(f.clock))
 		inside := off < 1.1*hull+2 && eye.Y > -10 && eye.Y < high+10
 		if inside {
@@ -599,7 +601,8 @@ uniform float hull;
 uniform float power;
 uniform float clock;
 uniform float near;
-uniform float top; // of the sphere that it comes out of
+uniform float top;   // of the sphere that it comes out of
+uniform float joint; // how much wider it is there
 out vec4 finalColor;
 NOISE
 void main() {
@@ -614,11 +617,11 @@ void main() {
     if (hi <= lo) discard;
     lo = min(max(lo, near), hi);
     vec3 p = eye + dir * clamp(t, lo, hi);
-    float k = clamp(p.y / high, 0.0, 1.0), flare = 1.0 + 0.55 * exp(-max(p.y - 0.93 * top, 0.0) / (0.10 * top + 1.0));
+    float k = clamp(p.y / high, 0.0, 1.0), flare = 1.0 + joint * exp(-max(p.y - 0.93 * top, 0.0) / (0.10 * top + 1.0));
     float d = length(p.xz) / flare;
     float rush = noise(vec2(p.y / wide * 0.35 - clock * 3.0, 3.0)) - 0.5; // it goes up
     float white = smoothstep(wide * (0.98 + 0.06 * rush), core * 0.80, d);
-    float blue = smoothstep(hull, 0.0, d); blue = blue * blue * blue * (0.9 + 0.35 * rush);
+    float blue = smoothstep(hull, 0.0, d); blue = blue * blue * blue * (0.9 + 0.35 * rush) * smoothstep(hull, 0.75 * hull, length(p.xz));
     float up = 1.0 - k; up = up * sqrt(up);
     BEAM
 }
