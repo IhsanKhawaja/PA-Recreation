@@ -83,6 +83,9 @@ type lookStage struct {
 // home planet it stands and the point it looks at, planet-local.
 var StageCam *[2]mathx.Vec3
 
+// StageBody is the body that StageCam and StagePath are about.
+var StageBody protocol.BodyID = 1
+
 // StagePath is the moving camera of such a scene: at t seconds, where it stands and what it
 // looks at, planet-local.
 var StagePath func(t float64) (at, to mathx.Vec3, fovy float64)
@@ -94,13 +97,13 @@ func (a *App) stageLook(alpha float64) {
 		return
 	}
 	if StagePath != nil {
-		o := a.bodyPos(1, alpha)
+		o := a.bodyPos(StageBody, alpha)
 		at, to, fovy := StagePath(float64(a.frameNo-1) / 60)
 		a.lookCam = &rl.Camera3D{Position: vec(o.Add(at)), Target: vec(o.Add(to)), Up: vec(to.Norm()), Fovy: float32(fovy), Projection: rl.CameraPerspective}
 		return
 	}
 	if StageCam != nil {
-		o := a.bodyPos(1, alpha)
+		o := a.bodyPos(StageBody, alpha)
 		a.lookCam = &rl.Camera3D{Position: vec(o.Add(StageCam[0])), Target: vec(o.Add(StageCam[1])), Up: vec(StageCam[1].Norm()), Fovy: 42, Projection: rl.CameraPerspective}
 		return
 	}

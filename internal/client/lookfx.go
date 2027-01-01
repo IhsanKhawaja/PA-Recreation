@@ -1053,7 +1053,8 @@ func (f *lookFX) prepare(a *App, r *lookRenderer, dt, alpha float64) {
 	f.step(dt)
 	f.each(a, r, dt, a.camView().Pos)
 	f.fallen(a, alpha, dt)
-	f.pods(a, alpha, dt) // drop.go
+	f.pods(a, alpha, dt)       // drop.go
+	f.engineBurn(a, alpha, dt) // engineburn.go
 	for m := range f.chunkMat {
 		for o := range f.chunkMat[m] {
 			f.chunkMat[m][o] = f.chunkMat[m][o][:0]

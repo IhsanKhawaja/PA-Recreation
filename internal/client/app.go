@@ -215,6 +215,7 @@ type App struct {
 	broken     []*brokenBody // planets that are breaking or have broken (planetbreak.go)
 	rough      *roughShader  // planetchunks.go
 	belts      beltDrawer    // beltdraw.go
+	burn       burnFX        // engineburn.go
 	jolt       mathx.Vec3    // how far the camera is shaken off its place this frame
 	podSky     mathx.Vec3    // the side of the sky the commanders' pods come from (drop.go)
 	podAt      uint64        // the tick the own one landed, 0 = it hasn't
@@ -689,8 +690,9 @@ func (a *App) Run() error {
 			a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		}
 		a.perf.lap(perfInput)
-		a.stageLook(alpha) // lookstage.go
-		a.direct(alpha)    // lookdirector.go
+		a.stageLook(alpha)       // lookstage.go
+		a.direct(alpha)          // lookdirector.go
+		a.stepBurn(alpha, frame) // engineburn.go
 		if (frameNo <= a.cfg.RecordFrom || a.cfg.RecordEvery > 1 && frameNo%a.cfg.RecordEvery != 0 || a.offFilm()) && a.lookOn() {
 			a.look.skip(a, alpha)
 			continue
@@ -1014,8 +1016,9 @@ func (a *App) draw(alpha float64) {
 			a.look.drawClouds(a, alpha)
 		}
 	}
-	a.drawBeltDust(alpha) // beltdraw.go
-	a.drawBreaking(alpha) // planetchunks.go
+	a.drawBeltDust(alpha)   // beltdraw.go
+	a.drawBreaking(alpha)   // planetchunks.go
+	a.drawEngineBurn(alpha) // engineburn.go
 	if high {
 		rl.EndShaderMode()
 	}
