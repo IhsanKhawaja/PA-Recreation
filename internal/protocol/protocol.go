@@ -465,6 +465,7 @@ type ProjectileState struct {
 // BodyState is a body's position and motion in system coordinates.
 type BodyState struct {
 	ID     BodyID
+	Name   string // that whoever made the system gave it, "" = none
 	Pos    mathx.Vec3
 	Vel    mathx.Vec3
 	Radius float64
@@ -672,6 +673,9 @@ type TerrainData struct {
 	Ground    []float64
 	Platforms []Platform
 	Growth    []Growth
+
+	// Starts are the cells where the players would start, only in a preview for the system creator.
+	Starts []int32
 }
 
 // Platform is a metal plate to build on (PD-5): flat on top, at one height, with

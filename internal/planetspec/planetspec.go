@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -46,13 +47,17 @@ type Knobs struct {
 	Wet      float64 // -1 desert, 1 rainforest
 	Trees    float64 // -1 none, 1 twice the usual, rocks too
 	Clumps   float64 // metal: -1 spread out one by one, 1 a few rich fields
+	Depth    float64 // how far down the ground under the water is: -1 shallow, 1 deep
 }
 
 // each lists the knobs with their names in a file.
 func (k *Knobs) each() []knob {
 	return []knob{{"rough", &k.Rough, KnobRange}, {"scale", &k.Scale, KnobRange}, {"plateaus", &k.Plateaus, KnobRange}, {"ravines", &k.Ravines, KnobRange},
-		{"craters", &k.Craters, CraterRange}, {"heat", &k.Heat, KnobRange}, {"wet", &k.Wet, KnobRange}, {"trees", &k.Trees, KnobRange}, {"clumps", &k.Clumps, KnobRange}}
+		{"craters", &k.Craters, CraterRange}, {"heat", &k.Heat, KnobRange}, {"wet", &k.Wet, KnobRange}, {"trees", &k.Trees, KnobRange}, {"clumps", &k.Clumps, KnobRange}, {depthKnob, &k.Depth, KnobRange}}
 }
+
+// depthKnob came later than the others.
+const depthKnob = "depth"
 
 type knob struct {
 	name string
@@ -63,7 +68,8 @@ type knob struct {
 // Spec is a designed planet: the one everybody starts on, or (as a Moon)
 // another body of its system.
 type Spec struct {
-	Name   string  // the first planet's is the whole system's; others need none
+	Name   string  // the first planet's is the whole system's; the others have none
+	Called string  // the planet's own name, "" = none
 	Seed   uint64  // the terrain's own seed: the match seed changes who starts where, not the planet
 	Radius float64 // world units
 	Water  float64 // fraction of the surface under water, or lava
@@ -73,11 +79,14 @@ type Spec struct {
 	Knobs  Knobs
 	Stamps Stamps // what was placed on it by hand (PD-5)
 	Start  bool   // players can start here too (Room): for a Moon, since everybody can on the first planet
+	Moved  bool   // its ground is the one that its seed gives the other sort of body: it was made as a moon and is the first planet now, or the other way around
+	Parts  int    // how many equal parts it has (symmetry.go), 0 = it is as it comes
 
 	// Where it is.
 	Around int     // what it circles: 0 = the usual (the first planet the sun, the others the first planet), AroundSun, or a body's number: 1 = the first planet, 2 = Moon[0] ...
 	Orbit  float64 // from the middle of that to its own, world units; 0 for the first planet = UsualSunOrbit
 	Tilt   float64 // of the orbit against the equator, degrees
+	Angle  float64 // where on its orbit a match finds it, degrees, more than 0; 0 = its seed says
 }
 
 // Moon is any body but the first planet.
@@ -108,6 +117,7 @@ var (
 	MetalRange  = Range{12, 400} // every player needs about twelve
 	KnobRange   = Range{-1, 1}
 	CraterRange = Range{0, 1}
+	AngleRange  = Range{0, 360}
 )
 
 // MaxName is the longest name, in characters.
@@ -146,24 +156,34 @@ func (s Spec) Typical(k Kind) Spec {
 	}
 	s.Knobs.Clumps = clumps
 	if k == Gas {
-		s.Knobs, s.Stamps, s.Start = Knobs{}, "", false
+		s.Knobs, s.Stamps, s.Start, s.Parts = Knobs{}, "", false, 0
 	}
 	return s
 }
 
 // Check says what is wrong with s as a first planet, or nil.
 func (s Spec) Check() error {
-	switch n := utf8.RuneCountInString(s.Name); {
-	case !strings.ContainsFunc(s.Name, func(r rune) bool { return unicode.IsGraphic(r) && !unicode.IsSpace(r) }):
+	if !strings.ContainsFunc(s.Name, func(r rune) bool { return unicode.IsGraphic(r) && !unicode.IsSpace(r) }) {
 		return errors.New("the planet has no name")
-	case n > MaxName:
-		return fmt.Errorf("the name has %d characters, at most %d fit", n, MaxName)
-	case !utf8.ValidString(s.Name) || strings.ContainsFunc(s.Name, unicode.IsControl):
-		return errors.New("the name has characters that can't be shown")
-	case s.Kind.Gas():
+	}
+	if err := checkName(s.Name); err != nil {
+		return err
+	}
+	if s.Kind.Gas() {
 		return errors.New("nobody can land on a gas giant: start on another planet")
 	}
 	return s.checkNumbers(true)
+}
+
+// checkName says why name, if it is one, can't be shown.
+func checkName(name string) error {
+	if n := utf8.RuneCountInString(name); n > MaxName {
+		return fmt.Errorf("the name has %d characters, at most %d fit", n, MaxName)
+	}
+	if !utf8.ValidString(name) || strings.ContainsFunc(name, unicode.IsControl) {
+		return errors.New("the name has characters that can't be shown")
+	}
+	return nil
 }
 
 // startLand is how much land a player needs for a start, square world units: about
@@ -199,12 +219,18 @@ func (s Spec) checkNumbers(home bool) error {
 		return errors.New("a planet of a type that this game doesn't have")
 	}
 	radius, metal := s.limits(home)
-	fs := []limited{{"radius", s.Radius, radius}, {"water", s.Water, WaterRange}, {"relief", s.Relief, ReliefRange}, {"metal", float64(s.Metal), metal}, {"tilt", s.Tilt, TiltRange}}
+	fs := []limited{{"radius", s.Radius, radius}, {"water", s.Water, WaterRange}, {"relief", s.Relief, ReliefRange}, {"metal", float64(s.Metal), metal}, {"tilt", s.Tilt, TiltRange}, {"angle", s.Angle, AngleRange}}
 	for _, k := range s.Knobs.each() {
 		fs = append(fs, limited{k.name, *k.v, k.r})
 	}
 	if err := inRange(fs); err != nil {
 		return err
+	}
+	if err := checkName(s.Called); err != nil {
+		return err
+	}
+	if !slices.Contains(Parts, s.Parts) || s.Parts != 0 && s.Kind.Gas() {
+		return fmt.Errorf("a planet can't have %d equal parts", s.Parts)
 	}
 	if s.Start && (home || s.Kind.Gas()) {
 		return errors.New("a planet is marked as a place to start that can't be")
@@ -249,7 +275,13 @@ func (s Spec) fit(home bool) Spec {
 	}
 	s.Stamps = s.Stamps.fit(s.Kind)
 	s.Start = s.Start && !home && !s.Kind.Gas()
-	s.Tilt = TiltRange.Clamp(s.Tilt)
+	s.Tilt, s.Angle = TiltRange.Clamp(s.Tilt), AngleRange.Clamp(s.Angle)
+	if !slices.Contains(Parts, s.Parts) || s.Kind.Gas() {
+		s.Parts = 0
+	}
+	if checkName(s.Called) != nil {
+		s.Called = ""
+	}
 	if home && s.Orbit == 0 {
 		return s
 	}
@@ -262,7 +294,7 @@ func (s Spec) fit(home bool) Spec {
 const hashSalt = 1
 
 // Hash identifies a first planet: two Specs have the same hash when they give the
-// same planet, so the name doesn't count. It is the same on every computer.
+// same planet, so the names don't count. It is the same on every computer.
 func (s Spec) Hash() uint64 {
 	s = s.Fit()
 	h := s.hashLand()
@@ -291,8 +323,19 @@ func (s *Spec) hashMore(h uint64) uint64 {
 	if s.Knobs != (Knobs{}) {
 		h = fold(h, 0x6b6e6f6273) // "knobs"
 		for _, k := range s.Knobs.each() {
-			h = fold(h, math.Float64bits(*k.v+0))
+			if k.name != depthKnob || *k.v != 0 {
+				h = fold(h, math.Float64bits(*k.v+0))
+			}
 		}
+	}
+	if s.Moved {
+		h = fold(h, 0x6d6f766564) // "moved"
+	}
+	if s.Parts != 0 {
+		h = fold(h, 0x7061727473, uint64(s.Parts)) // "parts"
+	}
+	if s.Angle != 0 {
+		h = fold(h, 0x616e676c65, math.Float64bits(s.Angle)) // "angle"
 	}
 	if s.Start {
 		h = fold(h, 0x7374617274) // "start"

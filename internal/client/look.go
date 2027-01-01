@@ -780,6 +780,9 @@ func seaStyle(k protocol.PlanetKind) float32 {
 
 // drawWater goes after every solid thing: it is see-through at the shore.
 func (r *lookRenderer) drawWater(a *App, alpha float64) {
+	if a.planetHidden() {
+		return
+	}
 	if a.skips("water") {
 		return
 	}
@@ -818,6 +821,9 @@ func (r *lookRenderer) clouds(a *App, alpha float64) (base, fade float64) {
 
 // drawClouds draws the focused body's clouds.
 func (r *lookRenderer) drawClouds(a *App, alpha float64) {
+	if a.planetHidden() {
+		return
+	}
 	base, fade := r.clouds(a, alpha)
 	if fade <= 0 {
 		return
