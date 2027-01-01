@@ -2903,5 +2903,5 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 ## 2027-01-01 18:00 — The Drone Burner is quicker, tougher and in
 - **Session/branch:** units/drone-burner (cloud thread)
 - **What was built:** 1,000 health instead of 720. Its explosion runs at 360 instead of 120 (`Blast.Speed`), so blast and sun are fully open after 0.45 seconds instead of 1.25. Its light is drawn in the frame of the body it is on, so that it stays in its place on a moon that engines turn.
-- **What the tests say about it:** WALKS
+- **What the tests say about it:** 20 walks each into a lightly guarded base: alone it arrives 0 times, behind an army 4, beside one 8 (720 health: 0, 3, 6). A usual guard stops it every time.
 - **How I steered / corrected the agent:** Ihsan: "for the drone burner make it make it's explosion grow thrice as fast, then merge it with 1000 hp."
