@@ -221,3 +221,42 @@ func headsFor(b *protocol.BodyState, to protocol.BodyID, at uint64) {
 }
 
 func launches(cmds []protocol.Command) []protocol.Command { return ofKind(cmds, protocol.CmdRam, "") }
+
+// When its planet and the enemy's will meet and there is no third one, the AI has no use for aircraft, and
+// in the last minutes everybody goes, however few they are and whatever there is to do at home.
+func TestTrappedAIGoesAllIn(t *testing.T) {
+	sc, p, moon, spot, on := gateScene(t)
+	sc.remove(1)
+	on(1, 1, defs.Commander, spot(6))
+	on(1, 300, defs.BotFactory, spot(6))
+	on(2, 220, defs.Teleporter, moon.Cells[moon.Neighbors[p.others[0].loc.Nearest(spot(1).Norm())][0]].Scale(moon.Radius))
+	sc.add(2, 221, defs.Teleporter, sc.at(150, 3), 0)
+	for i := range 3 {
+		sc.add(2, protocol.EntityID(400+i), defs.VehicleTank, sc.at(50, float64(i)), 0)
+	}
+	const crash = 15 * 1200
+	think := func(tick uint64) []protocol.Command {
+		s := rich(sc, tick)
+		s.Bodies = []protocol.BodyState{{ID: sc.td.Body, Hit: sim.MoonID, HitAt: crash, Crossing: true}, {ID: sim.MoonID, Hit: sc.td.Body, HitAt: crash, Crossing: true}}
+		return p.Think(s)
+	}
+	sent := func(cmds []protocol.Command) (n int) {
+		for _, c := range cmds {
+			if c.Kind == protocol.CmdAttackMove && c.Body == sim.MoonID {
+				n += len(c.Units)
+			}
+		}
+		return n
+	}
+	early := think(crash - allInBefore - reaimEvery)
+	if !p.trapped() || p.desperate() || sent(early) != 0 {
+		t.Fatalf("trapped %v, desperate %v, %d sent", p.trapped(), p.desperate(), sent(early))
+	}
+	late := think(crash - allInBefore)
+	if !p.desperate() || sent(late) != 3 {
+		t.Errorf("desperate %v, %d of 3 sent", p.desperate(), sent(late))
+	}
+	if c := ofKind(append(early, late...), protocol.CmdBuild, defs.AirFactory); len(c) != 0 {
+		t.Errorf("aircraft don't get there: %+v", c)
+	}
+}
