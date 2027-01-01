@@ -2828,6 +2828,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Joined with the rules:** asteroids of a match come out of the belt that is drawn. Another thread's helper had built a creator page for belts too; this one stayed, with the systems list and a fix for a second sun behind the map from the other.
 - **Pictures:** `docs/screenshots/belt-*.jpg`, `collision-*.jpg` (`-demo-menu setup-belt`, `designer-belt`, `designer-path`, `setup-path`; `-demo-belt`, `-demo-comes`)
 - **What went wrong:** the first asteroids were far darker than the rocks beside them. The test for numbers that could round differently on another computer found four in the new code.
+- **An old crash, found on the way:** with 768 units or more in view, the cores that share the work on their legs also shared a plain map. The first time a kind of walker came close, two of them could write it at once, and the game ended ("concurrent map read and map write"). It is in 0.6.0 too. Fixed in `client/walker.go`, with a test.
+- **Checked:** 40 usual matches are the same as on main to the letter. 8 matches of two computers on Stone Rain, which has a belt, all ended, after 24 minutes on average. 8 on Collision Course: 3 were won before the crash, 5 ended in a tie at 14:57. All tests pass but five that wait for the Planet Engine's picture, icon and key.
+- **Speed**, 1,000 units on a computer without a graphics card, with a belt against without: Low 158 ms a frame against 148, in the system view 97 against 86; High 1,144 against 1,121, in the system view 230 against 205.
 - **Guesses:** in `ASKS.md`.
 - **Not known:** how it looks and how fast it is on a real graphics card.
 - **How I steered / corrected the agent:** Ihsan: "Build both.", then "one example is 2 planets spawning on the same orbit path but heading different directions. so you had 15 minutes ish to kill them before both of you die and tie".
