@@ -359,3 +359,11 @@ p2 begins an engine on body 3 at 25.4
 ## 3. The usual 40 matches, main (20229a7) against 80c3013
 
 **same**: identical output. Took 29 s.
+
+## 6. Job 1 on 5a5c485 (the code of c816ae0)
+
+All pass: `go vet` clean, gofmt empty, 29 packages ok. Took 187 s.
+
+## 4. Speed: a note first
+
+`/tmp/perf.json` as written in job 4 (`{"vsync":false,"fps_cap":0}`) leaves vsync on, because the game reads those two under `"graphics"` (internal/client/settings.go). Every run came out at 55 FPS. It is running again with `{"graphics":{"vsync":false,"fps_cap":0}}`; the numbers follow in the next commit.
