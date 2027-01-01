@@ -137,7 +137,7 @@ func (f *film) leftOut() bool {
 func (f *film) counts() bool { return !f.hidden && f.part == f.now && f.n%f.lapse == 0 }
 
 func (f *film) save() {
-	if f.leftOut() {
+	if f.leftOut() || f.n <= 1 { // the first picture is still that of the loading screen
 		return
 	}
 	f.saved++
