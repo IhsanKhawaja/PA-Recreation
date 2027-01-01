@@ -86,7 +86,7 @@ func TestSmash(t *testing.T) {
 	if b.Ram.To != 1 || b.Ram.By != 1 || b.Hit != 1 || b.HitAt < b.Ram.End-20 || b.HitAt > b.Ram.End {
 		t.Fatalf("the other player sees %+v", b)
 	}
-	if secs := float64(b.Ram.End-b.Ram.Start) / TickRate; secs != 32 {
+	if secs := float64(b.Ram.End-b.Ram.Start) / TickRate; secs != 25 {
 		t.Errorf("it takes %v s", secs)
 	}
 	rideOut(t, w, 2000, func() bool { return w.Bodies[1].Ends != 0 })

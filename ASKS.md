@@ -95,7 +95,7 @@ delete the row. Agents: add a row whenever you guess a number.
 | Two planets on one path: when they hit | as the creator says, 14:57 in Collision Course | Ihsan: "15 minutes ish" | In game |
 | Planet Engine: cost and health | 40,000 metal, 20,000 health, advanced fabricators | Titans' Halley (palobby.com/units/json) | In game |
 | Planet Engine: how many a body takes | 3 for an asteroid; for a moon 5 below radius 200, 6 below 250 and 7 above, all moons with ground in made-up systems; as the creator says elsewhere; none for planets | Ihsan: "3 for asteroids and 5 - 7 for moons depending on size"; the sizes are mine | In game |
-| A body on its way: how long it takes | 32 s for a close moon onto its own planet, 2:30 around the sun, never more than 2:45; nearly three times as fast at the end as on average when it is close, twice from far away | Ihsan found 75 s slow "for one so close"; the numbers are mine, I found none of Titans' | In game |
+| A body on its way: how long it takes | 25 s for a close moon onto its own planet, 2:30 around the sun, never more than 2:40; nearly three times as fast at the end as on average when it is close, twice from far away | Ihsan found 75 s slow "for one so close"; the numbers are mine, I found none of Titans' | In game |
 | A body on its way: until when it can be stopped | until 5 s before it hits | Mine, as with the Worldbreaker | In game |
 | The landing phase before two planets meet | they stand still, so the 15 minutes begin with the match | Mine | In game |
 
