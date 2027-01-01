@@ -1123,7 +1123,8 @@ void main() {
         vec3 V = normalize(camPos - fragPos);
         c += albedo * vec3(1.1, 1.25, 0.5) * s.sun * shade * pow(max(dot(-V, s.L), 0.0), 3.0) * 0.28 * fragAO;
     }
-    finalColor = outColor(haze(s, fogged(c, fragSeen), fragPos), 1.0);
+    c = fogged(c, fragSeen);
+    finalColor = outColor(moon * fragClime.w > 0.5 ? c : haze(s, c, fragPos), 1.0);
 }
 `
 

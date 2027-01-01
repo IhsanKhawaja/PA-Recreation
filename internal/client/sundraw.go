@@ -70,6 +70,9 @@ func (a *App) drawSun(cam rl.Camera3D) {
 func (a *App) drawOrbitRings(alpha float64) {
 	sun := sunPosition(a.curr)
 	for _, b := range a.curr.Bodies {
+		if a.onBelt(&b) { // the belt shows it
+			continue
+		}
 		center, vel := sun, b.Vel
 		if p, ok := findBody(a.curr, b.Parent); ok {
 			center, vel = a.bodyPos(p.ID, alpha), b.Vel.Sub(p.Vel)

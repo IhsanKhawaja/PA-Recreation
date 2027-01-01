@@ -6,6 +6,7 @@ import (
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -70,6 +71,27 @@ func beltRocks(b beltRing, n int) (rocks []beltRock, from [beltSectors + 1]int) 
 	}
 	from[beltSectors] = len(rocks)
 	return rocks, from
+}
+
+// A body around the sun this close to a belt's middle, and no larger than this, is one of its
+// asteroids.
+const (
+	beltCatch   = 400.0
+	beltLargest = 260.0
+)
+
+// onBelt reports whether b is an asteroid that is still in its belt.
+func (a *App) onBelt(b *protocol.BodyState) bool {
+	if b.Parent != 0 || b.Radius > beltLargest {
+		return false
+	}
+	far := b.Pos.Dist(sunPosition(a.curr))
+	for _, r := range a.beltRings() {
+		if math.Abs(far-r.orbit) < beltCatch {
+			return true
+		}
+	}
+	return false
 }
 
 // beltFaces is how many different shapes the rocks have.
