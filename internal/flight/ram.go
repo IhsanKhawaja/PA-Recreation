@@ -121,6 +121,9 @@ func (r Ram) At(from, to mathx.Vec3, done float64) mathx.Vec3 {
 	}
 	s := r.gone(all, done)
 	rel := r.across(from, to, s).Sub(to)
+	if r.Sun { // over what circles the sun on the way there
+		rel.Y += float64(math.Min(float64(0.07*r.way(from, to)), lift) * float64(16*float64(s*s)*float64((1-s)*(1-s))))
+	}
 	if r.Aside != (mathx.Vec3{}) {
 		rel = rel.Add(r.Aside.Scale(r.swing(float64(all * s))))
 	}
@@ -148,6 +151,9 @@ func (r Ram) gone(all, done float64) float64 {
 	even := 0.25 + 0.85*all/(all+float64(20*r.Touch))
 	return float64(float64(done*done) * (even + float64((1-even)*done)))
 }
+
+// lift is how high above the other orbits it goes, at most.
+const lift = 2600
 
 // Clear is how far from its planet a moon that is sent off keeps, both measured from their skies.
 const Clear = 250
