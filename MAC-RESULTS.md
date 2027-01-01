@@ -224,10 +224,31 @@ wins: p1 17, p2 23, draws 0, unfinished 0 (of 40)
 
 ## D. Speed with the white sun (8e8546a, nothing else running)
 
-`-settings` with `{"graphics":{"vsync":false,"fps_cap":0}}`: the file as written in job 4 (`{"vsync":false,"fps_cap":0}`) leaves vsync on, because the game reads those two under `"graphics"`, and every run would sit at 55 FPS. 1280x800, camera front, 20 s each, 500 s in all.
+`-settings` with `{"graphics":{"vsync":false,"fps_cap":0}}`: the file as written in job 4 (`{"vsync":false,"fps_cap":0}`) leaves vsync on, because the game reads those two under `"graphics"`, so every run would be capped (on mac/halley they all sat at 55 FPS). 1280x800, camera front, 20 s each, 500 s in all.
 
 | run (kind, look, burners) | FPS | slowest frame ms | slowest second FPS |
 |---|---|---|---|
+| tiny low 0 | 302.0 | 8.13 | 267 |
+| tiny low 1 | 348.3 | 7.38 | 320 |
+| tiny low 4 | 370.6 | 10.08 | 284 |
+| large low 0 | 417.9 | 8.98 | 330 |
+| large low 1 | 430.6 | 6.79 | 361 |
+| large low 4 | 395.2 | 7.95 | 271 |
+| titans low 0 | 232.5 | 10.55 | 217 |
+| titans low 1 | 229.9 | 9.69 | 222 |
+| titans low 4 | 220.3 | 10.51 | 204 |
+| tiny high 0 | 95.4 | 17.33 | 80 |
+| tiny high 1 | 95.1 | 18.32 | 64 |
+| tiny high 4 | 94.9 | 28.61 | 58 |
+| large high 0 | 93.7 | 18.96 | 67 |
+| large high 1 | 95.1 | 18.56 | 66 |
+| large high 4 | 92.4 | 24.69 | 60 |
+| titans high 0 | 80.8 | 20.13 | 64 |
+| titans high 1 | 76.4 | 20.61 | 60 |
+| titans high 4 | 80.3 | 21.28 | 61 |
+| tiny high 4, -perf-skip fallout | 117.9 | 22.35 | 61 |
+| large high 4, -perf-skip fallout | 111.0 | 20.98 | 59 |
+| titans high 4, -perf-skip fallout | 90.0 | 21.97 | 61 |
 
 On High with 4 burners the fallout costs about 20% with tiny (94.9 against 117.9 FPS without it), 17% with large and 11% with titans. The slowest frames on High with 4 burners: 28.6 ms (tiny) and 24.7 ms (large); the slowest seconds stay at 58 to 61 FPS, about what High gives without burners in the heaviest seconds.
 
