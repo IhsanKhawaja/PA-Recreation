@@ -442,6 +442,9 @@ func (st *GameSetup) pickSystem(i int, systems []planetspec.System) {
 	case j < len(systems):
 		s := systems[j]
 		st.Design, st.Designed, st.Starts = &s, true, 0
+		if s.Starts() > 1 && collideText(&s) != "" {
+			st.Land = 2 // one side on each planet: away from people
+		}
 	default: // the one that isn't in it
 		if !st.Designed {
 			st.Starts = 0

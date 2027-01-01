@@ -361,6 +361,11 @@ func (s *System) checkOrbits() error {
 			if s.Parent(m) == s.Parent(n) && !s.meet(m, n) && math.Abs(o-s.OrbitOf(m)) < s.reach(m)+s.reach(n) {
 				return fmt.Errorf("%s and %s are too close together: move one of them", s.called(m), s.called(n))
 			}
+			if s.meet(m, n) {
+				if t, _ := s.Meets(n); t == 0 {
+					return fmt.Errorf("%s and %s begin on top of each other: change an angle", s.called(m), s.called(n))
+				}
+			}
 		}
 	}
 	return nil

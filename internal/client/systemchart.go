@@ -229,7 +229,7 @@ func (c *chart) drop(s planetspec.System, n int, p place2) planetspec.System {
 	if to > 0 {
 		far /= math.Max(c.wide, 1)
 	}
-	b.Orbit = s.OrbitRangeOf(n).Clamp(math.Round(far/round) * round)
+	s.SetOrbit(n, s.OrbitRangeOf(n).Clamp(math.Round(far/round)*round))
 	deg := math.Round(math.Atan2(p.z-at[to].z, p.x-at[to].x) * 180 / math.Pi)
 	if deg <= 0 {
 		deg += 360
@@ -248,7 +248,7 @@ func (c *chart) drop(s planetspec.System, n int, p place2) planetspec.System {
 
 // take puts a planet in the hand: the next click on the map puts it into the system.
 func (d *designer) take(s planetspec.Spec) {
-	s.Name, s.Around, s.Orbit, s.Tilt, s.Angle, s.Start = "", 0, 0, 0, 0, false
+	s.Name, s.Around, s.Orbit, s.Tilt, s.Angle, s.Back, s.Start = "", 0, 0, 0, 0, false, false
 	s = s.FitMoon()
 	d.tab, d.map2.hand, d.gallery.on = tabOrbit, &s, false
 	d.changed()
@@ -267,7 +267,7 @@ func (d *designer) putDown(p place2) (planetspec.System, int) {
 
 // addAnywhere puts s on the nearest free orbit.
 func (d *designer) addAnywhere(s planetspec.Spec) {
-	s.Name, s.Angle, s.Start = "", 0, false
+	s.Name, s.Angle, s.Back, s.Start = "", 0, false, false
 	m := d.sys.NewMoon(s.Seed)
 	s.Around, s.Orbit, s.Tilt = m.Around, m.Orbit, m.Tilt
 	if !d.sys.Add(s.FitMoon()) {
@@ -391,7 +391,10 @@ func (a *App) drawChart(c *chart, s *planetspec.System, sel int) {
 		} else if n == c.over {
 			col = rl.Fade(lightCol, 0.6)
 		}
-		c.drawRing(at[s.Parent(n)], at[n], col)
+		c.drawRing(at[s.Parent(n)], at[n], col, s.Body(n).Back)
+	}
+	for n := 1; n <= s.Bodies(); n++ {
+		c.drawMeeting(s, at[:], n)
 	}
 	sun := c.toScreen(place2{})
 	r := float32(math.Max(2.5*s.Home.Radius*c.scale, 8))
@@ -423,8 +426,39 @@ func (a *App) findAngles(c *chart, s *planetspec.System) {
 	}
 }
 
-// drawRing draws the orbit around mid that goes through on, brighter behind the planet.
-func (c *chart) drawRing(mid, on place2, col rl.Color) {
+// meetClock is ticks as minutes and seconds.
+func meetClock(ticks int) string { return fmt.Sprintf("%d:%02d", ticks/20/60, ticks/20%60) }
+
+// drawMeeting marks where and when body n and the one on its path hit each other.
+func (c *chart) drawMeeting(s *planetspec.System, at []place2, n int) {
+	m := s.Against(n)
+	ticks, ok := s.Meets(n)
+	if !ok || s.Body(n).Back { // once for the two
+		return
+	}
+	mid, on := at[s.Parent(n)], at[n]
+	r := mid.to(on)
+	from := math.Atan2(on.z-mid.z, on.x-mid.x)
+	apart := math.Mod(math.Atan2(at[m].z-mid.z, at[m].x-mid.x)-from+4*math.Pi, 2*math.Pi)
+	sin, cos := math.Sincos(from + apart/2)
+	p := c.toScreen(place2{mid.x + r*cos, mid.z + r*sin})
+	glowDot(p, 26, rl.Fade(designBad, 0.45))
+	for i := range 8 { // a burst
+		sin, cos := math.Sincos(float64(i) * math.Pi / 4)
+		far := float32(12)
+		if i%2 == 1 {
+			far = 7
+		}
+		softLine([]rl.Vector2{{X: p.X + 4*float32(cos), Y: p.Y + 4*float32(sin)}, {X: p.X + far*float32(cos), Y: p.Y + far*float32(sin)}}, 2, designBad, nil)
+	}
+	text := meetClock(ticks)
+	w := float32(measureText(text, 17)) // outside of the path
+	shadowText(faceBody, text, int32(p.X+float32(cos)*(18+w/2)-w/2), int32(p.Y+float32(sin)*26)-8, 17, designBad)
+}
+
+// drawRing draws the orbit around mid that goes through on, brighter behind the planet, which
+// goes the other way with back.
+func (c *chart) drawRing(mid, on place2, col rl.Color, back bool) {
 	m, p := c.toScreen(mid), c.toScreen(on)
 	r := float64(rl.Vector2Distance(m, p))
 	from := math.Atan2(float64(p.Y-m.Y), float64(p.X-m.X))
@@ -435,7 +469,13 @@ func (c *chart) drawRing(mid, on place2, col rl.Color) {
 	flush := func() {
 		if len(pts) > 1 {
 			start := first
-			softLine(pts, 1.5, col, func(i int) float32 { return 0.4 + 0.6*float32(start+i)/float32(n) })
+			softLine(pts, 1.5, col, func(i int) float32 {
+				t := float32(start+i) / float32(n)
+				if back {
+					t = 1 - t
+				}
+				return 0.4 + 0.6*t
+			})
 		}
 		pts = pts[:0]
 	}

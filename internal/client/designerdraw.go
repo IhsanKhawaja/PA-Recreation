@@ -120,8 +120,10 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	d.seed = wRect{l.left + label, l.page, 190, designRowH}
 	d.random.R = wRect{l.left + label + 198, l.page, inner - label - 198, designRowH}
 	d.parts.R = wRect{l.left + label, l.page + designRowStep, inner - label, designRowH}
-	d.other.R = wRect{l.left, l.page + designPage - designRowH + 2, inner, designRowH - 4}
-	d.around.R = wRect{l.left + label, l.page, inner - label, designRowH - 6} // its list of up to ten just fits the smallest window
+	d.other.R = wRect{d.undoB.R.X - 92 - 16, l.panel.Y + 12, 92, 36}
+	half := float32(inner-label-8) / 2
+	d.way.R = wRect{l.left + label + half + 8, l.page, half, designRowH - 6}
+	d.around.R = wRect{l.left + label, l.page, half, designRowH - 6} // its list of up to ten just fits the smallest window
 	y := l.page
 	if d.tab == tabOrbit || d.tab == tabLand && !d.spec().Kind.Gas() { // a row of its own over the sliders
 		y += designRowStep
@@ -205,6 +207,9 @@ func (d *designer) about() string {
 		what := "the sun"
 		if p := d.sys.Parent(n); p > 0 {
 			what = "planet " + strconv.Itoa(p)
+		}
+		if t, ok := d.sys.Meets(n); ok {
+			return fmt.Sprintf("Hits planet %d after %s", d.sys.Against(n), meetClock(t))
 		}
 		return fmt.Sprintf("Around %s in %.0f minutes", what, orbitMinutes(&d.sys, n))
 	}
@@ -349,6 +354,7 @@ func (a *App) drawDesigner(sw, sh int32) {
 	}
 	if d.shown(dsAround) {
 		drawDropdown(&d.around, d.focus.Cur == dsAround)
+		drawDropdown(&d.way, d.focus.Cur == dsWay)
 	}
 	if d.shown(dsParts) {
 		drawDropdown(&d.parts, d.focus.Cur == dsParts)
@@ -379,7 +385,7 @@ func (a *App) drawDesigner(sw, sh int32) {
 		top := l.panel.Y + 50
 		fillRect(rl.NewRectangle(l.panel.X+1, top, l.panel.W-2, l.status-top), rl.NewColor(3, 19, 24, 170))
 	}
-	for _, list := range []*Dropdown{&d.around, &d.parts, &d.kind} {
+	for _, list := range []*Dropdown{&d.around, &d.way, &d.parts, &d.kind} {
 		drawDropdownList(list)
 	}
 	if d.gallery.on {
@@ -478,6 +484,14 @@ func (d *designer) orbitMap(r wRect) []mapBody {
 		around := kids(p)
 		for i, k := range around {
 			own := reach(k)
+			if m := d.sys.Against(k); m > 0 && at[m].ring > 0 { // on the other's path, across from it
+				c := circle{2*at[p].x - at[m].x, 2*at[p].y - at[m].y, dot(k), at[m].ring}
+				if at[k] = c; p == 0 {
+					lo = [2]float64{math.Min(lo[0], c.x-own), math.Min(lo[1], c.y-own)}
+					hi = [2]float64{math.Max(hi[0], c.x+own), math.Max(hi[1], c.y+own)}
+				}
+				continue
+			}
 			ring := out + gap + own
 			out += gap + 2*own
 			turn := float64(i)*2.2 - 0.6 + float64(p)*0.9
