@@ -72,8 +72,12 @@ func stageEngine(w *sim.World, game client.Sim, focus *int) {
 	}
 	var ids []protocol.EntityID
 	var first *sim.Unit
-	for i := range b.Engines {
-		if u := put(defs.PlanetEngine, 75*float64(i), 20*float64(i)); u != nil {
+	for i := range b.Engines { // one, and the others in a ring around it
+		x, z := 0.0, 0.0
+		if i > 0 {
+			z, x = math.Sincos(float64(i-1) * math.Pi / 3)
+		}
+		if u := put(defs.PlanetEngine, 66*x, 66*z); u != nil {
 			ids = append(ids, u.ID)
 			if first == nil {
 				first = u
@@ -84,10 +88,10 @@ func stageEngine(w *sim.World, game client.Sim, focus *int) {
 		os.Exit(2)
 	}
 	for i := range 5 { // for its size
-		put([]protocol.DefID{defs.VehicleTank, defs.BotAssault, defs.VehicleFabricator}[i%3], -44+float64(i)*11, -46-float64(i%2)*9)
+		put([]protocol.DefID{defs.VehicleTank, defs.BotAssault, defs.VehicleFabricator}[i%3], -64+float64(i)*11, -104-float64(i%2)*9)
 	}
-	put(defs.EnergyPlant, -52, 8)
-	put(defs.AdvTurret, -40, 40)
+	put(defs.EnergyPlant, 8, -112)
+	put(defs.AdvTurret, -108, 20)
 	if *demoEngineAt >= 0 {
 		at := b.Pos.Sub(to.Pos).Norm()
 		game.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdRam, Units: ids, Body: to.ID, Pos: at.Scale(to.Radius)}})
