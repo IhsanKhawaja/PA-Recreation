@@ -982,7 +982,7 @@ func (a *App) draw(alpha float64) {
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
 	near := a.unitsShown(a.frame)
-	if near {                                                       // CAM1: units are hidden in system view; I1 icons overlay the models (AT1), they no longer replace them
+	if near { // CAM1: units are hidden in system view; I1 icons overlay the models (AT1), they no longer replace them
 		if high {
 			a.look.setGain(lightPoolGain)
 		}
