@@ -265,6 +265,12 @@ func main() {
 		}
 	}
 
+	if *demoArea != "" && *shot != "" { // demoarea.go
+		if dir, ok := stageArea(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
 	// -demo-eclipse steps to the next solar eclipse and looks at it from the sun's side.
 	if *demoEcl && *shot != "" {
 		if dir, ok := demoEclipse(world, game); ok && *yaw == 0 && *pitch == 0 {

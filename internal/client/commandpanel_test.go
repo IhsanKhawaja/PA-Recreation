@@ -58,7 +58,7 @@ func TestOrderPicturesKept(t *testing.T) {
 	defer func(k float64) { hudK = k }(hudK)
 	hudK = hudScaleFor(1280, 800)
 	m := mapRect(1280, 800)
-	slots, buttons := orderRects(orderCols*orderRows, m), slices.Clone(commandButtons)
+	slots, buttons := orderRects(orderCols*orderRows, m), slices.Clone(commandButtons[:orderCols*orderRows])
 	away, on := screenPt{10, 10}, screenPt{slots[1].Min.X + 5, slots[1].Min.Y + 5}
 	was := orderPictures(nil, buttons, slots, modeNone, away)
 	if len(was) != len(buttons) {
@@ -85,7 +85,7 @@ func TestOrderPicturesKept(t *testing.T) {
 // The tooltips show each button's current binding.
 func TestCommandButtonHotkeys(t *testing.T) {
 	keys := DefaultActionMap()
-	want := []string{"Q", "A", "P", "C", ",", "D", "S", "H"}
+	want := []string{"Q", "A", "P", "C", ",", "[", "]", "]", "D", "S", "H"}
 	for i, b := range commandButtons {
 		if got := buttonHotkey(b, keys); got != want[i] {
 			t.Errorf("%s shows %q, want %q", b.label, got, want[i])
@@ -303,7 +303,7 @@ func TestReclaimCommands(t *testing.T) {
 	for _, c := range []struct {
 		sel  selection
 		want string
-	}{{selection{1}, "Move Attack Patrol Reclaim Repair Uber Cannon Stop Hold position Fire at will Power: on "}, {selection{2, 4}, "Move Attack Patrol Stop Hold position Fire at will Power: on Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Repair Stop Hold position Fire at will Power: on "}} {
+	}{{selection{1}, "Move Attack Patrol Reclaim Repair Assist Uber Cannon Stop Fire at will Power: on "}, {selection{2, 4}, "Move Attack Patrol Stop Hold position Fire at will Power: on Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Repair Assist Stop Hold position Fire at will Power: on "}} {
 		if got := labels(c.sel); got != c.want {
 			t.Errorf("buttons for %v: %q, want %q", c.sel, got, c.want)
 		}

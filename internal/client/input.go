@@ -21,6 +21,7 @@ type inputState struct {
 	clicks      clickTracker // double-click detection (G2)
 	attackMode  bool         // A was pressed: the next right-click is an attack-move
 	moveMode    bool         // Q / Move button (G14): the next ground click is a move
+	help        orderMode    // Assist, Load or Unload (areahelp.go), else modeNone
 	patrolMode  bool         // P / Patrol button (G14): the next ground press-and-drag is a patrol
 	specialMode bool         // D / Uber Cannon button (R3): the next click fires the special weapon there
 	patrol      patrolDrag   // the patrol or reclaim circle being dragged (G14, R6)
@@ -92,6 +93,8 @@ func (in *inputState) mode() orderMode {
 		return modeReclaim
 	case in.repairMode:
 		return modeRepair
+	case in.help != modeNone:
+		return in.help
 	case in.specialMode:
 		return modeSpecial
 	case in.moveMode:
@@ -110,6 +113,9 @@ func (in *inputState) setMode(m orderMode) {
 	}
 	in.moveMode, in.attackMode, in.patrolMode, in.reclaimMode, in.specialMode = m == modeMove, m == modeAttack, m == modePatrol, m == modeReclaim, m == modeSpecial
 	in.repairMode = m == modeRepair
+	if in.help = modeNone; m == modeAssist || m == modeLoad || m == modeUnload {
+		in.help = m
+	}
 	in.patrol, in.queued = patrolDrag{}, false
 }
 
@@ -408,6 +414,15 @@ func (a *App) handleInput(alpha float64) {
 			} else if a.hover.ok { // G14: a right click patrols (or reclaims, R6) the click-radius circle
 				a.givePatrol(a.hover.planet.body, a.hover.local, patrolClickRadius, shift)
 			}
+		case in.help != modeNone:
+			if a.hover.ok {
+				var on protocol.EntityID
+				if a.hoverUnit >= 0 {
+					on = a.units[a.hoverUnit].state.ID
+				}
+				a.pending = append(a.pending, a.helpOne(in.help, on, a.hover.planet.body, a.hover.local, shift)...)
+				in.orderGiven(shift)
+			}
 		case in.specialMode:
 			a.fireSpecial(shift)
 		default:
@@ -491,6 +506,18 @@ func (a *App) doAction(act action, shift bool) {
 		in.setMode(a.armed(modeReclaim))
 	case actRepair:
 		in.setMode(a.armed(modeRepair))
+	case actAssist:
+		in.setMode(a.armed(modeAssist))
+	case actLoad:
+		in.setMode(a.armed(modeLoad))
+	case actUnload:
+		in.setMode(a.armed(modeUnload))
+	case actLoadKey:
+		m := a.armed(modeUnload)
+		if in.mode() == modeUnload && a.armed(modeLoad) != modeNone || m == modeNone {
+			m = a.armed(modeLoad)
+		}
+		in.setMode(m)
 	case actSpecial:
 		in.setMode(a.armed(modeSpecial))
 	case actPower:

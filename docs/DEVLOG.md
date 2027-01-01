@@ -2677,3 +2677,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The first version drew the arrows before the panels as well, and the shade around the panels dimmed them.
 - **Not known:** the speed on a real graphics card; the shader reads the texture as often as before. The tutorial's marks over places on the ground can still lie over a panel: left alone, since there they are the instruction. From orbit the clouds use a pattern of their own, in which no mirror image could be seen, so it is unchanged.
 - **How I steered / corrected the agent:** Ihsan: "Fix both".
+
+## 2026-12-31 22:20 — Helping, loading and unloading over an area
+- **Session/branch:** `client/area-orders` (cloud thread)
+- **How Titans has it:** Assist, Load and Unload are buttons of their own, and any order can be dragged into a circle, past the edge for the whole planet.
+- **What was built:** The three buttons, each for a click or a circle. Builders share out what is in it, go on to the other building sites, and stay with a factory at the end. Each transport takes the closest unit that is left, fighting units before builders and the commander last. Loads come down spread over the circle, never on water. Right clicks do what they did.
+- **Mine, not Titans':** how the work is shared out, since nothing says how Titans does it. The keys `[` (Assist) and `]` (Load or Unload, again for the other): every letter belongs to some build menu. With the commander selected there is one button too many, so Hold position has only its key there.
+- **What worked:** The simulation needed nothing new, so no match is different.
+- **Not known:** how it feels by hand; tested by script and pictures only.
+- **Pictures:** `docs/screenshots/area-assist.jpg`, `area-load.jpg`, `area-unload.jpg` (`-demo-area assist`, `assist-given` and so on, with `-ai=false`)
+- **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] etc."
