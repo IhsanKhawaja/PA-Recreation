@@ -17,10 +17,11 @@ var (
 )
 
 // graphsLayout is the page on a sw x sh window: its plate and the four wells.
-func graphsLayout(sw, sh float64) (page screenRect, wells [4]screenRect, back screenRect) {
+func graphsLayout(sw, sh float64, players int) (page screenRect, wells [4]screenRect, back screenRect) {
 	w, h := math.Min(sw-32, 1200), math.Min(sh-32, 744)
 	page = boxAt(math.Round((sw-w)/2), math.Round((sh-h)/2), w, h)
-	const pad, gap, head, foot = 28.0, 14.0, 118.0, 66.0
+	const pad, gap, foot = 28.0, 14.0, 66.0
+	head := 118 + 20*float64(max(killRows(players)-2, 0))
 	cw, ch := math.Floor((w-2*pad-gap)/2), math.Floor((h-head-foot-gap)/2)
 	for i := range wells {
 		wells[i] = boxAt(page.Min.X+pad+float64(i%2)*(cw+gap), page.Min.Y+head+float64(i/2)*(ch+gap), cw, ch)
@@ -45,7 +46,7 @@ func (a *App) drawGraphsButton(x, y, w int32) {
 func (a *App) drawGraphs() {
 	sw, sh := winW(), winH()
 	fillBox(0, 0, int32(sw)+1, int32(sh)+1, rl.NewColor(0, 0, 0, 170))
-	page, wells, back := graphsLayout(sw, sh)
+	page, wells, back := graphsLayout(sw, sh, len(a.curr.Players))
 	visorPane(page, rl.White)
 	x := page.Min.X + 30
 	title := "HOW THE MATCH WENT"

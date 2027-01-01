@@ -7,7 +7,7 @@ import (
 )
 
 // tourSetup (Config.DemoTour with DemoMenu "setup") sets up a match by itself, for
-// recordings: the pointer picks ten planets, adds players and teams and moves one from
+// recordings: the pointer adds planets, adds players and teams and moves one from
 // team to team. What it clicks is found on the screen as it is, so it also works in the
 // lobby ("lobby-new").
 func (a *App) tourSetup(frameNo int) {
@@ -18,8 +18,8 @@ func (a *App) tourSetup(frameNo int) {
 		at   func() rl.Vector2
 		hold bool // the button stays down until the next step
 	}{
-		{at: func() rl.Vector2 { return mid(u.planets.ItemRect(4)) }},
-		{at: func() rl.Vector2 { return mid(u.planets.ItemRect(9)) }},
+		{at: func() rl.Vector2 { return mid(u.planets.more()) }},
+		{at: func() rl.Vector2 { return mid(u.planets.more()) }},
 		{at: func() rl.Vector2 { return mid(u.random.R) }},
 		{at: func() rl.Vector2 { return mid(u.random.R) }},
 		{at: func() rl.Vector2 { return mid(c.ai[1].R) }},

@@ -125,9 +125,10 @@ func winner(id protocol.PlayerID) string {
 	return fmt.Sprintf("player %d", id)
 }
 
-// gameOverBandH is the height of the game-over band, centered on the screen.
+// gameOverBand is the height of the game-over band, centered on the screen, of a match of
+// so many players.
 // The "Return to menu" button (drawReturnToMenu) sits just below it.
-const gameOverBandH = 172
+func gameOverBand(players int) int32 { return 172 + 18*int32(max(killRows(players)-2, 0)) }
 
 // killEntry is one player's part of the game-over kill tally (T15).
 type killEntry struct {
@@ -267,7 +268,7 @@ func (a *App) drawGameOver() {
 
 // drawVerdict draws its panel.
 func (a *App) drawVerdict(b gameOverBanner, sw, sh int) {
-	const bandH = int32(gameOverBandH)
+	bandH := gameOverBand(len(a.curr.Players))
 	bandY := int32(sh)/2 - bandH/2
 	mid := float64(sw) / 2
 	band := boxAt(-80, float64(bandY)-14, float64(sw)+160, float64(bandH)+28)
@@ -300,8 +301,14 @@ func (a *App) drawVerdict(b gameOverBanner, sw, sh int) {
 	}
 }
 
-// killRows is how many lines the kills of players take: up to four fit on one.
-func killRows(players int) int { return max(1, (players+3)/4) }
+// killRows is how many lines the kills of players take: four fit on one, six when there are
+// more than eight players.
+func killRows(players int) int {
+	if players > 8 {
+		return (players + 5) / 6
+	}
+	return max(1, (players+3)/4)
+}
 
 // drawKillTally draws the entries on one line centered on cx, a fixed gap
 // apart.
