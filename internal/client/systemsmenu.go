@@ -518,8 +518,12 @@ func (u *systemsUI) layout(sw, sh int32) systemsLayout {
 	u.field = wRect{l.right, top, min(end-l.right, 420), sysRowH}
 
 	facts := float32(sysFactH)
-	if r := u.picked(); r != nil && r.sys.Bodies() > 5 {
-		facts *= 2
+	if r := u.picked(); r != nil {
+		n := r.sys.Bodies()
+		if r.sys.Belt.Is() {
+			n++
+		}
+		facts *= float32((n + 4) / 5)
 	}
 	l.facts = wRect{l.right, by - 14 - facts, end - l.right, facts}
 	l.orbits = wRect{l.right, u.list.Y, end - l.right, l.facts.Y - 10 - u.list.Y}
@@ -542,9 +546,9 @@ func (u *systemsUI) row(i int) wRect {
 // planetCount is how many planets s has, for a list.
 func planetCount(s *planetspec.System) string {
 	if n := s.Bodies(); n > 1 {
-		return fmt.Sprintf("%d planets", n)
+		return withBelt(s, fmt.Sprintf("%d planets", n))
 	}
-	return "1 planet"
+	return withBelt(s, "1 planet")
 }
 
 // drawSystems updates and draws the list.
@@ -647,11 +651,19 @@ func (a *App) drawSystems(sw, sh int32) {
 }
 
 // drawPlanetFacts names the planets of s in r, five on a line: the number that each has on
-// the map, and its type. Those to start on have a green ring.
+// the map, and its type, and how many asteroids there are. Those to start on have a green ring.
 func drawPlanetFacts(r wRect, s *planetspec.System) {
 	w := r.W / 5
+	place := func(n int) (x, y float32) {
+		return r.X + float32((n-1)%5)*w + 14, r.Y + float32((n-1)/5)*sysFactH + sysFactH/2
+	}
+	if s.Belt.Is() {
+		x, y := place(s.Bodies() + 1)
+		drawStoneMark(rl.NewVector2(x, y), 1)
+		drawText(fitText(asteroidCount(s.Belt), 18, int32(w)-34), int32(x)+18, int32(y)-8, 18, lightText)
+	}
 	for n := 1; n <= s.Bodies(); n++ {
-		x, y := r.X+float32((n-1)%5)*w+14, r.Y+float32((n-1)/5)*sysFactH+sysFactH/2
+		x, y := place(n)
 		c := rl.NewVector2(x, y)
 		fillCircle(c, 6, kindDot(s.Body(n)))
 		if s.CanStart(n) {

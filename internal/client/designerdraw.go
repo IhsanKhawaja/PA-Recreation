@@ -83,11 +83,19 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	d.redoB.R = wRect{l.left + inner - 84, l.panel.Y + 12, 84, 36}
 	d.undoB.R = wRect{l.left + inner - 84 - 92, l.panel.Y + 12, 84, 36}
 	d.name = wRect{l.left + label, l.rowY[0], inner - label, designRowH}
-	n, gap := min(d.sys.Bodies()+1, len(d.bodies)), float32(8)
-	if n > 10 { // closer together
+	d.other.R = wRect{l.left + inner - 154, l.rowY[0], 154, designRowH}
+	if d.shown(dsOther) {
+		d.name.W -= 162
+	}
+	n, gap, least, belt := min(d.sys.Bodies()+1, len(d.bodies)), float32(8), 8, float32(84)
+	if n > least { // closer together
 		gap = 4
 	}
-	w := (inner - gap*float32(max(n, 10)-1)) / float32(max(n, 10))
+	if n > beltWords {
+		belt = 42
+	}
+	d.beltB.R = wRect{l.left + inner - belt, l.rowY[1], belt, designRowH}
+	w := (inner - belt - 8 - gap*float32(max(n, least)-1)) / float32(max(n, least))
 	for i := range d.bodies {
 		d.bodies[i].R = wRect{l.left + float32(i)*(w+gap), l.rowY[1], w, designRowH}
 	}
@@ -120,10 +128,13 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	d.seed = wRect{l.left + label, l.page, 190, designRowH}
 	d.random.R = wRect{l.left + label + 198, l.page, inner - label - 198, designRowH}
 	d.parts.R = wRect{l.left + label, l.page + designRowStep, inner - label, designRowH}
-	d.other.R = wRect{l.left, l.page + designPage - designRowH + 2, inner, designRowH - 4}
 	d.around.R = wRect{l.left + label, l.page, inner - label, designRowH - 6} // its list of up to ten just fits the smallest window
 	y := l.page
-	if d.tab == tabOrbit || d.tab == tabLand && !d.spec().Kind.Gas() { // a row of its own over the sliders
+	if d.onBelt() { // its sliders have the rows over the pages too
+		d.called, d.kind.R = wRect{}, wRect{}
+		d.remove.R = wRect{l.left + inner - 78, l.rowY[2], 78, 34}
+		y = l.rowY[2] + 37
+	} else if d.tab == tabOrbit || d.tab == tabLand && !d.spec().Kind.Gas() { // a row of its own over the sliders
 		y += designRowStep
 	}
 	if d.shown(dsParts) {
@@ -145,6 +156,9 @@ func (d *designer) layout(sw, sh int32) designLayout {
 			d.value[i] = wRect{l.left + inner - 96, y, 96, 24}
 			if i == slPlayers {
 				d.value[i] = wRect{l.left + inner - 130, y, 130, 24}
+			}
+			if i == slEngines && d.spec().Engines == 0 { // it says so in words
+				d.value[i] = wRect{l.left + inner - 140, y, 140, 24}
 			}
 			d.slider[i].R = wRect{l.left + sliderInset, y + 24, inner - 2*sliderInset, 30}
 			y += designSliderStep
@@ -200,6 +214,9 @@ func (d *designer) status() (string, bool) {
 
 // about says what the body shown means in a match.
 func (d *designer) about() string {
+	if d.onBelt() {
+		return beltAbout(d.sys.Belt)
+	}
 	n, k := d.body+1, d.spec().Kind
 	if d.tab == tabOrbit {
 		what := "the sun"
@@ -280,9 +297,10 @@ func (a *App) drawDesigner(sw, sh int32) {
 		if i <= d.sys.Moons { // its type's color, then its number
 			r, b := d.bodies[i].R, d.bodies[i]
 			b.Label = ""
-			key(&b, dsBodies+i, i == d.body, false)
+			on := i == d.body && !d.onBelt()
+			key(&b, dsBodies+i, on, false)
 			col := uiText(false)
-			if i == d.body || wHot(r) {
+			if on || wHot(r) {
 				col = rl.White
 			}
 			num := d.bodies[i].Label
@@ -297,15 +315,19 @@ func (a *App) drawDesigner(sw, sh int32) {
 		} else {
 			key(&d.bodies[i], dsBodies+i, false, false)
 		}
-		if i == d.body {
-			r := d.bodies[i].R
-			softLine([]rl.Vector2{{X: r.X + 10, Y: r.Y + r.H - 5}, {X: r.X + r.W - 10, Y: r.Y + r.H - 5}}, 3, lightCol, nil)
+		if i == d.body && !d.onBelt() {
+			underKey(d.bodies[i].R)
 		}
 	}
-	text(fmt.Sprintf("Planet %d", d.body+1), l.left, l.rowY[2]+down, lightDim)
-	drawField(d.called, d.spec().Called, "No name", d.focus.Cur == dsCalled, a.frameNo)
-	key(&d.copy, dsCopy, false, !d.shown(dsCopy))
-	key(&d.keep, dsKeep, false, false)
+	d.drawBeltKey()
+	if d.onBelt() {
+		text("Asteroid belt", l.left, d.remove.R.Y+6, lightText)
+	} else {
+		text(fmt.Sprintf("Planet %d", d.body+1), l.left, l.rowY[2]+down, lightDim)
+		drawField(d.called, d.spec().Called, "No name", d.focus.Cur == dsCalled, a.frameNo)
+		key(&d.copy, dsCopy, false, !d.shown(dsCopy))
+		key(&d.keep, dsKeep, false, false)
+	}
 	if d.shown(dsStart) {
 		key(&d.start, dsStart, d.sys.CanStart(d.body+1), false)
 		key(&d.first, dsFirst, false, false)
@@ -374,7 +396,9 @@ func (a *App) drawDesigner(sw, sh int32) {
 			drawButtonW(&show, d.focus.Cur == dsSave+i)
 		}
 	}
-	drawDropdown(&d.kind, d.focus.Cur == dsKind)
+	if d.shown(dsKind) {
+		drawDropdown(&d.kind, d.focus.Cur == dsKind)
+	}
 	if d.ask != nil { // the rest waits
 		top := l.panel.Y + 50
 		fillRect(rl.NewRectangle(l.panel.X+1, top, l.panel.W-2, l.status-top), rl.NewColor(3, 19, 24, 170))
@@ -385,6 +409,12 @@ func (a *App) drawDesigner(sw, sh int32) {
 	if d.gallery.on {
 		a.drawGallery(l, mouse, sw, sh)
 	}
+}
+
+// underKey marks the button r as the one whose page this is.
+func underKey(r wRect) {
+	y := r.Y + r.H - 5
+	softLine([]rl.Vector2{{X: r.X + 10, Y: y}, {X: r.X + r.W - 10, Y: y}}, 3, lightCol, nil)
 }
 
 // drawNumber draws slider i: its label and its number over the track.
@@ -440,6 +470,20 @@ type mapBody struct {
 // what circles what and in which order, not how far: to scale, the moons of a
 // planet would be one dot with it. Only the rings around the sun go beyond r.
 func (d *designer) orbitMap(r wRect) []mapBody {
+	bodies, _ := d.orbitMapBelt(r)
+	return bodies
+}
+
+// beltRing is an asteroid belt on that map: half of it is wide to each side of ring, and it has a
+// hole where a planet and what circles it are.
+type beltRing struct {
+	mid        rl.Vector2
+	ring, half float32
+	holes      []mapBody
+}
+
+// orbitMapBelt is orbitMap, and the belt: one without a ring if there is none.
+func (d *designer) orbitMapBelt(r wRect) ([]mapBody, beltRing) {
 	const gap = 5
 	n := d.sys.Bodies()
 	dot := func(b int) float64 {
@@ -469,6 +513,19 @@ func (d *designer) orbitMap(r wRect) []mapBody {
 	at := make([]circle, n+1)
 	at[0].r = dot(0)
 	lo, hi := [2]float64{-dot(0), -dot(0)}, [2]float64{dot(0), dot(0)}
+	stones, belt := 6.0, 0.0 // half the belt's width, and its ring once it is there
+	if n > mapMany {
+		stones = 4
+	}
+	beltAfter := func(inside []int, out float64) { // right around those
+		if belt = out + gap + stones; n <= mapMany {
+			return
+		}
+		belt = dot(0) + 2*gap + stones // among them as they are among each other, with holes where they are
+		for _, o := range inside {
+			belt = math.Max(belt, at[o].ring+gap+stones)
+		}
+	}
 	var place func(p int)
 	place = func(p int) {
 		out := dot(p)
@@ -478,12 +535,19 @@ func (d *designer) orbitMap(r wRect) []mapBody {
 		around := kids(p)
 		for i, k := range around {
 			own := reach(k)
+			if p == 0 && belt == 0 && d.sys.Belt.Is() && d.sys.OrbitOf(k) > d.sys.Belt.Orbit {
+				beltAfter(around[:i], out)
+				out = belt + stones
+			}
 			ring := out + gap + own
 			out += gap + 2*own
 			turn := float64(i)*2.2 - 0.6 + float64(p)*0.9
 			if p == 0 && n > mapMany { // closer together, as on the minimap
 				turn = float64(i)*2.4 - 0.6
 				ring = dot(0) + 2*gap + own
+				if belt > 0 {
+					ring = math.Max(ring, belt+stones+gap)
+				}
 				for j, o := range around[:i] {
 					ring = math.Max(ring, at[o].ring+2*gap)
 					ring = math.Max(ring, clearOf(at[o].ring, math.Cos(float64(i-j)*2.4), reach(o)+own+2*gap))
@@ -496,6 +560,10 @@ func (d *designer) orbitMap(r wRect) []mapBody {
 				hi = [2]float64{math.Max(hi[0], c.x+own), math.Max(hi[1], c.y+own)}
 			}
 			place(k)
+		}
+		if p == 0 && belt == 0 && d.sys.Belt.Is() {
+			beltAfter(around, out)
+			lo[0], hi[0] = math.Min(lo[0], -belt-stones), math.Max(hi[0], belt+stones) // or there might be little of it to see
 		}
 	}
 	place(0)
@@ -512,7 +580,11 @@ func (d *designer) orbitMap(r wRect) []mapBody {
 			out[b].mid = spot(d.sys.Parent(b))
 		}
 	}
-	return out
+	around := beltRing{mid: spot(0), ring: float32(belt * scale), half: float32(stones * scale)}
+	for _, k := range kids(0) {
+		around.holes = append(around.holes, mapBody{at: spot(k), r: float32((reach(k) + 2) * scale)})
+	}
+	return out, around
 }
 
 // mapHit is the body clicked on the map, 0 for none.
@@ -536,7 +608,7 @@ func (d *designer) drawOrbits(r wRect) {
 		return
 	}
 	uiPanel(r.screen())
-	bodies := d.orbitMap(r)
+	bodies, belt := d.orbitMapBelt(r)
 	rl.BeginScissorMode(scissorPx(r.X)+3, scissorPx(r.Y)+3, scissorPx(r.W)-6, scissorPx(r.H)-6)
 	for n, b := range bodies[1:] {
 		col := rl.Fade(lightCol, 0.35)
@@ -544,6 +616,9 @@ func (d *designer) drawOrbits(r wRect) {
 			col = rl.Fade(lightCol, 0.9)
 		}
 		softRing(b.mid, b.ring, 1.2, col)
+	}
+	if belt.ring > 0 {
+		drawStones(belt.mid, float64(belt.ring), float64(belt.half), d.sys.Belt.Seed, r, 0.9, belt.holes...)
 	}
 	rl.EndScissorMode()
 	glowDot(bodies[0].at, bodies[0].r*2.6, sunGlowColor)

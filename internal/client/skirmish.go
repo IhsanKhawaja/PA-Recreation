@@ -709,7 +709,7 @@ func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bo
 	}
 	name, planets, size := "New system", fmt.Sprint(st.Planets), SizeNames[st.Size]
 	if s := st.System(); s != nil && st.Designed {
-		name, planets, size = s.Home.Name, fmt.Sprint(s.Bodies()), "As designed"
+		name, planets, size = s.Home.Name, withBelt(s, fmt.Sprint(s.Bodies())), "As designed"
 	}
 	x := l.seed.X
 	if fixed {

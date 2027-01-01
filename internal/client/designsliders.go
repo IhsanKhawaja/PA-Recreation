@@ -3,6 +3,8 @@ package client
 import (
 	"fmt"
 	"math"
+	"strconv"
+	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 )
@@ -21,10 +23,12 @@ const (
 	tabMetal
 	tabPlace
 	numDesignTabs
+
+	tabBelt = numDesignTabs // in place of the pages while the asteroid belt is picked: it has no button
 )
 
 func (t designTab) String() string {
-	return [...]string{"System", "Land", "Hills", "Climate", "Metal", "Place"}[t]
+	return [...]string{"System", "Land", "Hills", "Climate", "Metal", "Place", "Belt"}[t]
 }
 
 // tabShown reports whether page t has anything for the body shown.
@@ -52,10 +56,11 @@ type designSlider struct {
 	sign       string
 	at         func(*planetspec.Spec) *float64 // nil for Metal spots, which isn't one
 	skip       []planetspec.Kind               // the types it says nothing about
+	clock      bool                            // seconds, shown as minutes and seconds
 }
 
 // numSliders is how many designSliders there are.
-const numSliders = 20
+const numSliders = 28
 
 // A knob is shown as 0 to 100%, with the usual planet in the middle.
 var designSliders = [numSliders]designSlider{
@@ -84,6 +89,16 @@ var designSliders = [numSliders]designSlider{
 
 	{label: "Size", tab: tabPlace, step: 5, unit: 1, skip: noGround},
 	{label: "Height", tab: tabPlace, step: 0.05, unit: 100, sign: "%", skip: noGround},
+
+	{label: "Engines", tab: tabOrbit, r: planetspec.Range{Max: planetspec.EngineRange.Max}, step: 1, unit: 1, skip: noGround},
+
+	{label: "Asteroids", tab: tabBelt, r: planetspec.Range{Min: 1, Max: planetspec.MaxAsteroids}, step: 1, unit: 1},
+	{label: "First one after", tab: tabBelt, r: planetspec.BeltFirstRange, step: 30, unit: 1, clock: true},
+	{label: "Then one every", tab: tabBelt, r: planetspec.BeltEveryRange, step: 15, unit: 1, clock: true},
+	{label: "Size", tab: tabBelt, r: planetspec.AsteroidRange, step: 10, unit: 1},
+	{label: "Metal spots", tab: tabBelt, r: planetspec.AsteroidMetal, step: 1, unit: 1},
+	{label: "Engines", tab: tabBelt, r: planetspec.EngineRange, step: 1, unit: 1},
+	{label: "Distance", tab: tabBelt, r: planetspec.BeltOrbitRange, step: 250, unit: 1},
 }
 
 var noGround = []planetspec.Kind{planetspec.Gas}
@@ -99,6 +114,14 @@ const (
 	slAngle      = 16
 	slBrushSize  = 18 // of what is placed next, or of what is picked (designplace.go)
 	slBrushLevel = 19
+	slEngines    = 20 // how many Planet Engines it takes to move it, 0 = nothing does
+	slBeltCount  = 21 // of the asteroid belt, from here to slBeltOrbit (designbelt.go)
+	slBeltFirst  = 22
+	slBeltEvery  = 23
+	slBeltSize   = 24
+	slBeltMetal  = 25
+	slBeltEngine = 26
+	slBeltOrbit  = 27
 	sunStep      = 500 // Distance's step around the sun
 	fineness     = 1000
 )
@@ -169,6 +192,10 @@ func (s *designSlider) get(d *designer) float64 {
 		return float64(d.players)
 	case s.is(slAngle):
 		return d.map2.angleOf(&d.sys, d.body+1)
+	case s.is(slEngines):
+		return float64(d.spec().Engines)
+	case s.tab == tabBelt:
+		return s.ofBelt(&d.sys.Belt)
 	}
 	return *s.at(d.spec())
 }
@@ -187,6 +214,10 @@ func (s *designSlider) change(sys planetspec.System, body int, v float64) planet
 	v = math.Round(v*fineness) / fineness
 	b := sys.Body(body + 1)
 	switch {
+	case s.tab == tabBelt:
+		return s.changeBelt(sys, v)
+	case s.is(slEngines):
+		b.Engines = int(math.Round(v))
 	case s.is(slMetal):
 		b.Metal = int(math.Round(v))
 	case s.is(slOrbit):
@@ -209,5 +240,38 @@ func (s *designSlider) change(sys planetspec.System, body int, v float64) planet
 
 // show is v as it stands beside the slider.
 func (s *designSlider) show(v float64) string {
+	switch {
+	case s.clock:
+		return minutes(int(math.Round(v)))
+	case s.is(slEngines) && v == 0:
+		return "Can't be moved"
+	}
 	return fmt.Sprintf("%.0f%s", v*s.unit+s.zero+0, s.sign)
+}
+
+// read is the value that was typed as text: a time is minutes, or minutes:seconds.
+func (s *designSlider) read(text string) (float64, error) {
+	most, rest, timed := strings.Cut(text, ":")
+	if timed && !s.clock {
+		return 0, strconv.ErrSyntax
+	}
+	v, err := strconv.ParseFloat(most, 64)
+	if most == "" && timed {
+		v, err = 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if !s.clock {
+		return (v - s.zero) / s.unit, nil
+	}
+	v *= 60
+	if rest != "" {
+		sec, err := strconv.ParseFloat(rest, 64)
+		if err != nil {
+			return 0, err
+		}
+		v += sec
+	}
+	return math.Round(v), nil
 }

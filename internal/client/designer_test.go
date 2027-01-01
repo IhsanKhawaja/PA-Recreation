@@ -92,14 +92,17 @@ func TestDesignerLayout(t *testing.T) {
 			}
 			d.look(body)
 			d.setKind(k)
-			for tab := range numDesignTabs {
-				if !d.tabShown(tab) {
+			for tab := range numDesignTabs + 1 {
+				if tab == tabBelt { // the last one is the belt's
+					d.pickBelt()
+				} else if !d.tabShown(tab) {
 					continue
+				} else {
+					d.tab = tab
 				}
-				d.tab = tab
 				l := d.layout(1280, 800)
 				rects := map[int]wRect{dsUndo: d.undoB.R, dsRedo: d.redoB.R, dsName: d.name, dsCalled: d.called, dsCopy: d.copy.R, dsKeep: d.keep.R, dsParts: d.parts.R, dsOther: d.other.R, dsKind: d.kind.R, dsStart: d.start.R, dsFirst: d.first.R,
-					dsRemove: d.remove.R, dsSeed: d.seed, dsRandom: d.random.R, dsAround: d.around.R, dsSave: d.save.R, dsBack: d.back.R, dsUse: d.use.R}
+					dsRemove: d.remove.R, dsSeed: d.seed, dsRandom: d.random.R, dsAround: d.around.R, dsBelt: d.beltB.R, dsSave: d.save.R, dsBack: d.back.R, dsUse: d.use.R}
 				for i, b := range d.bodies {
 					rects[dsBodies+i] = b.R
 				}
@@ -138,7 +141,7 @@ func TestDesignerLayout(t *testing.T) {
 						}
 					}
 				}
-				if tab != tabPlace && tab != tabOrbit && l.orbits.X < designPanelRight || l.orbits.X+l.orbits.W > 1280 || l.orbits.Y+l.orbits.H > 800 {
+				if d.tab != tabPlace && d.tab != tabOrbit && l.orbits.X < designPanelRight || l.orbits.X+l.orbits.W > 1280 || l.orbits.Y+l.orbits.H > 800 {
 					t.Errorf("the map is at %+v", l.orbits)
 				}
 				if l.panel.Y < 0 || l.panel.Y+l.panel.H > 800 {
@@ -188,12 +191,12 @@ func TestDesignerControls(t *testing.T) {
 	d.sys.SetParent(3, 0)
 	d.sys.Moon[1] = d.sys.Moon[1].Typical(planetspec.Lush)
 	d.sys = d.sys.Settle(0)
-	d.set(d.sys, "")
+	d.set(d.sys, "") // without a belt: its sliders have a test of their own (designbelt_test.go)
 	for body := range 3 {
 		d.update(clickAt(d.bodies[body].R))
 		for i := range designSliders { // each slider moves its own number, to both ends
 			s := &designSliders[i]
-			if i == slBrushSize || i == slBrushLevel || i == slPlayers || !showSlider(d, i) { // no numbers of a planet
+			if i == slBrushSize || i == slBrushLevel || i == slPlayers || s.tab == tabBelt || !showSlider(d, i) { // no numbers of a planet
 				continue
 			}
 			before, was := d.sys, s.get(d)
@@ -226,7 +229,11 @@ func TestDesignerControls(t *testing.T) {
 			// Typed: the number that stands beside it now is what it already is.
 			for _, v := range []float64{limits.Min, was} {
 				d.update(clickAt(d.value[i]))
-				d.typing(putText(strings.TrimSuffix(s.show(v), s.sign)))
+				text := strings.TrimSuffix(s.show(v), s.sign)
+				if i == slEngines {
+					text = strconv.Itoa(int(v)) // 0 stands there as words
+				}
+				d.typing(putText(text))
 				d.update(keys(wkEnter))
 				if i == slAngle && v == 0 {
 					v = 360 // the same, and not "where its seed says"

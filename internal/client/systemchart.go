@@ -47,18 +47,19 @@ type chart struct {
 	wide  float64 // how much farther out moons are drawn
 	zoom  float64 // against the whole system; 0 = not looked at yet
 
-	drag    int // the body in the hand that is moved, 0 = none
+	drag    int // the body in the hand that is moved, 0 = none, chartBelt the belt
 	moved   bool
 	grabbed planetspec.System // sys when it was taken
 	offX    float64           // from the mouse to its middle, world units
 	offZ    float64
 	pan     bool
 	panAt   screenPt
-	over    int // the body under the mouse
+	over    int // the body under the mouse, or chartBelt
 	clicked int // the one clicked last, and when
 	at      float64
 
 	hand  *planetspec.Spec // a planet to put down, or nil
+	marks bool             // the bodies that engines can move have a mark
 	angle [planetspec.MaxBodies + 1]float64
 }
 
@@ -130,11 +131,20 @@ func (c *chart) widen(s *planetspec.System) float64 {
 				most = math.Min(most, math.Abs(s.OrbitOf(b)-s.OrbitOf(n))/(own+math.Max(flat.family(s, b), s.Body(b).Radius)))
 			}
 		}
+		if s.Belt.Is() {
+			most = math.Min(most, (math.Abs(s.Belt.Orbit-s.OrbitOf(n))-planetspec.BeltWidth)/own)
+		}
 	}
 	return math.Max(most, 1)
 }
 
-func (c *chart) reach(s *planetspec.System) float64 { return math.Max(c.family(s, 0), 4*s.Home.Radius) }
+func (c *chart) reach(s *planetspec.System) float64 {
+	r := math.Max(c.family(s, 0), 4*s.Home.Radius)
+	if s.Belt.Is() {
+		r = math.Max(r, s.Belt.Orbit+planetspec.BeltWidth)
+	}
+	return r
+}
 
 // fit is the scale at which all of s is in sight.
 func (c *chart) fit(s *planetspec.System) float64 {
@@ -301,7 +311,9 @@ func (d *designer) chartInput(h chartHand) {
 	p := c.toPlace(h.x, h.y)
 	c.over = 0
 	if h.free && c.drag == 0 {
-		c.over = c.hit(&d.sys, h.x, h.y)
+		if c.over = c.hit(&d.sys, h.x, h.y); c.over == 0 && c.hand == nil && c.onBelt(&d.sys, h.x, h.y) {
+			c.over = chartBelt
+		}
 	}
 	if h.free && h.wheel != 0 && c.drag == 0 {
 		was := c.zoom
@@ -327,6 +339,10 @@ func (d *designer) chartInput(h chartHand) {
 			c.drag = 0
 			break
 		}
+		if c.drag == chartBelt {
+			d.dragBelt(p)
+			break
+		}
 		if to := (place2{p.x + c.offX, p.z + c.offZ}); c.moved || to.to(c.spots(&c.grabbed)[c.drag])*c.scale > 3 {
 			c.moved = true
 			d.sys = c.drop(c.grabbed, c.drag, to)
@@ -342,6 +358,10 @@ func (d *designer) chartInput(h chartHand) {
 				d.changed()
 			}
 		}
+	case h.free && h.pressed && c.over == chartBelt:
+		c.clicked, c.at = chartBelt, h.now
+		d.pickBelt()
+		c.drag, c.moved, c.grabbed, c.offX = chartBelt, false, d.sys, d.sys.Belt.Orbit-place2{}.to(p)
 	case h.free && h.pressed && c.over > 0:
 		if c.clicked == c.over && h.now-c.at < 0.35 { // twice: closer
 			c.closer(&d.sys, c.over)
@@ -378,7 +398,7 @@ func (c *chart) closer(s *planetspec.System, n int) {
 
 // ---------------------------------------------------------------- drawing
 
-// drawChart draws s on c's area. sel is the body that is picked, 0 = none.
+// drawChart draws s on c's area. sel is the body that is picked, 0 = none, chartBelt the belt.
 func (a *App) drawChart(c *chart, s *planetspec.System, sel int) {
 	a.findAngles(c, s)
 	at := c.spots(s)
@@ -391,8 +411,9 @@ func (a *App) drawChart(c *chart, s *planetspec.System, sel int) {
 		} else if n == c.over {
 			col = rl.Fade(lightCol, 0.6)
 		}
-		c.drawRing(at[s.Parent(n)], at[n], col)
+		c.drawRing(at[s.Parent(n)], at[n], col, true)
 	}
+	c.drawBelt(s, sel == chartBelt)
 	sun := c.toScreen(place2{})
 	r := float32(math.Max(2.5*s.Home.Radius*c.scale, 8))
 	rl.BeginBlendMode(rl.BlendAdditive)
@@ -423,8 +444,8 @@ func (a *App) findAngles(c *chart, s *planetspec.System) {
 	}
 }
 
-// drawRing draws the orbit around mid that goes through on, brighter behind the planet.
-func (c *chart) drawRing(mid, on place2, col rl.Color) {
+// drawRing draws the orbit around mid that goes through on, with trail brighter behind the planet.
+func (c *chart) drawRing(mid, on place2, col rl.Color, trail bool) {
 	m, p := c.toScreen(mid), c.toScreen(on)
 	r := float64(rl.Vector2Distance(m, p))
 	from := math.Atan2(float64(p.Y-m.Y), float64(p.X-m.X))
@@ -435,7 +456,12 @@ func (c *chart) drawRing(mid, on place2, col rl.Color) {
 	flush := func() {
 		if len(pts) > 1 {
 			start := first
-			softLine(pts, 1.5, col, func(i int) float32 { return 0.4 + 0.6*float32(start+i)/float32(n) })
+			softLine(pts, 1.5, col, func(i int) float32 {
+				if !trail {
+					return 1
+				}
+				return 0.4 + 0.6*float32(start+i)/float32(n)
+			})
 		}
 		pts = pts[:0]
 	}
@@ -467,6 +493,9 @@ func (a *App) drawChartBody(c *chart, s *planetspec.System, n int, at place2, sp
 
 func (r wRect) grown(by float32) wRect { return wRect{r.X - by, r.Y - by, r.W + 2*by, r.H + 2*by} }
 
+// movesMark stands behind the number of a body that engines can move.
+const movesMark = "\u00bb"
+
 // drawName writes the number of body n, and its name if it has one, beside it: on the side
 // away from what it circles, so that the names of moons don't lie on their planet.
 func (c *chart) drawName(s *planetspec.System, at []place2, n int, on bool) {
@@ -475,6 +504,9 @@ func (c *chart) drawName(s *planetspec.System, at []place2, n int, on bool) {
 	text := strconv.Itoa(n)
 	if b.Called != "" {
 		text += "  " + b.Called
+	}
+	if c.marks && b.Engines > 0 {
+		text += " " + movesMark
 	}
 	const size = 17
 	w, r := float32(measureText(text, size)), c.dot(s, n)+9
@@ -501,6 +533,7 @@ func (a *App) drawSystemMap(l designLayout, in wInput) {
 	d := &a.menu.design
 	c := &d.map2
 	c.area = wRect{designPanelRight + 16, 12, float32(winW()) - designPanelRight - 28, float32(winH()) - 24}
+	c.marks = true
 	c.frame(&d.sys, a.chartTime())
 	m := cursor()
 	s, held := d.sys, 0
@@ -510,6 +543,9 @@ func (a *App) drawSystemMap(l designLayout, in wInput) {
 		}
 	}
 	sel := d.body + 1
+	if d.onBelt() {
+		sel = chartBelt
+	}
 	if held > 0 {
 		sel = held
 	}
@@ -520,13 +556,16 @@ func (a *App) drawSystemMap(l designLayout, in wInput) {
 	}
 	switch {
 	case n > 0 && (held > 0 || c.moved): // what it will circle, and how far out
-		to := "the sun"
-		if p := s.Parent(n); p > 0 {
-			to = d.bodyTitleIn(&s, p)
-			at := c.toScreen(c.spots(&s)[p])
-			softRing(at, c.dot(&s, p)+12, 2, designGood)
+		to, orbit := "the sun", s.Belt.Orbit
+		if n != chartBelt {
+			orbit = s.OrbitOf(n)
+			if p := s.Parent(n); p > 0 {
+				to = d.bodyTitleIn(&s, p)
+				at := c.toScreen(c.spots(&s)[p])
+				softRing(at, c.dot(&s, p)+12, 2, designGood)
+			}
 		}
-		text := fmt.Sprintf("%.0f from %s", s.OrbitOf(n), to)
+		text := fmt.Sprintf("%.0f from %s", orbit, to)
 		w := float32(measureText(text, 18))
 		x := min(m.X+18, c.area.X+c.area.W-w-8)
 		shadowText(faceBody, text, int32(x), int32(m.Y)+20, 18, rl.White)

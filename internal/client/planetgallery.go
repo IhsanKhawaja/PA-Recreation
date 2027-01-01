@@ -177,7 +177,7 @@ func keepPlanet(s planetspec.System, n int, dir string) (note string, bad bool) 
 	p := s.Alone(n)
 	saved := savedPlanets(dir)
 	for _, c := range saved {
-		if nowhere(c.spec) == nowhere(p) && (p.Called == "" || p.Called == c.spec.Called) {
+		if nowhere(c.spec) == nowhere(p) && c.spec.Engines == p.Engines && (p.Called == "" || p.Called == c.spec.Called) {
 			return c.title + " is in My planets already", false
 		}
 	}

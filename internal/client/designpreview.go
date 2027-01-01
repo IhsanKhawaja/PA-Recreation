@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync/atomic"
 
@@ -178,10 +179,14 @@ func (a *App) designFrame() {
 		mod := rl.IsKeyDown(rl.KeyLeftControl) || rl.IsKeyDown(rl.KeyRightControl) || rl.IsKeyDown(rl.KeyLeftSuper) || rl.IsKeyDown(rl.KeyRightSuper)
 		d.keysOnPlanet(readPlaceKeys(float64(rl.GetFrameTime()), mod))
 	}
-	if d.chartOn() && !a.textFocus() && d.body > 0 && d.ask == nil && !d.gallery.on && d.map2.hand == nil && rl.IsKeyPressed(rl.KeyDelete) {
-		d.sys.Remove(d.body - 1)
-		d.look(d.body - 1)
-		d.changed()
+	if d.chartOn() && !a.textFocus() && (d.body > 0 || d.onBelt()) && d.ask == nil && !d.gallery.on && d.map2.hand == nil && d.map2.drag == 0 && rl.IsKeyPressed(rl.KeyDelete) {
+		if d.onBelt() {
+			d.removeBelt()
+		} else {
+			d.sys.Remove(d.body - 1)
+			d.look(d.body - 1)
+			d.changed()
+		}
 		d.remember()
 	}
 	if a.cfg.PreviewPlanet == nil {
@@ -200,9 +205,9 @@ func (a *App) designKey() designKey {
 	return key
 }
 
-// nowhere is s without its orbit and its own name: with others it is no other planet.
+// nowhere is s without its orbit, what moves it and its own name: with others it is no other planet.
 func nowhere(s planetspec.Spec) planetspec.Spec {
-	s.Around, s.Orbit, s.Tilt, s.Angle, s.Called = 0, 0, 0, 0, ""
+	s.Around, s.Orbit, s.Tilt, s.Angle, s.Engines, s.Called = 0, 0, 0, 0, 0, ""
 	return s
 }
 
@@ -396,15 +401,22 @@ func (a *App) textFocus() bool {
 	return false
 }
 
+// beltDemo is the premade system with an asteroid belt.
+func beltDemo() planetspec.System {
+	all := planetspec.Premade()
+	return all[max(slices.IndexFunc(all, func(s planetspec.System) bool { return s.Belt.Is() }), 0)]
+}
+
 // demoDesign opens the designer for a screenshot (Config.DemoMenu):
 // "designer", "designer-moon" (its second moon), "designer-close" (two moons
 // too close together), "designer-islands" (a planet that is refused),
 // "designer-orbits", "-hills", "-climate" (pages) and "-gas" (its second body)
 // for a system around a gas giant, "designer-ten", "-ten-orbits" and "-ten-around" for one with ten bodies,
 // "designer-map", "-map-ten", "-hand" (a planet about to be put down) and "-gallery" for the large map,
+// "designer-belt", "-belt-new" (without one yet), "-belt-many", "-belt-land" (on the small map) for the asteroid belt and "designer-engines" for what moves a moon,
 // "designer-parts", "-metal" and "-select" for a planet of four equal parts,
-// "designer-small", "systems" and "systems-premade" (the list of them), "designer-unsaved" (the question before changes are
-// dropped) or "setup-designed" (the setup screen with a designed system).
+// "designer-small", "systems", "systems-premade" and "systems-belt" (the list of them), "designer-unsaved" (the question before changes are
+// dropped), "setup-designed" or "setup-belt" (the setup screen with a designed system).
 func (m *mainMenu) demoDesign(demo string) {
 	s := planetspec.Spec{Name: "Highlands", Seed: 2, Radius: 500, Water: 0.3, Relief: 0.09, Metal: 30}.System()
 	s.Add(planetspec.Moon{Kind: planetspec.Barren, Seed: 5, Radius: 250, Water: 0.2, Relief: 0.08, Metal: 12, Orbit: 2000, Tilt: 15})
@@ -448,14 +460,29 @@ func (m *mainMenu) demoDesign(demo string) {
 		if demo != "designer-ten" {
 			m.design.tab, body = tabOrbit, 5
 		}
+	case "designer-belt", "designer-belt-new", "designer-belt-many", "designer-belt-land", "designer-engines":
+		s, m.design.tab = beltDemo(), tabOrbit
+		switch demo {
+		case "designer-belt-new":
+			s.Belt = planetspec.Belt{}
+		case "designer-belt-many":
+			s = planetspec.Generate(3, planetspec.MaxBodies, 1, 2)
+		case "designer-belt-land":
+			m.design.tab = tabLand
+		case "designer-engines":
+			body = 1
+		}
 	case "designer-small":
 		s = planetspec.Spec{Name: "Pebble", Seed: 5, Radius: 300, Water: 0.2, Relief: 0.12, Metal: 20}.System()
-	case "setup-designed", "setup-systems":
+	case "setup-designed", "setup-systems", "setup-belt":
+		if demo == "setup-belt" {
+			s = beltDemo()
+		}
 		m.push(mmSetup)
 		m.setup.Design, m.setup.Designed = &s, true
 		m.design.sys = s
 		return
-	case "systems", "systems-premade": // the list, with three that somebody made
+	case "systems", "systems-premade", "systems-belt": // the list, with three that somebody made
 		u := newSystemsUI()
 		for i, name := range []string{"Highlands", "Three Kings", "Long Way Home"} {
 			t := planetspec.Generate(uint64(3+i), 2+3*i, 1, 2)
@@ -466,6 +493,8 @@ func (m *mainMenu) demoDesign(demo string) {
 		u.sel[0], u.tab = 1, 0
 		if demo == "systems-premade" {
 			u.sel[1], u.tab = 6, 1
+		} else if demo == "systems-belt" {
+			u.sel[1], u.tab = len(u.pre)-1, 1
 		}
 		m.systems = u
 		m.push(mmSystems)
@@ -480,6 +509,8 @@ func (m *mainMenu) demoDesign(demo string) {
 	m.design.tab = tab
 	m.design.look(body)
 	switch demo {
+	case "designer-belt", "designer-belt-many":
+		m.design.pickBelt()
 	case "designer-gallery":
 		m.design.gallery.open("")
 	case "designer-select": // three things placed in every part, and one of them picked

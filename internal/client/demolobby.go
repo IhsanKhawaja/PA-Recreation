@@ -13,9 +13,10 @@ import (
 // when it opens; "lobby-guest" the first one as one of the others sees it; "lobby-shared" two teams with
 // one army each. The others are in it for real, over this computer's own network. "lobby-many" is a full
 // one: fifteen people, fifteen computers and two open places on four teams. With "-rules" behind it
-// bounties and sudden death are on.
+// bounties and sudden death are on, and with "-belt" the system has an asteroid belt.
 func (a *App) demoLobby(demo string) {
 	demo, ruled := strings.CutSuffix(demo, "-rules")
+	demo, belt := strings.CutSuffix(demo, "-belt")
 	if demo != "lobby" && demo != "lobby-new" && demo != "lobby-guest" && demo != "lobby-shared" && demo != "lobby-many" {
 		return
 	}
@@ -30,6 +31,10 @@ func (a *App) demoLobby(demo string) {
 		st.Teams, st.TeamCount = [MaxSlots]uint8{1, 2, 1, 2, 1, 2, 3, 3}, 3
 		st.Levels, st.Styles = [MaxSlots]uint8{4: 2, 5: 0, 6: 1}, [MaxSlots]uint8{4: 1, 5: 3, 6: 2}
 		st.Rates = [MaxSlots]int8{1: 5, 4: -3}
+	}
+	if belt {
+		s := beltDemo()
+		st.Design, st.Designed = &s, true
 	}
 	names, ais := []string{"Marta", "Jonas", "Kim"}, 3 // who joins, and how many computers there are
 	if demo == "lobby-many" {

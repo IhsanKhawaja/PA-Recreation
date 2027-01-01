@@ -28,8 +28,10 @@ const (
 	dsUndo = iota
 	dsRedo
 	dsName
+	dsOther                                       // another system, made up
 	dsBodies                                      // a button per body, then one that adds the next
-	dsCalled = dsBodies + 1 + planetspec.MaxMoons // the planet's own name
+	dsBelt   = dsBodies + 1 + planetspec.MaxMoons // the asteroid belt (designbelt.go)
+	dsCalled = dsBelt + 1                         // the planet's own name
 	dsKind   = dsCalled + 1                       // and its type
 	dsStart  = dsKind + 1                         // players can start on it
 	dsFirst  = dsStart + 1                        // make it planet 1
@@ -41,8 +43,7 @@ const (
 	dsRandom = dsSeed + 1
 	dsParts  = dsRandom + 1 // how many equal parts it has
 	dsAround = dsParts + 1
-	dsOther  = dsAround + 1         // another system, made up
-	dsTools  = dsOther + 1          // one per brushTools
+	dsTools  = dsAround + 1         // one per brushTools
 	dsStyles = dsTools + numBrushes // what the tool in hand can be, and how many copies it makes
 
 	dsSliders = dsStyles + numStyles // one per designSliders
@@ -58,7 +59,8 @@ const aroundMost = 10
 // designer is the designer's state.
 type designer struct {
 	sys      planetspec.System
-	body     int // what the sliders and the picture are for: 0 the first planet, then the others
+	body     int  // what the sliders and the picture are for: 0 the first planet, then the others
+	belt     bool // the sliders are for the asteroid belt instead (onBelt)
 	tab      designTab
 	seedText string
 	entry    string // what is typed into the number of the slider that has the focus
@@ -100,6 +102,7 @@ type designer struct {
 	remove Button // the planet that is shown
 	tabs   [numDesignTabs]Button
 	random Button
+	beltB  Button // adds the asteroid belt, or turns to it
 	around Dropdown
 	orbits []int // the bodies behind around's options, 0 the sun
 	tools  [numBrushes]Button
@@ -153,7 +156,7 @@ func (d *designer) look(i int) {
 		d.still, d.zoom = false, 1
 		d.brush.picked = nil
 	}
-	d.body = min(max(i, 0), d.sys.Moons)
+	d.body, d.belt = min(max(i, 0), d.sys.Moons), false
 	d.seedText = strconv.FormatUint(d.spec().Seed, 10)
 	d.entering = false
 	d.unpick()
@@ -171,9 +174,13 @@ func (d *designer) spec() *planetspec.Spec { return d.sys.Body(d.body + 1) }
 // shown reports whether the control at place i of the tab order is there.
 func (d *designer) shown(i int) bool {
 	gas := d.spec().Kind.Gas()
-	switch {
-	case i > dsBodies && i < dsCalled:
+	switch belt := d.onBelt(); {
+	case i > dsBodies && i < dsBelt:
 		return i-dsBodies <= d.sys.Moons+1
+	case belt && i == dsRemove:
+		return true
+	case belt && i >= dsCalled && i < dsSliders:
+		return false
 	case i == dsStart, i == dsFirst:
 		return d.body > 0 && !gas
 	case i == dsRemove:
@@ -194,7 +201,7 @@ func (d *designer) shown(i int) bool {
 		return d.tab == tabPlace && d.has(i-dsSliders)
 	case i >= dsSliders && i < dsSave:
 		s := &designSliders[i-dsSliders]
-		return s.tab == d.tab && s.on(d.spec().Kind)
+		return s.tab == d.page() && s.on(d.spec().Kind)
 	}
 	return true
 }
@@ -256,7 +263,9 @@ func (d *designer) step(from, to *[]planetspec.System) {
 	d.sys = (*from)[len(*from)-1]
 	*from = (*from)[:len(*from)-1]
 	d.last, d.typedIn = d.sys, -1
+	belt := d.belt
 	d.look(d.body)
+	d.belt = belt && d.sys.Belt.Is()
 	d.changed()
 	d.show()
 }
@@ -471,7 +480,9 @@ func (d *designer) update(in wInput) menuAction {
 			case d.name.contains(in.MouseX, in.MouseY):
 				d.focus.Cur = dsName
 			case d.called.contains(in.MouseX, in.MouseY):
-				d.focus.Cur = dsCalled
+				if d.shown(dsCalled) {
+					d.focus.Cur = dsCalled
+				}
 			case d.seed.contains(in.MouseX, in.MouseY):
 				if d.shown(dsSeed) {
 					d.focus.Cur = dsSeed
@@ -507,7 +518,14 @@ func (d *designer) update(in wInput) menuAction {
 			return act // what is under the mouse now is something else
 		}
 	}
-	if r := d.kind.Update(listIn(&d.kind), d.focus.Cur == dsKind); r.Changed {
+	if d.beltB.Update(rest, d.focus.Cur == dsBelt).Fired {
+		d.pickBelt()
+		d.focus.Cur = dsBelt
+		d.show()
+		return act
+	}
+	if !d.shown(dsKind) {
+	} else if r := d.kind.Update(listIn(&d.kind), d.focus.Cur == dsKind); r.Changed {
 		d.setKind(d.kinds()[d.kind.Sel])
 		d.show()
 		return act
@@ -545,6 +563,12 @@ func (d *designer) update(in wInput) menuAction {
 		d.note, d.bad = keepPlanet(d.sys, d.body+1, d.dir)
 	}
 	if d.shown(dsRemove) && d.remove.Update(rest, d.focus.Cur == dsRemove).Fired {
+		if d.onBelt() {
+			d.removeBelt()
+			d.focus.Cur = dsBelt
+			d.show()
+			return act
+		}
 		at := d.body
 		d.sys.Remove(at - 1)
 		d.look(at - 1)
@@ -629,6 +653,9 @@ func (d *designer) update(in wInput) menuAction {
 			d.focus.Cur = dsSliders + i
 		}
 		if r.Changed {
+			if i == slBeltOrbit && !w.Dragging {
+				w.Value = beltStep(d.sys, w.Value)
+			}
 			d.slide(i, d.grabbed, w.Value)
 			d.changed()
 		}
@@ -693,12 +720,12 @@ func (d *designer) setKind(k planetspec.Kind) {
 func (d *designer) enter() {
 	at := d.entryAt
 	d.entering = false
-	v, err := strconv.ParseFloat(d.entry, 64)
+	s := &designSliders[at]
+	v, err := s.read(d.entry)
 	if err != nil || !d.shown(dsSliders+at) {
 		return
 	}
-	s := &designSliders[at]
-	d.slide(at, d.sys, s.limits(d).Clamp((v-s.zero)/s.unit))
+	d.slide(at, d.sys, s.limits(d).Clamp(v))
 	d.changed()
 }
 
@@ -717,7 +744,7 @@ func (d *designer) slide(i int, from planetspec.System, v float64) {
 }
 
 // numberRune reports whether r can be in a typed number.
-func numberRune(r rune) bool { return isDigit(r) || r == '-' || r == '.' }
+func numberRune(r rune) bool { return isDigit(r) || r == '-' || r == '.' || r == ':' }
 
 // nameRune reports whether the game's font can show r in a name.
 func nameRune(r rune) bool { return r >= ' ' && r <= 'ÿ' && unicode.IsPrint(r) }
