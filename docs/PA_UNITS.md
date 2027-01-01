@@ -522,7 +522,7 @@ begun. Ours works the same way. What nobody has written down, or what we do diff
 
 From players' guides and posts of Titans' makers (forums.planetaryannihilation.com, steamcommunity.com/app/386070), since we can't run it:
 
-- **Every body says how many it takes**, 1 to 25, or that nothing moves it. Asteroids take one. Everybody sees each from its first stone.
+- **Every body says how many it takes**, 1 to 25, or that nothing moves it. Here an asteroid takes 3 and a moon 5 to 7 by its size (Ihsan). Everybody sees each from its first stone.
 - **The order** is given in the view of the system: the body, the place on it, and off it goes. Allies' engines count together.
 - **Both bodies end**, whatever their sizes, with all that is on them, above them and around them.
 - **On its way** nobody new can be sent there, but what is on its way arrives and who is there can leave.
