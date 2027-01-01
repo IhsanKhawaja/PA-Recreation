@@ -4,7 +4,9 @@ import (
 	"math"
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -102,5 +104,16 @@ func TestColdBlast(t *testing.T) {
 	}
 	if n == 0 {
 		t.Error("no fire at all")
+	}
+}
+
+// How long it takes to lay a circle on the ground, once for each explosion.
+func BenchmarkFalloutCircle(b *testing.B) {
+	w := sim.New(sim.DefaultConfig())
+	pm := &planetMesh{}
+	td, _ := w.Terrain(1)
+	pm.terrain, pm.surface, pm.loc = td, td.Heights, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
+	for b.Loop() {
+		falloutCircle(pm.surfaceNear, td.Cells[100].Scale(500), 150)
 	}
 }

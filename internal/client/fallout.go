@@ -98,6 +98,9 @@ type falloutFX struct {
 func (a *App) stepFallouts(alpha, frame float64) {
 	f := &a.fallout
 	f.on = falloutViews(&a.curr, alpha, a.tickTime(), f.on[:0])
+	if a.skips("fallout") {
+		f.on = f.on[:0]
+	}
 	f.clock = math.Mod((float64(a.curr.Tick)-1+alpha)*a.tickTime(), 3600)
 	for id, m := range f.circles {
 		if !slices.ContainsFunc(f.on, func(v falloutView) bool { return v.id == id }) {

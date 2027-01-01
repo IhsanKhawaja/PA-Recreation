@@ -95,7 +95,7 @@ type PerfConfig struct {
 // map, glow the finish except its last step (its picture is not right, as the
 // contact shadows are left over), map the drawing of the minimap's picture, which
 // stays empty. Without units there are no wrecks either.
-var PerfParts = []string{"shadows", "wide", "ground", "water", "plants", "units", "wrecks", "effects", "glow", "map"}
+var PerfParts = []string{"shadows", "wide", "ground", "water", "plants", "units", "wrecks", "effects", "glow", "map", "fallout"}
 
 // skips reports whether a timed run leaves part out of its frames.
 func (a *App) skips(part string) bool {
