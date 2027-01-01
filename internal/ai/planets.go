@@ -310,13 +310,17 @@ func (p *Player) kingToTake(o *outpost, from mathx.Vec3, power strength, reach f
 
 // takeKing has the troops on o that are near an enemy commander in sight there shoot at him.
 func (p *Player) takeKing(cmds []protocol.Command, o *outpost) []protocol.Command {
+	reach := focusDist
+	if p.desperate() { // nothing else counts any more
+		reach = allInFocus
+	}
 	for _, f := range o.army.foes {
 		if f.def != defs.Commander {
 			continue
 		}
 		c := protocol.Command{Player: p.id, Kind: protocol.CmdAttack, Target: f.id}
 		for i := range o.army.troops {
-			if s := &o.army.troops[i]; dist(s.pos, f.pos) <= focusDist && canHit(s.def, f.layer) {
+			if s := &o.army.troops[i]; dist(s.pos, f.pos) <= reach && canHit(s.def, f.layer) {
 				if s.orders == 0 || dist(s.aim, f.pos) > reaimDist {
 					c.Units = append(c.Units, s.id)
 				}
@@ -360,16 +364,24 @@ func (p *Player) siloFrom() float64 {
 // invades is the outpost whose planet the AI is to land on next: the first where an enemy
 // commander is, if it has none at home and army enough; nil if there is none.
 func (p *Player) invades() *outpost {
-	if p.skill.stays || p.quiet() || !p.alone() || p.threats().atBase > 0 || p.barred(defs.Teleporter) {
+	hunted := p.hunted()
+	if p.skill.stays || p.quiet() || !p.alone() && hunted == nil || p.threats().atBase > 0 || p.barred(defs.Teleporter) || p.ends(p.td.Body) {
 		return nil
+	}
+	if hunted != nil && !p.beachHeld(hunted) && p.armyMetal() >= partyArmy { // halley.go
+		return hunted
 	}
 	var o *outpost
 	for i := range p.others {
-		if q := &p.others[i]; p.ruled(q) && !p.beachHeld(q) && (o == nil || q.partyAt < o.partyAt) { // in turn
+		if q := &p.others[i]; p.ruled(q) && !p.ends(q.td.Body) && !p.beachHeld(q) && (o == nil || q.partyAt < o.partyAt) { // in turn
 			o = q
 		}
 	}
-	if o == nil || p.armyMetal() < partyArmy {
+	least := partyArmy
+	if p.trapped() {
+		least = trappedArmy
+	}
+	if o == nil || p.armyMetal() < least {
 		return nil
 	}
 	return o
@@ -429,7 +441,7 @@ func (p *Player) beachSite(o *outpost) (mathx.Vec3, bool) {
 // beach is what the idle builders on an enemy's planet o do, all of them together: the
 // teleporter, before anything else. ok is false when it stands.
 func (p *Player) beach(cmds []protocol.Command, o *outpost) (out []protocol.Command, ok bool) {
-	if !p.alone() || !p.ruled(o) || p.skill.stays {
+	if !(p.alone() && p.ruled(o)) && o != p.hunted() || p.skill.stays {
 		return cmds, false
 	}
 	cmd := protocol.Command{Player: p.id, Body: o.td.Body}

@@ -135,6 +135,9 @@ func (w *World) startRam(u *Unit, c protocol.Command) {
 	}
 	b.ram = &ram{to: to.ID, by: u.Owner, Ram: flight.NewRam(w.tick, TickRate, b.Pos, to.Pos, c.Pos,
 		float64(deepTouch*(b.Radius+to.Radius)), w.cfg.Sun)}
+	if p := w.Body(b.Orbit.Parent); p != nil && p != to {
+		b.ram.Ram = b.ram.Around(b.Pos, to.Pos, p.Pos, b.Radius+p.Radius+flight.Clear)
+	}
 	b.loose, b.mover = true, u.Owner
 	w.newWays()
 }
@@ -373,5 +376,7 @@ func (b *Body) hashRam(u64 func(uint64), f64 func(float64)) {
 		f64(r.Touch)
 		f64(r.Turn)
 		vec(r.Via)
+		vec(r.Aside)
+		f64(r.Over)
 	}
 }

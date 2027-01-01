@@ -94,7 +94,7 @@ type Config struct {
 	// say. At most MaxBodies - 1.
 	Moons []planetspec.Moon
 
-	// Belt is the asteroid belt around the sun (asteroids.go). Its asteroids are bodies
+	// Belt is the asteroid belt around the sun (ram.go). Its asteroids are bodies
 	// like the others, with the IDs after those, and nowhere until their time has come.
 	Belt planetspec.Belt
 }

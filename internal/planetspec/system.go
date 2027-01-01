@@ -862,11 +862,11 @@ func collisionCourse() System {
 	return s
 }
 
-// stoneRain has a belt and a small moon that two engines move: what Halleys are for.
+// stoneRain has a belt and a small moon: what Halleys are for.
 var stoneRain = System{Home: Spec{Name: "Stone Rain", Seed: 9, Radius: 520, Water: 0.15, Relief: 0.06, Metal: 36, Kind: Earth}, Moons: 2, Moon: [MaxMoons]Moon{
-	{Kind: Barren, Seed: 101, Radius: 190, Relief: 0.07, Metal: 8, Knobs: Knobs{Craters: 0.7}, Orbit: 1900, Tilt: 10, Engines: 2},
+	{Kind: Barren, Seed: 101, Radius: 190, Relief: 0.07, Metal: 8, Knobs: Knobs{Craters: 0.7}, Orbit: 1900, Tilt: 10, Engines: 5},
 	{Kind: Desert, Seed: 102, Radius: 430, Water: 0.04, Relief: 0.07, Metal: 24, Knobs: Knobs{Ravines: 0.4, Plateaus: 0.2}, Around: AroundSun, Orbit: 20000, Tilt: 3}},
-	Belt: Belt{Count: 8, Orbit: 16000, First: 300, Every: 150, Radius: 150, Metal: 6, Engines: 1, Seed: 7}}
+	Belt: Belt{Count: 8, Orbit: 16000, First: 300, Every: 150, Radius: 150, Metal: 6, Engines: AsteroidEngines, Seed: 7}}
 
 // fourForts has a platform for every player to start on, with the same metal
 // around each: what the Place page of the designer is for.

@@ -93,7 +93,7 @@ func (a *App) followBreaks(frame, alpha float64) {
 			a.play(sfxQuake, a.nearBreak(b.ID))
 		}
 		x.ends = b.Ends
-		if !b.Gone(a.curr.Tick) {
+		if !b.Gone(a.curr.Tick) || a.sinceBreak(x, alpha) < 0 { // what is drawn is a little behind the match
 			continue
 		}
 		x.upload(true)
@@ -438,16 +438,20 @@ func (a *App) drawBreakLines() {
 	}
 }
 
-// brokeWith is the planet whose end decided a match that was over at tick, "" if it was
-// something else.
+// brokeWith is the planet whose end decided a match that was over at tick, both if two ran into
+// each other, "" if it was something else.
 func brokeWith(s *protocol.Snapshot, tick uint64) string {
+	on := ""
 	for i := range s.Bodies {
 		if b := &s.Bodies[i]; b.Ends != 0 && tick >= b.Ends && tick <= b.Ends+2 {
-			on := bodyLabel(b.ID, *s)
-			return strings.ToUpper(on[:1]) + on[1:]
+			if on != "" {
+				return on + " and " + bodyLabel(b.ID, *s)
+			}
+			on = bodyLabel(b.ID, *s)
+			on = strings.ToUpper(on[:1]) + on[1:]
 		}
 	}
-	return ""
+	return on
 }
 
 // breakHint is what a player is told who is about to place a Worldbreaker on body.

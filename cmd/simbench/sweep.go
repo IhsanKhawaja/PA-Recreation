@@ -88,7 +88,8 @@ type gameResult struct {
 	tick     uint64
 	players  []playerStats
 	nanTicks int      // checks that found a NaN/Inf
-	broken   []string // Worldbreakers begun, and planets broken apart, with the minute
+	broken   []string // Worldbreakers and Planet Engines begun, and planets broken apart, with the minute
+	rams     ramCount // rams.go
 	idle     []string // idle.go: big armies that did nothing for long
 	stuck    int      // distinct units ever flagged stuck
 	panicked string
@@ -278,6 +279,7 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList, 
 		perPlayer(cfg.Players, func(pi int) string { return strconv.Itoa(sum[pi].lost) }))
 	printAttacks(out, results)
 	printPlay(out, results, cfg.Players)
+	printRams(out, results)
 	total := map[protocol.DefID]int{}
 	for _, r := range results {
 		for _, p := range r.players {
@@ -392,6 +394,7 @@ func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerI
 	idle := newIdleTracker(len(w.Players))
 	flagged := map[protocol.EntityID]bool{}
 	seen, begun := map[protocol.EntityID]bool{}, map[protocol.EntityID]bool{}
+	watch := newRamWatch(len(w.Bodies), &r)
 	for i := 0; i < ticks; i++ {
 		if over, _, _ := w.GameOver(); over {
 			break
@@ -420,6 +423,7 @@ func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerI
 			}
 			r.players[pi].kills = p.Kills
 		}
+		watch.look(w)
 		for _, b := range w.Bodies {
 			if b.Ends != 0 && t == b.Ends {
 				r.broken = append(r.broken, fmt.Sprintf("body %d broke apart at %.1f", b.ID, float64(t)/1200))
@@ -483,6 +487,7 @@ func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerI
 	}
 	r.attacks, r.even, r.peak, r.died, r.play = match.attacks, match.even, match.peak, match.died, match.play
 	r.over, r.winner, r.tick = w.GameOver()
+	watch.finish(&r)
 	if !r.over {
 		r.tick = w.Tick()
 	}

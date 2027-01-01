@@ -2748,26 +2748,6 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Choices made without asking:** Titans' most as the limit instead of none (sets of players are 64 bits, so 63 would be the next step); the planet's growth; amber instead of a refusal over 16 players; premade systems stay as they are and say so when they are too small.
 - **Not known:** speed on a real graphics card and on the Mac; a match of more than eight people between homes; whether 32 colors can be told apart on a phone-sized window. Nobody has played any of it by hand.
 - **How I steered / corrected the agent:** Ihsan: "Adding support for more players and ai / removing limits maybe".
-## 2026-12-31 23:00 — The system creator, closer to Titans' system editor
-- **Session/branch:** client/system-creator-2 (cloud thread)
-- **What was there:** every tool, but the system itself was a small drawing in a corner, in which nothing could be moved. + always added the same moon. Nothing that was placed could be picked up again, no planet had a name, and a system couldn't be given to somebody else.
-- **What Titans does:** from players' guides, posts of its makers and its community's wiki, since I can't run it. It opens on the whole system, planets are dragged around in it, new ones come from a list of templates and of one's own, a planet can be made symmetrical, and the terrain editor has keys for turning, sizing and raising what is selected.
-- **What was built:**
-  - A large map, to scale around the sun. Drag a planet around its orbit, farther out, or over to another planet to circle that. The wheel and a double click look closer. Only moons are drawn farther out than they are, or they would be dots.
-  - A gallery behind +: one of each type, your own saved planets, and those of every system, each with its picture. The pictures are made by the same code as the match's planets.
-  - Planets of 2, 3, 4, 6 or 12 equal parts (**Land > Symmetry**): ground, metal and starts are the same in each, to the last cell.
-  - **Select** on the Place page: drag, turn, resize, raise, restyle, copy or delete what was placed, in all equal parts at once.
-  - Names for planets, which a match uses in place of "planet 2". Water depth. Where the starts are, for 2 to 8 players. Random system. Copy.
-  - **Copy code** and **Paste code**: a system as a line of text.
-- **Old systems stay the same** to the last bit: their hashes are compared with those of main in a test, and files are only written in the new version when something new is used. Older copies of the game say that such a file is from a newer one.
-- **Checked:** 40 usual matches of two computers come out the same as on main, to the last tick and number. 74 matches of 2 to 8 computers on systems made with the new options all ended, the longest after 48 minutes; of 24 matches of four on a planet of four equal parts, the players won 4, 7, 5 and 8. 24 usual matches of four: 23 ended within 50 minutes, as on main. The map, the gallery, names, Select, equal parts, saving and the codes were also tried in the running game, with a mouse and keyboard moved by a script, up to the start of a match on the result.
-- **What went wrong:** the tests were happy and the first try by hand was not. The gallery closed on the very click that opened it, the name of a planet couldn't be typed on a system with few planets, shadows of trees hung in the sky behind the map, and dropping a planet near another pushed the other one away. All four are fixed, the name and the push with a test.
-- **A fault that equal parts brought to light:** where all enemies are equally far, every computer player attacked the one with the lowest number. Of 24 matches of four on such a planet, players 1 and 2 won 4 and players 3 and 4 won 20. A computer now goes for the next player after itself when walks differ by less than a twentieth.
-- **Choices of mine, for Ihsan to look at:** parts are turned onto each other instead of mirrored; sharing is by code, without a server; no settings for engines on planets, since planet smashing isn't decided.
-- **Not known:** how it looks and feels on a real graphics card and on the Mac. Titans' landing zones for certain numbers of players only aren't there.
-- **Pictures:** `docs/screenshots/system-creator-2-*.jpg` (`-demo-menu designer-map`, `designer-gallery`, `designer-select`, `designer-metal`)
-- **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] Further improving system creation."
-
 ## 2026-12-31 22:30 — Metal marks and build previews
 - **Session/branch:** `client/metal-marks` (cloud thread)
 - **How Titans has it:** its settings say when units' icons, the marks on metal and the previews of planned buildings show. Icons and bars had that here already.
@@ -2817,6 +2797,20 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not checked:** by hand, on a Mac or Windows, on a real graphics card, between homes.
 - **How I steered / corrected the agent:** Ihsan: "After that changer merge all 3", "All 5*".
 
+## 2027-01-01 03:10 — Computer players and planets that hit planets
+- **Session/branch:** `ai/halleys` (cloud thread), on top of `sim/planet-smashing`
+- **How Titans has it:** its computers look for a planet "that can be used as a weapon" with the thrust to move it, and want their commander off a planet in danger. When is not written anywhere, so the times below are mine.
+- **Sending one:** from minute 20 (15 for Relentless and Absurd, a few minutes more or less by style) and with the metal for all the engines that a body takes, a computer throws three fabricators and three Maulers at the cheapest one without an enemy commander. It sends the body where the enemies have most, commanders first, when nothing is in the way, and never where a commander of its side is. Easy never does.
+- **Stopping one:** on its own planet everybody goes for the engine, as for a Worldbreaker. Elsewhere it lands a party, sends half its army through teleporters, and satellites and missiles.
+- **Getting away:** the commander goes to the safest planet through a teleporter or in an Orbital Transport, and the army after him. The computer goes on from there, and comes back if somebody stopped the thing.
+- **Two planets that meet on their path:** with a third one to go to, it has teleporters there ten minutes before. With none, it lands at the enemy's early, builds no aircraft, which couldn't get there, and sends everybody in the last seven minutes.
+- **Sweeps, every match ended:** 40 usual seeds, the same to the last byte as on main. With belts and movable moons, 84 matches: two on a planet each in new systems (16, at most 31 minutes), on Stone Rain (24, 35), Normal (12, 25), Easy (8, 31), Relentless against Hard (8, 32), four on a planet each (8, 56), two teams of two (8, 27). Engines were begun in 44 of them, and 5 saw a planet smashed; no match ended in that very moment, because the commander had left. Two equal computers on Collision Course: 10 of 10 decided at 10 to 11 minutes, Absurd against Normal 10 of 10 at 10 to 14, Hard 6 of 6; of two Normal ones 2 of 6 tied, and two Easy ones always tie. With a third planet to go to, both commanders were away before the crash in 10 of 10 matches, which ended after 13 to 48 minutes, none in a tie.
+- **What went wrong:** in the first version two equal computers on Collision Course always tied, though their commanders were often down to half. Half the army stayed at home: aircraft, and waves that waited for raiders.
+- **Changed after those sweeps:** a moon takes three engines, and three fabricators needed fifteen minutes for them. Now nine go, and only when all three can be paid for in eight minutes. 62 more matches all ended, after 44 minutes at most. Asteroids get sent; between equal computers a moon's engines still come too late, and no match has seen a moon sent yet.
+- **Two versions:** a helper of the rules' thread had written one too. Each played itself and the other. They win as often; this one's matches with itself end sooner (26 minutes against 29, the longest 35 against 46). `cmd/simbench/rams.go`, which counts engines and hits in a sweep, is the helper's.
+- **Not known:** how it is against people, who see every engine from its first stone.
+- **How I steered / corrected the agent:** Ihsan: "Build both.", then "you can have planets collide with eachother durig orbit [...] so you had 15 minutes ish to kill them before both of you die and tie."
+
 ## 2027-01-01 04:00 — Asteroid belts to look at and to choose, and two planets on one path
 - **Session/branch:** look/asteroid-belts (cloud thread); the rules, the engines and the crash are the work of sim/planet-smashing
 - **What was built:**
@@ -2834,3 +2828,20 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Guesses:** in `ASKS.md`.
 - **Not known:** how it looks and how fast it is on a real graphics card.
 - **How I steered / corrected the agent:** Ihsan: "Build both.", then "one example is 2 planets spawning on the same orbit path but heading different directions. so you had 15 minutes ish to kill them before both of you die and tie".
+
+## 2027-01-01 05:00 — Planet Engines: moons and asteroids that are rammed into planets
+- **Session/branch:** sim/planet-smashing (cloud thread), with look/asteroid-belts and ai/halleys merged in. At Ihsan's ask for speed the work was split three ways.
+- **What Titans does:** from players' guides and its makers' posts, in `docs/PA_UNITS.md`. I can't run it.
+- **What was built:**
+  - The Planet Engine, a building of 40,000 metal for advanced fabricators: a bell of steel with four buttresses. It can stand only on a body that engines can move: 1 for an asteroid, 3 for small moons of made-up systems, and what the creator says.
+  - With enough of them selected, D opens the view of the system. Point at a planet: the way there, the time it takes and what gets in the way show before the click. Zoom in first to pick the place exactly. Right-click or Esc drops it, and S stops the engines later on.
+  - The flight takes 75 seconds to 5 minutes, leaves the orbit gently, goes around the sun and comes in from the side that was picked. What is in the way is hit instead.
+  - Both bodies end in one flash, with everybody on them. Their cracks start where they touch, and the pieces there fly farthest.
+  - A line at the top counts down for everybody, for engines under construction, bodies on their way and planets that meet. An alert when one is sent, stopped, a minute away, and when an asteroid is in reach.
+  - Two planets on one path really meet now (Collision Course: 14:57). They stand still while everybody looks for a place to land, so the time begins with the match. Whoever is left on both has tied.
+- **What went wrong:** my helpers built the creator's page and the computer players a second time, because I waited for them and didn't see that two other threads had been given them. The first flight paths jumped where a body swung around its target, and some were five times as fast as the rest: the side it arrives on is now worked out around the sun. And for an instant between the crash and the flash both planets were missing.
+- **Checked:** the full tests, vet and gofmt (they found one product in the computer players that could round differently between machines, fixed). The usual 40 matches are the same to the byte as on main, and 84 with belts and movable moons all ended, after 17 to 56 minutes (entry of 03:10). Filmed with real mouse and key input: aiming, launch, flight, smash, and a crash on a shared path. Only with software drawing, and nobody has played it by hand
+- **Guesses:** in `ASKS.md`.
+- **Not known:** how it feels in a hand, how fast two breaking planets are on a real graphics card (each costs what the Worldbreaker's does), and how the engines sound on a speaker.
+- **Pictures:** `docs/screenshots/planet-engine-*.jpg` (`-demo-engine`)
+- **How I steered / corrected the agent:** Ihsan: "do moons and asteroids have the Haley thruster [...] that allows it to ram into planets destroying both?", "Build both.", "you can have planets collide with eachother durig orbit [...] so you had 15 minutes ish to kill them before both of you die and tie", "can you speed up development?"

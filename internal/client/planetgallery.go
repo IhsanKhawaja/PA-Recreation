@@ -109,7 +109,7 @@ func typePlanet(k planetspec.Kind, seed uint64) planetspec.Spec {
 	s := planetspec.Spec{Seed: seed, Radius: 400, Metal: 20, Tilt: 0}
 	switch k {
 	case planetspec.Barren: // small enough for engines
-		s.Radius, s.Metal, s.Engines = 240, 12, planetspec.UsualMoonEngines
+		s.Radius, s.Metal, s.Engines = 240, 12, planetspec.MoonEngines(240)
 	case planetspec.Metal:
 		s.Radius, s.Metal = 280, 24
 	case planetspec.Gas:

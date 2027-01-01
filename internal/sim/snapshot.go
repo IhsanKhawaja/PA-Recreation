@@ -61,7 +61,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		bs := protocol.BodyState{ID: b.ID, Name: b.Name, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius, Ends: b.Ends,
 			Comes: b.Comes, Engines: b.Engines, Hit: b.hit, HitAt: b.hitAt, Crossing: b.hit != 0 && b.hit == b.cross && w.crossing(b)}
 		if r := b.ram; r != nil {
-			bs.Ram = protocol.RamState{To: r.to, By: r.by, At: r.Dir, Start: r.Start, End: r.End, Touch: r.Touch, Turn: r.Turn, Via: r.Via}
+			bs.Ram = protocol.RamState{To: r.to, By: r.by, At: r.Dir, Start: r.Start, End: r.End, Touch: r.Touch, Turn: r.Turn, Via: r.Via, Aside: r.Aside, Over: r.Over}
 			bs.Ram.From, _ = w.ends(i, w.tick)
 		}
 		if b.Orbit != nil {
