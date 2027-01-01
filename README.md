@@ -138,14 +138,18 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Buttons beside the map | Orders for what is selected. The name and the key of each show while the mouse is on it |
 | Q, then left or right click | Move |
 | P, then left-press and drag | Patrol: the press is the center, the drag length the radius; units wander inside the circle and attack-move what they meet. A click gives a 40-unit circle. With Shift several of them are a route: they go from one to the next, and from the last back to the first. With factories selected their finished units do it |
-| Any circle dragged past the planet's edge | The whole planet: patrol, reclaim, repair or clear all of it |
+| Any circle dragged past the planet's edge | The whole planet: patrol, reclaim, repair, assist, load, unload or clear all of it |
 | B (a fabricator selected) | Its advanced factory, the way to the second tier |
 | W (an advanced fabricator selected) | Its titan |
 | C, then left-press and drag | Builders: reclaim the metal of every wreck in the circle (a click: 40 units). Right click on a wreck reclaims that one. A click on a unit or a building, their own or an enemy's, has them take that apart for half its metal |
 | Comma, then left-press and drag | Builders: heal every damaged unit and building in the circle, for the metal and energy that building that much would cost. Right click on a damaged building heals that one |
+| [, then a click or left-press and drag | Assist. Click a factory, a building site or a builder and your builders help it. With a circle they share out everything in it, go on to the other building sites, and stay with a factory at the end |
+| ], then a click or left-press and drag | Transports: unload what they carry, or load when they are empty; ] again changes between the two. A click is for one unit or one place. With a circle each empty transport picks up the closest unit that is left in it, and loads come down spread over it, never on water |
 | Right click a unit with builders selected | They follow it, heal it and help it build |
 | P with builders selected | On patrol they heal, finish and reclaim whatever they pass |
 | D, then left or right click | Commander: Uber Cannon, one shot at an enemy or a spot (10,000 energy) |
+| D with a Planet Engine selected | Send the moon or asteroid off, once enough engines stand on it: the view of the system opens, and a click on a planet is where it hits. Right click or Esc takes it back. With one of them selected, S stops the engines on the way, until five seconds before the hit |
+| D with Drone Burners selected | Set them off at once, without asking. With the commander or a builder selected too, D keeps its other meaning, and Backspace or Delete does it. With a building selected too, only the button does |
 | Period, or the fire button | Fire at will, return fire (only for a while after a hit), or hold fire. What they are ordered to attack they attack anyway |
 | Semicolon, or the power button | Switch fabricators, factories, radars, jammers and teleporters off, so that they use no metal or energy, and on again |
 | S | Stop. With only factories selected: clear their queues but for what is being built, and stop them repeating; again: that too |
@@ -187,12 +191,13 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Slash | Ping the place under the mouse at once, also while a build menu is open |
 | Left-click a colored box at the top left | Fly to that player's commander: an enemy's where your side sees it, or saw it last. The box under the cursor says who it is, your team comes first, and who is out is crossed out |
 | Tab or arrows, Enter | Main menu: choose and press a button |
+| On the system creator's Place page | Q and E turn what is picked or in hand, A and D change its size, S and W its height, with Shift three times as fast. Delete or Backspace removes what is picked, and Ctrl or Command + C and V copy and paste it. Under the mouse, M places a metal spot, B an area without metal and G a start, and J removes the start there. On the creator's map, Delete removes the chosen planet |
 | Esc | Cancel placement / move / attack-move / patrol, then deselect; with nothing selected open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
 | Enter (after game over) | Restart with the same seed |
 | G, or the Graphs button (after game over) | How the match went: metal and energy income, army and losses of every player over time, and in a line what decided it. Hold the mouse over a graph to read a moment. G, Esc or Back closes it |
 
-Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, slash, G for the ping, D, H, Backspace,
-Delete, Enter, Tab, F1, `, Space, arrows, W for Repeat, F, backslash, minus, equals; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Changes take effect with Apply changes, on every tab at once. Settings are saved to
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, slash, apostrophe, [, ], G for the ping, D, H, Backspace,
+Delete, Enter, Tab, F1, `, Space, arrows, W for Repeat, F, backslash, minus, equals; not the number keys, Alt + C, Shift + F1 to F6 and the system creator's) can be rebound in Esc > Settings > Controls. Changes take effect with Apply changes, on every tab at once. Settings are saved to
 `orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low
 instead of High when this computer needs it. Settings > Gameplay > Player colors has a set without green for people

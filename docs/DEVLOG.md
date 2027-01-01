@@ -2914,3 +2914,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Nothing in the build. The agent can start the run but not put the text on the draft, so Ihsan pasted it before publishing.
 - **Not known:** whether this download opens on a Mac with Apple silicon; GitHub tried it on Intel. The last changes to the flights of moons and to the Drone Burner's explosion aren't timed on a real graphics card. Nobody had played the new things by hand when it came out.
 - **How I steered / corrected the agent:** Ihsan: "Get 0.7.0 ready". Ihsan published the release.
+
+## 2027-01-01 13:40 — The new keys in the README
+- **Session/branch:** docs/new-keys (cloud thread)
+- **What was built:** The README's controls have the keys that came with 0.7.0: Assist, load and unload, the Planet Engines, the Drone Burner, and those of the system creator.
+- **What worked:** Every key was read from the code, not from the release text. That showed two things the text has too simple: one selected Planet Engine is enough, as long as enough of them stand there, and ] unloads first when a transport carries something.
+- **Not known:** nobody has tried these keys by hand on a Mac or Windows keyboard.
+- **How I steered / corrected the agent:** Ihsan: "Add the new keys".
