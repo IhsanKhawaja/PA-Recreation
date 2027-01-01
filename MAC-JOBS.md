@@ -52,3 +52,9 @@ Wanted: "same", or the lines that differ.
 
 Wanted: frames a second and the slowest frame of each. The last one has the whole flight (32 s) and the crash in it: the slowest
 second there is the number that matters.
+
+## 5. Jobs 1 and 2 once more, on the code of this commit (before job 4)
+
+The first matches showed that asteroids of one belt blocked each other's way for ever, and that is fixed here. Pull, build `/tmp/sb`
+again and run job 2 again with the same commands; if job 2 was still running on the old code, stop it and keep what there is under "old code".
+Job 1 again too. Job 3 needs no second run if it says "same": tell me if it doesn't.
