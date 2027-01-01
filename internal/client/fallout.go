@@ -151,6 +151,7 @@ func (a *App) drawFallouts(alpha float64) {
 		}
 		s, mid := f.floor, a.bodyPos(v.body, alpha).Add(v.at)
 		s.set("eye", v3f(cam.Sub(mid))...)
+		s.set("up", v3f(v.at.Norm())...)
 		s.set("reach", float32(v.radius))
 		s.set("open", float32(v.front()))
 		s.set("left", float32(v.left()))
@@ -313,10 +314,15 @@ in vec2 vertexTexCoord;
 in vec3 vertexNormal;
 uniform mat4 mvp;
 uniform vec3 eye;
+uniform vec3 up;
 out vec2 uv;
 out vec2 veil;
+out float facing;
 void main() {
     uv = vertexTexCoord;
+    vec3 look = eye - vertexPosition, out1 = vertexPosition - up * dot(vertexPosition, up);
+    look -= up * dot(look, up);
+    facing = abs(dot(look, out1)) / max(length(look) * length(out1), 1e-4);
     veil = vertexNormal.xy;
     gl_Position = mvp * vec4(vertexPosition, 1.0);
     vec3 to = eye - vertexPosition; // test its depth from in front, or dips in the ground cut it
@@ -329,6 +335,7 @@ void main() {
 const falloutFS = `#version 330
 in vec2 uv;
 in vec2 veil;
+in float facing;
 uniform float reach;
 uniform float open;
 uniform float left;
@@ -346,6 +353,7 @@ void main() {
         float n = noise(vec2(s * 0.34, h * 1.6 - clock * 0.7)) * 0.5 + noise(vec2(s * 0.09, h * 3.0 - clock * 1.1)) * 0.5;
         float f = (1.0 - h) * (1.0 - h);
         emit = vec3(0.05, 0.30, 1.0) * f * (0.10 + 0.75 * n * n + 0.35 * exp(-h * 14.0)) * (0.35 + 0.65 * power) * smoothstep(0.75, 1.0, open) * last;
+        emit *= smoothstep(0.02, 0.45, facing); // no hard end where it curves away
     } else {
         float d = uv.x * reach, e = reach - d, px = max(fwidth(d), 1e-3);
         // The line: its outer edge is where the circle ends.
