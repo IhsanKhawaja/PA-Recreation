@@ -286,6 +286,12 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 	case glyphCargo:
 		poly(6, P(-0.72, 0.3), P(-0.72, -0.62), P(0.72, -0.62), P(0.72, 0.3))
 		rl.DrawRectangleV(rl.NewVector2(cx-0.34*u-grow/2, cy-0.1*u-grow/2), rl.NewVector2(0.68*u+grow, 0.68*u+grow), col)
+	case glyphCarried:
+		line(P(-0.9, 0), P(0.9, 0), 4)
+		triangle(P(0, -0.8), P(-0.6, 0), P(0.6, 0), col)
+		triangle(P(0, 0.8), P(0.6, 0), P(-0.6, 0), col)
+		dot(P(-1.05, 0), 5)
+		dot(P(1.05, 0), 5)
 	case glyphQuestion:
 		rl.DrawRing(P(0, -0.45), u*0.3-grow/2, u*0.75+grow/2, -200, 90, 24, col)
 		line(P(0, 0.25), P(0, 0.45), 8)

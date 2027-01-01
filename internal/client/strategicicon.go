@@ -63,6 +63,7 @@ const (
 	glyphJam          // hides from radar
 	glyphTorpedo      // an arrow through a wave
 	glyphRank         // two chevrons: next after the commander
+	glyphCarried      // a bomb between two that carry it
 	glyphQuestion     // fallback for defs without a table entry
 )
 
@@ -189,7 +190,7 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.VehicleJammer:   {shapeSquare, glyphJam, true},
 	defs.VehicleFlak:     {shapeSquare, glyphArrow, true},
 	defs.VehicleNuke:     {shapeSquare, glyphBurst, true},
-	defs.BotBurner:       {shapeCircle, glyphBurst, true},
+	defs.BotBurner:       {shapeCircle, glyphCarried, true},
 	defs.BotAdjutant:     {Shape: shapeCircle, Glyph: glyphRank},
 	defs.NavalCarrier:    {shapeHull, glyphFactoryAir, true},
 	defs.Drone:           {Shape: shapeTriangle, Glyph: glyphBar},

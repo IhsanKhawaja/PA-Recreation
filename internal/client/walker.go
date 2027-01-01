@@ -34,6 +34,15 @@ type stride struct {
 	settle float64             // cycles per second while it brings its feet home
 	lift   float64             // how high a foot swings
 	slack  float64             // a foot this near its home may stay there
+	pairs  bool                // two bots, one behind the other: each steps with its own two
+}
+
+// crew is which of them foot i belongs to.
+func (s *stride) crew(i int) int {
+	if s.pairs {
+		return i / 2
+	}
+	return 0
 }
 
 // foot is one foot of a walker, planet-local.
@@ -56,13 +65,15 @@ type walker struct {
 	landed uint8 // which feet came down this frame, one bit each
 
 	// How the body rides on them, smoothed: how far it is up and to the right, in
-	// radii.
-	rise, sway float64
+	// radii; of both bots where there are two. load is what they carry, which follows late.
+	rise, sway [2]float64
+	load       float64
 
 	stride *stride
 	walks  *lookgen.Walk // two-legged: how its legs are put together
 	now    stance        // where the feet are this frame
-	body   affine        // two-legged: what the body does on them
+	body   affine        // two-legged: what the body does on them, or what two carry between them
+	bots   [2]affine     // and then those two
 }
 
 // stance is where a walker's feet are this frame in the unit frame, in radii.
@@ -154,10 +165,10 @@ func (k *walker) step(s *stride, w *walkPlace, dt float64) {
 	}
 	k.phase += hz * dt
 	k.phase -= math.Floor(k.phase)
-	inAir := 0
+	var aloft [2]int // feet in the air, of each crew
 	for i := range s.feet {
 		if k.feet[i].air {
-			inAir++
+			aloft[s.crew(i)]++
 		}
 	}
 	for i := range s.feet {
@@ -170,14 +181,14 @@ func (k *walker) step(s *stride, w *walkPlace, dt float64) {
 			f.past = (at - (1 - down)) / down
 		}
 		if !f.air {
-			home := w.world(s.home[i])
+			home, inAir := w.world(s.home[i]), &aloft[s.crew(i)]
 			off := f.at.Sub(home).ProjectOnPlane(w.up).Len()
-			late := off > 0.8*s.reach*w.r && inAir < max(s.feet/3, 1) // left behind: don't wait for its turn
-			free := s.feet == 2 || inAir < s.feet/3                   // enough others carry it
+			late := off > 0.8*s.reach*w.r && *inAir < max(s.feet/3, 1) // left behind: don't wait for its turn
+			free := s.feet == 2 || s.pairs || *inAir < s.feet/3        // enough others carry it
 			if swings && free && !f.done && (moving || off > s.slack*w.r) || late {
 				f.air, f.set, f.swing = true, false, 0
 				f.from, f.fromDir = f.at, f.dir
-				inAir++
+				*inAir++
 			}
 		}
 		if f.air {
@@ -268,8 +279,13 @@ const (
 	walkLeanUp = 0.012              // and per radius a second squared, speeding up
 	maxLean    = 9 * math.Pi / 180
 	slopeLean  = 0.3 // share of the slope the body leans with
+	maxRise    = 0.4 // how far up or down it follows the ground
 	riseTau    = 0.05
 	swayTau    = 0.09
+
+	maxRisePair = 0.75 // that of two bots, whose feet are farther from the unit's middle
+	loadTau     = 0.3  // what they carry swings after their steps
+	loadRoll    = 5 * math.Pi / 180
 )
 
 // botStride is the stride of a bot with legs like l.
@@ -280,18 +296,48 @@ func botStride(l *lookgen.Walk) *stride {
 	s.home[0] = mathx.V3(l.Ankle.X, 0, l.Ankle.Z)
 	s.home[1] = mathx.V3(-l.Ankle.X, 0, l.Ankle.Z)
 	s.when[1] = 0.5
+	if n := l.Next; n != nil { // the one behind steps halfway between the steps of the other
+		s.feet, s.pairs = 4, true
+		s.home[2], s.home[3] = mathx.V3(n.Ankle.X, 0, n.Ankle.Z), mathx.V3(-n.Ankle.X, 0, n.Ankle.Z)
+		s.when[2], s.when[3] = 0.25, 0.75
+	}
 	return s
 }
 
 // ride works out how a two-legged body rides on its feet, and returns what moves
 // it (about pivot) from its rest pose.
 func (k *walker) ride(l *lookgen.Walk, st *stance, pivot mathx.Vec3, speed, accel, dt float64) affine {
+	if l.Next != nil {
+		return k.carry(l, st, pivot, speed, accel, dt)
+	}
+	return k.rideOn(0, l, st, pivot, maxRise, speed, accel, dt)
+}
+
+// carry is that for two bots with a load between them: each rides on its own feet, and what
+// it returns moves the load, which hangs between their shoulders.
+func (k *walker) carry(l *lookgen.Walk, st *stance, pivot mathx.Vec3, speed, accel, dt float64) affine {
+	for i, w := range [2]*lookgen.Walk{l, l.Next} {
+		pivot.Z = w.Hip.Z
+		k.bots[i] = k.rideOn(i, w, st, pivot, maxRisePair, speed, accel, dt)
+	}
+	fore, aft := k.bots[0].apply(l.Carry[0]), k.bots[1].apply(l.Carry[1])
+	z := fore.Sub(aft).Norm()
+	x := mathx.V3(0, 1, 0).Cross(z).Norm()
+	rest := l.Carry[0].Lerp(l.Carry[1], 0.5)
+	out := affine{X: x, Y: z.Cross(x), Z: z}
+	out.T = fore.Lerp(aft, 0.5).Sub(out.applyDir(rest))
+	k.load = smooth(k.load, (k.sway[0]+k.sway[1])/2, dt, loadTau)
+	return out.then(rotateAbout(rest, mathx.V3(0, 0, 1), loadRoll*k.load))
+}
+
+// rideOn is ride for the crew's bot number n, with legs l, up and down by most at most.
+func (k *walker) rideOn(n int, l *lookgen.Walk, st *stance, pivot mathx.Vec3, most, speed, accel, dt float64) affine {
 	mean, top := 0.0, math.Inf(1)
 	side, stands := 0.0, 0
 	var slope mathx.Vec3
-	for i := range st.n {
-		f := &st.feet[i]
-		mean += f.at.Y * (1 - f.air) / float64(st.n)
+	for i := range 2 {
+		f := &st.feet[2*n+i]
+		mean += f.at.Y * (1 - f.air) / 2
 		slope = slope.Add(f.up.Scale(0.5))
 		if f.air > 0 {
 			continue
@@ -310,20 +356,30 @@ func (k *walker) ride(l *lookgen.Walk, st *stance, pivot mathx.Vec3, speed, acce
 	if stands != 1 {
 		side = 0
 	}
-	k.rise = smooth(k.rise, mathx.Clamp(rise, -0.4, 0.4), dt, riseTau)
-	k.sway = smooth(k.sway, side, dt, swayTau)
+	k.rise[n] = smooth(k.rise[n], mathx.Clamp(rise, -most, most), dt, riseTau)
+	k.sway[n] = smooth(k.sway[n], side, dt, swayTau)
 	lean := mathx.Clamp(walkLean*speed+walkLeanUp*accel, -maxLean, maxLean) + slopeLean*math.Atan2(slope.Z, slope.Y)
-	return translate(mathx.V3(hipSway*k.sway, k.rise, 0)).
+	return translate(mathx.V3(hipSway*k.sway[n], k.rise[n], 0)).
 		then(rotateAbout(pivot, mathx.V3(1, 0, 0), lean)).
-		then(rotateAbout(pivot, mathx.V3(0, 0, 1), hipRoll*k.sway-slopeLean*math.Atan2(slope.X, slope.Y)))
+		then(rotateAbout(pivot, mathx.V3(0, 0, 1), hipRoll*k.sway[n]-slopeLean*math.Atan2(slope.X, slope.Y)))
 }
 
-// legsOn bends both legs from the body's hips to the feet of st: what moves
+// allLegsOn is legsOn for every bot of k.
+func (k *walker) allLegsOn(out *[4][3]affine) {
+	if n := k.walks.Next; n != nil {
+		legsOn(k.walks, k.stride, &k.now, 0, k.bots[0], out)
+		legsOn(n, k.stride, &k.now, 2, k.bots[1], out)
+		return
+	}
+	legsOn(k.walks, k.stride, &k.now, 0, k.body, out)
+}
+
+// legsOn bends both legs from the body's hips to the feet of st, from its foot first on: what moves
 // each part from where the model has it.
-func legsOn(l *lookgen.Walk, s *stride, st *stance, body affine, out *[2][3]affine) {
+func legsOn(l *lookgen.Walk, s *stride, st *stance, first int, body affine, out *[4][3]affine) {
 	for i := range 2 {
-		f := &st.feet[i]
-		behind := mathx.Clamp((s.home[i].Z-f.at.Z)/(0.5*s.reach), 0, 1)
+		f := &st.feet[first+i]
+		behind := mathx.Clamp((s.home[first+i].Z-f.at.Z)/(0.5*s.reach), 0, 1)
 		k := 0.0 // how far along its swing
 		if f.air > 0 {
 			k = 1 - f.past
@@ -343,7 +399,7 @@ func legsOn(l *lookgen.Walk, s *stride, st *stance, body affine, out *[2][3]affi
 		ahead := dir.Add(mathx.V3(0, 0, 1)).Norm()
 		part := l.Bend(i, body.apply(l.At(i)[0]), ankle, ahead, tipUp, tipDir)
 		for j := range part {
-			out[i][j] = affine(part[j])
+			out[first+i][j] = affine(part[j])
 		}
 	}
 }
