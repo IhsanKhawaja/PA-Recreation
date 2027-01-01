@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -58,6 +59,8 @@ type playerBox struct {
 	alive bool
 	away  bool // the connection is gone (rejoin.go)
 	r     screenRect
+	pact  pactState // and the mark for it under the box (pacts.go)
+	mark  screenRect
 }
 
 // playerBoxes are those for me, 0 for somebody who only watches: the own team before the
@@ -117,6 +120,9 @@ type playerRow struct {
 	all   screenRect // everything
 	seen  map[protocol.PlayerID]sighting
 	tick  uint64 // of the last look for commanders
+
+	ending protocol.PlayerID // whose alliance one more click ends, until endBy
+	endBy  float64
 }
 
 // sighting is where somebody's commander was when the reader last saw it.
@@ -177,6 +183,13 @@ const (
 func placeRows(boxes []playerBox, screenW float64) screenRect {
 	x, y := px(boxLeft), px(boxTop)
 	room := resourceBarRects(screenW)[0].Min.X - px(70) - x // clear of the shade around the gauges
+	marked := slices.ContainsFunc(boxes, func(b playerBox) bool { return b.pact != pactNever })
+	step := func(side float64) float64 { // from one row to the next
+		if marked {
+			return side + px(rowApart) + px(pactApart) + pactHigh(side)
+		}
+		return side + px(rowApart)
+	}
 	flow := func(side, between float64, place bool) (rows int, all screenRect) {
 		at, row := 0.0, 0
 		all = screenRect{Min: screenPt{x, y}, Max: screenPt{x, y}}
@@ -195,7 +208,7 @@ func placeRows(boxes []playerBox, screenW float64) screenRect {
 			if at > 0 && at+side > room {
 				at, row = 0, row+1
 			}
-			r := boxAt(math.Floor(x+at), math.Floor(y+float64(row)*(side+px(rowApart))), side, side)
+			r := boxAt(math.Floor(x+at), math.Floor(y+float64(row)*step(side)), side, side)
 			if place {
 				boxes[i].r = r
 			}
@@ -250,7 +263,9 @@ func (a *App) layoutPlayers() {
 			}
 		}
 	}
+	l.notePacts(&a.curr, me)
 	l.all = placeBoxes(l.boxes, float64(rl.GetScreenWidth()))
+	l.placePacts()
 	boxesLower = math.Max(0, l.all.Max.Y-px(boxTop+boxSide))
 }
 
@@ -285,6 +300,10 @@ func (a *App) playersInput() bool {
 	l := &a.players
 	if !l.shown || !rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 		return false
+	}
+	if b := l.pactAt(mousePt()); b != nil {
+		a.pactClick(b)
+		return true
 	}
 	b := l.boxAt(mousePt())
 	if b == nil {
@@ -337,24 +356,42 @@ func (a *App) drawPlayers() {
 	if !l.shown {
 		return
 	}
-	visorShade(screenRect{Min: screenPt{-px(60), -px(60)}, Max: screenPt{math.Ceil(l.all.Max.X/32)*32 - px(20), l.all.Max.Y - px(20)}})
+	visorShade(screenRect{Min: screenPt{-px(60), -px(60)}, Max: screenPt{math.Ceil(l.all.Max.X/32)*32 - px(20), l.all.Max.Y + pactDrop - px(20)}})
 	on := l.boxAt(mousePt())
 	for i := range l.boxes {
 		drawPlayerBox(&l.boxes[i], &l.boxes[i] == on)
 	}
+	mark := l.pactAt(mousePt())
+	for i := range l.boxes {
+		if b := &l.boxes[i]; b.pact != pactNever {
+			drawPact(b, b == mark)
+		}
+	}
+	if mark != nil {
+		touch(mark.mark)
+		tip := *mark
+		tip.name, tip.note = playerName(mark.id), l.pactTip(mark)
+		a.playerTag(&tip, mark.mark)
+		return
+	}
 	if on == nil {
 		if note := a.behindNote(); note != "" { // watchers.go
-			stamp(faceBold, note, px(boxLeft), l.all.Max.Y+px(26), 27, visorText, alignLeft)
+			stamp(faceBold, note, px(boxLeft), l.all.Max.Y+pactDrop+px(26), 27, visorText, alignLeft)
 		}
 		return
 	}
 	touch(on.r)
+	a.playerTag(on, screenRect{Min: on.r.Min, Max: screenPt{on.r.Max.X, on.r.Max.Y + pactDrop}})
+}
+
+// playerTag is a plate under r with what there is to say about b.
+func (a *App) playerTag(on *playerBox, r screenRect) {
 	name, note := visorSize(25), visorSize(21)
 	w, nw := float64(faceWidth(faceBold, on.name, name)), 0.0
 	if on.note != "" {
 		nw = px(10) + float64(faceWidth(faceBody, on.note, note))
 	}
-	tag := boxAt(math.Max(px(8), (on.r.Min.X+on.r.Max.X)/2-(w+nw)/2-px(14)), on.r.Max.Y+px(12), w+nw+px(28), px(38))
+	tag := boxAt(math.Max(px(8), (r.Min.X+r.Max.X)/2-(w+nw)/2-px(14)), r.Max.Y+px(12), w+nw+px(28), px(38))
 	visorPane(tag, rl.White)
 	mid := (tag.Min.Y + tag.Max.Y) / 2
 	stamp(faceBold, on.name, tag.Min.X+px(14), mid, 25, visorText, alignLeft)

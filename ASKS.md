@@ -77,6 +77,8 @@ delete the row. Agents: add a row whenever you guess a number.
 | How far apart the commanders of a shared army come down if nobody chooses | 45 units, in the same zone | Nothing found; each player can pick a spot anywhere in the zone | In game |
 | The metal on the home planet with shared armies | as much as if each of the people had an army of their own | Nothing found. Titans gives everybody the spawn places of the whole team | In game |
 | What an army of several begins with | the starting metal and storage once for each commander | Nothing found about the metal; that each player brings a commander, and with it its storage and income, is in Titans' own text | https://planetaryannihilation.com/?p=1531 |
+| When everybody who is left is allied | the match is over and they have all won | Titans' guide says only that alliances are for free-for-alls, that ending one ends it for both, and that nobody sees the others' | https://planetaryannihilation.com/?p=1531 |
+| What allies by an alliance share | what a team does: sight, radar, teleporters, helping and healing, chat and pings; no metal or energy | The guide doesn't say | In game |
 
 ## The camera (2026-12-31)
 

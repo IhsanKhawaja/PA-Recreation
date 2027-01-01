@@ -33,7 +33,7 @@ func hudBottom() float64 { return float64(rl.GetScreenHeight()) - 12 }
 // infoLine is the top of line n of the text at the top left, from 0 (drawInfo), under the
 // players' boxes. infoLines is how many there can be.
 func infoLine(n int) float64 {
-	return px(boxTop+boxSide+12) + boxesLower + float64(n)*float64(lineSize(15)+5)
+	return px(boxTop+boxSide+12) + boxesLower + pactDrop + float64(n)*float64(lineSize(15)+5)
 }
 
 // boxesLower is how much lower the boxes end than one row of them does (layoutPlayers).

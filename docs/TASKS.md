@@ -804,6 +804,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] 👁 Follow-up (NET-3): shared armies, several people with one army, as in Titans (network version 49).
       - [ ] Follow-up: who gave an order, or has what selected, isn't shown to the others in the army. I found nothing about that in Titans.
     - [ ] Follow-up (NET-3): chat in the lobby; alliances made during a match, as in Titans' free-for-all.
+    - [ ] Follow-up (NET-3): chat in the lobby; shared armies.
   - [x] **MN-5: eight players, eight teams, ten planets** 👁. The setup screen and the lobby have a card for each team, with + AI, + Player, move and remove; new solar systems of 1 to 10 planets are made from a seed; guests can take any open place.
     - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: picking one's color.
     - [x] 🔒👁 **Bounty and sudden death** (`sim/rules.go`, `client/rules.go`): the Rules list of the setup and the lobby, normal by default.
@@ -1009,6 +1010,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Extractors on all the metal in a circle**, or on the whole planet: `buildArea` (`client/buildline.go`). `-demo-stage extractor-area`.
   - [x] 👁 **Assist, Load and Unload for everything in a circle** (`client/areahelp.go`), with buttons, `[` and `]`. `-demo-area assist`, `load`, `unload`.
   - [x] 👁 **Settings for metal marks and build previews** (`client/metalmarks.go`, `holograms.go`): always, selected, never. Marks keep a size on the screen from far away; an enemy's deposit has a small one, the own side's none.
+  - [x] 🔒👁 **Alliances made and ended during a free-for-all** (network version 50): `CmdAlly`, `sim/alliances.go`, `client/pacts.go`. `-demo-rules alliances`.
 - **Pathfinding in bases** (Ihsan, 2026-12-31: "Pathfinding in bases is really bad and in tight spaces. fix that").
   - [x] **Streets** (`sim/nav/streets.go`): ways between buildings by the size of the unit, one search for an army, passing on the right, pushing by weight.
   - [x] **Factory doors** stay free in computers' bases, and a blocked factory lets its units out at the side.

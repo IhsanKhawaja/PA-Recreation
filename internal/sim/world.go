@@ -50,6 +50,7 @@ type Config struct {
 	Bounty        float64   // what destroying a player's commander adds to the income, as a share of the usual (rules.go); 0 = nothing
 	SuddenDeath   bool      // a team is out with its first commander (rules.go)
 	Sandbox       bool      // CmdSandbox works (sandbox.go)
+	Alliances     bool      // CmdAlly works: players become allies, and stop being it, during the match (alliances.go). Not with Teams.
 
 	// For starts on several planets (startplanets.go).
 	Land    uint8             // for whoever makes the computer players too: on which planet they start, an ai.LandPolicy
@@ -145,6 +146,8 @@ type Player struct {
 	lastFoe protocol.PlayerID // the enemy who last damaged something of its
 	slayer  protocol.PlayerID // who destroyed its commander, between removeDead and updateGameOver; not hashed
 	fell    protocol.PlayerID // the ally whose commander took it out of the match
+
+	pacts, offers uint64 // alliances.go: whom it is allied with and whom it has asked, a bit for each player
 
 	full, still bool // sandbox.go: its storage stays full, its orders don't count
 
@@ -270,6 +273,9 @@ func New(cfg Config) *World {
 	b.Nav = nav.FromPlanet(home)
 	w.Bodies = append(w.Bodies, b)
 	teams := checkTeams(cfg.Teams, cfg.Players)
+	if teams != nil {
+		w.cfg.Alliances = false
+	}
 	starts := startCells(w.rng, home, cfg.Players, teams)
 	w.firstCells = starts
 	for i := 1; i <= cfg.Players; i++ {

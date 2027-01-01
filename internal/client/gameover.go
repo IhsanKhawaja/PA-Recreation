@@ -33,7 +33,7 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 		draw, won = "No commander survived", "Every enemy commander was destroyed"
 	}
 	last, _ := findPlayer(s, s.Winner)
-	sameTeam := found && p.Team != 0 && p.Team == last.Team
+	sameTeam := found && (p.Team != 0 && p.Team == last.Team || s.Winner != 0 && allied(me, s.Winner))
 	if on := brokeWith(&s, s.Tick); on != "" { // planetbreak.go
 		draw, won = on+" broke apart with both commanders", on+" broke apart with the enemy commander"
 		if len(s.Players) > 2 {
@@ -62,6 +62,9 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	}
 	if alliesOf(&s, me) {
 		won, lost = "Your team won: "+strings.ToLower(won[:1])+won[1:], "Your team lost its commanders"
+	}
+	if s.Alliances && sameTeam && s.Winner != 0 && alliesOf(&s, me) {
+		won = "Only you and your allies are left" + after
 	}
 	own := "Your commander was destroyed"
 	if p, _ := findPlayer(s, me); len(p.Commanders) > 1 { // shared.go

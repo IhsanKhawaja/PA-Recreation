@@ -123,10 +123,10 @@ func TestNextHostKeepsTheDelay(t *testing.T) {
 	p := lateParty(t, 5, 2, delay)
 	host, ann, bo, cem, dora := p.pcs[0], p.pcs[1], p.pcs[2], p.pcs[3], p.pcs[4]
 	p.run(delay+200, host, ann, bo)
-	most := func() uint64 { return max(ann.has(), bo.has()) + 1 } // they have a turn a moment after the host has sent it
 	p.crash(host)
+	last := host.host.Tick() // those who play may not have all of that, and go on from what they have
 	eventually(t, "a new host", func() bool { return ann.c.Host() != nil && away(ann, "Host") != nil })
-	stop := neverEarly(t, most, delay, cem, dora)
+	stop := neverEarly(t, func() uint64 { return max(last, ann.c.Host().Tick()) }, delay, cem, dora)
 	ann.c.Pause(false)
 	p.back(cem)
 	p.back(dora)

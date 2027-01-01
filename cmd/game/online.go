@@ -37,6 +37,7 @@ func onlineConfig(st client.GameSetup) sim.Config {
 	useSystem(&cfg, st.System())
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
 	cfg.Bounty, cfg.SuddenDeath, cfg.Sandbox = st.RuleValues()
+	cfg.Alliances = st.Alliances()
 	cfg.Land = st.Land
 	return cfg
 }
