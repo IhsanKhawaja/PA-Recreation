@@ -801,6 +801,8 @@ type TerrainLook struct {
 	Heat  float64 // each -1..1, 0 = as usual for the kind (planetspec.Knobs)
 	Wet   float64
 	Trees float64
+
+	Asteroid bool // a lump of rock out of a belt
 }
 
 // PlanetKind is a type of planet (PD-4). Water in TerrainData.Water is what

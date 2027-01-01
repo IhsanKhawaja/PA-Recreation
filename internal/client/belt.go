@@ -115,6 +115,25 @@ type beltRoom struct {
 	r  float64
 }
 
+// fromBelt reports whether b came, or will come, out of a belt.
+func fromBelt(b *protocol.BodyState) bool { return b.Comes != 0 && b.Parent == 0 }
+
+// findBelt notes where the match's belt is: where those of its asteroids are that haven't come yet,
+// and once all have, where it was. Call it once a frame.
+func (a *App) findBelt() {
+	for i := range a.curr.Bodies {
+		b := &a.curr.Bodies[i]
+		if !fromBelt(b) || a.belts.ring.orbit != 0 && a.curr.Tick >= b.Comes || b.Moving() {
+			continue
+		}
+		o := math.Round(b.Pos.Dist(sunPosition(a.curr))/50) * 50 // as planetspec has them
+		a.belts.ring = beltRing{orbit: o, seed: uint64(o)}
+		if a.curr.Tick < b.Comes {
+			return
+		}
+	}
+}
+
 // DemoBelt puts a belt at this orbit into the picture of any match (-demo-belt).
 var DemoBelt float64
 
@@ -122,6 +141,9 @@ var DemoBelt float64
 func (a *App) beltRings() []beltRing {
 	if DemoBelt > 0 {
 		return []beltRing{{orbit: DemoBelt, seed: 7}}
+	}
+	if a.belts.ring.orbit > 0 {
+		return []beltRing{a.belts.ring}
 	}
 	return nil
 }

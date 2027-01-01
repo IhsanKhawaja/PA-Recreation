@@ -33,7 +33,7 @@ func TestBuildGroups(t *testing.T) {
 			defs.Artillery, defs.AdvTurret, defs.AdvAATurret, defs.AdvArtillery, defs.MissileTower, defs.NukeLauncher, defs.AntiNuke,
 			defs.AdvTorpedoTower, defs.PlanetBreaker, defs.OrbitalPlatform},
 		groupUtility: {defs.MetalExtractor, defs.EnergyPlant, defs.MetalStorage, defs.EnergyStorage, defs.Radar, defs.Teleporter,
-			defs.AdvExtractor, defs.AdvPlant, defs.AdvRadar, defs.Jammer, defs.GasRig},
+			defs.AdvExtractor, defs.AdvPlant, defs.AdvRadar, defs.Jammer, defs.GasRig, defs.PlanetEngine},
 	}
 	cat := fullCatalog()
 	for _, b := range builderDefs() {

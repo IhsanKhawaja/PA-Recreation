@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"math/rand/v2"
 )
 
 // An asteroid belt, and the engines that push bodies out of their orbits, after
@@ -36,16 +35,16 @@ var (
 	AsteroidRange    = Range{100, 250}
 	AsteroidMetal    = Range{0, 12}
 	EngineRange      = Range{1, 25} // Titans' system designer has no more either
-	beltCountRange   = Range{0, MaxAsteroids}
+	BeltCountRange   = Range{0, MaxAsteroids}
 	usualBeltOrbit   = 16000.0
-	usualMoonEngines = 3
+	UsualMoonEngines = 3
 )
 
 // BeltWidth is how far the rocks of a belt are from its middle, at most.
-const BeltWidth = 650
+const BeltWidth = 1300
 
 // beltRoom is how far planets, with everything that circles them, keep from the middle of a belt.
-const beltRoom = BeltWidth + 250
+const beltRoom = BeltWidth + 200
 
 // MovedByFew is the radius from which on a moon is too large for a few engines. In Titans
 // before its systems said how many engines each body takes, everything up to 249 took three.
@@ -61,7 +60,7 @@ func NewBelt(seed uint64) Belt {
 func (b Belt) Is() bool { return b.Count > 0 }
 
 func (b Belt) limits() []limited {
-	return []limited{{"asteroids", float64(b.Count), beltCountRange}, {"orbit", b.Orbit, BeltOrbitRange}, {"first", float64(b.First), BeltFirstRange},
+	return []limited{{"asteroids", float64(b.Count), BeltCountRange}, {"orbit", b.Orbit, BeltOrbitRange}, {"first", float64(b.First), BeltFirstRange},
 		{"every", float64(b.Every), BeltEveryRange}, {"radius", b.Radius, AsteroidRange}, {"metal", float64(b.Metal), AsteroidMetal}, {"engines", float64(b.Engines), EngineRange}}
 }
 
@@ -84,7 +83,7 @@ func (b Belt) Fit() Belt {
 		return Belt{}
 	}
 	whole := func(v int, r Range) int { return min(max(v, int(r.Min)), int(r.Max)) }
-	b.Count, b.First, b.Every = whole(b.Count, beltCountRange), whole(b.First, BeltFirstRange), whole(b.Every, BeltEveryRange)
+	b.Count, b.First, b.Every = whole(b.Count, BeltCountRange), whole(b.First, BeltFirstRange), whole(b.Every, BeltEveryRange)
 	b.Metal, b.Engines = whole(b.Metal, AsteroidMetal), whole(b.Engines, EngineRange)
 	b.Orbit, b.Radius = BeltOrbitRange.Clamp(b.Orbit), AsteroidRange.Clamp(b.Radius)
 	return b
@@ -139,32 +138,25 @@ func (s System) BeltAt(orbit float64) System {
 func (s System) Movable() System {
 	for i := range s.All() {
 		if m := &s.Moon[i]; !m.Kind.Gas() && s.Parent(i+2) != 0 && m.Radius < MovedByFew {
-			m.Engines = usualMoonEngines
+			m.Engines = UsualMoonEngines
 		}
 	}
 	return s
 }
 
-// beltSalt is for the random numbers that decide on a made-up system's belt. They are a
-// stream of their own, so that the planets stay what they were.
-const beltSalt = 0x61737465726F6964 // "asteroid"
-
-// withBelt gives every other system with at least three bodies a belt: between two planets where there is
-// room for one, otherwise outside all of them. A full one has none.
-func (s System) withBelt(seed uint64) System {
-	g := maker{rand.New(rand.NewPCG(seed, beltSalt))}
-	if s.Bodies() < 3 || !g.chance(50) {
-		return s
-	}
-	s.Belt = NewBelt(g.Uint64N(1_000_000))
-	s.Belt.Count = g.between(4, 8)
-	s.Belt.First, s.Belt.Every = 30*g.between(18, 24), 30*g.between(4, 7)
-	home := s.OrbitOf(1)
-	for top := 1; s.Parent(top) != 0; home = s.OrbitOf(top) {
+// AddBelt gives s the usual belt with count asteroids, on the free orbit nearest to a little way outside the
+// first planet's, and reports whether there is one. Made-up systems have none until somebody asks for it.
+func (s *System) AddBelt(count int, seed uint64) bool {
+	top := 1
+	for s.Parent(top) != 0 {
 		top = s.Parent(top)
 	}
-	if s = s.BeltAt(home + float64(250*g.between(8, 16))); s.checkBelt() != nil {
-		s.Belt = Belt{}
+	t := *s
+	t.Belt = NewBelt(seed)
+	t.Belt.Count = count
+	if t = t.BeltAt(float64(1.6 * s.OrbitOf(top))); t.Check() != nil {
+		return false
 	}
-	return s
+	*s = t
+	return true
 }

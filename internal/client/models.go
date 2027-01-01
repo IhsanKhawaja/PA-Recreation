@@ -1684,7 +1684,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 	"titan_bot": titanBot, "titan_bot_frame": titanBot,
 	"titan_vehicle": titanVehicle, "titan_vehicle_frame": titanVehicle,
 	"titan_air": titanAir, "titan_air_frame": titanAir, "titan_orbital": titanOrbital, "titan_orbital_frame": titanOrbital,
-	"titan_structure": worldbreaker,
+	"titan_structure": worldbreaker, "planet_engine": planetEngine,
 })
 
 // worldbreaker is a drill tower: six pylons leaning in to a crown, and under it
@@ -1720,6 +1720,41 @@ var worldbreaker = cat(
 		cyl(colGrey, v(0, 0.91, 0), 0.5, 0.06),
 		box(colGlow, v(0, 0.94, 0), v(0.76, 0.05, 0.76)),
 	),
+)
+
+// planetEngine is a rocket engine that stands on its head: a great bell open to the
+// sky in a ring on four buttresses, with pumps and tanks between them.
+var planetEngine = cat(
+	[]modelPart{
+		cyl(colDark, v(0, 0, 0), 1.09, 0.13),
+		cyl(colGrey, v(0, 0.13, 0), 0.62, 0.12),
+		cyl(colGrey, v(0, 0.25, 0), 0.33, 0.42),
+		cone(colGrey, v(0, 2.02, 0), 0.7, 2.0).rotated(180, 0, 0),
+		cyl(colTeam, v(0, 1.64, 0), 0.665, 0.17),
+		cyl(colTeamDark, v(0, 1.07, 0), 0.77, 0.23),
+		cyl(colLight, v(0, 2.02, 0), 0.73, 0.1),
+		cyl(colDark, v(0, 2.115, 0), 0.66, 0.015),
+	},
+	around(4, 45, func(yaw, s, c float64) modelPart {
+		return box(colTeam, v(0.85*s, 0.62, 0.85*c), v(0.24, 1.0, 0.26)).rotated(-9, yaw, 0)
+	}),
+	around(4, 45, func(yaw, s, c float64) modelPart {
+		return box(colDark, v(0.9*s, 0.14, 0.9*c), v(0.4, 0.28, 0.44)).rotated(0, yaw, 0)
+	}),
+	around(4, 45, func(yaw, s, c float64) modelPart {
+		return box(colGrey, v(0.78*s, 1.2, 0.78*c), v(0.3, 0.36, 0.26)).rotated(0, yaw, 0)
+	}),
+	around(4, 45, func(yaw, s, c float64) modelPart {
+		return box(colTeamDark, v(0.87*s, 1.52, 0.87*c), v(0.13, 0.4, 0.13)).rotated(4, yaw, 0)
+	}),
+	around(4, 45, func(yaw, s, c float64) modelPart { return ballR(colGlow, v(0.88*s, 1.76, 0.88*c), 0.04) }),
+	pair(cyl(colLight, v(0.76, 0.13, 0.2), 0.1, 0.6)),
+	pair(cyl(colTeam, v(0.78, 0.13, 0), 0.12, 0.72)),
+	pair(cyl(colLight, v(0.76, 0.13, -0.2), 0.1, 0.6)),
+	[]modelPart{
+		cyl(colTeamDark, v(-0.2, 0.38, 0.72), 0.16, 0.4).rotated(0, 0, -90),
+		cyl(colTeamDark, v(-0.2, 0.38, -0.72), 0.16, 0.4).rotated(0, 0, -90),
+	},
 )
 
 // transportCorner is one of the transport's two frames, at z: its shoulders,

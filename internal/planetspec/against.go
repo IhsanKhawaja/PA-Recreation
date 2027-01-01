@@ -1,6 +1,10 @@
 package planetspec
 
-import "math"
+import (
+	"math"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
 
 // Planets on one path. Two bodies can share an orbit when one of them goes around the other way
 // (Spec.Back): half a turn or so later they meet, and that is the end of both. It is a clock for
@@ -117,7 +121,7 @@ func (s *System) Meets(n int) (ticks int, ok bool) {
 		a, b = b, a
 	}
 	apart := math.Mod(b.Angle-a.Angle+720, 360) * math.Pi / 180 // as a goes, until it is where b began
-	touch := 2 * math.Asin(math.Min((a.Radius+b.Radius)/(2*s.OrbitOf(n)), 1))
+	touch := float64(2 * mathx.Asin(math.Min((a.Radius+b.Radius)/float64(2*s.OrbitOf(n)), 1)))
 	if apart <= touch || apart >= 2*math.Pi-touch {
 		return 0, true
 	}

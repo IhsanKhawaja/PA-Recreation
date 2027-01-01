@@ -215,6 +215,8 @@ type App struct {
 	broken     []*brokenBody // planets that are breaking or have broken (planetbreak.go)
 	rough      *roughShader  // planetchunks.go
 	belts      beltDrawer    // beltdraw.go
+	burn       burnFX        // engineburn.go
+	ram        ramAim        // ramdraw.go
 	jolt       mathx.Vec3    // how far the camera is shaken off its place this frame
 	podSky     mathx.Vec3    // the side of the sky the commanders' pods come from (drop.go)
 	podAt      uint64        // the tick the own one landed, 0 = it hasn't
@@ -628,6 +630,7 @@ func (a *App) Run() error {
 			a.updateSystemCam(frame, alpha, a.camControls(modal || a.graphsUp() || a.net != nil && a.net.chat.on))
 			a.north.frame(a.viewCam(), frame)
 		}
+		a.stepRam(frame)                        // ramdraw.go
 		a.rightDragInput(modal || a.graphsUp()) // CAM3
 		a.perf.lap(perfInput)
 		a.units = a.interpolateUnits(alpha, a.units[:0])
@@ -689,8 +692,9 @@ func (a *App) Run() error {
 			a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		}
 		a.perf.lap(perfInput)
-		a.stageLook(alpha) // lookstage.go
-		a.direct(alpha)    // lookdirector.go
+		a.stageLook(alpha)       // lookstage.go
+		a.direct(alpha)          // lookdirector.go
+		a.stepBurn(alpha, frame) // engineburn.go
 		if (frameNo <= a.cfg.RecordFrom || a.cfg.RecordEvery > 1 && frameNo%a.cfg.RecordEvery != 0 || a.offFilm()) && a.lookOn() {
 			a.look.skip(a, alpha)
 			continue
@@ -790,6 +794,7 @@ func (a *App) begin(s Sim) {
 	a.combat.shots = a.combat.shots[:0]
 	a.leavers, a.loadings, a.rockets = a.leavers[:0], a.loadings[:0], liftoffs{}
 	a.podAt = 0
+	a.belts.ring = beltRing{}
 	a.mendPlanets() // planetbreak.go
 	a.resetAlerts()
 	a.updateFog(true)
@@ -805,10 +810,14 @@ func (a *App) bodyPos(id protocol.BodyID, alpha float64) mathx.Vec3 {
 		return mathx.Vec3{}
 	}
 	prev, ok := findBody(a.prev, id)
-	if !ok {
-		return cur.Pos
+	at := cur.Pos
+	if ok {
+		at = prev.Pos.Lerp(cur.Pos, alpha)
 	}
-	return prev.Pos.Lerp(cur.Pos, alpha)
+	if a.comesIn(&cur, alpha) > 0 { // arrive.go
+		at = at.Add(a.drift(&cur, at, alpha))
+	}
+	return at
 }
 
 func (a *App) bodyRadius(id protocol.BodyID) float64 {
@@ -893,6 +902,7 @@ func (a *App) drawSky(alpha float64) {
 }
 
 func (a *App) draw(alpha float64) {
+	a.findBelt() // belt.go
 	rl.BeginDrawing()
 	ui.frame++
 	a.perf.lap(perfRest)
@@ -934,15 +944,20 @@ func (a *App) draw(alpha float64) {
 	if high { // raylib's own shapes write light too
 		rl.BeginShaderMode(a.look.overlay)
 	}
-	a.drawSkybox(cam)   // SK1
-	a.beginScene(alpha) // sundraw.go (S1): sun position and shadow casters
-	a.drawSun(cam)
+	a.drawSkybox(cam)      // SK1
+	a.beginScene(alpha)    // sundraw.go (S1): sun position and shadow casters
+	if !a.planetHidden() { // the creator's map has a sun of its own
+		a.drawSun(cam)
+	}
 	if a.sys.mix > 0 {
 		a.drawOrbitRings(alpha) // CAM1: always drawn in system view
 	}
 	for _, pm := range a.planets {
 		if a.planetHidden() { // systemchart.go
 			break
+		}
+		if a.inBelt(pm.body, alpha) { // arrive.go
+			continue
 		}
 		if a.lookOn() {
 			a.look.drawGround(a, pm, a.bodyPos(pm.body, alpha))
@@ -1014,8 +1029,9 @@ func (a *App) draw(alpha float64) {
 			a.look.drawClouds(a, alpha)
 		}
 	}
-	a.drawBeltDust(alpha) // beltdraw.go
-	a.drawBreaking(alpha) // planetchunks.go
+	a.drawBeltDust(alpha)   // beltdraw.go
+	a.drawBreaking(alpha)   // planetchunks.go
+	a.drawEngineBurn(alpha) // engineburn.go
 	if high {
 		rl.EndShaderMode()
 	}
@@ -1050,6 +1066,7 @@ func (a *App) draw(alpha float64) {
 		return
 	}
 
+	a.drawRams(alpha)          // ramdraw.go: bodies on their way into others
 	a.drawTrips(alpha)         // tripsdraw.go: what flies between the planets
 	panels2D.begin()           // panelbatch.go
 	a.drawLandingTimes(alpha)  // nuke.go; this and the next two belong to places on the ground, so the panels lie over them

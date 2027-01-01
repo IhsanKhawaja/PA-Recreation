@@ -115,6 +115,10 @@ func (a *App) escape() {
 		a.ping.armed = false
 		return
 	}
+	if a.ram.on && !a.pause.open() {
+		a.ram.on = false
+		return
+	}
 	in := &a.input
 	switch resolveEsc(escContext{
 		capturing:    a.pause.capture != ActNone,

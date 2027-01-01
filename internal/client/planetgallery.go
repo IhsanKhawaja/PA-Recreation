@@ -108,8 +108,8 @@ func (g *planetGallery) turn(p galleryPage) {
 func typePlanet(k planetspec.Kind, seed uint64) planetspec.Spec {
 	s := planetspec.Spec{Seed: seed, Radius: 400, Metal: 20, Tilt: 0}
 	switch k {
-	case planetspec.Barren:
-		s.Radius, s.Metal = 240, 12
+	case planetspec.Barren: // small enough for engines
+		s.Radius, s.Metal, s.Engines = 240, 12, planetspec.UsualMoonEngines
 	case planetspec.Metal:
 		s.Radius, s.Metal = 280, 24
 	case planetspec.Gas:
@@ -177,7 +177,7 @@ func keepPlanet(s planetspec.System, n int, dir string) (note string, bad bool) 
 	p := s.Alone(n)
 	saved := savedPlanets(dir)
 	for _, c := range saved {
-		if nowhere(c.spec) == nowhere(p) && (p.Called == "" || p.Called == c.spec.Called) {
+		if nowhere(c.spec) == nowhere(p) && c.spec.Engines == p.Engines && (p.Called == "" || p.Called == c.spec.Called) {
 			return c.title + " is in My planets already", false
 		}
 	}

@@ -38,12 +38,13 @@ const (
 	alertLaunch                         // an enemy builds what sends up satellites, or has finished it (launchalert.go)
 	alertBounty                         // somebody has earned one (rules.go)
 	alertPact                           // an alliance is offered, made or over (pacts.go)
+	alertAsteroid                       // one has come out of the belt (ram.go)
 	alertKinds
 )
 
 // alertCooldown is the minimum ticks between two alerts of one kind, so a big
 // fight does not spam. Indexed by alertKind (20 ticks = 1 second).
-var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0, alertComing: 60, alertBreaker: 0, alertLaunch: 0, alertBounty: 0, alertPact: 0}
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0, alertComing: 60, alertBreaker: 0, alertLaunch: 0, alertBounty: 0, alertPact: 0, alertAsteroid: 0}
 
 // Damage and losses are counted apart for units, structures and factories, as
 // StarCraft keeps "forces" and "base" apart: a lost scout must not be why nobody
@@ -127,7 +128,7 @@ func (a *alert) weight() int {
 	switch a.Kind {
 	case alertNuke, alertOwnCommander, alertBreaker:
 		return 3
-	case alertArmy, alertFleet, alertOrbit, alertAllyCommander, alertOut, alertComing, alertLaunch, alertBounty, alertPact:
+	case alertArmy, alertFleet, alertOrbit, alertAllyCommander, alertOut, alertComing, alertLaunch, alertBounty, alertPact, alertAsteroid:
 		return 2
 	case alertDamage, alertLost:
 		if a.class != classUnit {
@@ -269,6 +270,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	}
 	t.breakers(&prev, &curr, me, catalog, raise)
 	t.launchers(&prev, &curr, me, catalog, raise)
+	t.rams(&prev, &curr, me, catalog, raise)
 	friends := alliesOf(&curr, me)
 	cmdr := false
 	var cmdrUnit protocol.UnitState

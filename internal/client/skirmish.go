@@ -43,6 +43,7 @@ type GameSetup struct {
 	Seed    uint64
 	Size    int // of the first planet: 0 small, 1 medium, 2 large
 	Planets int // 1 to MaxPlanets
+	Belt    int // index into beltChoices: how many asteroids come in a new system
 
 	// New is a solar system made up for the match, of that many planets. Without it (the
 	// matches saved before there were any) Planets are the usual ones, and cmd/game maps
@@ -126,13 +127,32 @@ func (st GameSetup) system() *planetspec.System {
 	case st.Made != nil:
 		return st.Made
 	}
-	return newSystem(systemKey{st.parsed().Seed, st.Planets, st.Size, st.Players()})
+	return newSystem(systemKey{st.parsed().Seed, st.Planets, st.Size, st.Players(), beltChoices[st.Belt].count})
 }
 
 // systemKey is what a new system is made from.
 type systemKey struct {
 	seed                   uint64
 	planets, size, players int
+	asteroids              int
+}
+
+// beltChoices are how many asteroids a new system can have. None is the usual match.
+var beltChoices = [...]struct {
+	name  string
+	count int
+}{{"No asteroids", 0}, {"3 asteroids", 3}, {"5 asteroids", 5}, {"8 asteroids", 8}}
+
+// asteroidsOf is how many come in s, in words.
+func asteroidsOf(s *planetspec.System) string {
+	switch n := s.Belt.Count; n {
+	case 0:
+		return beltChoices[0].name
+	case 1:
+		return "1 asteroid"
+	default:
+		return fmt.Sprintf("%d asteroids", n)
+	}
 }
 
 // lastSystem is the last one made: the screens ask for it every frame.
@@ -148,6 +168,9 @@ func newSystem(k systemKey) *planetspec.System {
 	defer l.Unlock()
 	if l.is == nil || l.key != k {
 		s := planetspec.Generate(k.seed, k.planets, k.size, k.players)
+		if k.asteroids > 0 {
+			s.AddBelt(k.asteroids, k.seed)
+		}
 		l.key, l.is = k, &s
 	}
 	return l.is
@@ -241,6 +264,7 @@ const (
 	suSystem = iota
 	suDesign
 	suPlanets
+	suBelt
 	suSize
 	suSeed
 	suRandom
@@ -269,6 +293,7 @@ type setupUI struct {
 	random, back, start Button
 	design              Button // to the list of systems (systemsmenu.go)
 	system, size, metal Dropdown
+	belt                Dropdown // how many asteroids a new system has
 	attack              Dropdown // when the computers may first attack (styles.go)
 	rules               Dropdown // rules.go
 	rulesRow            wRect    // its whole line, with the name
@@ -304,7 +329,11 @@ func newSetupUI() setupUI {
 	for _, c := range attackChoices {
 		u.attack.Options = append(u.attack.Options, c.name)
 	}
+	for _, c := range beltChoices {
+		u.belt.Options = append(u.belt.Options, c.name)
+	}
 	u.rules.Options = ruleNames(false)
+	u.belt.Px = cardPx
 	u.rules.Px, u.limit.Px = cardPx, cardPx // two on a line
 	for _, l := range defs.Limits {
 		u.limit.Options = append(u.limit.Options, l.Name)
@@ -329,7 +358,7 @@ type setupDropdown struct {
 
 // dropdowns lists the dropdowns, the match's first.
 func (u *setupUI) dropdowns() []setupDropdown {
-	out := []setupDropdown{{&u.system, suSystem}, {&u.size, suSize}, {&u.metal, suMetal}, {&u.attack, suAttack}, {&u.rules, suRules}, {&u.limit, suLimit}}
+	out := []setupDropdown{{&u.system, suSystem}, {&u.belt, suBelt}, {&u.size, suSize}, {&u.metal, suMetal}, {&u.attack, suAttack}, {&u.rules, suRules}, {&u.limit, suLimit}}
 	for i := range MaxSlots {
 		out = append(out, setupDropdown{&u.teams.levels[i], suRow(i, rowLevel)}, setupDropdown{&u.teams.styles[i], suRow(i, rowStyle)})
 	}
@@ -340,12 +369,12 @@ func (u *setupUI) dropdowns() []setupDropdown {
 }
 
 // matchDropdowns is how many of them are the match's, in the left column.
-const matchDropdowns = 6
+const matchDropdowns = 7
 
 // order is the widgets that are there, as Tab goes through them: the left column, then
 // the teams one after the other.
 func (u *setupUI) order(st *GameSetup) []int {
-	all := []int{suSystem, suDesign, suPlanets, suSize, suSeed, suRandom, suMetal, suAttack, suRules, suLimit, suStarts, suLand, suPlayers, suAlone, suTwo, suAddTeam}
+	all := []int{suSystem, suDesign, suPlanets, suBelt, suSize, suSeed, suRandom, suMetal, suAttack, suRules, suLimit, suStarts, suLand, suPlayers, suAlone, suTwo, suAddTeam}
 	for t := 1; t <= st.TeamCount; t++ {
 		all = append(all, suCard(t, cardPerson), suCard(t, cardAI), suCard(t, cardShare), suCard(t, cardRemove))
 		for _, i := range st.members(&u.teams.seats, t) {
@@ -400,7 +429,7 @@ func (u *setupUI) closeDropdowns() {
 // show makes the widgets show st.
 func (u *setupUI) show(st *GameSetup) {
 	showSystems(&u.system, u.systems, st)
-	u.size.Sel, u.planets.Value = st.Size, st.Planets
+	u.size.Sel, u.planets.Value, u.belt.Sel = st.Size, st.Planets, st.Belt
 	u.metal.Sel = st.Metal
 	u.rules.Options = ruleNames(u.lobby != nil)
 	if u.lobby == nil && st.Alliances() {
@@ -502,6 +531,8 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 		switch f := w.focus; {
 		case f == suSystem:
 			st.pickSystem(w.d.Sel, u.systems)
+		case f == suBelt:
+			st.Belt = w.d.Sel
 		case f == suSize:
 			st.Size = w.d.Sel
 		case f == suMetal:
@@ -611,13 +642,14 @@ func (u *setupUI) layout(st *GameSetup, sw, sh int32) setupLayout {
 	const side = 92
 	u.system.R = wRect{x, l.rowY[0], w - side - 7, l.rowH}
 	u.design.R = wRect{x + w - side, l.rowY[0], side, l.rowH}
-	u.planets.R = wRect{x, l.rowY[1], w, l.rowH}
+	half := float32(math.Floor(float64(w-7) / 2))
+	u.planets.R = wRect{x, l.rowY[1], half, l.rowH}
+	u.belt.R = wRect{x + w - half, l.rowY[1], half, l.rowH}
 	u.size.R = wRect{x, l.rowY[2], w, l.rowH}
 	l.seed = wRect{x, l.rowY[3], w - side - 7, l.rowH}
 	u.random.R = wRect{x + w - side, l.rowY[3], side, l.rowH}
 	u.metal.R = wRect{x, l.rowY[4], w, l.rowH}
 	u.attack.R = wRect{x, l.rowY[5], w, l.rowH}
-	half := float32(math.Floor(float64(w-7) / 2))
 	u.rules.R = wRect{x, l.rowY[6], half, l.rowH}
 	u.rulesRow = wRect{l.left, l.rowY[6], setupLabelW + half, l.rowH}
 	u.limit.R = wRect{x + w - half, l.rowY[6], half, l.rowH}
@@ -721,10 +753,17 @@ func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bo
 	if s := st.System(); s != nil && st.Designed {
 		name, planets, size = s.Home.Name, fmt.Sprint(s.Bodies()), "As designed"
 	}
+	asteroids := beltChoices[0].name
+	if s := st.System(); s != nil {
+		asteroids = asteroidsOf(s)
+	}
 	x := l.seed.X
 	if fixed {
 		for i, s := range []string{name, planets, size, st.seedText, u.metal.Options[st.Metal], u.attack.Options[st.Attack], u.rules.Options[st.Rules]} {
-			if i == setupRows-1 {
+			switch i {
+			case 1:
+				text(asteroids, u.belt.R.X, l.rowY[i]+down, lightText)
+			case setupRows - 1:
 				text(u.limit.Options[st.Limit], u.limit.R.X, l.rowY[i]+down, lightText)
 			}
 			text(fitText(s, wFontPx, setupLeftW-setupLabelW), x, l.rowY[i]+down, lightText)
@@ -736,6 +775,8 @@ func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bo
 		for _, w := range u.dropdowns()[:matchDropdowns] {
 			if u.has(st, w.focus) {
 				drawDropdown(w.d, u.focus.Cur == w.focus)
+			} else if w.focus == suBelt {
+				text(asteroids, w.d.R.X+14, w.d.R.Y+down, lightDim)
 			} else {
 				text(size, x+14, w.d.R.Y+down, lightDim)
 			}

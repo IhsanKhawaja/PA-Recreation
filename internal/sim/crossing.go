@@ -49,8 +49,8 @@ func (w *World) meetAt(a, b *Body) uint64 {
 	}
 	apart := angle(b) - angle(a)
 	apart -= float64(2 * math.Pi * math.Floor(apart/(2*math.Pi)))
-	close := 2 * mathx.Asin(min(touch/float64(2*o.Radius), 1))
-	in := float64(float64(apart-close)/(4*math.Pi)) * float64(o.PeriodTicks)
+	close := float64(2 * mathx.Asin(min(touch/float64(2*o.Radius), 1)))
+	in := float64(float64(float64(apart-close)/(4*math.Pi)) * float64(o.PeriodTicks))
 	at := w.tick + uint64(max(in-2, 0))
 	for range 8 { // to the tick
 		p, _ := a.Orbit.At(at)

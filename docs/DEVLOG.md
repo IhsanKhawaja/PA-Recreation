@@ -2829,3 +2829,21 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Two versions:** a helper of the rules' thread had written one too. Each played itself and the other. They win as often; this one's matches with itself end sooner (26 minutes against 29, the longest 35 against 46). `cmd/simbench/rams.go`, which counts engines and hits in a sweep, is the helper's.
 - **Not known:** how it is against people, who see every engine from its first stone.
 - **How I steered / corrected the agent:** Ihsan: "Build both.", then "you can have planets collide with eachother durig orbit [...] so you had 15 minutes ish to kill them before both of you die and tie."
+
+## 2027-01-01 04:00 — Asteroid belts to look at and to choose, and two planets on one path
+- **Session/branch:** look/asteroid-belts (cloud thread); the rules, the engines and the crash are the work of sim/planet-smashing
+- **What was built:**
+  - The belt: 7,000 rocks on High and 3,600 on Low, each turning, in thin dust, around the sun with the planets. They lie in one buffer on the graphics card that never changes, and leave room around every planet and the camera. The small map has the belt too.
+  - Asteroids: bodies of radius 150 with a lumpy shape, pits, gravel and boulders, and no air. Nothing of one shows until 14 seconds before it comes. Then it drifts out of the belt to its place.
+  - Match setup and lobby: none, 3, 5 or 8 asteroids in a new system. None is what it was before, to the last bit. In the galactic war every third system with several planets has a belt from the third step on.
+  - The creator: a Belt page with how many, where, when and how large, and how many engines one takes; the belt can be dragged on the map. Each planet has a number of engines that can move it, 0 for nothing can.
+  - Two planets on one path: **Meets 2** in the creator's System page puts a planet on another's orbit, the other way around. The map and the status line say when they hit. **Collision Course** is a ready-made system in which that is after 14:57. Everywhere else planets that would touch are still refused.
+- **Joined with the rules:** asteroids of a match come out of the belt that is drawn. Another thread's helper had built a creator page for belts too; this one stayed, with the systems list and a fix for a second sun behind the map from the other.
+- **Pictures:** `docs/screenshots/belt-*.jpg`, `collision-*.jpg` (`-demo-menu setup-belt`, `designer-belt`, `designer-path`, `setup-path`; `-demo-belt`, `-demo-comes`)
+- **What went wrong:** the first asteroids were far darker than the rocks beside them. The test for numbers that could round differently on another computer found four in the new code.
+- **An old crash, found on the way:** with 768 units or more in view, the cores that share the work on their legs also shared a plain map. The first time a kind of walker came close, two of them could write it at once, and the game ended ("concurrent map read and map write"). It is in 0.6.0 too. Fixed in `client/walker.go`, with a test.
+- **Checked:** 40 usual matches are the same as on main to the letter. 8 matches of two computers on Stone Rain, which has a belt, all ended, after 24 minutes on average. 8 on Collision Course: 3 were won before the crash, 5 ended in a tie at 14:57. All tests pass but five that wait for the Planet Engine's picture, icon and key.
+- **Speed**, 1,000 units on a computer without a graphics card, with a belt against without: Low 158 ms a frame against 148, in the system view 97 against 86; High 1,144 against 1,121, in the system view 230 against 205.
+- **Guesses:** in `ASKS.md`.
+- **Not known:** how it looks and how fast it is on a real graphics card.
+- **How I steered / corrected the agent:** Ihsan: "Build both.", then "one example is 2 planets spawning on the same orbit path but heading different directions. so you had 15 minutes ish to kill them before both of you die and tie".
