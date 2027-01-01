@@ -805,10 +805,14 @@ func (a *App) bodyPos(id protocol.BodyID, alpha float64) mathx.Vec3 {
 		return mathx.Vec3{}
 	}
 	prev, ok := findBody(a.prev, id)
-	if !ok {
-		return cur.Pos
+	at := cur.Pos
+	if ok {
+		at = prev.Pos.Lerp(cur.Pos, alpha)
 	}
-	return prev.Pos.Lerp(cur.Pos, alpha)
+	if a.comesIn(&cur, alpha) > 0 { // arrive.go
+		at = at.Add(a.drift(&cur, at, alpha))
+	}
+	return at
 }
 
 func (a *App) bodyRadius(id protocol.BodyID) float64 {
@@ -943,6 +947,9 @@ func (a *App) draw(alpha float64) {
 	for _, pm := range a.planets {
 		if a.planetHidden() { // systemchart.go
 			break
+		}
+		if a.inBelt(pm.body, alpha) { // arrive.go
+			continue
 		}
 		if a.lookOn() {
 			a.look.drawGround(a, pm, a.bodyPos(pm.body, alpha))

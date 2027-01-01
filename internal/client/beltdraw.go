@@ -284,6 +284,9 @@ func (a *App) beltRoomsNow(rings []beltRing, alpha float64) []beltRoom {
 	sun := sunPosition(a.curr)
 	for i := range a.curr.Bodies {
 		b := &a.curr.Bodies[i]
+		if a.comesIn(b, alpha) > arriveSeconds { // still one of the rocks
+			continue
+		}
 		at := a.bodyPos(b.ID, alpha)
 		r := 2.6 * b.Radius
 		if b.ID == a.focus && a.sys.mix < 1 {
