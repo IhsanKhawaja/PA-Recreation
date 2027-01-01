@@ -58,3 +58,7 @@ second there is the number that matters.
 The first matches showed that asteroids of one belt blocked each other's way for ever, and that is fixed here. Pull, build `/tmp/sb`
 again and run job 2 again with the same commands; if job 2 was still running on the old code, stop it and keep what there is under "old code".
 Job 1 again too. Job 3 needs no second run if it says "same": tell me if it doesn't.
+
+## 6. Film first: the second round of film/halley (see FILM-ON-MAC.md there, "Second round")
+
+Then job 4 (speed) and job 1 (tests) on the code of this commit. Job 5 may finish on the code that it runs on.
