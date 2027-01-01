@@ -83,8 +83,13 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	d.redoB.R = wRect{l.left + inner - 84, l.panel.Y + 12, 84, 36}
 	d.undoB.R = wRect{l.left + inner - 84 - 92, l.panel.Y + 12, 84, 36}
 	d.name = wRect{l.left + label, l.rowY[0], inner - label, designRowH}
+	n, gap := min(d.sys.Bodies()+1, len(d.bodies)), float32(8)
+	if n > 10 { // closer together
+		gap = 4
+	}
+	w := (inner - gap*float32(max(n, 10)-1)) / float32(max(n, 10))
 	for i := range d.bodies {
-		d.bodies[i].R = row(l.rowY[1], len(d.bodies), i)
+		d.bodies[i].R = wRect{l.left + float32(i)*(w+gap), l.rowY[1], w, designRowH}
 	}
 	d.called = wRect{l.left + label, l.rowY[2], inner - label - 184, designRowH}
 	d.kind.R = wRect{l.left + inner - 176, l.rowY[2], 176, designRowH}
@@ -276,13 +281,19 @@ func (a *App) drawDesigner(sw, sh int32) {
 			r, b := d.bodies[i].R, d.bodies[i]
 			b.Label = ""
 			key(&b, dsBodies+i, i == d.body, false)
-			fillCircle(rl.NewVector2(r.X+11, r.Y+r.H/2), 5, kindDot(d.sys.Body(i+1)))
 			col := uiText(false)
 			if i == d.body || wHot(r) {
 				col = rl.White
 			}
 			num := d.bodies[i].Label
-			text(num, r.X+18+(r.W-22-float32(measureText(num, wFontPx)))/2, r.Y+r.H/2-float32(wFontPx*47/100), col)
+			wide := float32(measureText(num, wFontPx))
+			if r.W < 38 { // no room beside each other
+				fillCircle(rl.NewVector2(r.X+r.W/2, r.Y+9), 4, kindDot(d.sys.Body(i+1)))
+				text(num, r.X+(r.W-wide)/2, r.Y+14, col)
+			} else {
+				fillCircle(rl.NewVector2(r.X+11, r.Y+r.H/2), 5, kindDot(d.sys.Body(i+1)))
+				text(num, r.X+18+(r.W-22-wide)/2, r.Y+r.H/2-float32(wFontPx*47/100), col)
+			}
 		} else {
 			key(&d.bodies[i], dsBodies+i, false, false)
 		}
