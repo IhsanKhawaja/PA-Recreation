@@ -137,7 +137,11 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 			return cmd, true
 		}
 	}
-	for _, l := range slices.Concat(p.launchers, p.throwers) { // a missile takes the silo alone more than five minutes
+	loads := slices.Concat(p.launchers, p.throwers)
+	if p.anvil() != nil {
+		loads = slices.Concat(p.throwers, p.launchers)
+	}
+	for _, l := range loads { // a missile takes the silo alone more than five minutes
 		if len(l.Queue) > 0 && p.workers(l.ID) < loadHelpers {
 			p.helping[b.ID] = l.ID
 			cmd.Kind, cmd.Target = protocol.CmdAssist, l.ID
@@ -158,7 +162,7 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 		cmd.Def, cmd.Pos = defs.AdvExtractor, site
 		return cmd, true
 	}
-	if t := titanOf(b.Def); t != "" && !titan && p.budget() >= p.how().titan {
+	if t := titanOf(b.Def); t != "" && !titan && p.budget() >= p.how().titan && p.anvil() == nil {
 		if site, ok := p.baseSite(t); ok {
 			cmd.Def, cmd.Pos = t, site
 			return cmd, true

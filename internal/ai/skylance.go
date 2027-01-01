@@ -26,14 +26,14 @@ const skyUntil = 12 * 1200
 // notePad takes in u, if it is something of an enemy's that makes satellites, on whatever
 // body: they fly to the others.
 func (p *Player) notePad(s *protocol.Snapshot, u *protocol.UnitState, d *defs.Def) {
-	if d.Announced && p.foe(u.Owner) && !out(*s, u.Owner) && (u.Built >= 1 || !p.skill.stays) { // an easy one is slow to see what it means
+	if d.Announced && !deadly(u.Def) && p.foe(u.Owner) && !out(*s, u.Owner) && (u.Built >= 1 || !p.skill.stays) { // an easy one is slow to see what it means
 		p.pads++
 	}
 }
 
 // unseenPad reports whether e is a launcher that p has only been told of.
 func (p *Player) unseenPad(e contact) bool {
-	return e.structure && defs.Get(e.def).Announced && p.saw[e.id] == 0 && !p.inView(e.pos)
+	return e.structure && defs.Get(e.def).Announced && !deadly(e.def) && p.saw[e.id] == 0 && !p.inView(e.pos)
 }
 
 // wantSkylances is how many Skylances p wants at its base.
@@ -114,7 +114,7 @@ func (p *Player) stayClear(sats []*soldier, targets []contact) {
 	}
 	taken := map[mathx.Vec3]bool{} // lookup only
 	for i, s := range sats {
-		if t := &targets[i]; t.def == defs.NukeLauncher || t.def == defs.PlanetBreaker || t.pos != (mathx.Vec3{}) && clear(s, t.pos) {
+		if t := &targets[i]; t.def == defs.NukeLauncher || deadly(t.def) || t.pos != (mathx.Vec3{}) && clear(s, t.pos) {
 			taken[t.pos] = true
 			continue
 		}

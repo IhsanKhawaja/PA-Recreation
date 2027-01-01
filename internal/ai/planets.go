@@ -20,21 +20,25 @@ import (
 //   - sends the army through (sendTroops), for his commander as soon as it is strong enough
 //     for who guards him (quarry). When the party is lost, another one goes somewhere else.
 const (
-	aloneSpots  = 7      // extractors before the launcher ...
-	aloneIncome = 45.0   // ... and metal per second
-	aloneGate   = 60.0   // metal per second for a teleporter to an enemy
-	partyArmy   = 3000.0 // metal in the army at home before anybody goes
-	partySize   = 4      // landers
-	partyAgain  = 90 * 20
-	partyApart  = 300.0  // a party comes down at least this far from where the last ones did, if it can
-	beachClear  = 350.0  // a lander comes down at least this far from an enemy commander, where there is such a place
-	kingGuard   = 250.0  // who stands this near him counts as his guard
-	kingSeen    = 60.0   // troops this close to where he was believed to be would see him
-	aloneSends  = 0.85   // of its army goes at once
-	aloneWalk   = 5000.0 // the whole planet is its own: how far from the base it takes metal ...
-	aloneMore   = 2      // ... and the fabricators for that, beside the usual
-	aloneArmy   = 12000  // metal in the army at home that is enough: the rest is for what ends a match from afar
-	aloneSilo   = 90.0   // metal per second for a silo then
+	aloneSpots   = 7      // extractors before the launcher ...
+	aloneIncome  = 45.0   // ... and metal per second
+	aloneGate    = 60.0   // metal per second for a teleporter to an enemy
+	partyArmy    = 3000.0 // metal in the army at home before anybody goes
+	partySize    = 4      // landers
+	trappedArmy  = 1500.0 // ... and this much will do when there is no time to lose (leave.go)
+	trappedGate  = 45.0   // the same for a teleporter
+	trappedFrom  = 32.0   // and for the launcher ...
+	trappedSpots = 5      // ... with so many extractors
+	partyAgain   = 90 * 20
+	partyApart   = 300.0  // a party comes down at least this far from where the last ones did, if it can
+	beachClear   = 350.0  // a lander comes down at least this far from an enemy commander, where there is such a place
+	kingGuard    = 250.0  // who stands this near him counts as his guard
+	kingSeen     = 60.0   // troops this close to where he was believed to be would see him
+	aloneSends   = 0.85   // of its army goes at once
+	aloneWalk    = 5000.0 // the whole planet is its own: how far from the base it takes metal ...
+	aloneMore    = 2      // ... and the fabricators for that, beside the usual
+	aloneArmy    = 12000  // metal in the army at home that is enough: the rest is for what ends a match from afar
+	aloneSilo    = 90.0   // metal per second for a silo then
 )
 
 // Landed tells the AI where everybody has started (positions on the bodies of on, both in the
@@ -360,16 +364,24 @@ func (p *Player) siloFrom() float64 {
 // invades is the outpost whose planet the AI is to land on next: the first where an enemy
 // commander is, if it has none at home and army enough; nil if there is none.
 func (p *Player) invades() *outpost {
-	if p.skill.stays || p.quiet() || !p.alone() || p.threats().atBase > 0 || p.barred(defs.Teleporter) {
+	hunted := p.hunted()
+	if p.skill.stays || p.quiet() || !p.alone() && hunted == nil || p.threats().atBase > 0 || p.barred(defs.Teleporter) || p.ends(p.td.Body) {
 		return nil
+	}
+	if hunted != nil && !p.beachHeld(hunted) && p.armyMetal() >= partyArmy { // halley.go
+		return hunted
 	}
 	var o *outpost
 	for i := range p.others {
-		if q := &p.others[i]; p.ruled(q) && !p.beachHeld(q) && (o == nil || q.partyAt < o.partyAt) { // in turn
+		if q := &p.others[i]; p.ruled(q) && !p.ends(q.td.Body) && !p.beachHeld(q) && (o == nil || q.partyAt < o.partyAt) { // in turn
 			o = q
 		}
 	}
-	if o == nil || p.armyMetal() < partyArmy {
+	least := partyArmy
+	if p.trapped() {
+		least = trappedArmy
+	}
+	if o == nil || p.armyMetal() < least {
 		return nil
 	}
 	return o
@@ -429,7 +441,7 @@ func (p *Player) beachSite(o *outpost) (mathx.Vec3, bool) {
 // beach is what the idle builders on an enemy's planet o do, all of them together: the
 // teleporter, before anything else. ok is false when it stands.
 func (p *Player) beach(cmds []protocol.Command, o *outpost) (out []protocol.Command, ok bool) {
-	if !p.alone() || !p.ruled(o) || p.skill.stays {
+	if !(p.alone() && p.ruled(o)) && o != p.hunted() || p.skill.stays {
 		return cmds, false
 	}
 	cmd := protocol.Command{Player: p.id, Body: o.td.Body}
