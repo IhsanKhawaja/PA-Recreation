@@ -47,7 +47,7 @@ func (w *World) radiate(u *Unit) {
 	if d.Damage <= 0 || b == nil || b.Terrain == nil || u.Layer == protocol.LayerOrbital {
 		return
 	}
-	opens := int32(math.Ceil(d.Radius / float64(waveSpeed*TickDT)))
+	opens := int32(math.Ceil(d.Radius / float64(blastSpeed(u.Def)*TickDT)))
 	w.fallouts = append(w.fallouts, fallout{id: w.nextWaveID, from: u.Def, body: u.Body, at: u.Pos, owner: u.Owner, shooter: u.ID,
 		opens: opens, ends: opens + int32(math.Round(float64(d.Seconds*TickRate)))})
 }

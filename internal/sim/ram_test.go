@@ -64,7 +64,7 @@ func rideOut(t *testing.T, w *World, most int, f func() bool) {
 		was := w.placeBodies(nil, w.tick, false)
 		w.Step(nil)
 		for i, b := range w.Bodies {
-			if d := b.Pos.Dist(was[i].pos); !b.broken && d > 170 {
+			if d := b.Pos.Dist(was[i].pos); !b.broken && d > 340 {
 				t.Fatalf("tick %d: body %d jumps %.0f", w.tick, b.ID, d)
 			}
 		}
@@ -79,14 +79,14 @@ func TestSmash(t *testing.T) {
 	ids := engines(w, 1, 2, 2)
 	tank := w.SpawnUnit(defs.Get(defs.VehicleTank), 1, 2, mathx.V3(0, 1, 0))
 	safe := w.SpawnUnit(defs.Get(defs.VehicleTank), 1, 4, mathx.V3(0, 1, 0))
-	at := mathx.V3(-1, 0.3, 0.2).Norm()
+	at := w.Body(2).Pos.Sub(w.Body(1).Pos).Norm().Add(mathx.V3(0, 0.5, 0)).Norm()
 	w.Step(ramTo(1, ids, 1, at))
 	s := w.SnapshotFor(2)
 	b := s.Bodies[1]
 	if b.Ram.To != 1 || b.Ram.By != 1 || b.Hit != 1 || b.HitAt < b.Ram.End-20 || b.HitAt > b.Ram.End {
 		t.Fatalf("the other player sees %+v", b)
 	}
-	if secs := float64(b.Ram.End-b.Ram.Start) / TickRate; secs != 25 {
+	if secs := float64(b.Ram.End-b.Ram.Start) / TickRate; secs < 12 || secs > 13 {
 		t.Errorf("it takes %v s", secs)
 	}
 	rideOut(t, w, 2000, func() bool { return w.Bodies[1].Ends != 0 })
@@ -293,7 +293,7 @@ func TestRamStops(t *testing.T) {
 		if name == "shot" {
 			w.Unit(ids[1]).Health = 0
 		}
-		for range 900 {
+		for range 250 {
 			w.Step(nil)
 		}
 		b := w.Body(4)
@@ -360,7 +360,7 @@ func TestTripsToAMovingBody(t *testing.T) {
 	out := w.SpawnUnit(defs.Get(defs.OrbitalFighter), 1, 4, mathx.V3(0, 1, 0))
 	go4 := protocol.Command{Kind: protocol.CmdTransfer, Body: 4, Pos: mathx.V3(0, 300, 0)}
 	give(w, early, go4)
-	for range 2300 { // far enough to be there in time
+	for w.tick < 200 || early.transit.due > w.tick+120 { // far enough to be there in time
 		w.Step(nil)
 	}
 	w.Step(ramTo(1, ids, 1, mathx.V3(-1, 0, 0)))
@@ -448,8 +448,8 @@ func TestRamIsTheSameTwice(t *testing.T) {
 		w := stoneWorld(t)
 		w.Step(ramTo(1, engines(w, 1, 4, 1), 3, mathx.V3(0, 0, 1)))
 		w.Step(ramTo(2, engines(w, 2, 2, 2), 4, mathx.V3(0, 0, 1)))
-		ahead := w.placeBodies(nil, w.tick+900, false)
-		for range 900 {
+		ahead := w.placeBodies(nil, w.tick+220, false)
+		for range 220 {
 			w.Step(nil)
 		}
 		for k, b := range w.Bodies {
@@ -524,14 +524,14 @@ func TestAcrossTheSun(t *testing.T) {
 			fast = math.Max(fast, b.Vel.Len())
 			return w.Body(1) == nil
 		})
-		hit := b.Pos.Sub(home.Pos)
+		hit, aim := b.Pos.Sub(home.Pos), b.ram.Dir
 		t.Logf("part %d: %.0f s, %.0f from the sun, %.0f above its own planet, at most %.0f a second, hit %.2f beside its aim, the planet moved %.0f",
-			part, float64(said-start)/TickRate, sun, own, fast, hit.AngleTo(at), home.Pos.Dist(turned))
+			part, float64(said-start)/TickRate, sun, own, fast, hit.AngleTo(aim), home.Pos.Dist(turned))
 		if w.tick < said || w.tick > said+2 || w.Body(3) != nil || w.Body(2) == nil {
 			t.Errorf("part %d: it was to hit at %d, and it is %d", part, said, w.tick)
 		}
-		if sun < 9000 || own < 50 || hit.AngleTo(at) > 0.1 {
-			t.Errorf("part %d: %.0f from the sun, %.0f above its own planet, %.2f beside its aim", part, sun, own, hit.AngleTo(at))
+		if sun < 9000 || own < 50 || hit.AngleTo(aim) > 0.1 || aim.AngleTo(at) > 0.9 {
+			t.Errorf("part %d: %.0f from the sun, %.0f above its own planet, %.2f beside its aim", part, sun, own, hit.AngleTo(aim))
 		}
 	}
 }
@@ -566,5 +566,71 @@ func TestAlongTheBelt(t *testing.T) {
 			}
 			b.ram, b.loose, b.Orbit = nil, false, &orbit
 		}
+	}
+}
+
+// A body on its way turns until its engines are behind it, and keeps them there, and it gets faster until it hits:
+// near and far, seen from where it goes.
+func TestRamFacesAhead(t *testing.T) {
+	for name, c := range map[string]struct {
+		body, to protocol.BodyID
+		at       mathx.Vec3
+	}{"its own planet": {2, 1, mathx.V3(0.2, 0.9, 0.3)}, "across": {4, 1, mathx.V3(1, 0, 0)}, "far": {2, 3, mathx.V3(0, 1, 0)}} {
+		w := stoneWorld(t)
+		b, to := w.Body(c.body), w.Body(c.to)
+		w.Step(ramTo(1, engines(w, 1, c.body, 2), c.to, c.at))
+		i := w.bodyIndex(c.body)
+		push, was, top, face := b.ram.Push, b.Pos.Sub(to.Pos), 0.0, mathx.Quat{}.One()
+		swung := math.Max(0.12*float64(b.ram.End-b.ram.Start), 50) + 1
+		if push.Len() < 0.99 || !w.facing(i).Turn(push).ApproxEq(push, 0.01) {
+			t.Fatalf("%s: pushed to %v, and turned already", name, push)
+		}
+		rideOut(t, w, 3000, func() bool {
+			if w.Body(c.body) == nil {
+				return true
+			}
+			now := b.Pos.Sub(to.Pos)
+			step := now.Sub(was)
+			was = now
+			q := w.facing(i)
+			if d := q.Turn(push).AngleTo(face.Turn(push)); d > 0.2 {
+				t.Errorf("%s: it turns by %.2f at once", name, d)
+			}
+			face = q
+			if gone := w.tick - b.ram.Start; float64(gone) > swung {
+				if off := q.Turn(push).AngleTo(step); off > 0.06 && step.Len() > 1 {
+					t.Errorf("%s: tick %d: it looks %.2f off its way", name, gone, off)
+				}
+			}
+			if step.Len() < 0.97*top-1 {
+				t.Errorf("%s: tick %d: %.1f after %.1f", name, w.tick-b.ram.Start, step.Len(), top)
+			}
+			top = math.Max(top, step.Len())
+			return false
+		})
+		t.Logf("%s: %.0f s, turned after %.1f s, %.0f a second at the end", name, float64(b.ram.End-b.ram.Start)/TickRate, swung/TickRate, top*TickRate)
+	}
+}
+
+// One that is called off turns back.
+func TestFaceAfterStop(t *testing.T) {
+	w := stoneWorld(t)
+	ids := engines(w, 1, 4, 2)
+	w.Step(ramTo(1, ids, 1, mathx.V3(1, 0, 0)))
+	for range 250 {
+		w.Step(nil)
+	}
+	i := w.bodyIndex(4)
+	before := w.facing(i)
+	w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdStop, Units: ids[:1]}})
+	x := mathx.V3(0, 1, 0)
+	if now := w.facing(i); before.Still() || now.Turn(x).AngleTo(before.Turn(x)) > 0.1 {
+		t.Errorf("%v, and then %v", before, now)
+	}
+	for range 9 * TickRate {
+		w.Step(nil)
+	}
+	if !w.facing(i).Still() || !w.Snapshot().Bodies[i].Face.Still() {
+		t.Error("it stays turned")
 	}
 }

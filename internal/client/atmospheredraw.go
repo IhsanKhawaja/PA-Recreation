@@ -151,7 +151,7 @@ func (a *App) drawAtmospheres(alpha float64) {
 		return
 	}
 	cam := mvec(a.camera3D().Position)
-	sun := sunPosition(a.curr)
+	sun := a.sunAt()
 	rl.SetShaderValue(r.shader, r.locs.field, []float32{inField()}, rl.ShaderUniformFloat)
 	rl.SetShaderValue(r.shader, r.locs.opening, []float32{float32(a.openingLight())}, rl.ShaderUniformFloat)
 	rl.DrawRenderBatchActive() // flush batched shapes before the cull state changes

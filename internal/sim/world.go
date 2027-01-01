@@ -145,6 +145,7 @@ type Body struct {
 	Comes   uint64            // the tick an asteroid comes out of the belt: it isn't there before
 	ram     *ram              // on its way into another one
 	slip    slip              // it came to a halt not long ago
+	face    mathx.Quat        // ... turned like this, and turns back
 	loose   bool              // it has left its first orbit, and can run into others
 	mover   protocol.PlayerID // who sent it off last
 	hit     protocol.BodyID   // what it is going to run into

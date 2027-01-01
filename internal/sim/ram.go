@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/flight"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
@@ -48,8 +49,9 @@ type slip struct {
 
 const (
 	finalTicks = 5 * TickRate // as long as a Worldbreaker's bomb falls: cracks run over both bodies
-	slipFor    = 15.0         // seconds
+	slipFor    = 8.0          // seconds
 	seeTicks   = 5            // between two looks at where the bodies will be ...
+	seeFast    = 2            // ... and while one is on its way
 	seeAhead   = 120 * TickRate
 	seeAgain   = 20 * TickRate
 	deepTouch  = 0.97 // of both radii together: how far apart the middles are in the end
@@ -138,8 +140,59 @@ func (w *World) startRam(u *Unit, c protocol.Command) {
 	if p := w.Body(b.Orbit.Parent); p != nil && p != to {
 		b.ram.Ram = b.ram.Around(b.Pos, to.Pos, p.Pos, b.Radius+p.Radius+flight.Clear)
 	}
+	b.ram.Push, b.ram.Face = w.pushOf(b, u.Owner), b.faceSince(w.tick)
 	b.loose, b.mover = true, u.Owner
 	w.newWays()
+}
+
+// pushOf is which way the engines of by's side push b: away from where most of them stand together.
+func (w *World) pushOf(b *Body, by protocol.PlayerID) mathx.Vec3 {
+	var ups []mathx.Vec3
+	for _, u := range w.Units {
+		if u.Def.Engine && u.Body == b.ID && u.Built >= 1 && u.Health > 0 && w.allied(u.Owner, by) {
+			ups = append(ups, u.Pos.Norm())
+		}
+	}
+	var best mathx.Vec3
+	most := 0
+	for _, a := range ups {
+		var sum mathx.Vec3
+		n := 0
+		for _, o := range ups {
+			if a.Dot(o) > 0.35 {
+				sum, n = sum.Add(o), n+1
+			}
+		}
+		if n > most {
+			best, most = sum, n
+		}
+	}
+	return best.Norm().Neg()
+}
+
+// facing is how body i is turned now: along its way with its engines behind it, and after one was called off on
+// its way back to how it always was.
+func (w *World) facing(i int) mathx.Quat {
+	b := w.Bodies[i]
+	if r := b.ram; r != nil {
+		from, to := w.ends(i, w.tick)
+		j, before := w.bodyIndex(r.to), max(w.tick, 1)-1
+		moves := w.posAt(i, w.tick+1).Sub(w.posAt(j, w.tick+1)).Sub(w.posAt(i, before).Sub(w.posAt(j, before)))
+		if w.tick >= r.End {
+			moves = mathx.Vec3{}
+		}
+		return r.Facing(from, to, r.Done(float64(w.tick)), moves)
+	}
+	return b.faceSince(w.tick)
+}
+
+// faceSince is that for a body that isn't on its way anywhere.
+func (b *Body) faceSince(tick uint64) mathx.Quat {
+	x := float64(float64(tick-min(tick, b.slip.at))*TickDT) / slipFor
+	if b.slip.at == 0 || x >= 1 || b.face.Still() {
+		return mathx.Quat{}
+	}
+	return b.face.To(mathx.Quat{}, float64(float64(x*x)*(3-float64(2*x))))
 }
 
 // stopRam calls b's way off for a player of the side that sent it.
@@ -153,7 +206,8 @@ func (w *World) stopRam(b *Body, by protocol.PlayerID) {
 // settleBody puts b into an orbit around the sun from where it is. Without a sun it stays there.
 func (w *World) settleBody(b *Body) {
 	vel := b.Vel
-	b.ram, b.slip, b.loose = nil, slip{}, true
+	b.face = w.facing(slices.Index(w.Bodies, b))
+	b.ram, b.slip, b.loose = nil, slip{at: max(w.tick, 1)}, true
 	if b.Orbit = w.orbitFrom(b.Pos); w.cfg.Sun {
 		_, v := b.Orbit.At(w.tick)
 		b.slip = slip{vel: vel.Sub(v), at: max(w.tick, 1)}
@@ -188,7 +242,7 @@ func (w *World) newWays() {
 // foresee looks ahead for what each body that has left its orbit runs into, if all goes on
 // as it is: all the way of one that was sent off, seeAhead for the others.
 func (w *World) foresee() {
-	last := uint64(0)
+	last, fast := uint64(0), uint64(0)  // fast: until when one is on its way
 	over := make([]bool, len(w.Bodies)) // they have met something, or aren't there
 	for i, b := range w.Bodies {
 		b.hit, b.hitAt = 0, 0
@@ -198,7 +252,7 @@ func (w *World) foresee() {
 		if b.loose && !b.broken {
 			last = max(last, w.tick+seeAhead)
 			if b.ram != nil {
-				last = max(last, b.ram.End+seeTicks)
+				last, fast = max(last, b.ram.End+seeTicks), max(fast, b.ram.End+seeTicks)
 			}
 		}
 	}
@@ -210,7 +264,11 @@ func (w *World) foresee() {
 		return i != j && !over[j] && tick >= b.Comes && p[i].pos.Dist(p[j].pos) < a.Radius+b.Radius
 	}
 	var now, near []bodyPlace
-	for t := w.tick + seeTicks; t <= last; t += seeTicks {
+	step := uint64(seeTicks)
+	for t := w.tick + 1; t <= last; t += step {
+		if step = seeTicks; t <= fast {
+			step = seeFast
+		}
 		now = w.placeBodies(now[:0], t, false)
 		for i, b := range w.Bodies {
 			if !b.loose || over[i] {
@@ -221,7 +279,7 @@ func (w *World) foresee() {
 					continue
 				}
 				at := t
-				for s := t - seeTicks + 1; s < t; s++ { // the first tick of them
+				for s := max(t-min(t, seeTicks), w.tick) + 1; s < t; s++ { // the first tick of them
 					if near = w.placeBodies(near[:0], s, false); meet(i, j, near, s) {
 						at = s
 						break
@@ -297,8 +355,9 @@ func (w *World) collide(b *Body) {
 	if o == nil || b.ram != nil && b.ram.to == o.ID || o.ram != nil {
 		return
 	}
-	apart := b.Pos.Sub(o.Pos)
+	apart, face := b.Pos.Sub(o.Pos), w.facing(slices.Index(w.Bodies, b))
 	b.ram = &ram{to: o.ID, by: b.mover, Ram: flight.NewRam(w.tick, 0, b.Pos, o.Pos, apart, apart.Len(), false)}
+	b.ram.Face = face
 }
 
 // ---------------------------------------------------------------- asteroids
@@ -378,5 +437,6 @@ func (b *Body) hashRam(u64 func(uint64), f64 func(float64)) {
 		vec(r.Via)
 		vec(r.Aside)
 		f64(r.Over)
+		vec(r.Push)
 	}
 }

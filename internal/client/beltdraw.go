@@ -282,7 +282,7 @@ func (a *App) beltTurn(r beltRing, alpha float64) float64 {
 // one in view as far as the camera is away, so that nothing ever drifts between it and the eye.
 func (a *App) beltRoomsNow(rings []beltRing, alpha float64) []beltRoom {
 	var out []beltRoom
-	sun := sunPosition(a.curr)
+	sun := a.sunAt()
 	for i := range a.curr.Bodies {
 		b := &a.curr.Bodies[i]
 		if a.comesIn(b, alpha) > arriveSeconds { // still one of the rocks
@@ -312,7 +312,7 @@ func (a *App) drawBelts(alpha float64) {
 		return
 	}
 	d.show(rings)
-	cam, sun := a.camera3D(), sunPosition(a.curr)
+	cam, sun := a.camera3D(), a.sunAt()
 	eye, far := mvec(cam.Position), rl.GetCullDistanceFar()
 	h := float64(rl.GetScreenHeight())
 	pixel := 2 * math.Tan(float64(cam.Fovy)*math.Pi/360) / h
@@ -371,7 +371,7 @@ func (a *App) drawBeltDust(alpha float64) {
 		return
 	}
 	sh := &d.dust
-	sun := sunPosition(a.curr)
+	sun := a.sunAt()
 	set := func(loc int32, kind rl.ShaderUniformDataType, v ...float32) {
 		rl.SetShaderValue(sh.Shader, loc, v, kind)
 	}

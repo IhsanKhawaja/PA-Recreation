@@ -349,45 +349,47 @@ func (a *App) drawRubble(alpha float64) {
 		return
 	}
 	s := a.rough
-	cam, sun := mvec(a.camera3D().Position), sunPosition(a.curr)
 	for _, b := range a.broken {
-		t := a.sinceBreak(b, alpha)
-		if b.ends == 0 || t < 0 {
-			continue
+		if t := a.sinceBreak(b, alpha); b.ends != 0 && t >= 0 {
+			a.within(b.id, alpha, func() { a.drawRubbleOf(s, b, t, alpha) })
 		}
-		c := a.bodyPos(b.id, alpha)
-		rl.DrawRenderBatchActive()
-		s.set(s.mode, float32(roughRock))
-		s.set(s.cool, float32(coolAt(t)))
-		s.set(s.grain, float32(14/b.radius))
-		for i := range b.shards {
-			v := &b.shards[i]
-			f := v.place(t)
-			m := toMatrix(translate(c).then(f))
-			// The shaders work in the shard's own frame, where its ground is still where it
-			// was: so it looks the same as before, however it is turned.
-			back := func(p mathx.Vec3) mathx.Vec3 {
-				d := p.Sub(c).Sub(f.T)
-				return mathx.V3(d.Dot(f.X), d.Dot(f.Y), d.Dot(f.Z))
-			}
-			s.set(s.sun, v3f(back(sun))...)
-			s.draw(v.rock, m)
-			s.draw(v.flat, m)
-			if len(v.top) > 0 && a.lookOn() {
-				a.look.drawShardTop(b, v.top, m, c, back(cam).Add(c), back(sun).Add(c))
-			}
+	}
+}
+
+func (a *App) drawRubbleOf(s *roughShader, b *brokenBody, t, alpha float64) {
+	cam, sun := mvec(a.camera3D().Position), a.sunAt()
+	c := a.bodyPos(b.id, alpha)
+	rl.DrawRenderBatchActive()
+	s.set(s.mode, float32(roughRock))
+	s.set(s.cool, float32(coolAt(t)))
+	s.set(s.grain, float32(14/b.radius))
+	for i := range b.shards {
+		v := &b.shards[i]
+		f := v.place(t)
+		m := toMatrix(translate(c).then(f))
+		// The shaders work in the shard's own frame, where its ground is still where it
+		// was: so it looks the same as before, however it is turned.
+		back := func(p mathx.Vec3) mathx.Vec3 {
+			d := p.Sub(c).Sub(f.T)
+			return mathx.V3(d.Dot(f.X), d.Dot(f.Y), d.Dot(f.Z))
 		}
-		if t < 150 {
-			if b.grit == nil {
-				r, tan := stones(b.radius, int32(b.id))
-				b.grit = []lookMesh{uploadRough(&r, tan)}
-			}
-			s.set(s.mode, float32(roughGrit))
-			s.set(s.sun, v3f(sun.Sub(c))...)
-			s.set(s.spread, float32(b.radius*(0.3+1.9*(1-math.Exp(-t/6))+0.012*t)))
-			s.set(s.turned, float32(t))
-			s.draw(b.grit, toMatrix(translate(c)))
+		s.set(s.sun, v3f(back(sun))...)
+		s.draw(v.rock, m)
+		s.draw(v.flat, m)
+		if len(v.top) > 0 && a.lookOn() {
+			a.look.drawShardTop(b, v.top, m, c, back(cam).Add(c), back(sun).Add(c))
 		}
+	}
+	if t < 150 {
+		if b.grit == nil {
+			r, tan := stones(b.radius, int32(b.id))
+			b.grit = []lookMesh{uploadRough(&r, tan)}
+		}
+		s.set(s.mode, float32(roughGrit))
+		s.set(s.sun, v3f(sun.Sub(c))...)
+		s.set(s.spread, float32(b.radius*(0.3+1.9*(1-math.Exp(-t/6))+0.012*t)))
+		s.set(s.turned, float32(t))
+		s.draw(b.grit, toMatrix(translate(c)))
 	}
 }
 
@@ -402,31 +404,34 @@ func (a *App) drawBreaking(alpha float64) {
 	s := a.rough
 	for _, b := range a.broken {
 		t := a.sinceBreak(b, alpha)
-		if b.ends == 0 || t < -bombSeconds || t > 60 {
-			continue
+		if b.ends != 0 && t >= -bombSeconds && t <= 60 {
+			a.within(b.id, alpha, func() { a.drawBreakOf(s, b, t, alpha) })
 		}
-		c := a.bodyPos(b.id, alpha)
-		rl.DrawRenderBatchActive()
-		rl.BeginBlendMode(rl.BlendAdditive)
-		rl.DisableDepthMask()
-		rl.DisableBackfaceCulling()
-		if t < 0 {
-			open := 1 + t/bombSeconds
-			s.set(s.mode, float32(roughCrack))
-			s.set(s.site, v3f(b.site)...)
-			s.set(s.open, float32(open))
-			s.set(s.power, float32(0.7+0.9*open))
-			s.set(s.grain, float32(40/b.radius))
-			k := 1.001 // off the ground, for a camera that is far away
-			s.draw(b.cracks, toMatrix(translate(c).then(scaleAffine(k, k, k, mathx.Vec3{}))))
-		} else {
-			a.drawBurst(b, c, t)
-		}
-		rl.DrawRenderBatchActive()
-		rl.EnableBackfaceCulling()
-		rl.EnableDepthMask()
-		rl.EndBlendMode()
 	}
+}
+
+func (a *App) drawBreakOf(s *roughShader, b *brokenBody, t, alpha float64) {
+	c := a.bodyPos(b.id, alpha)
+	rl.DrawRenderBatchActive()
+	rl.BeginBlendMode(rl.BlendAdditive)
+	rl.DisableDepthMask()
+	rl.DisableBackfaceCulling()
+	if t < 0 {
+		open := 1 + t/bombSeconds
+		s.set(s.mode, float32(roughCrack))
+		s.set(s.site, v3f(b.site)...)
+		s.set(s.open, float32(open))
+		s.set(s.power, float32(0.7+0.9*open))
+		s.set(s.grain, float32(40/b.radius))
+		k := 1.001 // off the ground, for a camera that is far away
+		s.draw(b.cracks, toMatrix(translate(c).then(scaleAffine(k, k, k, mathx.Vec3{}))))
+	} else {
+		a.drawBurst(b, c, t)
+	}
+	rl.DrawRenderBatchActive()
+	rl.EnableBackfaceCulling()
+	rl.EnableDepthMask()
+	rl.EndBlendMode()
 }
 
 // drawBurst is the flash, the glow of the molten middle and the waves, t seconds after.

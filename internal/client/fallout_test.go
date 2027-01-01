@@ -32,28 +32,28 @@ func TestFalloutViews(t *testing.T) {
 
 // The beam is at its widest when the sphere is open, gets thinner from then on, and ends with the circle.
 func TestFalloutBeam(t *testing.T) {
-	v := falloutView{radius: 150, opens: 1.25, lasts: 10}
+	v := falloutView{radius: 150, opens: 0.45, lasts: 10}
 	was := math.Inf(1)
-	for v.t = v.opens; v.t < 11.25; v.t += 0.1 {
+	for v.t = v.opens; v.t < 10.45; v.t += 0.1 {
 		wide, power := v.beam()
 		if wide >= was || power <= 0 {
 			t.Fatalf("at %.1f s it is %v wide, after %v, and has %v", v.t, wide, was, power)
 		}
 		was = wide
 	}
-	v.t = 11.25
+	v.t = 10.45
 	if _, power := v.beam(); power != 0 {
 		t.Errorf("it is still there at the end: %v", power)
 	}
 }
 
-// The sun shines the same all the time, and goes out without a jump.
+// The sun is there at once, shines the same all the time, and goes out without a jump.
 func TestFalloutShine(t *testing.T) {
-	v := falloutView{radius: 150, opens: 1.25, lasts: 10}
+	v := falloutView{radius: 150, opens: 0.45, lasts: 10}
 	was := 0.0
-	for v.t = 0; v.t <= 11.25; v.t += 0.02 {
+	for v.t = 0; v.t <= 10.45; v.t += 0.02 {
 		now := v.shine()
-		if math.Abs(now-was) > 0.15 || (v.t > 0.3 && v.t < 10.2 && now != 1) {
+		if (v.t > 0.12 && math.Abs(now-was) > 0.15) || (v.t > 0.12 && v.t < 9.4 && now != 1) {
 			t.Fatalf("at %.2f s it shines with %v, after %v", v.t, now, was)
 		}
 		was = now

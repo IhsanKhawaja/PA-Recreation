@@ -501,6 +501,10 @@ type BodyState struct {
 	Vel    mathx.Vec3
 	Radius float64
 
+	// Face is how it is turned, with all that is on it, whose places don't change for that. Only one that is on
+	// its way into another turns, and after that was called off it turns back. The zero value: it isn't turned.
+	Face mathx.Quat
+
 	Parent BodyID // the body it circles; 0 = the sun, or nothing (PD-4)
 
 	// Ends is the tick in which it breaks apart, or did: from the moment nothing can stop that
@@ -535,6 +539,7 @@ type RamState struct {
 	Touch, Turn float64
 	Via, Aside  mathx.Vec3
 	Over        float64
+	Pace        []float64 // nobody writes to it
 }
 
 // Gone reports whether there is nothing of b as of tick: it has broken apart, or isn't there yet.

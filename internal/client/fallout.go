@@ -64,7 +64,7 @@ func (v *falloutView) left() float64 { return mathx.Clamp(v.opens+v.lasts-v.t, 0
 func (v *falloutView) share() float64 { return v.left() / max(v.lasts, 1e-9) }
 
 // shine is how bright the sun is, 0 to 1: the same all the time, until it goes out in its last second.
-func (v *falloutView) shine() float64 { return smoothstep(0, 0.25, v.t) * smoothstep(0, 1, v.left()) }
+func (v *falloutView) shine() float64 { return smoothstep(0, 0.1, v.t) * smoothstep(0, 1, v.left()) }
 
 // front is how far the sphere has opened, 0 to 1.
 func (v *falloutView) front() float64 { return mathx.Clamp(v.t/max(v.opens, 1e-9), 0, 1) }
@@ -72,7 +72,7 @@ func (v *falloutView) front() float64 { return mathx.Clamp(v.t/max(v.opens, 1e-9
 // beam is how wide and how bright the beam is, against what it is once the explosion is over. It gets a little
 // thinner all the time, and is gone with the sun.
 func (v *falloutView) beam() (wide, power float64) {
-	rise := smoothstep(0, 0.15, v.t)
+	rise := smoothstep(0, 0.08, v.t)
 	end := smoothstep(0, 0.7, v.left())
 	wide = (0.80 + 0.20*v.share() + 0.9*math.Exp(-1.8*v.t)) * (0.1 + 0.9*end)
 	wide = math.Min(wide, 0.35+1.9*v.front()) // no wider than the sphere while that opens
@@ -96,6 +96,7 @@ func falloutViews(s *protocol.Snapshot, alpha, tick float64, out []falloutView) 
 // falloutFX draws them.
 type falloutFX struct {
 	on      []falloutView
+	here    []falloutView // those of one body
 	clock   float64
 	line    *falloutShader
 	ball    *falloutShader
@@ -138,6 +139,24 @@ func (a *App) drawFallouts(alpha float64) {
 	if f.line == nil && !f.load(a.quality) {
 		return
 	}
+	for i := range f.on {
+		id := f.on[i].body
+		if slices.ContainsFunc(f.on[:i], func(v falloutView) bool { return v.body == id }) {
+			continue
+		}
+		f.here = f.here[:0]
+		for _, v := range f.on[i:] {
+			if v.body == id {
+				f.here = append(f.here, v)
+			}
+		}
+		a.within(id, alpha, func() { a.drawFalloutsHere(alpha) }) // it turns with its body (bodyturn.go)
+	}
+}
+
+// drawFalloutsHere draws those in f.here, which are on one body.
+func (a *App) drawFalloutsHere(alpha float64) {
+	f := &a.fallout
 	c3 := a.camera3D()
 	cam, front := mvec(c3.Position), mvec(c3.Target).Sub(mvec(c3.Position)).Norm()
 	tall := 2 * math.Tan(float64(c3.Fovy)*math.Pi/360) / float64(max(rl.GetScreenHeight(), 1)) // a pixel one unit away
@@ -150,8 +169,8 @@ func (a *App) drawFallouts(alpha float64) {
 	if effects.on(effLights) {
 		rl.DisableDepthTest()
 		f.dark = 0
-		for i := range f.on {
-			v := &f.on[i]
+		for i := range f.here {
+			v := &f.here[i]
 			mid := a.bodyPos(v.body, alpha).Add(v.at)
 			d := mid.Sub(cam)
 			if hiddenByBody(cam, mid.Add(v.at.Norm().Scale(0.8*v.radius)), a.bodyPos(v.body, alpha), a.bodyRadius(v.body)) {
@@ -167,8 +186,8 @@ func (a *App) drawFallouts(alpha float64) {
 			rl.DrawMesh(f.round.parts[0], f.dim.mat.Material, rl.MatrixIdentity())
 		}
 		if f.shade != nil && effects.on(effContact) {
-			for i := range f.on {
-				v := &f.on[i]
+			for i := range f.here {
+				v := &f.here[i]
 				if v.body != a.focus || v.shine() <= 0 {
 					continue
 				}
@@ -181,14 +200,14 @@ func (a *App) drawFallouts(alpha float64) {
 		}
 		rl.EnableDepthTest()
 	}
-	for i := range f.on { // the glow past the sphere
-		if v := &f.on[i]; v.shine() > 0 {
+	for i := range f.here { // the glow past the sphere
+		if v := &f.here[i]; v.shine() > 0 {
 			f.drawSun(f.halo, v, a.bodyPos(v.body, alpha).Add(v.at), sunGlow, cam, front)
 		}
 	}
 	rl.DisableBackfaceCulling()
-	for i := range f.on {
-		v := &f.on[i]
+	for i := range f.here {
+		v := &f.here[i]
 		pm := a.meshOf(v.body)
 		if pm == nil {
 			continue
@@ -208,8 +227,8 @@ func (a *App) drawFallouts(alpha float64) {
 		rl.DrawMesh(mesh.parts[0], s.mat.Material, toMatrix(affine{X: mathx.V3(1, 0, 0), Y: mathx.V3(0, 1, 0), Z: mathx.V3(0, 0, 1), T: mid}))
 	}
 	rl.EnableBackfaceCulling()
-	for i := range f.on {
-		v := &f.on[i]
+	for i := range f.here {
+		v := &f.here[i]
 		center := a.bodyPos(v.body, alpha)
 		foot, up := center.Add(v.at), v.at.Norm()
 		wide, power := v.beam()
@@ -252,8 +271,8 @@ func (a *App) drawFallouts(alpha float64) {
 			rl.EnableDepthTest()
 		}
 	}
-	for i := range f.on {
-		if v := &f.on[i]; v.shine() > 0 {
+	for i := range f.here {
+		if v := &f.here[i]; v.shine() > 0 {
 			f.drawSun(f.ball, v, a.bodyPos(v.body, alpha).Add(v.at), 1, cam, front)
 		}
 	}

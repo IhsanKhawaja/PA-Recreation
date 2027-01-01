@@ -585,7 +585,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       it. Everybody has `BodyState.Ends`, sees the structure through the fog, and reads `UnitState.Breaks`.
     - **Bodies that run into each other (`ram.go`, `crossing.go`, `flight/ram.go`):** `CmdRam` for finished Planet Engines
       (`Def.Engine`, only on bodies with `Body.Engines`) gives a body a `ram`. Its way is a closed form of the tick, of its old
-      orbit and of the target's (`flight.Ram`): out around its own planet (`Around`), around the sun, and down straight on the place that was picked. So nothing adds up and ships on their way know where it will be (`posAt`). It
+      orbit and of the target's (`flight.Ram`): out around its own planet (`Around`), around the sun, and down straight on the place that was picked, or as near to it as it gets from its side. `paced` measures the length of it once, so that it can get faster evenly
+      until it hits. `Facing` is how it is turned, with its engines behind it: units keep their places on it, `BodyState.Face` tells the client, and nothing else in the sim knows (`client/bodyturn.go` draws the system
+      as it is seen from a turned body, and each body in its own frame). So nothing adds up and ships on their way know where it will be (`posAt`). It
       is stopped by `CmdStop` or by too few engines: `settleBody` gives it an orbit around the sun from there, and a `slip`
       in which it loses the rest of its speed. Only bodies that have left their first orbit (`loose`) are looked at:
       `foresee` finds what each will run into and when (`hit`, `hitAt`), again whenever a way changes and every 20 seconds.

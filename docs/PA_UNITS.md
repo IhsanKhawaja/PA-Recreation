@@ -524,6 +524,8 @@ From players' guides and posts of Titans' makers (forums.planetaryannihilation.c
 
 - **Every body says how many it takes**, 1 to 25, or that nothing moves it. Here an asteroid takes 3 and a moon 5 to 7 by its size (Ihsan). Everybody sees each from its first stone.
 - **The order** is given in the view of the system: the body, the place on it, and off it goes. Allies' engines count together.
+- **How long it takes:** 8.7 and about 25 seconds in two launches that were measured in Titans (github.com/Quitch/ai-chat, issue 30), under a
+  minute everywhere by a player's word (2014). Ours: 12 to 55. It turns its engines behind it first, which Titans' doesn't.
 - **Both bodies end**, whatever their sizes, with all that is on them, above them and around them.
 - **On its way** nobody new can be sent there, but what is on its way arrives and who is there can leave.
 - **It is stopped** by destroying so many engines that too few are left, or by its owner. Then it goes around the sun where it is.
@@ -703,11 +705,11 @@ Read on palobby.com, 2026-12-29 (Sentry Gun: 2026-12-14).
 | Shroud | `tank_jammer` | Nyx | 500 | 1,000 | 10 | the same within 75, 700 energy a second; radar 260 | |
 | Thresher | `tank_flak` | Storm | 750 | 400 | 10 | 60 a second at aircraft, range 100; splash 10, full within 40, to 80 | shells fly at 250 instead of 100 and burst beside their target |
 | Reckoner | `tank_nuke` | Manhattan | 8,000 | 15,000 | 10 | goes off within 40 of an enemy, or when destroyed: a shockwave of 33,000 to 150, friends too; radar 150 | not amphibious |
-| Drone Burner | `bot_burner` | not in PA | 9,000 | 720 | 12 | goes off on order, at its target, or when destroyed: a shockwave of 40,000 to 150, then a small sun as big as that for 10 s, which does 1,000 every half second to whoever is in it, friends and aircraft too; enemy radar finds it at 20% of its range | Ihsan's own unit, 2027-01-01, see below |
+| Drone Burner | `bot_burner` | not in PA | 9,000 | 1,000 | 12 | goes off on order, at its target, or when destroyed: a shockwave of 40,000 to 150, three times as fast as any other, then a small sun as big as that for 10 s, which does 1,000 every half second to whoever is in it, friends and aircraft too; enemy radar finds it at 20% of its range | Ihsan's own unit, 2027-01-01, see below |
 | Adjutant | `support_commander` | Colonel | 6,000 | 8,000 | 12 | 400 a second with splash at land, sea and air, range 100; builds at 80 within 45 | not amphibious; no orbital or titan jobs |
 
 The **Drone Burner** is two bots with one bomb, asked for by Ihsan: like the Manhattan, "but faster, more damage, less health",
-"slightly more expensive". His numbers: health ("double 360 health", 360 being the Mauler's), speed ("Speed 12") and the radar
+"slightly more expensive". His numbers: health ("merge it with 1000 hp"), speed ("Speed 12"), how fast it blows up ("make it's explosion grow thrice as fast") and the radar
 ("20%, very stealthy"; sight finds it as usual) and the radiation ("500 damage every half second for 10 seconds", then "like a mini blue sun [...] in a sphere" and "up the damage double"). Claude's, next to the Manhattan's 8,000 metal and
 33,000 to 150: 9,000 metal and 40,000 to 150. On an attack-move it goes off once what it would take is worth its price
 and its own side's losses, or a commander is there. Idle or only moving, it never goes off by itself.

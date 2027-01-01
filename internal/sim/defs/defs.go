@@ -311,9 +311,11 @@ type Weapon struct {
 }
 
 // Blast is a death explosion: a shockwave (sim/shockwave.go) that runs out to
-// Radius. It does Damage most of the way, and nothing at the end.
+// Radius. It does Damage most of the way, and nothing at the end. Speed is how fast it runs, in units per
+// second, for one that isn't as fast as the others.
 type Blast struct {
 	Damage, Radius float64
+	Speed          float64
 }
 
 // Fallout is the small sun that stays where something blew up: it does Damage per second to
@@ -1474,14 +1476,15 @@ var All = []Def{
 		VisionRadius: 100,
 	},
 	// Not in PA: Ihsan's Drone Burner (2027-01-01), a Manhattan carried by two bots. Health, speed
-	// and the radar are his numbers ("double 360 health", "Speed 12", "20%, very stealthy"); the
-	// price is an eighth more than the Manhattan's, the blast about a fifth stronger and as wide.
+	// and the radar are his numbers ("merge it with 1000 hp", "Speed 12", "20%, very stealthy"), and so is the speed of the
+	// blast ("make it's explosion grow thrice as fast": three times 120); the price is an eighth more than the
+	// Manhattan's, the blast about a fifth stronger and as wide.
 	{
 		ID: BotBurner, Name: "Drone Burner", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "k",
-		Radius: 9, MaxHealth: 720, Speed: 12, TurnRate: turnStd / 2, Accel: 30, ArriveDist: arriveStd, Cost: cost(9000, 0),
+		Radius: 9, MaxHealth: 1000, Speed: 12, TurnRate: turnStd / 2, Accel: 30, ArriveDist: arriveStd, Cost: cost(9000, 0),
 		Weapon:       Weapon{Damage: 10, Range: 30, Reload: 1, ProjectileSpeed: 20, TargetLayers: surface, Splash: 10, SplashRadius: 15, SplashFull: 10, Stomp: true, SelfDestruct: true, Muzzle: Muzzle{Height: 2}},
-		Blast:        Blast{Damage: 40000, Radius: 150},
+		Blast:        Blast{Damage: 40000, Radius: 150, Speed: 360},
 		Fallout:      Fallout{Damage: 2000, Radius: 150, Seconds: 10}, // "500 damage every half second for 10 seconds", then "up the damage double"
 		Trigger:      true,
 		RadarSeen:    0.2,

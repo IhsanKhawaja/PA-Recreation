@@ -2874,6 +2874,21 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Numbers:** Ihsan's are health, speed, the radar's share and the radiation ("500 damage every half second for 10 seconds", twice what was in). Price and damage are guesses, in `ASKS.md`.
 - **How I steered / corrected the agent:** Ihsan changed the numbers three times while it was being built: health "around 3000" and half as fast again as a heavy bot, then double that and "Speed 12", then "No, double 360 health"; and the stealth from "65% detection range" to radar only, then "20%, very stealthy" ("it's more a stealth bomber think of it like that").
 
+## 2027-01-01 08:45 — Engines at the back, and no braking
+- **Session/branch:** sim/planet-smashing (cloud thread), filmed and timed on the Mac
+- **Asked for:** Ihsan on the second clip: engines that always push from behind, a flight that doesn't slow down near its target, and Titans' numbers and times.
+- **What was built:**
+  - The body turns. It swings its engines behind it in the first seconds and follows every bend (`flight.Ram.Facing`). Everything on it turns along, because it isn't told: the client sees the whole system from a frame that turns with a body (`client/bodyturn.go`), so on the moon the sky goes by, and its shadows move.
+  - Its speed follows the length of its way now, and only grows. 12 seconds for a close moon, 52 across the sun, at most 55.
+  - It hits the picked place, or one up to 63 degrees around from where it comes from. To get at the far side it turned around behind the planet before, which was where it braked.
+  - Engines at work are drawn from space, too.
+- **Titans:** 40,000 metal and 20,000 health, as ours. Flights of 8.7 and about 25 seconds were measured there; 2:30 was far too slow.
+- **Checked:** `TestRam`: 3,000 ways, never more than 11% slower than before for a moment, and that only on the longest. `TestRamFacesAhead`: after the turn never more than 3.5 degrees off its way, near and far. `TestBodyFrame`. The view from the moon, out into space and back, on film. On the M5 Pro the whole flight and the hit ran at 152 FPS or more on High and 514 on Low (the code before this change).
+- **What went wrong:** the first graph of the old flight showed that he was right: it went from 500 up to 890 and back to 500 a second in the last 20 seconds. The time had been spread evenly over a curve whose parts aren't equally long.
+- **Checks on the final code:** all tests pass; the 40 usual matches are the same as on main. Of 20 Absurd matches on Stone Rain 19 ended within 51 minutes and one took 73 (why, not looked into). 85 engines were begun, 5 bodies sent, 4 hit.
+- **Pictures:** `docs/screenshots/planet-engine-speed.png`, `-behind.jpg`, `-falling.jpg`
+- **How I steered / corrected the agent:** Ihsan: "Thrusters should point in the direction the moon or asteroid is moving at all times. It looks really akward.", "it makes sense for it to start slow but slow down a lot when it gets to the target seems odd, make sure it matches PAT too in terms of numbers and speed / travel time."
+
 ## 2027-01-01 13:50 — The Drone Burner leaves a small sun
 - **Session/branch:** units/drone-burner (cloud thread; tests, trials, speed and film on the Mac)
 - **What was built:**
@@ -2884,3 +2899,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What the tests say about it:** the walks into a base come out as before (20 each, light guard: 720 health arrives 0 times alone, 3 behind an army, 6 beside one; 3,000 health 1, 15 and 17; a usual guard stops both every time), and the ten seconds after the blast take up to 2,600 metal more. 40 matches: 17 to 23 as before, all end.
 - **What went wrong:** the first sun was a small bright heart in a shell of glass, pretty and much too dark. The glow was first drawn over the units in front of it on Low, which knows the depth of nothing; now it says itself how far away it is.
 - **How I steered / corrected the agent:** Ihsan: "The drone burner should be like a mini blue sun, not radiation on the ground but blinding light constant emitting in a sphere from detonation point, up the damage double for radiation." On the first pictures: "MUCH BRIGHTER", with two pictures of another game's light, and "Add a little glow past the sphere as well".
+
+## 2027-01-01 18:00 — The Drone Burner is quicker, tougher and in
+- **Session/branch:** units/drone-burner (cloud thread)
+- **What was built:** 1,000 health instead of 720. Its explosion runs at 360 instead of 120 (`Blast.Speed`), so blast and sun are fully open after 0.45 seconds instead of 1.25. Its light is drawn in the frame of the body it is on, so that it stays in its place on a moon that engines turn.
+- **What the tests say about it:** WALKS
+- **How I steered / corrected the agent:** Ihsan: "for the drone burner make it make it's explosion grow thrice as fast, then merge it with 1000 hp."

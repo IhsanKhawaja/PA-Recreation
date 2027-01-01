@@ -88,7 +88,7 @@ func (a *App) direct(alpha float64) {
 // pick finds the next subject: many units of two sides close together, on
 // the day side, not where the last shots were.
 func (d *director) pick(a *App, alpha float64) bool {
-	sun := sunPosition(a.curr)
+	sun := a.sunAt()
 	best := 0.0
 	for i := range a.units {
 		v := &a.units[i]

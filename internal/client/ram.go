@@ -138,7 +138,7 @@ func (w ramWay) at(sec float64) mathx.Vec3 {
 // under is the way that b is on.
 func (f foresight) under(b *protocol.BodyState) ramWay {
 	m := &b.Ram
-	w := ramWay{tick: f.s.Tick, r: flight.Ram{Start: m.Start, End: m.End, Dir: m.At, Touch: m.Touch, Sun: f.sun, Turn: m.Turn, Via: m.Via, Aside: m.Aside, Over: m.Over}}
+	w := ramWay{tick: f.s.Tick, r: flight.Ram{Start: m.Start, End: m.End, Dir: m.At, Touch: m.Touch, Sun: f.sun, Turn: m.Turn, Via: m.Via, Aside: m.Aside, Over: m.Over, Pace: m.Pace}}
 	to := f.find(m.To)
 	if to == nil {
 		to = b
@@ -200,7 +200,7 @@ func (f foresight) plan(b, to *protocol.BodyState, dir mathx.Vec3) ramWay {
 
 // meets is what b hits on way w and after how many seconds: what it was sent to, or what comes in between.
 func (f foresight) meets(b, to *protocol.BodyState, w ramWay) (protocol.BodyID, float64) {
-	const step = 0.5
+	const step = 0.1
 	for sec := step; sec < w.left(); sec += step {
 		at := w.at(sec)
 		for i := range f.s.Bodies {

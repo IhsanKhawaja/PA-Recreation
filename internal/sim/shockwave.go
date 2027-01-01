@@ -11,7 +11,7 @@ import (
 
 // Shockwaves: what a big explosion does to everybody around it, friends too. A
 // nuclear missile makes one where it lands, and a unit with a Blast where it
-// dies. Its front runs out over the ground at waveSpeed, and hurts each unit
+// dies. Its front runs out over the ground at waveSpeed (or Blast.Speed), and hurts each unit
 // and structure once, in the tick it gets to its hit sphere. The damage stays
 // almost the same for most of the way and falls away steeply at the end
 // (waveForce).
@@ -24,6 +24,14 @@ import (
 
 // waveSpeed is how fast the front runs, units per second: faster than any unit.
 const waveSpeed = 120.0
+
+// blastSpeed is how fast the front of what d leaves runs.
+func blastSpeed(d *defs.Def) float64 {
+	if d != nil && d.Blast.Speed > 0 {
+		return d.Blast.Speed
+	}
+	return waveSpeed
+}
 
 // groundWave are the layers a death explosion on the ground or in the air reaches:
 // everything but orbit. One up there reaches nothing else.
@@ -120,7 +128,7 @@ func (w *World) updateWaves() {
 	keep := w.waves[:0]
 	for _, s := range w.waves {
 		was := s.front
-		s.front = min(was+float64(waveSpeed*TickDT), s.reach)
+		s.front = min(was+float64(blastSpeed(s.from)*TickDT), s.reach)
 		had := len(s.struck)
 		w.around(s.body, s.at, s.front, s.layers, 0, func(t *Unit) {
 			if hitCenter(t).Sub(s.at).Len()-t.Def.Radius > s.front {

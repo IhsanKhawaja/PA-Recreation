@@ -174,3 +174,23 @@ func TestDroneBurnerStealth(t *testing.T) {
 		}
 	}
 }
+
+// Its explosion runs three times as fast as any other: "make it's explosion grow thrice as fast".
+func TestDroneBurnerIsQuick(t *testing.T) {
+	ticks := func(id protocol.DefID) (n int) {
+		w, base := combatWorld()
+		u := spawn(t, w, id, 1, base)
+		u.Health = 0
+		for w.Step(nil); len(w.waves) > 0; w.Step(nil) {
+			n++
+		}
+		if len(w.fallouts) == 1 && int(w.fallouts[0].opens) != n {
+			t.Errorf("its sun is open after %d ticks, its wave at the end after %d", w.fallouts[0].opens, n)
+		}
+		return n
+	}
+	quick, slow := ticks(defs.BotBurner), ticks(defs.VehicleNuke)
+	if quick != 9 || slow != 25 {
+		t.Errorf("its wave takes %d ticks, the Reckoner's %d", quick, slow)
+	}
+}
