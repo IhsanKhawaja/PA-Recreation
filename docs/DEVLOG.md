@@ -2797,3 +2797,16 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Checked on the last one:** the 40-seed sweep is the same as 0.6.0's to the letter, 0 unfinished, in 78 s against 76. 1,000 small units: a step takes 2.43 ms against 2.39 and a frame on Low 242 ms against 240, on a computer without a graphics card. A match of 32 computers on two teams ended after 13 minutes, four armies of eight commanders after 14. Three whole galactic wars on Normal were won. Twelve copies online with two armies of six, one of them cut off and back, and three copies whose host vanished all had the same state at the end. Sixteen systems and a war of the old kind that 0.6.0 had saved load unchanged.
 - **Not checked:** by hand, on a Mac or Windows, on a real graphics card, between homes.
 - **How I steered / corrected the agent:** Ihsan: "After that changer merge all 3", "All 5*".
+
+## 2027-01-01 04:00 — Asteroid belts to look at and to choose, and two planets on one path
+- **Session/branch:** look/asteroid-belts (cloud thread); the rules, the engines and the crash are the work of sim/planet-smashing
+- **What was built:**
+  - The belt: 7,000 rocks on High and 3,600 on Low, each turning, in thin dust, around the sun with the planets. They lie in one buffer on the graphics card that never changes, and leave room around every planet and the camera. The small map has the belt too.
+  - Asteroids: bodies of radius 150 with a lumpy shape, pits, gravel and boulders, and no air. Nothing of one shows until 14 seconds before it comes. Then it drifts out of the belt to its place.
+  - Match setup and lobby: none, 3, 5 or 8 asteroids in a new system. None is what it was before, to the last bit. In the galactic war every third system with several planets has a belt from the third step on.
+  - The creator: a Belt page with how many, where, when and how large, and how many engines one takes; the belt can be dragged on the map. Each planet has a number of engines that can move it, 0 for nothing can.
+  - Two planets on one path: **Meets 2** in the creator's System page puts a planet on another's orbit, the other way around. The map and the status line say when they hit. **Collision Course** is a ready-made system in which that is after 14:57. Everywhere else planets that would touch are still refused.
+- **What went wrong:** the first asteroids were far darker than the rocks beside them. The test for numbers that could round differently on another computer found four in the new code.
+- **Guesses:** in `ASKS.md`.
+- **Not known:** how it looks and how fast it is on a real graphics card.
+- **How I steered / corrected the agent:** Ihsan: "Build both.", then "one example is 2 planets spawning on the same orbit path but heading different directions. so you had 15 minutes ish to kill them before both of you die and tie".

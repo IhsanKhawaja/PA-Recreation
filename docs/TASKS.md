@@ -1054,3 +1054,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 The galactic war: map, technologies, leaders, loadouts, its battles and its file (`internal/galaxy`, `warmatch/battle.go`, `client/galaxy*.go`). The seven matches stay.
   - [ ] Follow-up: nobody has played a war by hand yet. Look at the length of battles, at Relentless and Absurd near the start, and at which technologies nobody takes.
   - [ ] Follow-up, later and only on Ihsan's word: sides with units of their own (commander types and factions).
+- **Asteroid belts, and planets that run into each other** (Ihsan, 2027-01-01: "Build both.", "you can have planets collide with eachother durig orbit").
+  - [x] 👁 How the belt and its asteroids look, in the system, on the small map, close up and on their way in (`client/belt*.go`, `arrive.go`, `lookgen/asteroid.go`).
+  - [x] 👁 A choice of 3, 5 or 8 asteroids in match setup and lobby, a Belt page in the creator, belts far out in the galactic war.
+  - [x] 👁 Two planets on one path in opposite directions, in the creator and as the ready-made system Collision Course (`planetspec/against.go`).
+  - [ ] Follow-up: `App.beltRings` and `App.comesIn` take the belt and the time from the match, once the rules for both are in the sim.
