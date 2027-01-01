@@ -325,3 +325,37 @@ planet engines: 1 begun in 1 matches, 0 finished; 0 bodies sent off in 0 matches
 wins: p1 12, p2 12, draws 0, unfinished 0 (of 24)
 p2 begins an engine on body 4 at 37.6
 ```
+
+### Job 2, second three (80c3013)
+
+None unfinished, no panic or NaN. Few engines: 8 begun in all 56 matches, none finished.
+
+```
+== m-two-apart
+length (min): mean 21.6, sd 4.9, min 11.9, median 21.6, max 37.6
+length buckets: <8 min 0, 8-15 3, 15-20 2, 20+ 19, unfinished 0
+planet engines: 1 begun in 1 matches, 0 finished; 0 bodies sent off in 0 matches, 0 stopped, 0 hit in 0 matches, 0 drifted into another; 0 matches ended by one; 0 commanders got away
+wins: p1 13, p2 11, draws 0, unfinished 0 (of 24)
+p1 begins an engine on body 3 at 37.5
+== m-four-apart
+length (min): mean 32.7, sd 5.2, min 23.5, median 31.6, max 43.2
+length buckets: <8 min 0, 8-15 0, 15-20 0, 20+ 16, unfinished 0
+planet engines: 6 begun in 2 matches, 0 finished; 0 bodies sent off in 0 matches, 0 stopped, 0 hit in 0 matches, 0 drifted into another; 0 matches ended by one; 0 commanders got away
+wins: p1 1, p2 2, p3 6, p4 7, draws 0, unfinished 0 (of 16)
+p4 begins an engine on body 2 at 30.0
+p1 begins an engine on body 5 at 31.6
+p4 begins an engine on body 5 at 34.5
+p4 begins an engine on body 2 at 39.9
+p4 begins an engine on body 5 at 40.9
+p3 begins an engine on body 2 at 27.4
+== m-three-apart
+length (min): mean 26.0, sd 2.9, min 19.5, median 26.9, max 30.6
+length buckets: <8 min 0, 8-15 0, 15-20 1, 20+ 15, unfinished 0
+planet engines: 1 begun in 1 matches, 0 finished; 0 bodies sent off in 0 matches, 0 stopped, 0 hit in 0 matches, 0 drifted into another; 0 matches ended by one; 0 commanders got away
+wins: p1 3, p2 8, p3 5, draws 0, unfinished 0 (of 16)
+p2 begins an engine on body 3 at 25.4
+```
+
+## 3. The usual 40 matches, main (20229a7) against 80c3013
+
+**same**: identical output. Took 29 s.
