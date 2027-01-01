@@ -87,7 +87,7 @@ func (w *World) startTransfer(u *Unit, c protocol.Command) {
 		return
 	}
 	from, to := w.Body(u.Body), w.Body(c.Body)
-	if from == nil || to == nil || to.Terrain == nil {
+	if from == nil || to == nil || to.Terrain == nil || to.ram != nil {
 		return
 	}
 	dir := c.Pos.Norm()
@@ -320,7 +320,7 @@ func cruise(speed, dist float64) float64 {
 // the sun.
 func (w *World) spheres(dst []flight.Sphere, places []bodyPlace) []flight.Sphere {
 	for i, p := range places {
-		if w.Bodies[i].broken {
+		if !w.Bodies[i].there(w.tick) {
 			continue
 		}
 		dst = append(dst, flight.Sphere{At: p.pos, R: OrbitRadius(w.Bodies[i])})

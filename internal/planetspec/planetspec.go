@@ -82,6 +82,8 @@ type Spec struct {
 	Moved  bool   // its ground is the one that its seed gives the other sort of body: it was made as a moon and is the first planet now, or the other way around
 	Parts  int    // how many equal parts it has (symmetry.go), 0 = it is as it comes
 
+	Engines int // how many Halleys it takes to move it (belt.go), 0 = nothing does
+
 	// Where it is.
 	Around int     // what it circles: 0 = the usual (the first planet the sun, the others the first planet), AroundSun, or a body's number: 1 = the first planet, 2 = Moon[0] ...
 	Orbit  float64 // from the middle of that to its own, world units; 0 for the first planet = UsualSunOrbit
@@ -156,7 +158,7 @@ func (s Spec) Typical(k Kind) Spec {
 	}
 	s.Knobs.Clumps = clumps
 	if k == Gas {
-		s.Knobs, s.Stamps, s.Start, s.Parts = Knobs{}, "", false, 0
+		s.Knobs, s.Stamps, s.Start, s.Parts, s.Engines = Knobs{}, "", false, 0, 0
 	}
 	return s
 }
@@ -232,6 +234,9 @@ func (s Spec) checkNumbers(home bool) error {
 	if !slices.Contains(Parts, s.Parts) || s.Parts != 0 && s.Kind.Gas() {
 		return fmt.Errorf("a planet can't have %d equal parts", s.Parts)
 	}
+	if s.Engines != 0 && (s.Kind.Gas() || !EngineRange.has(float64(s.Engines))) {
+		return fmt.Errorf("%d engines can't move a planet, want %v to %v, and none for a gas giant", s.Engines, EngineRange.Min, EngineRange.Max)
+	}
 	if s.Start && (home || s.Kind.Gas()) {
 		return errors.New("a planet is marked as a place to start that can't be")
 	}
@@ -275,6 +280,9 @@ func (s Spec) fit(home bool) Spec {
 	}
 	s.Stamps = s.Stamps.fit(s.Kind)
 	s.Start = s.Start && !home && !s.Kind.Gas()
+	if s.Engines = min(max(s.Engines, 0), int(EngineRange.Max)); s.Kind.Gas() {
+		s.Engines = 0
+	}
 	s.Tilt, s.Angle = TiltRange.Clamp(s.Tilt), AngleRange.Clamp(s.Angle)
 	if !slices.Contains(Parts, s.Parts) || s.Kind.Gas() {
 		s.Parts = 0
@@ -336,6 +344,9 @@ func (s *Spec) hashMore(h uint64) uint64 {
 	}
 	if s.Angle != 0 {
 		h = fold(h, 0x616e676c65, math.Float64bits(s.Angle)) // "angle"
+	}
+	if s.Engines != 0 {
+		h = fold(h, 0x656e67696e65, uint64(s.Engines)) // "engine"
 	}
 	if s.Start {
 		h = fold(h, 0x7374617274) // "start"

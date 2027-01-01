@@ -114,7 +114,7 @@ func (s settings) config() (sim.Config, func(*sim.World) ai.Sim, error) {
 		for n := 2; s.Starts && n <= sys.Bodies(); n++ {
 			sys.SetStart(n, true)
 		}
-		cfg.Planet, cfg.Moons = &sys.Home, sys.All()
+		cfg.SetSystem(&sys)
 	}
 	var err error
 	if cfg.Teams, err = sim.ParseTeams(s.Teams); err != nil {

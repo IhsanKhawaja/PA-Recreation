@@ -123,6 +123,7 @@ func TestGenerateIsTheSameEverywhere(t *testing.T) {
 		s := Generate(seed, 1+int(seed%10), int(seed%3), 1+int(seed%8)) // as many as there could be at first
 		h = fold(h, s.Home.Hash())
 		for _, m := range s.All() {
+			m.Engines = 0 // the planets are what they were before there were any (belt_test.go)
 			h = fold(h, m.HashMoon())
 		}
 		for _, r := range s.Home.Name {

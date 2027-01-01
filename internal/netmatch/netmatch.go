@@ -199,6 +199,6 @@ func designed() *sim.World {
 		at := mathx.V3(mathx.Cos(float64(t)), 0.2, mathx.Sin(float64(t))).Norm()
 		sys.Home.Stamps = sys.Home.Stamps.With(planetspec.Stamp{Tool: t, Style: planetspec.Ramps2, At: at, Size: 60, Level: 0.4, Turn: 1})
 	}
-	cfg.Planet, cfg.Moons = &sys.Home, sys.All()
+	cfg.SetSystem(&sys)
 	return sim.New(cfg)
 }

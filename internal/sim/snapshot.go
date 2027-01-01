@@ -57,8 +57,13 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	if viewer == 0 || w.gameOver {
 		s.History = w.history // history.go: never written again
 	}
-	for _, b := range w.Bodies {
-		bs := protocol.BodyState{ID: b.ID, Name: b.Name, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius, Ends: b.Ends}
+	for i, b := range w.Bodies {
+		bs := protocol.BodyState{ID: b.ID, Name: b.Name, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius, Ends: b.Ends,
+			Comes: b.Comes, Engines: b.Engines, Hit: b.hit, HitAt: b.hitAt}
+		if r := b.ram; r != nil {
+			bs.Ram = protocol.RamState{To: r.to, By: r.by, At: r.Dir, Start: r.Start, End: r.End, Touch: r.Touch, Turn: r.Turn, Via: r.Via}
+			bs.Ram.From, _ = w.ends(i, w.tick)
+		}
 		if b.Orbit != nil {
 			bs.Parent = b.Orbit.Parent
 		}
@@ -375,6 +380,7 @@ func terrainData(b *Body) protocol.TerrainData {
 		CamOrbitAltitude: camOrbitAltitude(b),
 		Cliff:            slices.Clone(t.Cliff),
 		Look:             b.Look,
+		Engines:          b.Engines,
 		Ground:           slices.Clone(t.Ground),
 		Platforms:        slices.Clone(t.Plates),
 		Growth:           slices.Clone(t.Growth),
@@ -403,6 +409,9 @@ func (w *World) Hash() uint64 {
 	for _, m := range w.cfg.moons() { // PD-3
 		u64(m.HashMoon())
 	}
+	if h := w.cfg.Belt.Hash(); h != 0 {
+		u64(h)
+	}
 	for _, b := range w.Bodies {
 		u64(uint64(b.ID))
 		f64(b.Pos.X)
@@ -415,6 +424,7 @@ func (w *World) Hash() uint64 {
 		if b.Ends != 0 {
 			u64(b.Ends<<8 | uint64(b.endedBy))
 		}
+		b.hashRam(u64, f64) // ram.go
 		if b.Terrain != nil {
 			f64(b.Terrain.SeaLevel)
 			u64(uint64(len(b.Terrain.Cells)))

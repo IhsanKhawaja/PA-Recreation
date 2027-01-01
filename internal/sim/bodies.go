@@ -60,6 +60,7 @@ type Orbit struct {
 	PeriodTicks uint64
 	Phase       float64 // angle at tick 0, radians
 	Inclination float64 // tilt of the orbit plane about the X axis, radians
+	Node        float64 // and then turned this far about the Y axis, radians: only for bodies that came out of their first orbit (ram.go)
 }
 
 // At returns the position and velocity relative to the parent at tick.
@@ -67,12 +68,29 @@ type Orbit struct {
 // the plane is the XZ plane tilted by Inclination about X.
 func (o Orbit) At(tick uint64) (pos, vel mathx.Vec3) {
 	period := max(o.PeriodTicks, 1)
-	theta := o.Phase + 2*math.Pi*float64(tick%period)/float64(period)
+	return o.atAngle(o.Phase + 2*math.Pi*float64(tick%period)/float64(period))
+}
+
+// at is At for a time between two ticks.
+func (o Orbit) at(tick float64) (pos, vel mathx.Vec3) {
+	period := float64(max(o.PeriodTicks, 1))
+	return o.atAngle(o.Phase + float64(2*math.Pi*math.Mod(tick, period))/period)
+}
+
+func (o Orbit) atAngle(theta float64) (pos, vel mathx.Vec3) {
+	period := max(o.PeriodTicks, 1)
 	omega := 2 * math.Pi / (float64(period) * TickDT) // rad/s
 	c, s := mathx.Cos(theta), mathx.Sin(theta)
 	ci, si := mathx.Cos(o.Inclination), mathx.Sin(o.Inclination)
 	pos = mathx.V3(float64(o.Radius*c), float64(o.Radius*s*si), float64(o.Radius*s*ci))
 	vel = mathx.V3(-s, float64(c*si), float64(c*ci)).Scale(float64(o.Radius * omega))
+	if o.Node != 0 {
+		cn, sn := mathx.Cos(o.Node), mathx.Sin(o.Node)
+		turn := func(v mathx.Vec3) mathx.Vec3 {
+			return mathx.V3(float64(v.X*cn)+float64(v.Z*sn), v.Y, float64(v.Z*cn)-float64(v.X*sn))
+		}
+		pos, vel = turn(pos), turn(vel)
+	}
 	return pos, vel
 }
 
@@ -98,14 +116,17 @@ var satellites = [...]satellite{
 }
 
 // UsualBodies is the most bodies a world of the usual ones has (Config.Bodies),
-// MaxBodies the most that a designed one can have.
+// MaxBodies the most that a designed one can have, asteroids included.
 const (
 	UsualBodies = 1 + len(satellites)
-	MaxBodies   = 1 + planetspec.MaxMoons
+	MaxBodies   = 1 + planetspec.MaxMoons + planetspec.MaxAsteroids
 )
 
 // bodies is how many bodies cfg asks for, the home planet included.
-func (cfg Config) bodies() int {
+func (cfg Config) bodies() int { return cfg.planets() + cfg.Belt.Fit().Count }
+
+// planets is how many of them there are from the start, all but the asteroids.
+func (cfg Config) planets() int {
 	if m := cfg.moons(); len(m) > 0 {
 		return 1 + len(m)
 	}
@@ -130,6 +151,9 @@ func satFreq(home int, radius float64) int {
 // RNG, seeded from cfg.Seed, so the number of bodies leaves the home planet,
 // the other bodies, the spawns and every later world RNG draw unchanged.
 func newSatellite(cfg Config, id protocol.BodyID) *Body {
+	if i := int(id) - cfg.planets() - 1; i >= 0 {
+		return newAsteroid(cfg, i)
+	}
 	if m := cfg.moons(); len(m) > 0 {
 		return designedMoon(m[id-2], cfg, id) // designed.go
 	}
@@ -190,18 +214,33 @@ func (w *World) placeBodies(dst []bodyPlace, tick uint64, integrate bool) []body
 		}
 		done[i] = true // before the parent's turn, so that a ring of them would end too
 		b := w.Bodies[i]
-		if b.Orbit == nil {
+		if b.Orbit == nil && b.ram == nil {
 			if integrate {
 				at[i].pos = b.Pos.Add(b.Vel.Scale(TickDT))
 			}
 			return
 		}
-		pos, vel := b.Orbit.At(tick)
-		for j, p := range w.Bodies {
-			if p.ID == b.Orbit.Parent {
-				place(j)
-				pos, vel = pos.Add(at[j].pos), vel.Add(at[j].vel)
-				break
+		pos, vel := b.Pos, b.Vel
+		if b.Orbit != nil {
+			pos, vel = b.Orbit.At(tick)
+			if b.loose {
+				pos, vel = b.around(tick)
+			}
+			for j, p := range w.Bodies {
+				if p.ID == b.Orbit.Parent {
+					place(j)
+					pos, vel = pos.Add(at[j].pos), vel.Add(at[j].vel)
+					break
+				}
+			}
+		}
+		if b.ram != nil { // ram.go
+			j := w.bodyIndex(b.ram.to)
+			place(j)
+			pos = b.ram.At(pos, at[j].pos, b.ram.Done(float64(tick)))
+			vel = pos.Sub(w.posAt(i, tick-1)).Scale(TickRate)
+			if tick <= b.ram.Start {
+				vel = b.Vel
 			}
 		}
 		at[i] = bodyPlace{pos, vel}

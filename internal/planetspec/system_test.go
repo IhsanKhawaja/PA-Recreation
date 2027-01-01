@@ -237,7 +237,7 @@ func TestNewestFiles(t *testing.T) {
 		}
 	}
 	b, _ := s.Encode()
-	if _, err := Decode([]byte(strings.Replace(string(b), `"version": 5`, `"version": 8`, 1))); err == nil || !strings.Contains(err.Error(), "newer version") {
+	if _, err := Decode([]byte(strings.Replace(string(b), `"version": 5`, `"version": 9`, 1))); err == nil || !strings.Contains(err.Error(), "newer version") {
 		t.Errorf("a file from a newer game: %v", err)
 	}
 }

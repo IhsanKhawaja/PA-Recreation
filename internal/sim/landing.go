@@ -186,6 +186,7 @@ func (w *World) land() {
 		w.settle(i, z.body, z.spot)
 	}
 	w.landing = landing{}
+	w.waitForLanding()         // ram.go
 	for _, bv := range w.vis { // nobody has seen the places the commanders waited at
 		for _, seen := range bv.seen {
 			clear(seen)

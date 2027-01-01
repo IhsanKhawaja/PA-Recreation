@@ -146,7 +146,11 @@ const (
 	// vanish; or, without either, player Target has the Sandbox... flags in Count.
 	CmdSandbox
 
-	CmdLast = CmdSandbox // the highest kind there is: new kinds go above this line
+	// CmdRam sends the body that Units, own Planet Engines, stand on into Body, to hit it at Pos. CmdStop
+	// for one of them calls it off. It takes as many finished ones of the player's side as BodyState.Engines says.
+	CmdRam
+
+	CmdLast = CmdRam // the highest kind there is: new kinds go above this line
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -476,12 +480,42 @@ type BodyState struct {
 	// any more. 0 = nothing of the kind. From then on nothing is there, and its moons go on
 	// around the place where it was. Everybody knows.
 	Ends uint64
+
+	// Comes is the tick in which an asteroid comes out of the belt: before it there is nothing
+	// where it says it is, and nothing to send anybody to. 0 = it was always there.
+	Comes uint64
+
+	Engines int      // how many Planet Engines it takes to move it, 0 = nothing does
+	Ram     RamState // on its way into another body
+
+	// Hit is the body that this one, out of its orbit, is going to run into the way things are, and HitAt
+	// about when. That is where it was sent, or what gets in the way. 0 = none, or none for a while.
+	Hit   BodyID
+	HitAt uint64
 }
 
-// Gone reports whether b has broken apart as of tick.
-func (b *BodyState) Gone(tick uint64) bool { return b.Ends != 0 && tick >= b.Ends }
+// RamState is a body on its way into another one (CmdRam), as flight.Ram has it. Nobody can be
+// sent there any more, but whoever is there can leave.
+type RamState struct {
+	To          BodyID     // the one it was sent to, 0 = it isn't on its way anywhere
+	By          PlayerID   // whose engines push it
+	At          mathx.Vec3 // where it is to hit, a direction from the middle of To
+	Start, End  uint64     // ticks
+	From        mathx.Vec3 // where its old orbit would have it now, in system coordinates
+	Touch, Turn float64
+	Via         mathx.Vec3
+}
 
-// Left is the bodies that haven't.
+// Gone reports whether there is nothing of b as of tick: it has broken apart, or isn't there yet.
+func (b *BodyState) Gone(tick uint64) bool { return b.Broken(tick) || tick < b.Comes }
+
+// Broken reports whether b has broken apart as of tick.
+func (b *BodyState) Broken(tick uint64) bool { return b.Ends != 0 && tick >= b.Ends }
+
+// Moving reports whether b is on its way into another one.
+func (b *BodyState) Moving() bool { return b.Ram.To != 0 }
+
+// Left is how many bodies there are.
 func (s *Snapshot) Left() int {
 	n := 0
 	for i := range s.Bodies {
@@ -666,6 +700,8 @@ type TerrainData struct {
 	Cliff []bool
 
 	Look TerrainLook // PD-4, additive; zero = the usual home planet
+
+	Engines int // BodyState.Engines
 
 	// What a planet's designer put on it by hand (PD-5, additive). Heights and
 	// Water have the platforms in them, Ground is the land as it is below them
@@ -914,6 +950,7 @@ type DefInfo struct {
 	SecondRange  float64   // world units
 	SecondLayers LayerMask // layers it can hit
 
+	Engine bool    // it pushes the body it stands on into another one (CmdRam)
 	Breaks float64 // seconds it charges once finished, and then destroys the planet it stands on; 0 = it doesn't
 
 	Interplanetary bool // a missile that flies to other bodies, and only to those

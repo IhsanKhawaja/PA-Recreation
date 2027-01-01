@@ -22,9 +22,9 @@ import (
 // its own, 3 has types of planets, knobs and orbits around any body, 4 has things placed by hand,
 // 5 has more than five moons or more metal on the first planet than fitted before, 6 has more
 // than one planet to start on, 7 has names of planets, a moon turned into the first planet, equal parts, deep or shallow water or
-// places on the orbits. A file from a newer game than this one is refused, because it would
+// places on the orbits, 8 has an asteroid belt or bodies that engines can move. A file from a newer game than this one is refused, because it would
 // come out as something else.
-const Version = 7
+const Version = 8
 
 // MaxMoons is how many bodies a system can have besides the first planet
 // (sim.MaxBodies - 1): 16 in all, as in Titans.
@@ -38,6 +38,7 @@ type System struct {
 	Home  Spec
 	Moon  [MaxMoons]Moon
 	Moons int
+	Belt  Belt // belt.go
 }
 
 // What a body that isn't the first planet can be, and where any can circle.
@@ -305,6 +306,9 @@ func (s System) Check() error {
 			return fmt.Errorf("planet %d: %w", i+2, err)
 		}
 	}
+	if err := s.Belt.check(); err != nil {
+		return err
+	}
 	if n := s.Placed(); n > MaxAllStamps {
 		return fmt.Errorf("%d things are placed in the whole system, at most %d fit", n, MaxAllStamps)
 	}
@@ -362,7 +366,7 @@ func (s *System) checkOrbits() error {
 			}
 		}
 	}
-	return nil
+	return s.checkBelt()
 }
 
 // orbitStep is what the orbits that Settle picks are rounded to.
@@ -370,7 +374,7 @@ const orbitStep = 50
 
 // Settle moves bodies that are too close together apart, as little as it can and
 // farther out where that is the choice. Body keep (0 = none) stays where it is, if there is room for it
-// there. When everything doesn't fit, Check still says so.
+// there. A belt goes where the planets leave room for it. When everything doesn't fit, Check still says so.
 func (s System) Settle(keep int) System {
 	if t := s.settle(keep); keep == 0 || t.checkOrbits() == nil {
 		return t
@@ -404,7 +408,7 @@ func (s System) settle(keep int) System {
 			}
 		}
 	}
-	return s
+	return s.BeltAt(s.Belt.Orbit)
 }
 
 // depth is how many bodies are between n and the sun, which has none.
@@ -497,6 +501,7 @@ func (s System) Fit() System {
 	for i := range s.All() {
 		s.Moon[i] = s.Moon[i].FitMoon()
 	}
+	s.Belt = s.Belt.Fit()
 	return s
 }
 
@@ -508,6 +513,19 @@ type file struct {
 	Name    string `json:"name"`
 	bodyFile
 	Moons []bodyFile `json:"moons,omitempty"`
+	Belt  *beltFile  `json:"belt,omitempty"`
+}
+
+// beltFile is the belt. All of it has to be there.
+type beltFile struct {
+	Asteroids int     `json:"asteroids"`
+	Orbit     float64 `json:"orbit"`
+	First     int     `json:"first"`
+	Every     int     `json:"every"`
+	Radius    float64 `json:"radius"`
+	Metal     int     `json:"metal"`
+	Engines   int     `json:"engines"`
+	Seed      uint64  `json:"seed"`
 }
 
 // bodyFile is one body. What came with version 3 is left out where it is as
@@ -529,6 +547,8 @@ type bodyFile struct {
 	Moved  bool               `json:"moved,omitempty"`
 	Parts  int                `json:"parts,omitempty"`
 	Angle  float64            `json:"angle,omitempty"`
+
+	Engines int `json:"engines,omitempty"`
 }
 
 // usualKind is the kind of a body that doesn't say: what all of them were
@@ -568,6 +588,7 @@ func (s *System) encode(n int) (bodyFile, bool) {
 	}
 	f.Stamps, f.Start = b.Stamps.text(), b.Start
 	f.Called, f.Moved, f.Parts, f.Angle = b.Called, b.Moved, b.Parts, b.Angle
+	f.Engines = b.Engines
 	if !home { // what a moon could be in version 2
 		more = more || b.Radius > 400 || b.Metal > 40 || b.Orbit < 1500 || b.Orbit > 7000
 	}
@@ -579,7 +600,7 @@ func (f *bodyFile) decode(home bool) (Spec, error) {
 		return Spec{}, errMissing
 	}
 	b := Spec{Seed: *f.Seed, Radius: *f.Radius, Water: *f.Water, Relief: *f.Relief, Metal: *f.Metal, Kind: usualKind(home), Start: f.Start,
-		Called: f.Called, Moved: f.Moved, Parts: f.Parts, Angle: f.Angle}
+		Called: f.Called, Moved: f.Moved, Parts: f.Parts, Angle: f.Angle, Engines: f.Engines}
 	if f.Orbit != nil {
 		b.Orbit = *f.Orbit
 	}
@@ -660,6 +681,15 @@ func (s System) Encode() ([]byte, error) {
 	if s.Moons > 9 || s.Home.Radius > 800 || s.Home.Metal > 120 {
 		f.Version = 7
 	}
+	if b := s.Belt; b.Is() {
+		f.Version = 8
+		f.Belt = &beltFile{b.Count, b.Orbit, b.First, b.Every, b.Radius, b.Metal, b.Engines, b.Seed}
+	}
+	for n := 1; n <= s.Bodies(); n++ {
+		if s.Body(n).Engines != 0 {
+			f.Version = 8
+		}
+	}
 	b, err := json.MarshalIndent(f, "", "  ")
 	return append(b, '\n'), err
 }
@@ -705,6 +735,9 @@ func Decode(b []byte) (System, error) {
 			return System{}, fmt.Errorf("planet %d: %w", i+2, err)
 		}
 		s.Add(m)
+	}
+	if b := f.Belt; b != nil {
+		s.Belt = Belt{Count: b.Asteroids, Orbit: b.Orbit, First: b.First, Every: b.Every, Radius: b.Radius, Metal: b.Metal, Engines: b.Engines, Seed: b.Seed}
 	}
 	for n := 1; n <= s.Bodies(); n++ { // "around": "1" says no more than leaving it out
 		if b := s.Body(n); b.Around == 1 && n > 1 {
@@ -784,8 +817,14 @@ func replaceFile(path string, b []byte) error {
 // Premade are the systems that come with the game:
 // new ones go last, since the first is what tests and pictures use.
 func Premade() []System {
-	return append(slices.Clone(premade), fourForts())
+	return append(slices.Clone(premade), fourForts(), stoneRain)
 }
+
+// stoneRain has a belt and a small moon that two engines move: what Halleys are for.
+var stoneRain = System{Home: Spec{Name: "Stone Rain", Seed: 9, Radius: 520, Water: 0.15, Relief: 0.06, Metal: 36, Kind: Earth}, Moons: 2, Moon: [MaxMoons]Moon{
+	{Kind: Barren, Seed: 101, Radius: 190, Relief: 0.07, Metal: 8, Knobs: Knobs{Craters: 0.7}, Orbit: 1900, Tilt: 10, Engines: 2},
+	{Kind: Desert, Seed: 102, Radius: 430, Water: 0.04, Relief: 0.07, Metal: 24, Knobs: Knobs{Ravines: 0.4, Plateaus: 0.2}, Around: AroundSun, Orbit: 20000, Tilt: 3}},
+	Belt: Belt{Count: 8, Orbit: 16000, First: 300, Every: 150, Radius: 150, Metal: 6, Engines: 1, Seed: 7}}
 
 // fourForts has a platform for every player to start on, with the same metal
 // around each: what the Place page of the designer is for.
