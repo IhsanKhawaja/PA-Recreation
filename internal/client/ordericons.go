@@ -30,7 +30,8 @@ const (
 	picReturn // only back
 	picHold   // none
 	picPower
-	picRepeat // around and around
+	picRepeat   // around and around
+	picDetonate // a blast on the ground, with its beam
 )
 
 // drawOrderPic draws picture k in a circle of radius r around c.
@@ -124,6 +125,12 @@ func drawOrderPic(k orderPic, c rl.Vector2, r float32, col rl.Color) {
 		fillCircle(at(-0.62, -0.62), r*0.3, col)
 		line(w, at(-0.35, -0.35), at(0.02, 0.02))
 		head(0.14, 0.14, 45, 0.6)
+	case picDetonate:
+		line(w*1.2, at(0, -1.05), at(0, 0.8))
+		line(w*1.2, at(-1, 0.8), at(1, 0.8))
+		for _, x := range [2]float32{-1, 1} {
+			line(w, at(x*0.36, 0.36), at(x*0.8, -0.08))
+		}
 	case picStop:
 		fill(at(-0.68, -0.68), at(0.68, -0.68), at(0.68, 0.68), at(-0.68, 0.68))
 	case picStand:

@@ -536,6 +536,9 @@ func (a *App) doAction(act action, shift bool) {
 			a.aimRam()
 			return
 		}
+		if detonateKey(in.sel, a.curr.Units, a.catalog) == ActSpecial && a.detonate() {
+			return
+		}
 		in.setMode(a.armed(modeSpecial))
 	case actPower:
 		if cmd, _, ok := powerCommand(localPlayer, in.sel, a.curr.Units, a.catalog); ok {
@@ -550,7 +553,13 @@ func (a *App) doAction(act action, shift bool) {
 			a.pending = append(a.pending, cmd)
 		}
 	case actDelete:
-		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
+		if ids := deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer); len(ids) > 0 {
+			in.del.request(ids)
+		} else {
+			a.detonate()
+		}
+	case actDetonate:
+		a.detonate()
 	case actPickStructure:
 		in.placing = act.def
 		in.setMode(modeNone)

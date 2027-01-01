@@ -2844,3 +2844,14 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how it feels in a hand, how fast two breaking planets are on a real graphics card (each costs what the Worldbreaker's does), and how the engines sound on a speaker.
 - **Pictures:** `docs/screenshots/planet-engine-*.jpg` (`-demo-engine`)
 - **How I steered / corrected the agent:** Ihsan: "do moons and asteroids have the Haley thruster [...] that allows it to ram into planets destroying both?", "Build both.", "you can have planets collide with eachother durig orbit [...] so you had 15 minutes ish to kill them before both of you die and tie", "can you speed up development?"
+
+## 2027-01-01 06:00 — The Drone Burner: two bots with a nuke
+- **Session/branch:** units/drone-burner (cloud thread), from sim/planet-smashing. Split four ways: rules; model; blast and beam; computer players; buttons, texts and docs.
+- **What was built:**
+  - A unit of the Advanced Bot Factory (K): 9,000 metal, 720 health, speed 12. It goes off on order, at what it was told to attack, or where it is destroyed: 40,000 damage to 150, then the ground radiates for 10 seconds, 500 a second, friends and buildings too.
+  - Enemy radar finds it at a fifth of its range. Sight works as for anything else.
+  - On an attack-move it picks its moment: where what it takes is worth more than it costs. Idle it does nothing by itself.
+  - **Detonate** in the order buttons, at once and without a question. The key is D, as for the Uber Cannon, or Backspace and Delete. With the commander, a builder or a Planet Engine selected too, D keeps its other meaning.
+  - A red circle shows what it would take, hover text says the blast, the radiation and the radar in a line each. Who stands in radiation is told so, and an enemy's that goes off close by is announced once.
+- **Numbers:** Ihsan's are health, speed, the radar's share and the 10 seconds. Price, damage and the radiation's strength are guesses, in `ASKS.md`.
+- **How I steered / corrected the agent:** Ihsan changed the numbers three times while it was being built: health "around 3000" and half as fast again as a heavy bot, then double that and "Speed 12", then "No, double 360 health"; and the stealth from "65% detection range" to radar only, then "20%, very stealthy" ("it's more a stealth bomber think of it like that").

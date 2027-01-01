@@ -50,6 +50,7 @@ const (
 	actFire          // the selected units' next fire mode
 	actPower         // the selection off, or on again
 	actRepeat        // the selected factories repeat their queue, or stop repeating it
+	actDetonate      // the selected bombs go off (detonate.go)
 )
 
 type action struct {

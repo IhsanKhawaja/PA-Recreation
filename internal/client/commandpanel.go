@@ -117,6 +117,8 @@ func orderTip(b cmdButton) string {
 		return ""
 	case actHold:
 		return "Shoot only what is in reach."
+	case actDetonate:
+		return "At once, whoever is near."
 	case actFire:
 		return ""
 	case actPower:
@@ -178,6 +180,9 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 			b.label = "Repeat: on"
 		}
 		out = append(out, b)
+	}
+	if ids := detonators(sel, units, catalog); len(ids) > 0 { // the last one, away from Stop
+		out = append(out, cmdButton{label: "Detonate", pic: picDetonate, act: detonateKey(sel, units, catalog), kind: actDetonate})
 	}
 	if len(out) > orderCols*orderRows { // the commander, other builders and factories at once
 		for _, k := range []actionKind{actHold, actLoad, actUnload, actRepeat, actAssist} { // their keys still work

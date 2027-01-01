@@ -88,7 +88,7 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 			add(tipPlain, "HP %s", num(d.MaxHealth))
 		}
 	}
-	if d.WeaponRange > 0 && d.WeaponDamage > 0 {
+	if d.WeaponRange > 0 && d.WeaponDamage > 0 && !d.Trigger { // a bomb's blast is its weapon
 		add(tipPlain, "Weapon: %s dmg/hit, %s DPS", num(d.WeaponDamage), num(d.WeaponDPS))
 		if d.WeaponSplash > 0 {
 			add(tipPlain, "Splash: %s dmg within %s", num(d.WeaponSplash), num(d.WeaponSplashRadius))
@@ -137,7 +137,17 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 		add(tipEnergy, "Fires on command, %s energy a shot", num(d.SpecialEnergy))
 	}
 	if d.BlastDamage > 0 {
-		add(tipPlain, "Explodes on death: %s dmg within %s", num(d.BlastDamage), num(d.BlastRadius))
+		what := "Explodes on death"
+		if d.Trigger {
+			what = "Blast"
+		}
+		add(tipPlain, "%s: %s dmg within %s", what, num(d.BlastDamage), num(d.BlastRadius))
+	}
+	if d.FalloutDamage > 0 {
+		add(tipPlain, "Radiation: %s dmg/s for %s s", num(d.FalloutDamage), num(d.FalloutSeconds))
+	}
+	if d.RadarSeen > 0 && d.RadarSeen < 1 {
+		add(tipPlain, "Enemy radar finds it at %.0f%% of its range", 100*d.RadarSeen)
 	}
 	if d.RadarRadius > 0 {
 		add(tipPlain, "Radar range %s", num(d.RadarRadius))

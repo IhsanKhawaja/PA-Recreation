@@ -98,6 +98,10 @@ delete the row. Agents: add a row whenever you guess a number.
 | A body on its way: how long it takes | 75 s for a moon onto its own planet, up to 5 minutes across the system | Mine; I found no numbers | In game |
 | A body on its way: until when it can be stopped | until 5 s before it hits | Mine, as with the Worldbreaker | In game |
 | The landing phase before two planets meet | they stand still, so the 15 minutes begin with the match | Mine | In game |
+| Drone Burner: price | 9,000 metal | Ihsan: "slightly more expensive than the manhattan", which costs 8,000 | In game |
+| Drone Burner: blast | 40,000 to 150 | Ihsan: "more damage" than the Manhattan's 33,000; as far, since 150 is already a third of a small planet's radius | In game |
+| Drone Burner: radiation | 500 a second for everybody within 150, the same up to the edge, 10 s from when the blast has run over all of it | Ihsan: a circle that lingers for 10 seconds; the amount is mine: it kills a Warhammer in 3 seconds and costs a titan a tenth | In game |
+| Drone Burner: when it goes off on an attack-move | what it would take is worth more than its price and its own side's losses, or a commander is there | Mine: otherwise the first scout would set off 9,000 metal | In game |
 
 ## The camera (2026-12-31)
 

@@ -273,7 +273,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   finished radar of p's (over the ground, like vision, but not scaled by `VisionScale`) that p does not see.
   A blip is a body and a position: no ID, type or owner. Only a radar in orbit (`Def.RadarOrbit`) finds satellites, and structures p remembers as
   ghosts have none. `Def.EnergyUse` joins the builds in the economy's demand (`Player.upkeep`); below
-  `RadarSupply` (0.9) energy efficiency all of p's radars are off. A jammer (`Def.JamRadius`, `World.jammed`) takes what its owner has
+  `RadarSupply` (0.9) energy efficiency all of p's radars are off. `Def.RadarSeen` is the share of a radar's range at which it finds that
+  unit (`radarFinds`; the Drone Burner's 0.2), for blips and for guns that aim by radar; sight and jammers don't ask for it. A jammer (`Def.JamRadius`, `World.jammed`) takes what its owner has
   around it off everybody else's radar, on the same terms. The client draws blips as red diamonds
   (`client/blips.go`) and a green outline around what the selected radars cover. Combat still doesn't consult
   vision, so artillery fires at whatever is in range, seen or not.
@@ -600,6 +601,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       goes around a small moon. What turns up behind the front has missed it. A unit it kills can start its own wave.
       Waves are hashed, and are in the snapshot (`Waves`) for everybody (missiles) or for the owner's team, who sees the
       spot and whoever is hurt. The client draws them from there (`client/shockwave.go`), so they stand where the damage is.
+    - **Fallout (`fallout.go`):** a `Def.Fallout` stays where its unit blew up: a column over a circle, from the ground through
+      the sky, whose edge is where the damage ends, without a falloff. It opens with the explosion's wave, whose ID it has, and then hurts
+      everybody in it twice a second, friends and buildings too (`updateFallouts`, right after the waves). It is hashed and in everybody's
+      snapshot (`Fallouts`), and so is the wave of such an explosion. `Def.Trigger` marks a bomb that goes off on `CmdDetonate`, at what it
+      was told to attack, or on an attack-move where that is worth it (`worthIt`); idle it never picks a target.
     - **Hitscan** weapons trace the straight line from the muzzle to the target's hit center at once,
       with the same first-enemy rule.
     Units under construction can be hit.
@@ -1409,6 +1415,9 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   `loadArea` each empty transport the closest unit left, fighters before builders; `unloadArea` spreads the set-down spots over dry land.
 - **Order buttons** (`commandpanel.go`, `commandpaneldraw.go`, `ordericons.go`): two columns of five beside the map, drawn from lines and
   shapes. Their names and keys are in the tooltip, and the line under the selection names keys as well.
+- **Detonate** (`detonate.go`): the button sets the selected bombs off at once, without asking, as Titans' self-destruct. Its key is D when nobody
+  selected has a special weapon or builds, else Backspace when no building is selected, else none (`detonateKey`). The same file warns
+  of somebody else's that went off within 1.5 times its reach of the player's own, and says who stands in radiation.
 - **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, Ctrl + Shift adds to it, the number alone selects it, twice within 0.4 s goes to its biggest crowd, `thickOf`) and camera spots (Shift
   saves, Alt goes back; a spot holds the body, or that it is the system view). Client state only: neither the sim nor other players
   hear of them, and `swapGame` and `restart` clear them.
@@ -1506,7 +1515,7 @@ times the speed. Only `Run`'s clock knows: the simulation gets the same ticks, s
 frame that gives orders plays one tick, so that their lines, sites and queues are in the snapshot, and in a save. With others
 in the match, in a lesson and during the landing there is none of it. `tempo.calm` ends a hurry when something can lose the match.
 
-**Circles of reach (`ranges.go`).** Selected turrets, a turret in hand and, fainter, its neighbors show how far they shoot.
+**Circles of reach (`ranges.go`).** Selected turrets, a turret in hand and, fainter, its neighbors show how far they shoot. A selected bomb (`DefInfo.Trigger`) has a red one for what it would take, and an armed attack order a faint one under the mouse.
 
 **Action map, pause menu, settings (`actionmap.go`, `settings.go`, `pausemenu.go`, `pausemenudraw.go`; U1).**
 - **Action map:** every keyboard input goes through `ActionMap` (Action → raylib key). `actionDefs` holds each
