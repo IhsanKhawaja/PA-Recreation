@@ -808,6 +808,7 @@ void main() {
         albedo += alb[i] * k; bn += bump[i] * k; hh += hgt[i] * k; rough += rg[i] * k; sum += k;
     }
     albedo /= sum; bn /= sum; hh /= sum; rough /= sum;
+    float snow = w[4] > 0.015 ? max(w[4] + hgt[4] * 0.55 - top + 0.18, 0.0) / sum : 0.0;
     if (moon > 0.5) {
         float l = dot(albedo, vec3(0.3, 0.59, 0.11));
         albedo = vec3(1.05, 1.0, 0.95) * mix(0.12, 0.30, clamp(l * 2.2, 0.0, 1.0));
@@ -826,7 +827,9 @@ void main() {
         float sa = wide(sp * 0.0021, sidesAt(up), size - 8.9), sc = wide(turned * sp * 0.0105, sidesAt(turned * up), size - 6.57) + 0.12 * fragStray.w;
         float st = smoothstep(0.30, 0.72, sa * 0.55 + sc * 0.45);
 #endif
-        albedo *= mix(0.58, 1.22, st);
+        float drift = mix(0.58, 1.22, st);
+        drift = mix(drift, mix(0.90, 1.04, st), snow); // snow lies white over what stains the lawn
+        albedo *= drift;
         float g0 = dot(albedo, vec3(0.3, 0.59, 0.11));
         albedo = mix(vec3(g0) * vec3(1.06, 1.0, 0.92), albedo, 0.74 - 0.10 * map);
         albedo *= mix(1.0, 0.86, steep);
@@ -1007,6 +1010,7 @@ uniform float time;
 uniform float kind;     // 0 grass, 1 rock, 2 plants
 uniform vec3 origin;    // the planet, whose space the instances are in
 flat out vec4 fragClime; // temperature, moisture, ash, woods
+flat out float fragSeen; // for fogged
 flat out float fragHue; // this one's own shade, 0..1
 out float fragLeaf;
 out vec3 fragPos;
@@ -1019,7 +1023,9 @@ flat out vec4 fragStray;
 void main() {
     vec4 w = vec4(mat3(instanceTransform) * vertexPosition + instanceTransform[3].xyz + origin, 1.0);
     vec3 local = instanceTransform[3].xyz;
-    fragClime = vec4(instanceTransform[1][3], instanceTransform[2][3], instanceTransform[3][3], -instanceTransform[0][3]);
+    float sight = floor(-instanceTransform[0][3] * 0.5); // setSight (lookfog.go)
+    fragSeen = 0.4 + 0.2 * sight / 15.0;
+    fragClime = vec4(instanceTransform[1][3], instanceTransform[2][3], instanceTransform[3][3], -instanceTransform[0][3] - 2.0 * sight);
     fragStray = stray(local);
     fragHue = fract(dot(local, vec3(0.731, 0.517, 0.913)));
     fragLeaf = vertexColor.a;
@@ -1048,6 +1054,7 @@ in vec3 fragColor;
 in float fragAO;
 flat in vec4 fragStray;
 flat in vec4 fragClime;
+flat in float fragSeen;
 flat in float fragHue;
 in float fragLeaf;
 uniform float kind;
@@ -1109,7 +1116,7 @@ void main() {
         vec3 V = normalize(camPos - fragPos);
         c += albedo * vec3(1.1, 1.25, 0.5) * s.sun * shade * pow(max(dot(-V, s.L), 0.0), 3.0) * 0.28 * fragAO;
     }
-    finalColor = outColor(haze(s, c, fragPos), 1.0);
+    finalColor = outColor(haze(s, fogged(c, fragSeen), fragPos), 1.0);
 }
 `
 

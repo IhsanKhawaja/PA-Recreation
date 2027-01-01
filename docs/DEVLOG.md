@@ -2678,6 +2678,23 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** the speed on a real graphics card; the shader reads the texture as often as before. The tutorial's marks over places on the ground can still lie over a panel: left alone, since there they are the instruction. From orbit the clouds use a pattern of their own, in which no mirror image could be seen, so it is unchanged.
 - **How I steered / corrected the agent:** Ihsan: "Fix both".
 
+## 2026-12-31 22:00 — No window, no crash
+- **Session/branch:** `client/window-wont-open`
+- **What was built:** The game crashed once while a submarine scene was filmed, and the log was lost. It had nothing to do with submarines: when raylib can't open the window it only logs that, and the first thing the game then drew called a null pointer. Now `App.Run` returns an error, the game says in a sentence what it needs and ends with status 1. Windows and Mac show it in a dialog of the system's own (`internal/notice`), because a game started there with a click has no terminal.
+- **How it was found:** What was left of the crash fits this and nothing else found: a null pointer inside a C call, status 2, and a film file that was never opened, which the game does right after the window. Starting the saved program four seconds before its screen gives all three, every time. The same program with a screen played the scene 24 times without a crash.
+- **Submarines were tried too:** 100 sea battles of 4,000 ticks with submarines, torpedo towers, ships and planes, 50 new ones every 20 seconds and random orders, and 8 more with the race detector; the scene for 40 s on High, and for 30 s on Low with the race detector. No crash, no race, no NaN.
+- **Not known:** whether that was the cause that evening, since the log is gone. The two dialogs were compiled for Windows and Mac, but nobody has seen them.
+- **How I steered / corrected the agent:** Ihsan, before a nap: "If there's anything to work on, do it."
+
+## 2026-12-31 22:00 — Snow that stays white, and scenery in the fog of war
+- **Session/branch:** `look/snow-stays-white`
+- **What was built:** While filming, snow on High looked dark grey up close, with bright white trees and boulders on it. Two causes, neither of them the clouds. (1) The fog of war darkens the ground out of sight, but the trees, boulders, pebbles and grass on it stayed fully lit. That is so in every landscape; on snow it looked like asphalt. They now go dark and light with the ground at their foot (`client/lookfog.go`). (2) The broad stains that break up a lawn also fell on snow and took up to two fifths of its light, on Low too. Snow keeps a tenth of them, so that it isn't flat.
+- **What worked:** The same views before and after: in sight and out of sight, at noon, in the evening and at night, on High and Low, and from higher up across the edge of sight. Shadows, evening light and night look as before. A battle of 1,000 small units takes 870 ms a frame against 875 on Low and 3,041 against 3,071 on High, on a computer without a graphics card: no difference beyond the noise. Bringing 10,000 plants and 9,500 tufts of grass up to date takes 0.45 ms, at most five times a second.
+- **What went wrong:** The first look blamed cloud shadows. Leaving them out changed nothing; `-fog=false` did.
+- **Not known:** the speed on a real graphics card.
+- **Pictures:** `docs/screenshots/snow-white-in-sight.jpg`, `snow-out-of-sight.jpg`, `snow-noon-evening-night.jpg`
+- **How I steered / corrected the agent:** Ihsan, before a nap: "If there's anything to work on, do it."
+
 ## 2026-12-31 22:30 — Up to 32 players, 16 planets and 5 spectators
 - **Session/branch:** `match/more-players`
 - **What was built:** The limits of a match are now the most that Titans allows: 32 players and teams (were 8), 16 planets and moons (10), 5 spectators (3), people and computers mixed, offline and online.
