@@ -16,11 +16,13 @@ import (
 // waveView is a wave as drawn this frame.
 type waveView struct {
 	id    protocol.WaveID
+	from  protocol.DefID // what blew up
 	body  protocol.BodyID
 	at    mathx.Vec3 // planet-local: where it started
 	front float64
 	reach float64
 	force float64 // 1..0
+	cold  bool    // blue, and not the color of fire
 }
 
 // interpolateWaves moves each wave from where it was in prev to where it is in
@@ -28,7 +30,7 @@ type waveView struct {
 // end. Both slices are sorted by ID.
 func interpolateWaves(prev, curr []protocol.WaveState, alpha float64, out []waveView) []waveView {
 	put := func(s *protocol.WaveState, from, to, f0, f1 float64) {
-		out = append(out, waveView{id: s.ID, body: s.Body, at: s.Pos, reach: s.Reach, front: from + (to-from)*alpha, force: f0 + (f1-f0)*alpha})
+		out = append(out, waveView{id: s.ID, from: s.From, body: s.Body, at: s.Pos, reach: s.Reach, front: from + (to-from)*alpha, force: f0 + (f1-f0)*alpha})
 	}
 	j := 0
 	for i := range prev {
@@ -46,6 +48,21 @@ func interpolateWaves(prev, curr []protocol.WaveState, alpha float64, out []wave
 	return out
 }
 
+// tintWaves finds out which of the waves are blue: those of what leaves fallout (fallout.go).
+func (a *App) tintWaves(waves []waveView) {
+	for i := range waves {
+		waves[i].cold = a.cold(waves[i].from)
+	}
+}
+
+// spark is the color of the sparks along it: none is a fire's.
+func (v *waveView) spark() (c [3]float32) {
+	if v.cold {
+		return colBurner
+	}
+	return c
+}
+
 // shown is how strongly a wave shows: a little less with the distance, as its
 // circle grows, and nothing where it does no more damage.
 func (v *waveView) shown() float64 { return v.force * (1 - 0.5*v.front/v.reach) }
@@ -57,6 +74,7 @@ const waveMargin = 3.0
 // drawWaves queues this frame's shockwaves, and stirs up dust along their fronts.
 func (f *lookFX) drawWaves(a *App, alpha, dt float64) {
 	f.waves = interpolateWaves(a.prev.Waves, a.curr.Waves, alpha, f.waves[:0])
+	a.tintWaves(f.waves)
 	defer f.as(rankBlast)()
 	for i := range f.waves {
 		v := &f.waves[i]
@@ -70,10 +88,13 @@ func (f *lookFX) drawWaves(a *App, alpha, dt float64) {
 		}
 		high := v.at.Len() - floor
 		c, x := a.bodyPos(v.body, alpha), v.front/v.reach
-		size, show := v.front+waveMargin, float32(v.shown())
-		f.now(fxDome, c.Add(v.at), up, size, colHot, show, x, 0)
+		size, show, hue := v.front+waveMargin, float32(v.shown()), colHot
+		if v.cold {
+			hue = colBurner
+		}
+		f.now(fxDome, c.Add(v.at), up, size, hue, show, x, 0)
 		if across := v.front*v.front - high*high; across > 0 && ok { // where the dome meets the ground
-			f.now(fxWave, c.Add(up.Scale(floor+0.6)), up, math.Sqrt(across)+waveMargin, colHot, show, x, 0)
+			f.now(fxWave, c.Add(up.Scale(floor+0.6)), up, math.Sqrt(across)+waveMargin, hue, show, x, 0)
 		}
 		was, seen := f.dusty[v.id]
 		f.dusty[v.id] = v.front
@@ -107,16 +128,31 @@ func (f *lookFX) dustWall(a *App, v *waveView, was float64) {
 		f.add(puff{kind: fxSmoke, body: v.body, p: n.Scale(g + 0.3*h), v: out.Scale(f.span(70, 125)).Add(n.Scale(f.span(2, 10))), s0: 0.5 * h, s1: h * f.span(1.2, 2),
 			life: f.span(0.7, 1.5), age: 0.08, drag: 1.7, col: colDust, a: 0.85 * float32(v.shown()), floor: g})
 		if f.rnd() < 0.3 {
-			f.add(puff{kind: fxSpark, body: v.body, p: n.Scale(g + 0.5), v: out.Scale(f.span(30, 60)).Add(n.Scale(f.span(8, 24))), s0: 0.22, s1: 0.08, life: f.span(0.4, 0.9), fall: 30, a: 0.8 * float32(v.shown())})
+			f.add(puff{kind: fxSpark, body: v.body, p: n.Scale(g + 0.5), v: out.Scale(f.span(30, 60)).Add(n.Scale(f.span(8, 24))), s0: 0.22, s1: 0.08, life: f.span(0.4, 0.9), fall: 30, col: v.spark(), a: 0.8 * float32(v.shown())})
 		}
 	}
 }
 
 // drawWavesPlain draws them for Classic: a dome.
 func (a *App) drawWavesPlain(alpha float64) {
-	for _, v := range interpolateWaves(a.prev.Waves, a.curr.Waves, alpha, nil) {
+	waves := interpolateWaves(a.prev.Waves, a.curr.Waves, alpha, nil)
+	a.tintWaves(waves)
+	if len(waves) == 0 {
+		return
+	}
+	rl.DrawRenderBatchActive()
+	rl.DisableDepthMask() // or it hides what stands in it (fallout.go)
+	defer func() {
+		rl.DrawRenderBatchActive()
+		rl.EnableDepthMask()
+	}()
+	for _, v := range waves {
 		if v.front > 0 {
-			rl.DrawSphereEx(vec(a.bodyPos(v.body, alpha).Add(v.at)), float32(v.front), 12, 24, rl.NewColor(255, 200, 130, byteOf(80*v.shown())))
+			col := rl.NewColor(255, 200, 130, byteOf(80*v.shown()))
+			if v.cold {
+				col.R, col.G, col.B = 90, 170, 255
+			}
+			rl.DrawSphereEx(vec(a.bodyPos(v.body, alpha).Add(v.at)), float32(v.front), 12, 24, col)
 		}
 	}
 }

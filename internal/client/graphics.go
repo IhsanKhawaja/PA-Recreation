@@ -75,8 +75,9 @@ func (a *App) unloadGraphics() {
 		a.rough.unload()
 		a.rough = nil
 	}
-	a.belts.unload() // beltdraw.go
-	a.burn.unload()  // engineburn.go
+	a.belts.unload()   // beltdraw.go
+	a.burn.unload()    // engineburn.go
+	a.fallout.unload() // fallout.go
 	if a.icons != nil {
 		a.icons.unload()
 		a.icons = nil

@@ -70,6 +70,9 @@ func stageHorde(w *sim.World, terrain []protocol.TerrainData, fog bool) client.S
 		g.Step(nil)
 	}
 	stageHordeNuke(staged, g.Step) // demohordenuke.go
+	if *hordeBurn > 0 {            // demoburner.go
+		g = &hordeBurners{Sim: g, b: staged}
+	}
 	return playerView(g, fog)
 }
 
