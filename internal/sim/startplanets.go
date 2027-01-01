@@ -50,6 +50,9 @@ func startSize(cfg Config) int {
 	if cfg.Planet != nil {
 		r = cfg.Planet.Radius
 	}
+	if r > 800 { // planet.ClusterSize
+		return 4
+	}
 	f := math.Ceil(float64(float64(DefaultFreq*r) / usualRadius))
 	return planet.ClusterSizeFor(int(float64(10*f)*f) + 2)
 }

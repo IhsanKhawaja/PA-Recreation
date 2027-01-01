@@ -530,7 +530,9 @@ func pausedBy(name string) string {
 
 // listed is names in a sentence.
 func listed(names []string) string {
-	if n := len(names); n > 1 {
+	if n := len(names); n > 7 { // too long to read
+		return fmt.Sprintf("%s and %d others", strings.Join(names[:3], ", "), n-3)
+	} else if n > 1 {
 		return strings.Join(names[:n-1], ", ") + " and " + names[n-1]
 	}
 	return strings.Join(names, "")

@@ -26,8 +26,9 @@ const TickRate = 20
 // TickDT is the simulated time in seconds that one Step advances.
 const TickDT = 1.0 / TickRate
 
-// MaxPlayers is the most players a World can have.
-const MaxPlayers = 8
+// MaxPlayers is the most players a World can have: what Titans asks a server to have at
+// most. Sets of players are bits of a uint64 (sides, combat.go), player 0 in them.
+const MaxPlayers = planetspec.MostStarts
 
 // Config sets up a new World.
 type Config struct {

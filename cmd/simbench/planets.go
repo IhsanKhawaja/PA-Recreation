@@ -15,7 +15,7 @@ import (
 )
 
 var (
-	newPlanets = flag.Int("planets", 0, "play in a new solar system with this many planets and moons, 1 to 10, made from the seed (in a sweep every seed has its own)")
+	newPlanets = flag.Int("planets", 0, "play in a new solar system with this many planets and moons, 1 to 16, made from the seed (in a sweep every seed has its own)")
 	startsFlag = flag.String("starts", "", `the planets the players start on, in ID order, like "1,3"; "apart" gives each team, or each player without one, the next planet that players can start on; "any" draws them from the seed. All planets with ground are marked as places to start then`)
 	newSize    = flag.Int("planets-size", 1, "with -planets: how large the first planet is, 0 to 2")
 )
@@ -84,7 +84,7 @@ func makeSystem(cfg *sim.Config) error {
 	case *newPlanets == 0:
 		return nil
 	case *newPlanets < 0 || *newPlanets > planetspec.MaxBodies:
-		return errors.New("want 1 to 10")
+		return fmt.Errorf("want 1 to %d", planetspec.MaxBodies)
 	case *newSize < 0 || *newSize > 2:
 		return errors.New("-planets-size: want 0 to 2")
 	case flag.Lookup("planet").Value.String() != "":

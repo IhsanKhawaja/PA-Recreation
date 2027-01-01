@@ -77,10 +77,16 @@ func TestMapShowsTheWholeSystem(t *testing.T) {
 // Ten bodies fit too: every one can be clicked, all the way around the orbits, and nothing
 // jumps on the way.
 func TestMapShowsTenBodies(t *testing.T) {
-	const w = 175.0 // as above
+	const w = 175.0                                                                         // as above
+	for n, want := range map[int][2]float64{10: {3.5, 8}, planetspec.MaxBodies: {2, 5.5}} { // the smallest, and on average
+		showsBodies(t, w, n, want[0], want[1])
+	}
+}
+
+func showsBodies(t *testing.T, w float64, n int, least, usual float64) {
 	small, sum, count := math.Inf(1), 0.0, 0
 	for seed := range uint64(12) {
-		sys := planetspec.Generate(seed, planetspec.MaxBodies, 1, 2)
+		sys := planetspec.Generate(seed, n, 1, 2)
 		var last []miniBody
 		for step := range 400 {
 			s := bodiesOf(&sys, float64(seed), float64(step)*4) // seconds
@@ -108,8 +114,8 @@ func TestMapShowsTenBodies(t *testing.T) {
 		}
 	}
 	t.Logf("%.1f pixels across, the smallest %.1f", sum/float64(count), small)
-	if small < 3.5 || sum/float64(count) < 8 {
-		t.Errorf("%.1f pixels across, the smallest %.1f", sum/float64(count), small)
+	if small < least || sum/float64(count) < usual {
+		t.Errorf("%d bodies: %.1f pixels across, the smallest %.1f", n, sum/float64(count), small)
 	}
 }
 

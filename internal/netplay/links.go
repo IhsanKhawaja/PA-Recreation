@@ -99,11 +99,27 @@ func (c *Client) tellPeers(now time.Time) {
 	}
 }
 
+// meshMost is how many guests connect with all the others. Any more connect only with the
+// first so many, one of whom takes the host's place: 31 guests would need 465 connections
+// with each other, and have 212 this way.
+const meshMost = 8
+
+// needs reports whether this guest needs a connection with member m.
+func (c *Client) needs(m int) bool {
+	before := 0 // the guests who came before both
+	for _, g := range c.guests() {
+		if g < min(m, c.me) {
+			before++
+		}
+	}
+	return before < meshMost
+}
+
 // reachOut starts the connections that are missing. Of two guests the one who
 // came first leads.
 func (c *Client) reachOut(now time.Time) {
 	for _, m := range c.guests() {
-		if m <= c.me || c.links[m] != nil || c.tries[m] != nil || now.Before(c.again[m]) {
+		if m <= c.me || !c.needs(m) || c.links[m] != nil || c.tries[m] != nil || now.Before(c.again[m]) {
 			continue
 		}
 		c.tryNo++

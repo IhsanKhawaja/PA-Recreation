@@ -564,6 +564,10 @@ func (a *App) Run() error {
 				a.net.stalled += frame
 				break
 			}
+			if !held && !a.exactTiming() && a.step.slows(dt, steps) { // the game, not the picture
+				a.acc = math.Min(a.acc, dt)
+				break
+			}
 			r, used := a.step.next(a.sim, a.pending)
 			if used {
 				a.pending = a.pending[:0]

@@ -1032,6 +1032,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] Follow-up: time it on the Mac (`docs/measure/MEASURE.md`, "Settings").
 - **10,000 units on screen** (Ihsan, 2026-12-31: "10000 units on screen at once. My friends tested it with 6000 exploding bomb bots. And started lagging").
   - [x] 🔒 The simulation of 10,000 takes about two fifths of the time, with the same matches (`sim/touch.go`, `sim/spots.go`, `sim/nav/shared.go`, `combatGrid` in `sim/combat.go`). `-horde bombs` and `simbench -horde bombs` stage it.
+- **More players** (Ihsan, 2026-12-31: "Adding support for more players and ai / removing limits maybe").
+  - [x] 👁 🔒 **Up to 32 players and teams, 16 planets and 5 spectators** (network version 49, DEVLOG 2026-12-31 22:30), the most that Titans allows. Waits for Ihsan's word.
+  - [ ] Follow-up: time 24 and 32 players on the Mac and on a mid-range PC (`docs/measure/MEASURE.md`, "More players").
+  - [ ] Follow-up: nobody has played with more than eight people between homes.
 - **Faults seen while filming** (Ihsan, 2026-12-31: "Fix both").
   - [x] 👁 Clouds on High without a mirror image, and pings and the war's target names under the panels (DEVLOG, 2026-12-31 20:10). Approved Dec 31.
   - [x] The game ends with a message when it can't open its window, in place of a crash (DEVLOG, 2026-12-31 22:00).
