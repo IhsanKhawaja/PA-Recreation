@@ -36,6 +36,9 @@ func alliesOf(s *protocol.Snapshot, me protocol.PlayerID) bool {
 	return false
 }
 
+// hasMates is hasAllies, or that others play the local army too (shared.go).
+func hasMates(s *protocol.Snapshot) bool { return partners() > 0 || hasAllies(s) }
+
 // canChat reports whether a line can be written now. While landing Enter picks
 // the spot.
 func (a *App) canChat() bool {
@@ -53,7 +56,7 @@ func (a *App) chatKey(k int32) bool {
 	if !c.on {
 		switch {
 		case enter && !a.curr.GameOver:
-			*c, a.ping.armed = chatLine{on: true, all: watching || !hasAllies(&a.curr)}, false
+			*c, a.ping.armed = chatLine{on: true, all: watching || !hasMates(&a.curr)}, false
 		default:
 			return a.pingKey(k)
 		}
@@ -66,7 +69,7 @@ func (a *App) chatKey(k int32) bool {
 	case k == rl.KeyEscape:
 		*c = chatLine{}
 	case k == rl.KeyTab:
-		c.all = !c.all || watching || !hasAllies(&a.curr)
+		c.all = !c.all || watching || !hasMates(&a.curr)
 	}
 	return true // the rest is text, or nothing
 }
@@ -93,12 +96,14 @@ func (a *App) chatFrame() {
 
 // hear shows what somebody said, if it is for this player.
 func (a *App) hear(s netplay.Say) {
+	mine := s.Player == localPerson && !watching && !s.Watch
+	s.Player = netplay.ArmyOf(people, s.Player)
 	out := s.Body != 0 && spectating(a.curr, localPlayer) // whoever is out sees every ping, as in Titans
 	if s.Allies && !allied(s.Player, localPlayer) && !out {
 		return
 	}
 	if s.Body != 0 {
-		a.showPoint(s) // ping.go
+		a.showPoint(s, mine) // ping.go
 		return
 	}
 	col := teamColors[int(s.Player)%len(teamColors)]
@@ -110,7 +115,7 @@ func (a *App) hear(s netplay.Say) {
 		who, col = who+" (watching)", rl.White
 	}
 	a.net.tell(newsLine{text: who + ": " + s.Text, left: chatTime, col: mixColor(col, rl.White, 0.45)})
-	if s.Player != localPlayer || watching {
+	if !mine {
 		a.play(sfxAlertInfo, 0.5)
 	}
 }
@@ -141,7 +146,7 @@ func (a *App) drawChat(sw, y int32) {
 	visorPane(boxAt(float64(x-14), float64(y), w+28, 64), rl.White)
 	drawText(to, x+4, y+22, 20, visorWarm)
 	hint := ""
-	if hasAllies(&a.curr) && !watching {
+	if hasMates(&a.curr) && !watching {
 		hint = "Tab: allies / everybody"
 	}
 	if c.text != "" {

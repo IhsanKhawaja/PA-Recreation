@@ -508,7 +508,7 @@ func New(id protocol.PlayerID, td protocol.TerrainData) *Player {
 	return &Player{
 		id:    id,
 		td:    td,
-		loc:   geo.NewLocator(td.Cells, td.Neighbors, td.Triangles),
+		loc:   locatorOf(&td),
 		paths: newWalkMap(&td), // here, while the match loads
 		mine:  map[protocol.DefID]int{},
 
@@ -649,8 +649,10 @@ func (p *Player) observe(s protocol.Snapshot) {
 		}
 		switch {
 		case u.Def == defs.Commander:
-			commander = u
-			p.kingPos, p.kingLeft = u.Pos, u.Health/u.MaxHealth
+			if commander == nil { // the first of them, if it has several (sim/shared.go)
+				commander = u
+				p.kingPos, p.kingLeft = u.Pos, u.Health/u.MaxHealth
+			}
 			p.sortBuilder(u)
 		case d.Kind == protocol.DefStructure:
 			if dps > 0 {

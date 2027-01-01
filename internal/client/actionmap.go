@@ -59,6 +59,8 @@ const (
 	ActNorth        // the view turns once, until north is up (north.go)
 	ActPing         // the next click shows allies a place (ping.go)
 	ActFollow       // the camera goes along with the selection (camfollow.go)
+	ActAssist       // the next click or press-and-drag is what to help build (areahelp.go)
+	ActLoad         // ... is what transports pick up, or where they set it down; again: the other
 	numActions
 )
 
@@ -83,6 +85,8 @@ var actionDefs = []actionDef{
 	{ActPatrol, "patrol", "Patrol", rl.KeyP, false},
 	{ActReclaim, "reclaim", "Reclaim", rl.KeyC, false},
 	{ActRepair, "repair", "Repair", rl.KeyComma, false},
+	{ActAssist, "assist", "Assist", rl.KeyLeftBracket, false},
+	{ActLoad, "load", "Load / unload transports", rl.KeyRightBracket, false},
 	{ActSpecial, "special", "Uber Cannon", rl.KeyD, false},
 	{ActFire, "fire", "Fire at will / return / hold", rl.KeyPeriod, false},
 	{ActPower, "power", "Switch off / on (saves energy)", rl.KeySemicolon, false},

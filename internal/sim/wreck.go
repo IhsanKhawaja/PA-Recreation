@@ -349,7 +349,7 @@ func (w *World) hashWrecks(u64 func(uint64), f64 func(float64), vec func(mathx.V
 		vec(k.Pos)
 		vec(k.Forward)
 		f64(k.Metal)
-		for _, s := range k.seen {
+		for _, s := range k.seen[:max(8, len(w.Players))] { // eight, as when there were no more
 			f64(s)
 		}
 	}

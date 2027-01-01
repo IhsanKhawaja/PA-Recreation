@@ -4,6 +4,7 @@
 package client
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -415,9 +416,12 @@ func (a *App) setFocus(id protocol.BodyID) {
 	}
 }
 
+// ErrNoWindow is why Run gave up before the first frame.
+var ErrNoWindow = errors.New("Orbitfall couldn't open its window. It needs a screen and a graphics driver with OpenGL 3.3. Restarting the computer or updating the graphics driver may help.")
+
 // Run opens the window and runs the frame loop until it is closed.
 // It must be called from the main OS thread.
-func (a *App) Run() {
+func (a *App) Run() error {
 	g := a.settings.Graphics
 	flags := uint32(rl.FlagWindowResizable)
 	if g.MSAA {
@@ -432,6 +436,9 @@ func (a *App) Run() {
 		w, h = int32(rw), int32(rh)
 	}
 	rl.InitWindow(w, h, a.cfg.Title)
+	if !rl.IsWindowReady() { // raylib only logs it, and the first call that draws would crash
+		return ErrNoWindow
+	}
 	rl.SetExitKey(rl.KeyNull) // Esc opens the pause menu (U1); only Quit to Desktop quits
 	defer rl.CloseWindow()
 	uiOpen() // ui.go
@@ -452,7 +459,7 @@ func (a *App) Run() {
 		a.quality = q
 		defer a.unloadGraphics()
 		a.runLineup()
-		return
+		return nil
 	}
 	a.stratIcons = newStratIcons(a.defOrder)
 	defer a.stratIcons.unload()
@@ -471,7 +478,7 @@ func (a *App) Run() {
 	rl.SetTraceLogLevel(rl.LogWarning) // from here on raylib would note every frame's mipmaps
 	if a.cfg.DemoIconLegend {
 		a.runIconLegend()
-		return
+		return nil
 	}
 
 	if a.cfg.SystemView {
@@ -555,6 +562,10 @@ func (a *App) Run() {
 			if !a.turnThere() { // online.go: hold still until it is
 				a.acc = dt
 				a.net.stalled += frame
+				break
+			}
+			if !held && !a.exactTiming() && a.step.slows(dt, steps) { // the game, not the picture
+				a.acc = math.Min(a.acc, dt)
 				break
 			}
 			r, used := a.step.next(a.sim, a.pending)
@@ -677,7 +688,7 @@ func (a *App) Run() {
 		}
 		a.draw(alpha)
 		if a.recordFrame() {
-			return
+			return nil
 		}
 		if a.perfFrame() {
 			if a.cfg.ScreenshotPath != "" {
@@ -685,7 +696,7 @@ func (a *App) Run() {
 				rl.ExportImage(*img, a.cfg.ScreenshotPath)
 				rl.UnloadImage(img)
 			}
-			return
+			return nil
 		}
 
 		if a.cfg.ScreenshotPath != "" && a.perf == nil && frameNo >= max(a.cfg.ScreenshotFrames, 2) {
@@ -699,9 +710,10 @@ func (a *App) Run() {
 				avg := timedSum / timed
 				fmt.Printf("frames %d  avg frame %.2f ms (%.1f FPS)  units %d\n", int(timed), avg*1000, 1/avg, len(a.curr.Units))
 			}
-			return
+			return nil
 		}
 	}
+	return nil
 }
 
 // exactTiming reports whether this run must give the same pictures every

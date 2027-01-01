@@ -12,7 +12,7 @@ import (
 // and recordings (Config.OnlineDemo): "Ann host 2" makes one as Ann and starts it
 // when two others are ready, with "quit" at the end it leaves the lobby then
 // instead. "Ann host 1 allies 4" has them on Ann's team, against two teams of two
-// computers each. "Bo join 127.0.0.1" joins one as Bo and is ready, "Cem watch 127.0.0.1"
+// computers each, and with "share" in place of "allies" they have one army together. "Bo join 127.0.0.1" joins one as Bo and is ready, "Cem watch 127.0.0.1"
 // watches it. "Bo rejoin -" goes back into the match that a run before this one was in.
 func (a *App) onlineDemo() {
 	w := strings.Fields(a.cfg.OnlineDemo)
@@ -60,7 +60,10 @@ func (a *App) onlineDemo() {
 			return // it has the lobby from somebody who left: that is what one wants to see
 		}
 		l, n, computers := s.host.Lobby(), 0, 0
-		allies := len(w) > 3 && w[3] == "allies"
+		allies := len(w) > 3 && (w[3] == "allies" || w[3] == "share")
+		if allies && w[3] == "share" && !a.menu.setup.shares(1) {
+			a.menu.setup.Shared = 1 << 1
+		}
 		if len(w) > 4 {
 			computers, _ = strconv.Atoi(w[4])
 		}

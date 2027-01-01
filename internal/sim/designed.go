@@ -31,11 +31,11 @@ func (cfg Config) home(world *rand.Rand) (*planet.Planet, uint64) {
 			Freq:          cfg.Freq,
 			WaterFraction: cfg.WaterFraction,
 			MetalSpots:    cfg.MetalSpots,
-			MinClusters:   minClusters(min(cfg.Players, spawnMaxFair)),
+			MinClusters:   minClusters(min(cfg.people(), spawnMaxFair)),
 			Cliffs:        cfg.Cliffs,
 		})
-		if cfg.Players > spawnMaxFair {
-			pl.FillMetal(rand.New(rand.NewPCG(cfg.Seed^fillSalt, cfg.Seed)), minClusters(cfg.Players), fillSize(pl), nil)
+		if cfg.people() > spawnMaxFair {
+			pl.FillMetal(rand.New(rand.NewPCG(cfg.Seed^fillSalt, cfg.Seed)), minClusters(cfg.people()), fillSize(pl), nil)
 		}
 		return pl, cfg.Seed
 	}
@@ -52,8 +52,8 @@ func (cfg Config) home(world *rand.Rand) (*planet.Planet, uint64) {
 		Shape:         shapeOf(s.Knobs),
 		Stamps:        s.Stamps.All(),
 	})
-	if cfg.Players > spawnMaxFair && len(pl.Landings) < cfg.Players {
-		pl.FillMetal(rng, minClusters(cfg.Players), fillSize(pl), s.Stamps.All())
+	if cfg.people() > spawnMaxFair && len(pl.Landings) < cfg.Players {
+		pl.FillMetal(rng, minClusters(cfg.people()), fillSize(pl), s.Stamps.All())
 	}
 	return pl, s.Seed
 }
@@ -78,7 +78,7 @@ func fillSize(pl *planet.Planet) int {
 			size = n
 		}
 	}
-	return max(size, planet.ClusterSizeFor(len(pl.Cells)))
+	return max(size, pl.ClusterSize())
 }
 
 func shapeOf(k planetspec.Knobs) planet.Shape {

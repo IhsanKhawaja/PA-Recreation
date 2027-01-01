@@ -64,6 +64,14 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 		won, lost = "Your team won: "+strings.ToLower(won[:1])+won[1:], "Your team lost its commanders"
 	}
 	own := "Your commander was destroyed"
+	if p, _ := findPlayer(s, me); len(p.Commanders) > 1 { // shared.go
+		if own = "Your army's last commander was destroyed"; kingsLeft(&p) > 0 {
+			own = "Sudden death: your army lost a commander"
+		}
+		if !alliesOf(&s, me) {
+			lost = own
+		}
+	}
 	if sudden := suddenEnd(&s, me); sudden != "" {
 		own, lost = sudden, sudden
 	}
@@ -125,9 +133,10 @@ func winner(id protocol.PlayerID) string {
 	return fmt.Sprintf("player %d", id)
 }
 
-// gameOverBandH is the height of the game-over band, centered on the screen.
+// gameOverBand is the height of the game-over band, centered on the screen, of a match of
+// so many players.
 // The "Return to menu" button (drawReturnToMenu) sits just below it.
-const gameOverBandH = 172
+func gameOverBand(players int) int32 { return 172 + 18*int32(max(killRows(players)-2, 0)) }
 
 // killEntry is one player's part of the game-over kill tally (T15).
 type killEntry struct {
@@ -267,7 +276,7 @@ func (a *App) drawGameOver() {
 
 // drawVerdict draws its panel.
 func (a *App) drawVerdict(b gameOverBanner, sw, sh int) {
-	const bandH = int32(gameOverBandH)
+	bandH := gameOverBand(len(a.curr.Players))
 	bandY := int32(sh)/2 - bandH/2
 	mid := float64(sw) / 2
 	band := boxAt(-80, float64(bandY)-14, float64(sw)+160, float64(bandH)+28)
@@ -293,6 +302,15 @@ func (a *App) drawVerdict(b gameOverBanner, sw, sh int) {
 	kills := gameOverKills(a.curr)
 	if rows := killRows(len(kills)); rows == 1 {
 		drawKillTally(kills, int32(mid), bandY+136, 20)
+	} else if len(kills) > 8 { // in columns, and lighter: some of the colors are dark
+		per, wide := (len(kills)+rows-1)/rows, int32(0)
+		for _, k := range kills {
+			wide = max(wide, measureText(k.text, 15)+34)
+		}
+		for i, k := range kills {
+			x := int32(mid) - int32(per)*wide/2 + 17 + int32(i%per)*wide
+			drawText(k.text, x, bandY+130+int32(i/per)*18, 15, mixColor(k.col, rl.White, 0.35))
+		}
 	} else {
 		for i := range rows {
 			drawKillTally(kills[i*len(kills)/rows:(i+1)*len(kills)/rows], int32(mid), bandY+130+int32(i)*18, 15)
@@ -300,8 +318,14 @@ func (a *App) drawVerdict(b gameOverBanner, sw, sh int) {
 	}
 }
 
-// killRows is how many lines the kills of players take: up to four fit on one.
-func killRows(players int) int { return max(1, (players+3)/4) }
+// killRows is how many lines the kills of players take: four fit on one, six when there are
+// more than eight players.
+func killRows(players int) int {
+	if players > 8 {
+		return (players + 5) / 6
+	}
+	return max(1, (players+3)/4)
+}
 
 // drawKillTally draws the entries on one line centered on cx, a fixed gap
 // apart.

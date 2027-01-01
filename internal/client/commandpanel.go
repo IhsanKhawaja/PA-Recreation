@@ -31,6 +31,9 @@ const (
 	modePatrol
 	modeReclaim // R6: a press-and-drag circle, like a patrol
 	modeRepair  // the same circle: heal what is damaged in it
+	modeAssist  // and for these: help build what is in it (areahelp.go)
+	modeLoad    // transports pick up what is in it
+	modeUnload  // and set down there
 	modeSpecial // R3: fire the special weapon at an enemy or a point on the ground
 )
 
@@ -49,8 +52,11 @@ var commandButtons = []cmdButton{
 	{label: "Move", pic: picMove, act: ActMove, kind: actMove, mode: modeMove},
 	{label: "Attack", pic: picAttack, act: ActAttackMove, kind: actAttackMove, mode: modeAttack},
 	{label: "Patrol", pic: picPatrol, act: ActPatrol, kind: actPatrol, mode: modePatrol},
-	{label: "Reclaim", pic: picReclaim, act: ActReclaim, kind: actReclaim, mode: modeReclaim},     // only shown for builders
-	{label: "Repair", pic: picRepair, act: ActRepair, kind: actRepair, mode: modeRepair},          // the same
+	{label: "Reclaim", pic: picReclaim, act: ActReclaim, kind: actReclaim, mode: modeReclaim}, // only shown for builders
+	{label: "Repair", pic: picRepair, act: ActRepair, kind: actRepair, mode: modeRepair},      // the same
+	{label: "Assist", pic: picAssist, act: ActAssist, kind: actAssist, mode: modeAssist},
+	{label: "Load", pic: picLoad, act: ActLoad, kind: actLoad, mode: modeLoad},                    // only shown for transports
+	{label: "Unload", pic: picUnload, act: ActLoad, kind: actUnload, mode: modeUnload},            // the same
 	{label: "Uber Cannon", pic: picSpecial, act: ActSpecial, kind: actSpecial, mode: modeSpecial}, // only shown for units that have one
 	{label: "Stop", pic: picStop, act: ActStop, kind: actStop},                                    // at once
 	{label: "Hold position", pic: picStand, act: ActHold, kind: actHold},                          // the same
@@ -96,6 +102,12 @@ func orderTip(b cmdButton) string {
 		return "Turn wreckage into metal. Drag: all in a circle."
 	case actRepair:
 		return "Drag: all in a circle."
+	case actAssist:
+		return "Help build it. Drag: all in a circle."
+	case actLoad:
+		return "Drag: all in a circle."
+	case actUnload:
+		return "Drag: spread over a circle."
 	case actSpecial:
 		return ""
 	case actStop:
@@ -168,7 +180,11 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 		out = append(out, b)
 	}
 	if len(out) > orderCols*orderRows { // the commander, other builders and factories at once
-		out = slices.DeleteFunc(out, func(b cmdButton) bool { return b.kind == actHold })
+		for _, k := range []actionKind{actHold, actLoad, actUnload, actRepeat, actAssist} { // their keys still work
+			if len(out) > orderCols*orderRows {
+				out = slices.DeleteFunc(out, func(b cmdButton) bool { return b.kind == k })
+			}
+		}
 	}
 	return out
 }
@@ -197,7 +213,11 @@ func canArm(mode orderMode, sel selection, units []protocol.UnitState, catalog m
 		return len(mobileUnits(sel, units, catalog, nil)) > 0
 	case modeMove, modeAttack, modePatrol: // a factory passes them on to its units
 		return len(patrollers(sel, units, catalog)) > 0
-	case modeReclaim, modeRepair:
+	case modeLoad:
+		return hasTransport(sel, units, catalog, false)
+	case modeUnload:
+		return hasTransport(sel, units, catalog, true)
+	case modeReclaim, modeRepair, modeAssist:
 		return len(reclaimers(sel, units, catalog)) > 0
 	case modeSpecial:
 		return len(specialUnits(sel, units, catalog)) > 0
@@ -344,6 +364,12 @@ func modeHint(m orderMode) string {
 		return "RECLAIM"
 	case modeRepair:
 		return "REPAIR"
+	case modeAssist:
+		return "ASSIST"
+	case modeLoad:
+		return "LOAD"
+	case modeUnload:
+		return "UNLOAD"
 	case modeSpecial:
 		return "UBER CANNON"
 	}

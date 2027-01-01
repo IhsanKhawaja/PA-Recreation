@@ -10,6 +10,11 @@ import (
 // blindness (about 1 in 12 men), so Settings > Gameplay has a second set in
 // which player 3 is white and 5 to 8 differ in how light they are as well as in
 // hue: there are too few hues that everybody can tell apart for eight players.
+//
+// Players 9 to 32 have colors that a search found: of all that are neither grey nor too dark
+// to show, those farthest from each other and from the first eight, the most different ones
+// first. So twelve players are about as easy to tell apart as eight; of 32 some are close, and
+// the boxes at the top left say whose is whose.
 
 // Values of GameplaySettings.PlayerColors.
 const (
@@ -45,7 +50,29 @@ func teamColorSet(set string) []rl.Color {
 		cs[7] = rl.NewColor(241, 185, 255, 255) // light pink
 		cs[8] = rl.NewColor(0, 129, 143, 255)   // teal
 	}
+	more := &moreColors
+	if set == playerColorsClear {
+		more = &clearColors
+	}
+	for _, c := range more {
+		cs = append(cs, rl.NewColor(uint8(c>>16), uint8(c>>8), uint8(c), 255))
+	}
 	return cs
+}
+
+// moreColors are those of players 9 and up (0xRRGGBB), clearColors the same in the second set.
+var moreColors = [MaxSlots - 8]uint32{
+	0x5a5a00, 0x009687, 0xa50f4b, 0x0f5aa5, 0xd2ff1e, 0x2d8700,
+	0xb4c3ff, 0x96a52d, 0x0f87a5, 0x783c87, 0x1e694b, 0x001eff,
+	0x8778b4, 0xb4872d, 0xff9687, 0xa5f0d2, 0xffc3ff, 0x875a1e,
+	0x5ac3ff, 0xf0f0b4, 0x962d1e, 0xe10096, 0xffc396, 0xd287ff,
+}
+
+var clearColors = [MaxSlots - 8]uint32{
+	0x4b9678, 0xd2ffc3, 0x00695a, 0x3c5a00, 0x00964b, 0xa5b496,
+	0xc3d287, 0x0069a5, 0xb4e1c3, 0xc3a51e, 0x4b9696, 0xb40f5a,
+	0x4b4bff, 0x00a5c3, 0xe1ff87, 0x872d78, 0x787800, 0xffe1ff,
+	0xb4a569, 0xa53c3c, 0x008778, 0xff0078, 0x0087c3, 0x96a5ff,
 }
 
 // setPlayerColors switches the set while the game runs. Everything reads teamColors as
@@ -66,7 +93,7 @@ func (a *App) setPlayerColors(set string) {
 // darker than white around them.
 func iconTint(owner protocol.PlayerID) rl.Color {
 	c := teamColors[int(owner)%len(teamColors)]
-	if min(c.R, c.G, c.B) > 200 {
+	if min(c.R, c.G, c.B) > 230 {
 		return rl.NewColor(175, 175, 190, c.A)
 	}
 	return c

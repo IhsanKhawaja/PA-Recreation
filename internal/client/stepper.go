@@ -36,6 +36,9 @@ const (
 	// aheadMargin is how many times the slowest recent tick is left for one.
 	// More would only make orders wait longer.
 	aheadMargin = 1.5
+	// slowCost is the tick time, as a share of the time between ticks, from which the picture
+	// doesn't wait for a tick any more.
+	slowCost = 0.5
 )
 
 func runStep(sim Sim, cmds []protocol.Command) stepResult {
@@ -75,6 +78,14 @@ func (s *stepper) ahead(sim Sim, cmds []protocol.Command, left, frame float64) b
 	mine := slices.Clone(cmds) // the caller reuses its slice
 	go func() { s.done <- runStep(sim, mine) }()
 	return true
+}
+
+// slows reports whether this frame goes on without another tick, though it is time for one:
+// ticks take about as long as there is for them, and the next isn't ready. So the largest
+// battles slow the game down and the picture stays smooth, as in Titans. taken is how many
+// ticks the frame has had.
+func (s *stepper) slows(dt float64, taken int) bool {
+	return s.cost > slowCost*dt && (float64(taken)*s.cost > dt || s.busy && len(s.done) == 0)
 }
 
 // settle waits for a tick under way without taking it.

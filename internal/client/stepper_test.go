@@ -80,3 +80,43 @@ func TestStepperDrop(t *testing.T) {
 		t.Error("a new game must be timed before its ticks run ahead")
 	}
 }
+
+// When a tick takes longer than there is for one, no frame waits for it: the game goes on
+// slower, one tick after the other. Small matches never skip one.
+func TestStepperSlowsTheGame(t *testing.T) {
+	const dt, frame = 0.02, 0.002
+	play := func(wait time.Duration, frames int) (ticks, late int) {
+		sim := &slowSim{wait: wait}
+		var s stepper
+		acc := 0.0
+		for i := range frames {
+			began := time.Now()
+			acc += frame
+			for steps := 0; acc >= dt && steps < maxStepsPerFrame; steps++ { // as Run does
+				if s.slows(dt, steps) {
+					acc = dt
+					break
+				}
+				if r, _ := s.next(sim, nil); r.snap.Tick != uint64(ticks+1) {
+					t.Fatalf("tick %d after %d", r.snap.Tick, ticks)
+				}
+				ticks++
+				acc -= dt
+			}
+			s.ahead(sim, nil, dt-acc, frame)
+			if i > 20 && time.Since(began) > wait/2 {
+				late++
+			}
+			time.Sleep(time.Duration(frame*1e9) - min(time.Since(began), time.Duration(frame*1e9)))
+		}
+		s.settle()
+		return ticks, late
+	}
+	if ticks, late := play(50*time.Millisecond, 200); late > 0 || ticks < 4 {
+		t.Errorf("slow ticks: %d of them, and %d frames waited", ticks, late)
+	}
+	var s stepper
+	if s.cost = 0.002; s.slows(dt, 1) {
+		t.Error("a small match leaves a tick for later")
+	}
+}

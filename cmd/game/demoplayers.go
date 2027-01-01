@@ -15,7 +15,7 @@ import (
 
 // demoPlayers is the number of players when the game starts without the setup
 // screen (MN-2), e.g. -demo-players 4 -demo-battle.
-var demoPlayers = flag.Int("demo-players", 0, "players without the setup screen, 2 to 8 (0 = 2), for screenshots")
+var demoPlayers = flag.Int("demo-players", 0, "players without the setup screen, 2 to 32 (0 = 2), for screenshots")
 
 // demoColors shows every player's color in one picture.
 var demoColors = flag.Bool("demo-colors", false, "with -screenshot: AI plays every side until units of all players are near one spot, camera aimed at it (MN-2; use with -demo-players 4 -fog=false). With more than 4 players, a row of units of each instead")

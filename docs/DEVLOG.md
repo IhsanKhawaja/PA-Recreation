@@ -2678,6 +2678,60 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** the speed on a real graphics card; the shader reads the texture as often as before. The tutorial's marks over places on the ground can still lie over a panel: left alone, since there they are the instruction. From orbit the clouds use a pattern of their own, in which no mirror image could be seen, so it is unchanged.
 - **How I steered / corrected the agent:** Ihsan: "Fix both".
 
+## 2026-12-31 22:00 — No window, no crash
+- **Session/branch:** `client/window-wont-open`
+- **What was built:** The game crashed once while a submarine scene was filmed, and the log was lost. It had nothing to do with submarines: when raylib can't open the window it only logs that, and the first thing the game then drew called a null pointer. Now `App.Run` returns an error, the game says in a sentence what it needs and ends with status 1. Windows and Mac show it in a dialog of the system's own (`internal/notice`), because a game started there with a click has no terminal.
+- **How it was found:** What was left of the crash fits this and nothing else found: a null pointer inside a C call, status 2, and a film file that was never opened, which the game does right after the window. Starting the saved program four seconds before its screen gives all three, every time. The same program with a screen played the scene 24 times without a crash.
+- **Submarines were tried too:** 100 sea battles of 4,000 ticks with submarines, torpedo towers, ships and planes, 50 new ones every 20 seconds and random orders, and 8 more with the race detector; the scene for 40 s on High, and for 30 s on Low with the race detector. No crash, no race, no NaN.
+- **Not known:** whether that was the cause that evening, since the log is gone. The two dialogs were compiled for Windows and Mac, but nobody has seen them.
+- **How I steered / corrected the agent:** Ihsan, before a nap: "If there's anything to work on, do it."
+
+## 2026-12-31 22:00 — Snow that stays white, and scenery in the fog of war
+- **Session/branch:** `look/snow-stays-white`
+- **What was built:** While filming, snow on High looked dark grey up close, with bright white trees and boulders on it. Two causes, neither of them the clouds. (1) The fog of war darkens the ground out of sight, but the trees, boulders, pebbles and grass on it stayed fully lit. That is so in every landscape; on snow it looked like asphalt. They now go dark and light with the ground at their foot (`client/lookfog.go`). (2) The broad stains that break up a lawn also fell on snow and took up to two fifths of its light, on Low too. Snow keeps a tenth of them, so that it isn't flat.
+- **What worked:** The same views before and after: in sight and out of sight, at noon, in the evening and at night, on High and Low, and from higher up across the edge of sight. Shadows, evening light and night look as before. A battle of 1,000 small units takes 870 ms a frame against 875 on Low and 3,041 against 3,071 on High, on a computer without a graphics card: no difference beyond the noise. Bringing 10,000 plants and 9,500 tufts of grass up to date takes 0.45 ms, at most five times a second.
+- **What went wrong:** The first look blamed cloud shadows. Leaving them out changed nothing; `-fog=false` did.
+- **Not known:** the speed on a real graphics card.
+- **Pictures:** `docs/screenshots/snow-white-in-sight.jpg`, `snow-out-of-sight.jpg`, `snow-noon-evening-night.jpg`
+- **How I steered / corrected the agent:** Ihsan, before a nap: "If there's anything to work on, do it."
+
+## 2026-12-31 22:00 — Shared armies
+- **Session/branch:** `sim/shared-armies` (cloud thread)
+- **How Titans has it** (its own guide to the controls, and players in its forum): one click in the lobby makes a team a single army with as many commanders as people. It is out when the last of them is gone. All begin in the same places, metal, energy and every unit belong to everybody, and computers can't be in one.
+- **What was built:** "Share army" on a team's card in the lobby. To the simulation the army is one player with several commanders (`sim/shared.go`), so nothing that asks whose a unit is had to change; who the people are is only known to `netplay` and `netmatch`, which turn a person's order into the army's. Everybody lands a commander of their own, and F1 goes there. Names say whose it is, and a partner's pings and chat work as an ally's do.
+- **Mine, not Titans':** each commander brings the starting metal and storage of one player; the home planet has metal for the people, not for the armies; whoever leaves takes nothing along, and the army gives up with the last one. (A player's post says that in Titans the whole team blows up five minutes after one is gone.) One income rate for the army. Against the computer there is no such button, because one person alone has nobody to share with.
+- **What worked:** Matches without shared armies are the same to the bit: 40 matches between computers on main and here, every line alike. Two copies of the game played one army on screen, and three copies in a row without one: a partner leaves, the host leaves, a partner loses the connection and comes back, the same state everywhere at tick 3,000. 40 matches between two armies of two commanders each: 39 ended within 40,000 ticks, the last at 47,741.
+- **What went wrong:** Two partners who picked the same spot had their names on top of each other. And a way back after a crash couldn't be saved on a computer where the game had never saved anything: its folder wasn't there (`writeWhole`).
+- **Not known:** how it plays with people, and between two homes.
+- **Pictures:** `docs/screenshots/shared-army-lobby.jpg` (`-demo-menu lobby-shared`), `shared-army-landing.jpg`, `shared-army-base.jpg` (two copies: `-online-demo "Ann host 1 share 2"` and `"Bo join 127.0.0.1"`, both with `-online-autoplay`)
+- **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] Adding support for more players and ai / removing limits maybe, etc."
+
+## 2026-12-31 22:20 — Helping, loading and unloading over an area
+- **Session/branch:** `client/area-orders` (cloud thread)
+- **How Titans has it:** Assist, Load and Unload are buttons of their own, and any order can be dragged into a circle, past the edge for the whole planet.
+- **What was built:** The three buttons, each for a click or a circle. Builders share out what is in it, go on to the other building sites, and stay with a factory at the end. Each transport takes the closest unit that is left, fighting units before builders and the commander last. Loads come down spread over the circle, never on water. Right clicks do what they did.
+- **Mine, not Titans':** how the work is shared out, since nothing says how Titans does it. The keys `[` (Assist) and `]` (Load or Unload, again for the other): every letter belongs to some build menu. With the commander selected there is one button too many, so Hold position has only its key there.
+- **What worked:** The simulation needed nothing new, so no match is different.
+- **Not known:** how it feels by hand; tested by script and pictures only.
+- **Pictures:** `docs/screenshots/area-assist.jpg`, `area-load.jpg`, `area-unload.jpg` (`-demo-area assist`, `assist-given` and so on, with `-ai=false`)
+- **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] etc."
+
+## 2026-12-31 22:30 — Up to 32 players, 16 planets and 5 spectators
+- **Session/branch:** `match/more-players`
+- **What was built:** The limits of a match are now the most that Titans allows: 32 players and teams (were 8), 16 planets and moons (10), 5 spectators (3), people and computers mixed, offline and online.
+  - *Setup and lobby:* a stepper over the cards adds and takes computers (− 24 players +), the cards scroll, and another stepper picks the planets. The first planet grows with the players beyond eight, radius 700 + 18 for each, with three metal clusters for everybody. Over 16 players the number turns amber, and the mouse on it says why.
+  - *In the match:* 24 more colors in both color sets, each as far from all others as possible; the first eight are the same. The boxes at the top left stand in two rows or more, teams together, still without numbers. The kills at the end and the names over the graphs fit 32.
+  - *Online* (network version 49): of more than nine people only the first eight guests connect with everybody, and one of them is the next host; 31 guests all connected with each other would be 465 connections.
+  - *System files* are version 7 when they use more than the old game can read (over nine moons, a larger first planet, more metal).
+- **Two faults found by the large matches:** (1) Every computer player had its own copy of each planet's ground. With 32 a match took 4 GB and more, until the cloud computer stopped it; now they share one (`ai/sharing.go`), and it is 0.9 to 2.3 GB. (2) Somebody who came back to an online match that had gone on with another history could be thrown out as "out of step": the state of their old world was still being worked out and went to the new host (`Client.Stepped`). It could happen with two players as well, only less often.
+- **Also:** a team has one grid of what it has seen instead of one for each player (a tenth less time with two teams of 16). When a step of the game takes longer than there is for it, no frame waits any more: the game slows down and the picture stays smooth, as in Titans (`stepper.slows`).
+- **As before:** matches of 2 to 8 end in the same state, compared with main in eight setups; the 40 seeds of the sweep give the same output to the letter (17 to 23 wins, none unfinished), and take the same time.
+- **Numbers:** 25 whole matches between computers with 12 to 32 players, alone and on two to ten teams, on 2 to 16 planets, all ended, after 20 to 58 minutes. A step of the game takes 6.7 ms on average with 16 players on two teams after ten minutes, 9.8 with 24, 15.5 with 32, and 23.5 at the heaviest (32 on two teams, 4,800 units, after a quarter of an hour), of the 50 that there are, on a cloud computer. 1 to 2.3 GB of memory. Drawing 1,000 small units takes the same as before with two colors and 5% longer with 32.
+- **Online:** 32 copies of the game on one computer, two of them with 60 and 100 ms of delay, had the same state; one lost its connection for 4 s and came back, and when the host was cut off another had its place after 0.3 s with all 30 others. All of it together, the host and the guests' connections, is 200 KB a second, so less than 1 Mbit a second from the host.
+- **Choices made without asking:** Titans' most as the limit instead of none (sets of players are 64 bits, so 63 would be the next step); the planet's growth; amber instead of a refusal over 16 players; premade systems stay as they are and say so when they are too small.
+- **Not known:** speed on a real graphics card and on the Mac; a match of more than eight people between homes; whether 32 colors can be told apart on a phone-sized window. Nobody has played any of it by hand.
+- **How I steered / corrected the agent:** Ihsan: "Adding support for more players and ai / removing limits maybe".
+
 ## 2026-12-31 22:30 — Metal marks and build previews
 - **Session/branch:** `client/metal-marks` (cloud thread)
 - **How Titans has it:** its settings say when units' icons, the marks on metal and the previews of planned buildings show. Icons and bars had that here already.

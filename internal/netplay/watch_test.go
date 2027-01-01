@@ -170,8 +170,13 @@ func TestWatchAMatchUnderWay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for range MaxWatchers - 3 {
+		if _, err := p.lookOn("Hal"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := p.lookOn("Gus"); err == nil || !strings.Contains(err.Error(), "places are taken") {
-		t.Errorf("a fourth is told %v", err)
+		t.Errorf("one too many is told %v", err)
 	}
 	conn, err := net.Dial("tcp", p.addr)
 	if err != nil {
@@ -190,7 +195,7 @@ func TestWatchAMatchUnderWay(t *testing.T) {
 // A watcher who may come back makes room for one who is there.
 func TestNewWatcherGoesFirst(t *testing.T) {
 	t.Parallel()
-	p := lateParty(t, 5, 3, 0)
+	p := lateParty(t, 2+MaxWatchers, MaxWatchers, 0)
 	host, cem := p.pcs[0], p.pcs[2]
 	p.run(50, p.pcs...)
 	cem.off.Store(true)
