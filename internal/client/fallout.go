@@ -513,7 +513,7 @@ void main() {
     float s2 = max(h2, 0.0) + 0.05 * size * size, s = sqrt(s2), edge = 1.0 / (reach * reach + 0.05 * size * size);
     float g = max((atan((t1 + b) / s) - atan((t0 + b) / s)) / s - (t1 - t0) * edge, 0.0) * size;
     float near = clamp((sqrt(max(h2, 0.0)) - size) / (reach - size), 0.0, 1.0);
-    g *= shine * mix(1.0, 0.25, within);
+    g *= shine * mix(1.0, 0.25, within) * smoothstep(1.0, 0.45, near); // it has no edge
     float rim = pow(1.0 - near, 7.0) * smoothstep(-0.35 * size, 0.0, t1 + b) * shine * (1.0 - within); // not on what is before it
     HALO
 }
