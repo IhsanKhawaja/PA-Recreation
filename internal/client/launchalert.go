@@ -58,7 +58,7 @@ func (t *alertTracker) launchers(prev, curr *protocol.Snapshot, me protocol.Play
 		if !ok || king.Body != u.Body {
 			what += " on " + bodyLabel(u.Body, *curr)
 		}
-		if g := skyGuard(curr, me, king.Body, catalog); ok && g != "" {
+		if g := skyGuard(curr, me, king.Body, catalog); ok && g != "" && !d.Engine {
 			what += ", a " + g + " stops satellites"
 		}
 		if begun && news(&h.begun) || done && news(&h.done) {

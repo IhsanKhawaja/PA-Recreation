@@ -216,6 +216,7 @@ type App struct {
 	rough      *roughShader  // planetchunks.go
 	belts      beltDrawer    // beltdraw.go
 	burn       burnFX        // engineburn.go
+	ram        ramAim        // ramdraw.go
 	jolt       mathx.Vec3    // how far the camera is shaken off its place this frame
 	podSky     mathx.Vec3    // the side of the sky the commanders' pods come from (drop.go)
 	podAt      uint64        // the tick the own one landed, 0 = it hasn't
@@ -629,6 +630,7 @@ func (a *App) Run() error {
 			a.updateSystemCam(frame, alpha, a.camControls(modal || a.graphsUp() || a.net != nil && a.net.chat.on))
 			a.north.frame(a.viewCam(), frame)
 		}
+		a.stepRam(frame)                        // ramdraw.go
 		a.rightDragInput(modal || a.graphsUp()) // CAM3
 		a.perf.lap(perfInput)
 		a.units = a.interpolateUnits(alpha, a.units[:0])
@@ -1064,6 +1066,7 @@ func (a *App) draw(alpha float64) {
 		return
 	}
 
+	a.drawRams(alpha)          // ramdraw.go: bodies on their way into others
 	a.drawTrips(alpha)         // tripsdraw.go: what flies between the planets
 	panels2D.begin()           // panelbatch.go
 	a.drawLandingTimes(alpha)  // nuke.go; this and the next two belong to places on the ground, so the panels lie over them

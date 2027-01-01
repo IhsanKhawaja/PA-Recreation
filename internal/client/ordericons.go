@@ -23,6 +23,7 @@ const (
 	picUnload                  // down out of it
 	picSpecial                 // a burst
 	picMissile
+	picRam // a small planet into a large one
 	picStop
 	picStand  // a shield
 	picFire   // at will: shots
@@ -118,6 +119,11 @@ func drawOrderPic(k orderPic, c rl.Vector2, r float32, col rl.Color) {
 		fill(at(-0.34, 0.05), at(-0.8, 0.75), at(-0.34, 0.5))
 		fill(at(0.34, 0.05), at(0.34, 0.5), at(0.8, 0.75))
 		line(w, at(0, 0.72), at(0, 1))
+	case picRam:
+		arc(0.42, 0.42, 0.62, 0, 360)
+		fillCircle(at(-0.62, -0.62), r*0.3, col)
+		line(w, at(-0.35, -0.35), at(0.02, 0.02))
+		head(0.14, 0.14, 45, 0.6)
 	case picStop:
 		fill(at(-0.68, -0.68), at(0.68, -0.68), at(0.68, 0.68), at(-0.68, 0.68))
 	case picStand:
