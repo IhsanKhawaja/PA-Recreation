@@ -66,6 +66,14 @@ const (
 	ShinR
 	FootL // hangs from the shin's ankle; the bare models have it in the shin
 	FootR
+	LegL2 // the same of a second pair: two bots that carry something between them; see Walk.Next
+	LegR2
+	ShinL2
+	ShinR2
+	FootL2
+	FootR2
+	Fore // what stands on the first pair, when what they carry is the Body
+	Aft  // and on the second
 	Limb // a six-legged model's one leg, in three parts; see Legs
 	Calf
 	Claw

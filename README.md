@@ -60,7 +60,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 
   | From | Basic | Advanced |
   |---|---|---|
-  | Bot factory | Rigger (builder), Scrapper, Lobber (artillery), Arclight (lightning), Needler (anti-air), Firecracker (blows itself up), Welder (heals) | Foreman (builder), Mauler, Longshot (sniper), Trebuchet (missiles), Overhauler (heals), Hive (a swarm that hovers), Adjutant (fights like a small titan and builds) |
+  | Bot factory | Rigger (builder), Scrapper, Lobber (artillery), Arclight (lightning), Needler (anti-air), Firecracker (blows itself up), Welder (heals) | Foreman (builder), Mauler, Longshot (sniper), Trebuchet (missiles), Overhauler (heals), Hive (a swarm that hovers), Drone Burner (two bots with a nuke, hard to find by radar), Adjutant (fights like a small titan and builds) |
   | Vehicle factory | Wrench (builder), Bulwark (tank), Ripper, Kiln (flamethrower), Skyhook (anti-air), Skiff (hover tank), Skimmer (scout) | Gantry (builder), Warhammer (heavy tank), Siegebreaker (mortar), Juggernaut (flamethrower), Thresher (flak), Shroud (hides the army from radar), Reckoner (a nuke on tracks), Warden (hovers, shoots down nukes) |
   | Air factory | Hoverwright (builder), Kite (fighter), Anvil (bomber), Gnat (scout), Stork (carries a land unit), Sunwing (flying power plant) | Skywright (builder), Vulture (gunship), Falcon (fighter), Stormcrow (bomber), Shrike (attack plane), Harrier (missiles), Guardian (heals from the air) |
   | Naval factory | Shipwright (builder), Sentinel, Cutlass, Minnow (patrol boat), Moray (submarine), Bosun (heals) | Dockmaster (builder), Tempest (missiles), Dreadnought (battleship), Aerie (carrier, launches drones), Abyss (missile submarine), Corsair (hovers up the beach) |
@@ -150,7 +150,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Semicolon, or the power button | Switch fabricators, factories, radars, jammers and teleporters off, so that they use no metal or energy, and on again |
 | S | Stop. With only factories selected: clear their queues but for what is being built, and stop them repeating; again: that too |
 | H | Hold position: they stay where they are and shoot only what comes within reach, until their next order. For everything that has no H of its own in the build menu or a factory's panel |
-| Backspace or Delete | Delete the selected buildings (it asks first) |
+| Backspace or Delete | Delete the selected buildings (it asks first); with Drone Burners and no building, set them off at once |
 | Select a builder | The build menu opens by itself (one tab per builder type, and all selected builders who can build it go there; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
 | Left-press and drag with a structure picked | Turn it: its front follows the mouse. Drag farther than one building and it becomes a line of them toward the mouse, built one after the other. Spots where one can't stand show red and are left out; With an extractor it is a circle: one on every free metal spot inside, the nearest first, and past the planet's edge on all of them. Right click or Esc takes the drag back |
 | Letter keys with a factory selected | Queue units (shown in the factory panel; C is its fabricator); with Shift five |

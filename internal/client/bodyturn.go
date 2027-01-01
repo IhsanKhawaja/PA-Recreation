@@ -128,7 +128,7 @@ func (a *App) litFrom(alpha float64) {
 	a.beginScene(alpha)
 	if a.lookOn() {
 		a.look.sceneUniforms(a, alpha, a.camera3D())
-		a.look.fx.lampUniforms(a, alpha, &a.look.unit, &a.look.ground, &a.look.prop)
+		a.look.fx.lampUniforms(a, alpha, &a.look.unit, &a.look.ground, &a.look.water, &a.look.prop)
 	}
 }
 

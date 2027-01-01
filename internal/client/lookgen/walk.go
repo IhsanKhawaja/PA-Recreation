@@ -13,6 +13,11 @@ type Walk struct {
 	Toe              float64 // how far the tip of the foot is ahead of the ankle
 	Thigh, Shin      float64
 	back             [2][3]Xf // what takes each part to its own joint; see Back
+
+	// Next is the legs of a second bot, behind, when two carry a load between them, and Carry where the
+	// load rests on the first and on the second, at one height (in the first one's Walk only).
+	Next  *Walk
+	Carry [2]mathx.Vec3
 }
 
 // NewWalk is the Walk of a leg with these joints.

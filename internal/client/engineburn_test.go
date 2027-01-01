@@ -108,7 +108,7 @@ func TestRumble(t *testing.T) {
 		r ^= r << 5
 		x[i] = float32(r)/float32(math.MaxUint32)*0.4 - 0.2
 	}
-	pcm := rumbleFrom(x, rate)
+	pcm := rumbleFrom(x, rate, rumbleSlow, rumbleCut)
 	if len(pcm) != int(rumbleLong*rumbleRate) || pcm[0] != 0 || pcm[len(pcm)-1] != 0 {
 		t.Fatalf("%d samples, from %d to %d", len(pcm), pcm[0], pcm[len(pcm)-1])
 	}
@@ -129,10 +129,10 @@ func TestRumble(t *testing.T) {
 	if f := waveFile(pcm, rumbleRate); len(f) != 44+2*len(pcm) {
 		t.Errorf("a file of %d bytes", len(f))
 	}
-	if f := <-makeRumble(); len(f) < 44+2*rumbleRate { // from the game's own recording
+	if f := <-makeRumble(rumbleSlow, rumbleCut); len(f) < 44+2*rumbleRate { // from the game's own recording
 		t.Errorf("a file of %d bytes", len(f))
 	}
-	if rumbleFrom(make([]float32, 100), rate) != nil {
+	if rumbleFrom(make([]float32, 100), rate, rumbleSlow, rumbleCut) != nil {
 		t.Error("a rumble out of nothing")
 	}
 }

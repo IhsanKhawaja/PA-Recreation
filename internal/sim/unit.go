@@ -492,6 +492,8 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command, m uint64) {
 		w.applyRepair(u, c) // repair.go
 	case protocol.CmdSpecial:
 		w.orderSpecial(u, c) // special.go
+	case protocol.CmdDetonate:
+		u.detonate() // fallout.go
 	case protocol.CmdPatrol:
 		w.applyPatrol(u, c, mobile) // patrol.go
 	case protocol.CmdFollow:

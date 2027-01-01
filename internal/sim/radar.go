@@ -60,6 +60,18 @@ func finds(eyes []radarEye, t *Unit) bool {
 	})
 }
 
+// radarFinds is finds for radar: some are harder to find than others (Def.RadarSeen).
+func radarFinds(eyes []radarEye, t *Unit) bool {
+	k := t.Def.RadarSeen
+	if k <= 0 || k >= 1 {
+		return finds(eyes, t)
+	}
+	dir := t.Pos.Norm()
+	return slices.ContainsFunc(eyes, func(e radarEye) bool {
+		return finds([]radarEye{e}, t) && e.dir.Dot(dir) >= 1-float64(float64(k*k)*(1-e.minDot))
+	})
+}
+
 // A jammer (Def.JamRadius) hides what its owner has within its radius, itself
 // too, from everybody else's radar. It needs energy just as a radar does, and
 // nothing hides from sight.
@@ -133,7 +145,7 @@ func (w *World) spotted(u, t *Unit) bool {
 	if e.tick != w.tick+1 { // 0 = never
 		e.tick, e.list = w.tick+1, w.radarEyes(u.Owner, e.list[:0])
 	}
-	return finds(e.list, t) && !w.jammed(t)
+	return radarFinds(e.list, t) && !w.jammed(t)
 }
 
 // blips is what viewer's radars find beyond its vision, sorted by position:
@@ -149,7 +161,7 @@ func (w *World) blips(viewer protocol.PlayerID, ghosts []protocol.GhostState) []
 		if u.Owner == 0 || w.allied(u.Owner, viewer) || w.unitVisibleTo(viewer, u) {
 			continue
 		}
-		if !finds(eyes, u) || w.jammed(u) {
+		if !radarFinds(eyes, u) || w.jammed(u) {
 			continue
 		}
 		if u.Def.Kind == protocol.DefStructure {

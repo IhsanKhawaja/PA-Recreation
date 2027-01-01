@@ -720,6 +720,7 @@ func (d *mapDraw) marks(alpha float64) {
 			}
 		}
 	}
+	d.fallouts() // fallout.go
 	for i := range d.alerts.active {
 		al := &d.alerts.active[i]
 		b, ok := findMiniBody(m.bodies, al.Body)

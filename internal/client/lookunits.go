@@ -99,6 +99,8 @@ var lookGroups = func() (m [lookgen.NumGroups]partGroup) {
 	m[lookgen.Body], m[lookgen.Base] = grpBody, grpBase
 	m[lookgen.LegL], m[lookgen.LegR], m[lookgen.ShinL], m[lookgen.ShinR] = grpLegL, grpLegR, grpLegL, grpLegR
 	m[lookgen.FootL], m[lookgen.FootR], m[lookgen.Wheels], m[lookgen.Wheels1] = grpLegL, grpLegR, grpBase, grpBase
+	m[lookgen.LegL2], m[lookgen.LegR2], m[lookgen.ShinL2], m[lookgen.ShinR2] = grpLegLB, grpLegRB, grpLegLB, grpLegRB
+	m[lookgen.FootL2], m[lookgen.FootR2], m[lookgen.Fore], m[lookgen.Aft] = grpLegLB, grpLegRB, grpBody, grpBody
 	m[lookgen.Limb], m[lookgen.Calf], m[lookgen.Claw] = grpBody, grpBody, grpBody
 	m[lookgen.Turret], m[lookgen.Barrel], m[lookgen.Turret2], m[lookgen.Barrel2] = grpTurret, grpBarrel, grpTurret2, grpBarrel2
 	m[lookgen.Turret3], m[lookgen.Barrel3], m[lookgen.Turret4], m[lookgen.Barrel4] = grpTurret3, grpBarrel3, grpTurret4, grpBarrel4
@@ -327,6 +329,9 @@ func (r *lookRenderer) unitOf(id protocol.DefID, c protocol.Chassis) *lookUnit {
 // kneeBend is how far a shin folds back as its leg swings forward, radians.
 const kneeBend = 52 * math.Pi / 180
 
+// pairParts is how many groups the legs of one pair are.
+const pairParts = lookgen.LegL2 - lookgen.LegL
+
 // stillGroup reports whether group g shows on a model that stands still: of the
 // tracks' positions only the first.
 func stillGroup(g lookgen.Group) bool {
@@ -339,9 +344,12 @@ func (u *lookUnit) frame(g lookgen.Group, base affine, pose *animPose) (affine, 
 	if pose == nil {
 		return base, stillGroup(g)
 	}
-	if pose.bends && g >= lookgen.LegL && g <= lookgen.FootR {
-		part := g - lookgen.LegL // left before right, thighs, shins, feet
-		return base.then(pose.legs[1-part%2][part/2]), true
+	if pose.bends && g >= lookgen.LegL && g <= lookgen.Aft {
+		if g >= lookgen.Fore {
+			return base.then(pose.bots[g-lookgen.Fore]), true
+		}
+		part, pair := (g-lookgen.LegL)%pairParts, (g-lookgen.LegL)/pairParts // left before right, thighs, shins, feet
+		return base.then(pose.legs[2*pair+1-part%2][part/2]), true
 	}
 	f := base.then(pose.group[lookGroups[g]])
 	switch {
@@ -349,6 +357,14 @@ func (u *lookUnit) frame(g lookgen.Group, base affine, pose *animPose) (affine, 
 		c, knee := math.Cos(2*math.Pi*pose.walk), lookgen.ShinL
 		if g == lookgen.ShinR || g == lookgen.FootR {
 			c, knee = -c, lookgen.ShinR
+		}
+		if b := kneeBend * pose.swing * math.Max(0, c); b > 0 {
+			f = f.then(rotateAbout(u.pivot[knee], mathx.V3(1, 0, 0), b))
+		}
+	case g >= lookgen.ShinL2 && g <= lookgen.FootR2: // the second pair, half a step off
+		c, knee := -math.Cos(2*math.Pi*pose.walk), lookgen.ShinL2
+		if g == lookgen.ShinR2 || g == lookgen.FootR2 {
+			c, knee = -c, lookgen.ShinR2
 		}
 		if b := kneeBend * pose.swing * math.Max(0, c); b > 0 {
 			f = f.then(rotateAbout(u.pivot[knee], mathx.V3(1, 0, 0), b))

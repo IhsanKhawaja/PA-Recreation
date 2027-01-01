@@ -1610,6 +1610,26 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		},
 		pair(box(colDark, v(0.44, 0.72, 0.2), v(0.1, 0.36, 0.14))),
 	),
+	"bot_burner": cat(
+		legs(box(colDark, v(0.26, 0.37, 0.86), v(0.16, 0.74, 0.26))),
+		in(grpLegRB, box(colDark, v(0.26, 0.37, -0.86), v(0.16, 0.74, 0.26))),
+		in(grpLegLB, box(colDark, v(-0.26, 0.37, -0.86), v(0.16, 0.74, 0.26))),
+		[]modelPart{
+			box(colDark, v(0, 1.0, 0.86), v(0.62, 0.4, 0.34)),
+			box(colDark, v(0, 1.0, -0.86), v(0.62, 0.4, 0.34)),
+			box(colDark, v(0, 1.41, 0.95), v(0.26, 0.2, 0.34)),
+			box(colDark, v(0, 1.41, -0.85), v(0.26, 0.2, 0.34)),
+			box(colGlow, v(0, 1.4, 1.13), v(0.24, 0.04, 0.03)),
+			box(colGlow, v(0, 1.4, -0.67), v(0.24, 0.04, 0.03)),
+			cyl(colDark, v(0, 0.88, -0.5), 0.42, 1.0).rotated(90, 0, 0),
+			cyl(colGlow, v(0, 0.88, -0.23), 0.435, 0.05).rotated(90, 0, 0),
+			cyl(colGlow, v(0, 0.88, 0.18), 0.435, 0.05).rotated(90, 0, 0),
+			box(colTeam, v(0, 1.3, 0), v(0.5, 0.06, 0.34)),
+		},
+		pair(box(colGrey, v(0.43, 1.27, 0.06), v(0.11, 0.11, 2.42))),
+		pair(box(colTeam, v(0.58, 1.15, 0.86), v(0.24, 0.16, 0.44))),
+		pair(box(colTeam, v(0.58, 1.15, -0.86), v(0.24, 0.16, 0.44))),
+	),
 	"support_commander": cat(
 		legs(box(colDark, v(0.34, 0.37, 0), v(0.3, 0.74, 0.42))),
 		[]modelPart{

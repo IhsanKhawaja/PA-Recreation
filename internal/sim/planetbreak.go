@@ -142,6 +142,7 @@ func (w *World) breakApart(b *Body) {
 	}
 	w.Projectiles = slices.DeleteFunc(w.Projectiles, func(p Projectile) bool { return there(p.Body) || there(p.To) })
 	w.waves = slices.DeleteFunc(w.waves, func(s shockwave) bool { return there(s.body) })
+	w.fallouts = slices.DeleteFunc(w.fallouts, func(f fallout) bool { return there(f.body) })
 	w.falls = slices.DeleteFunc(w.falls, func(f rocketFall) bool { return there(f.body) })
 	w.thrown = slices.DeleteFunc(w.thrown, func(t thrown) bool { return there(t.body) })
 	w.vis = slices.DeleteFunc(w.vis, func(v bodyVision) bool { return there(v.body) })

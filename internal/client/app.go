@@ -216,6 +216,7 @@ type App struct {
 	rough       *roughShader  // planetchunks.go
 	belts       beltDrawer    // beltdraw.go
 	burn        burnFX        // engineburn.go
+	fallout     falloutFX     // fallout.go
 	ram         ramAim        // ramdraw.go
 	home, frame bodyFrame     // bodyturn.go: that of what the camera is over, and the one that is drawn in right now
 	frameAlpha  float64
@@ -696,9 +697,10 @@ func (a *App) Run() error {
 			a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		}
 		a.perf.lap(perfInput)
-		a.stageLook(alpha)       // lookstage.go
-		a.direct(alpha)          // lookdirector.go
-		a.stepBurn(alpha, frame) // engineburn.go
+		a.stageLook(alpha)           // lookstage.go
+		a.direct(alpha)              // lookdirector.go
+		a.stepBurn(alpha, frame)     // engineburn.go
+		a.stepFallouts(alpha, frame) // fallout.go
 		if (frameNo <= a.cfg.RecordFrom || a.cfg.RecordEvery > 1 && frameNo%a.cfg.RecordEvery != 0 || a.offFilm()) && a.lookOn() {
 			a.look.skip(a, alpha)
 			continue
@@ -1042,6 +1044,7 @@ func (a *App) draw(alpha float64) {
 	a.within(0, alpha, func() { a.drawBeltDust(alpha) }) // beltdraw.go
 	a.drawBreaking(alpha)                                // planetchunks.go
 	a.drawEngineBurn(alpha)                              // engineburn.go
+	a.drawFallouts(alpha)                                // fallout.go
 	if high {
 		rl.EndShaderMode()
 	}

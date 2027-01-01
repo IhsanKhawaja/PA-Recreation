@@ -75,8 +75,9 @@ func (a *App) unloadGraphics() {
 		a.rough.unload()
 		a.rough = nil
 	}
-	a.belts.unload() // beltdraw.go
-	a.burn.unload()  // engineburn.go
+	a.belts.unload()   // beltdraw.go
+	a.burn.unload()    // engineburn.go
+	a.fallout.unload() // fallout.go
 	if a.icons != nil {
 		a.icons.unload()
 		a.icons = nil
@@ -332,6 +333,10 @@ func (p *lookPost) free() {
 		rl.UnloadRenderTexture(t.scene)
 	}
 	p.spare = nil
+	if p.seen.ID != 0 {
+		rl.UnloadRenderTexture(p.seen)
+		p.seen = rl.RenderTexture2D{}
+	}
 	for _, t := range append(p.ao[:], p.bloom) {
 		rl.UnloadRenderTexture(t)
 	}

@@ -119,6 +119,7 @@ var tooltipDescs = map[protocol.DefID]string{
 	"tank_anti_nuke":       "Goes with the army and shoots down one enemy nuke, then makes the next missile. Crosses water and lava.",
 	"bot_nanoswarm":        "Very fast swarm that eats everything it reaches. Crosses water and lava, dies quickly.",
 	"tank_flak":            "Fills the sky around its target with flak. Hits only aircraft.",
+	"bot_burner":           "Two bots carry a bomb. Goes off on order, at its target, or wherever it is destroyed, and spares nobody.",
 	"tank_nuke":            "A nuke on tracks. Goes off next to an enemy, or wherever it is destroyed, and spares nobody.",
 	"support_commander":    "The commander's right hand: a strong gun, and builds almost everything, fast.",
 	"gas_rig":              "Metal and energy out of a gas giant. Its explosion takes everything near it along.",

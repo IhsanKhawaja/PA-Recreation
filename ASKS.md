@@ -101,6 +101,10 @@ delete the row. Agents: add a row whenever you guess a number.
 | A body on its way: where it can hit | up to 63 degrees around from the side that it comes from | Mine: farther around it would have to turn back at full speed | In game |
 | A body on its way: until when it can be stopped | until 5 s before it hits | Mine, as with the Worldbreaker | In game |
 | The landing phase before two planets meet | they stand still, so the 15 minutes begin with the match | Mine | In game |
+| Drone Burner: price | 9,000 metal | Ihsan: "slightly more expensive than the manhattan", which costs 8,000 | In game |
+| Drone Burner: blast | 40,000 to 150, in 0.45 s (the speed is Ihsan's: "thrice as fast") | Ihsan: "more damage" than the Manhattan's 33,000; as far, since 150 is already a third of a small planet's radius | In game |
+| Drone Burner: radiation | 1,000 every half second for 10 s are Ihsan's ("500 damage every half second for 10 seconds", then "up the damage double"), and so is the sphere; mine is that it reaches 150, the same up to the edge, aircraft in it too, and starts when the blast has run over all of it | One second kills a Warhammer, all ten take 20,000 from a titan | In game |
+| Drone Burner: when it goes off on an attack-move | what it would take is worth more than its price and its own side's losses, or a commander is there | Mine: otherwise the first scout would set off 9,000 metal | In game |
 
 ## The camera (2026-12-31)
 

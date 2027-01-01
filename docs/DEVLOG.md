@@ -2859,6 +2859,21 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/planet-engine-moon-six.jpg`, `-across.jpg`, `-smash-high.jpg`, filmed on the M5 Pro on High
 - **How I steered / corrected the agent:** Ihsan: "Make it 3 for asteroids and 5 - 7 for moons depending on size", "It also seems rather slow for one so close, do a test of someone firing one from a moon orbiting a different planet, to another planet across the sun."
 
+## 2027-01-01 06:00 — The Drone Burner: two bots with a nuke
+- **Session/branch:** units/drone-burner (cloud thread), from sim/planet-smashing. Split four ways: rules; model; blast and beam; computer players; buttons, texts and docs.
+- **What was built:**
+  - A unit of the Advanced Bot Factory (K): 9,000 metal, 720 health, speed 12. It goes off on order, at what it was told to attack, or where it is destroyed: 40,000 damage to 150, then the ground radiates for 10 seconds, 500 damage every half second, friends and buildings too.
+  - Enemy radar finds it at a fifth of its range. Sight works as for anything else.
+  - On an attack-move it picks its moment: where what it takes is worth more than it costs. Idle it does nothing by itself.
+  - **Detonate** in the order buttons, at once and without a question. The key is D, as for the Uber Cannon, or Backspace and Delete. With the commander, a builder or a Planet Engine selected too, D keeps its other meaning.
+  - A red circle shows what it would take, hover text says the blast, the radiation and the radar in a line each. Who stands in radiation is told so, and an enemy's that goes off close by is announced once.
+  - Two bots, one ahead and one behind, with the bomb between them on two beams. Four feet that stay where they are down; the two-legged walk code carries two pairs now.
+  - Blue blast, a beam far up into space, and a circle whose outer edge is the line that counts, with the seconds left as ten pieces inside it. Low, High and Classic; a blue circle on the small map.
+  - Computer players (not Easy) order one late and with metal to spare, walk it alone around the guns they know, and set it off where it pays. They leave radiating ground, shoot at one that comes, and keep away from it.
+- **What the tests say about it:** with 720 health it hardly ever reaches a guarded target. 20 scripted walks each into a base: lightly guarded, alone 0 arrive (the Reckoner: 18), behind an army 3, beside one 6; a usual guard, never. Towers and units see it all the same, so the radar's share makes little difference there. Over a 40-seed sweep nothing shifts: 17 to 23 both times, all end, 18 minutes.
+- **Numbers:** Ihsan's are health, speed, the radar's share and the radiation ("500 damage every half second for 10 seconds", twice what was in). Price and damage are guesses, in `ASKS.md`.
+- **How I steered / corrected the agent:** Ihsan changed the numbers three times while it was being built: health "around 3000" and half as fast again as a heavy bot, then double that and "Speed 12", then "No, double 360 health"; and the stealth from "65% detection range" to radar only, then "20%, very stealthy" ("it's more a stealth bomber think of it like that").
+
 ## 2027-01-01 08:45 — Engines at the back, and no braking
 - **Session/branch:** sim/planet-smashing (cloud thread), filmed and timed on the Mac
 - **Asked for:** Ihsan on the second clip: engines that always push from behind, a flight that doesn't slow down near its target, and Titans' numbers and times.
@@ -2873,3 +2888,20 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Checks on the final code:** all tests pass; the 40 usual matches are the same as on main. Of 20 Absurd matches on Stone Rain 19 ended within 51 minutes and one took 73 (why, not looked into). 85 engines were begun, 5 bodies sent, 4 hit.
 - **Pictures:** `docs/screenshots/planet-engine-speed.png`, `-behind.jpg`, `-falling.jpg`
 - **How I steered / corrected the agent:** Ihsan: "Thrusters should point in the direction the moon or asteroid is moving at all times. It looks really akward.", "it makes sense for it to start slow but slow down a lot when it gets to the target seems odd, make sure it matches PAT too in terms of numbers and speed / travel time."
+
+## 2027-01-01 13:50 — The Drone Burner leaves a small sun
+- **Session/branch:** units/drone-burner (cloud thread; tests, trials, speed and film on the Mac)
+- **What was built:**
+  - The radiation is a sphere of 150 around where the bomb went off, no longer a column over a circle: aircraft in it are hurt, what flies over it is not. It does 1,000 every half second, twice as much as before.
+  - It is the light itself now, for all of its ten seconds: a ball that is white from side to side, with a thick blue edge, a glow past it and a beam as white out of its top. Its shader adds up how much light the eye looks through, so what stands in it goes under and what stands before it is a dark shape.
+  - It lights land, sea and units as a lamp, the rest of the picture gets darker beside it, and on High everything around it throws a long shadow away from it (a walk through the picture's depth). Low has the same ball, edge, glow and beam.
+  - The line on the ground stays, exactly where the sphere cuts it, and goes out like a clock. Icons and bars are drawn over the light. With the camera inside one sees some way through it. Nothing flickers.
+- **What the tests say about it:** the walks into a base come out as before (20 each, light guard: 720 health arrives 0 times alone, 3 behind an army, 6 beside one; 3,000 health 1, 15 and 17; a usual guard stops both every time), and the ten seconds after the blast take up to 2,600 metal more. 40 matches: 17 to 23 as before, all end.
+- **What went wrong:** the first sun was a small bright heart in a shell of glass, pretty and much too dark. The glow was first drawn over the units in front of it on Low, which knows the depth of nothing; now it says itself how far away it is.
+- **How I steered / corrected the agent:** Ihsan: "The drone burner should be like a mini blue sun, not radiation on the ground but blinding light constant emitting in a sphere from detonation point, up the damage double for radiation." On the first pictures: "MUCH BRIGHTER", with two pictures of another game's light, and "Add a little glow past the sphere as well".
+
+## 2027-01-01 18:00 — The Drone Burner is quicker, tougher and in
+- **Session/branch:** units/drone-burner (cloud thread)
+- **What was built:** 1,000 health instead of 720. Its explosion runs at 360 instead of 120 (`Blast.Speed`), so blast and sun are fully open after 0.45 seconds instead of 1.25. Its light is drawn in the frame of the body it is on, so that it stays in its place on a moon that engines turn.
+- **What the tests say about it:** 20 walks each into a lightly guarded base: alone it arrives 0 times, behind an army 4, beside one 8 (720 health: 0, 3, 6). A usual guard stops it every time.
+- **How I steered / corrected the agent:** Ihsan: "for the drone burner make it make it's explosion grow thrice as fast, then merge it with 1000 hp."

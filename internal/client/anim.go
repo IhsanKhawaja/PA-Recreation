@@ -118,6 +118,7 @@ var modelRigs = map[protocol.DefID][]rigOverride{
 		{group: grpTurret3, pivot: v(0.31, 0.59, -0.02), axis: v(0, 1, 0)}, {group: grpBarrel3, pivot: v(0.31, 0.68, -0.02), axis: v(1, 0, 0)},
 		{group: grpTurret4, pivot: v(-0.31, 0.59, -0.02), axis: v(0, 1, 0)}, {group: grpBarrel4, pivot: v(-0.31, 0.68, -0.02), axis: v(1, 0, 0)},
 	},
+	"bot_burner":      {{group: grpLegRB, pivot: v(0.24, 0.74, -0.86), axis: v(1, 0, 0)}, {group: grpLegLB, pivot: v(-0.24, 0.74, -0.86), axis: v(1, 0, 0)}}, // its second bot
 	"orbital_fighter": {{group: grpBarrel, pivot: v(0, 0.32, 0.42), axis: v(1, 0, 0)}},
 	"fighter":         {{group: grpBarrel, pivot: v(0, 0.48, 0.28), axis: v(1, 0, 0)}},
 	"missile_tower":   {{group: grpBarrel, pivot: v(0, 1.02, 0), axis: v(1, 0, 0)}},
@@ -433,7 +434,8 @@ type animPose struct {
 	stands             bool       // stance is set: feet that stay where they are
 	stance             stance
 	bends              bool         // legs is set
-	legs               [2][3]affine // two-legged units: thigh, shin and foot of the right and the left leg
+	legs               [4][3]affine // two-legged units: thigh, shin and foot of the right and the left leg, and of a second pair
+	bots               [2]affine    // what stands on each pair, when there are two (walker.carry)
 	rear               float64      // six-legged units: front legs up for a stomp, 0..1
 }
 
@@ -487,7 +489,8 @@ func computePose(m *model, in animInput, out *animPose) {
 	case motionWalker:
 		if in.legs != nil && in.legs.walks != nil {
 			body = in.legs.body
-			legsOn(in.legs.walks, in.legs.stride, &in.legs.now, body, &out.legs)
+			in.legs.allLegsOn(&out.legs)
+			out.bots = in.legs.bots
 			out.bends = true
 			break
 		}
@@ -500,6 +503,11 @@ func computePose(m *model, in animInput, out *animPose) {
 		}
 		if g := &m.rig[grpLegR]; g.used {
 			out.group[grpLegR] = rotateAbout(g.pivot, g.axis, a)
+		}
+		if g := &m.rig[grpLegLB]; g.used { // a second pair, half a step off
+			out.group[grpLegLB] = rotateAbout(g.pivot, g.axis, a)
+			g = &m.rig[grpLegRB]
+			out.group[grpLegRB] = rotateAbout(g.pivot, g.axis, -a)
 		}
 	case motionSpider:
 		body = spiderBody(&in, bp)

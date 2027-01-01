@@ -990,7 +990,7 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	a.perf.lap(perfFlora)
 	r.fx.prepare(a, r, a.frameDt, alpha)
 	r.sceneUniforms(a, alpha, cam)
-	r.fx.lampUniforms(a, alpha, &r.unit, &r.ground, &r.prop)
+	r.fx.lampUniforms(a, alpha, &r.unit, &r.ground, &r.water, &r.prop)
 	a.perf.lap(perfFX)
 	if r.q != QualityHigh {
 		r.drawLowShadows(a)

@@ -55,6 +55,7 @@ var All = map[string]func(int) *Model{
 	"tank_jammer":          Veil,
 	"tank_flak":            Thresher,
 	"tank_nuke":            Reckoner,
+	"bot_burner":           Burner,
 	"support_commander":    Adjutant,
 	"air_transport":        Stork,
 	"solar_drone":          Sunwing,

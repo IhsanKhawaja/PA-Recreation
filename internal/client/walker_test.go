@@ -162,17 +162,25 @@ func TestDrawnFeetDontSlip(t *testing.T) {
 		s := botStride(l)
 		tr := newTrek(s, d.Radius, nil)
 		tr.ahead = d.Speed
+		tr.k.walks, tr.k.stride = l, s
 		worst, down, n := 0.0, 0, 0
-		var legs [2][3]affine
+		var legs [4][3]affine
 		for f := range 300 {
 			tr.frame()
 			body := tr.k.ride(l, &tr.k.now, mathx.V3(0, 0.9, 0), d.Speed/d.Radius, 0, tr.dt)
+			tr.k.body = body
 			if f < 100 {
 				continue
 			}
-			legsOn(l, s, &tr.k.now, body, &legs)
-			for i := range 2 {
-				at := l.At(i)
+			tr.k.allLegsOn(&legs)
+			for i := range s.feet {
+				at, body := l.At(i%2), body
+				if l.Next != nil {
+					body = tr.k.bots[i/2]
+				}
+				if i >= 2 {
+					at = l.Next.At(i % 2)
+				}
 				if gap := legs[i][0].apply(at[1]).Dist(legs[i][1].apply(at[1])); gap > 1e-6 {
 					t.Fatalf("%s: leg %d apart at the knee by %.3f", d.ID, i, gap)
 				}
@@ -198,6 +206,47 @@ func TestDrawnFeetDontSlip(t *testing.T) {
 		}
 		share := float64(down) / float64(n)
 		t.Logf("%-20s %.1f radii/s, reach %.2f, a foot is down %.0f%% of the time, off by %.3f at most", d.ID, d.Speed/d.Radius, s.reach, 100*share, worst)
+	}
+}
+
+// Two bots with a load between them: each pair of feet walks like a bot's own, one of its two always down,
+// the second half a step after the first, and the load goes up and down with who carries it.
+func TestTwoCarry(t *testing.T) {
+	d := defs.Get(defs.BotBurner)
+	l := lookgen.All[string(d.ID)](lookgen.LOD2).Walk
+	if l == nil || l.Next == nil || l.Next.Hip.Z >= l.Hip.Z {
+		t.Fatal("there is no second bot behind the first")
+	}
+	s := botStride(l)
+	tr := newTrek(s, d.Radius, hills)
+	tr.k.walks, tr.k.stride, tr.ahead = l, s, d.Speed
+	low, high, together := math.Inf(1), math.Inf(-1), 0
+	for f := range 900 {
+		tr.frame()
+		load := tr.k.ride(l, &tr.k.now, mathx.V3(0, 0.9, 0), d.Speed/d.Radius, 0, tr.dt)
+		if f < 120 {
+			continue
+		}
+		k := &tr.k.feet
+		if k[0].air && k[1].air || k[2].air && k[3].air {
+			t.Fatalf("frame %d: a bot has both feet in the air", f)
+		}
+		if k[0].air && k[2].air && math.Abs(k[0].swing-k[2].swing) < 0.1 {
+			together++
+		}
+		for i := range l.Carry { // it lies on both, whatever the ground does
+			if gap := load.apply(l.Carry[i]).Dist(tr.k.bots[i].apply(l.Carry[i])); gap > 0.06 {
+				t.Fatalf("frame %d: the load is %.3f radii off the shoulders of bot %d", f, gap, i)
+			}
+		}
+		y := load.apply(mathx.V3(0, l.Carry[0].Y, 0)).Y
+		low, high = math.Min(low, y), math.Max(high, y)
+	}
+	if together > 0 {
+		t.Errorf("both bots step at once in %d frames", together)
+	}
+	if high-low < 0.01 {
+		t.Errorf("the load doesn't move: %.3f radii", high-low)
 	}
 }
 
@@ -285,10 +334,23 @@ func BenchmarkBotLegs(b *testing.B) {
 	s := botStride(l)
 	tr := newTrek(s, 3, nil)
 	tr.ahead = 20
-	var legs [2][3]affine
+	var legs [4][3]affine
 	for b.Loop() {
 		tr.frame()
-		legsOn(l, s, &tr.k.now, tr.k.ride(l, &tr.k.now, mathx.Vec3{}, 6, 0, tr.dt), &legs)
+		legsOn(l, s, &tr.k.now, 0, tr.k.ride(l, &tr.k.now, mathx.Vec3{}, 6, 0, tr.dt), &legs)
+	}
+}
+
+func BenchmarkTwoCarry(b *testing.B) {
+	l := lookgen.All["bot_burner"](lookgen.LOD2).Walk
+	s := botStride(l)
+	tr := newTrek(s, 9, nil)
+	tr.k.walks, tr.k.stride, tr.ahead = l, s, 12
+	var legs [4][3]affine
+	for b.Loop() {
+		tr.frame()
+		tr.k.body = tr.k.ride(l, &tr.k.now, mathx.Vec3{}, 1.3, 0, tr.dt)
+		tr.k.allLegsOn(&legs)
 	}
 }
 

@@ -20,6 +20,8 @@ const (
 	rumbleSlow = 0.55 // how fast the recording runs
 	rumbleCut  = 260  // Hz: little above it is left
 	rumbleGain = 1.5  // against the other effects
+
+	beamSlow, beamCut = 0.36, 420 // the same of a Drone Burner's beam (fallout.go): slower still, and with more of its hiss
 )
 
 // engineSound is the rumble on its way to the speakers.
@@ -35,7 +37,9 @@ type engineSound struct {
 }
 
 // rumbleFrom makes the rumble out of a recording x with rate samples a second, mono.
-func rumbleFrom(x []float32, rate int) []int16 {
+//
+// slow is how fast the recording runs, and little above cut Hz is left.
+func rumbleFrom(x []float32, rate int, slow, cut float64) []int16 {
 	from, to := 0.25*float64(rate), 3.4*float64(rate) // where it roars evenly
 	to = min(to, float64(len(x)-2))
 	if to-from < float64(rate)/2 {
@@ -43,7 +47,7 @@ func rumbleFrom(x []float32, rate int) []int16 {
 	}
 	n := int(rumbleLong * rumbleRate)
 	out := make([]float64, n)
-	step := rumbleSlow * float64(rate) / rumbleRate
+	step := slow * float64(rate) / rumbleRate
 	span := to - from
 	at := func(p float64) float64 { // the recording over and over, its ends laid over each other
 		p = math.Mod(p, span*0.8)
@@ -58,13 +62,13 @@ func rumbleFrom(x []float32, rate int) []int16 {
 		}
 		return read(p)
 	}
-	k := 1 - math.Exp(-2*math.Pi*rumbleCut/rumbleRate)
-	low, lower, slow, sum := 0.0, 0.0, 0.0, 0.0
+	k := 1 - math.Exp(-2*math.Pi*cut/rumbleRate)
+	low, lower, drift, sum := 0.0, 0.0, 0.0, 0.0
 	for i := range out {
 		low += k * (at(float64(i)*step) - low)
 		lower += k * (low - lower)
-		slow += 0.004 * (lower - slow) // nothing that only moves the speaker
-		out[i] = lower - slow
+		drift += 0.004 * (lower - drift) // nothing that only moves the speaker
+		out[i] = lower - drift
 		sum += out[i] * out[i]
 	}
 	loud := 0.16 / math.Max(math.Sqrt(sum/float64(n)), 1e-9)
@@ -98,7 +102,7 @@ func waveFile(pcm []int16, rate int) []byte {
 }
 
 // makeRumble does the work, beside the game.
-func makeRumble() chan []byte {
+func makeRumble(slow, cut float64) chan []byte {
 	out := make(chan []byte, 1)
 	go func() {
 		data, err := soundFiles.ReadFile(takeFile(sfxLiftoff, 0))
@@ -112,7 +116,7 @@ func makeRumble() chan []byte {
 			return
 		}
 		x := rl.LoadWaveSamples(w)
-		pcm := rumbleFrom(x, int(w.SampleRate))
+		pcm := rumbleFrom(x, int(w.SampleRate), slow, cut)
 		rl.UnloadWaveSamples(x)
 		rl.UnloadWave(w)
 		if pcm == nil {
@@ -158,6 +162,14 @@ func (a *App) soundBurn(alpha, frame float64) {
 	if len(a.burn.on) > 0 && a.frameDt > 0 {
 		want = a.burnLoud(alpha)
 	}
+	s.run(a, want, rumbleGain, frame, func() chan []byte { return makeRumble(rumbleSlow, rumbleCut) })
+}
+
+// run keeps s going, want loud (0..1, times gain), in a frame that took frame seconds. make makes the sound.
+func (s *engineSound) run(a *App, want, gain, frame float64, make func() chan []byte) {
+	if !a.audio.ok || want == 0 && s.level == 0 {
+		return
+	}
 	s.level += (want - s.level) * (1 - math.Exp(-frame*3.5))
 	if want == 0 && s.level < 0.004 {
 		s.level, s.wait = 0, 0
@@ -172,7 +184,7 @@ func (a *App) soundBurn(alpha, frame float64) {
 	}
 	if !s.ready {
 		if !s.asked {
-			s.asked, s.made = true, makeRumble()
+			s.asked, s.made = true, make()
 		}
 		select {
 		case file := <-s.made:
@@ -188,12 +200,11 @@ func (a *App) soundBurn(alpha, frame float64) {
 			return
 		}
 	}
-	gain := 1.0
 	if a.menuOn() {
-		gain = menuBattle
+		gain *= menuBattle
 	}
 	for i := range s.sounds {
-		rl.SetSoundVolume(s.sounds[i], float32(audioSFX*rumbleGain*gain*s.level*a.settings.Audio.Effects))
+		rl.SetSoundVolume(s.sounds[i], float32(audioSFX*gain*s.level*a.settings.Audio.Effects))
 	}
 	if s.wait -= frame; s.wait <= 0 {
 		rl.PlaySound(s.sounds[s.next])
