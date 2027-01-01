@@ -28,7 +28,7 @@ type Ram struct {
 func NewRam(start uint64, rate float64, from, to, dir mathx.Vec3, touch float64, sun bool) Ram {
 	r := Ram{Start: start, End: start, Dir: dir.Norm(), Touch: touch, Sun: sun}
 	r.Turn = wrap(azimuth(to) - azimuth(from))
-	came := r.across(from, to, 0.85).Sub(to).Norm()              // from the side that it will come from, around the sun
+	came := r.over(from, to, 0.85).Sub(to).Norm()                // from the side that it will come from, around the sun
 	if r.Via = came.Add(r.Dir).Norm(); came.Dot(r.Dir) < -0.95 { // right behind it: to one side or the other
 		if r.Via = came.ProjectOnPlane(r.Dir); r.Via.Len() < 1e-3 {
 			r.Via = r.Dir.AnyPerp()
@@ -89,10 +89,10 @@ func (r Ram) swing(way float64) float64 {
 	return float64(16 * float64(u*u) * float64((1-u)*(1-u)))
 }
 
-// ramTicks is how long a body takes for that much way: little more than half a minute for a moon that falls
+// ramTicks is how long a body takes for that much way: 25 seconds for a moon that falls
 // on its own planet, one to two and a half around the sun.
 func ramTicks(way, rate float64) uint64 {
-	return uint64(math.Round(float64(mathx.Clamp(27+way/400, 32, 165) * rate)))
+	return uint64(math.Round(float64(mathx.Clamp(20+way/380, 25, 160) * rate)))
 }
 
 // way is about how far it is from from to to, around the sun.
@@ -120,7 +120,7 @@ func (r Ram) At(from, to mathx.Vec3, done float64) mathx.Vec3 {
 		return to.Add(r.Dir.Scale(r.Touch))
 	}
 	s := r.gone(all, done)
-	rel := r.across(from, to, s).Sub(to)
+	rel := r.over(from, to, s).Sub(to)
 	if r.Aside != (mathx.Vec3{}) {
 		rel = rel.Add(r.Aside.Scale(r.swing(float64(all * s))))
 	}
@@ -149,8 +149,20 @@ func (r Ram) gone(all, done float64) float64 {
 	return float64(float64(done*done) * (even + float64((1-even)*done)))
 }
 
+// lift is how high above the other orbits it goes, at most.
+const lift = 2600
+
 // Clear is how far from its planet a moon that is sent off keeps, both measured from their skies.
 const Clear = 250
+
+// over is s of the way, above what circles the sun in between.
+func (r Ram) over(from, to mathx.Vec3, s float64) mathx.Vec3 {
+	p := r.across(from, to, s)
+	if r.Sun {
+		p.Y += float64(math.Min(float64(0.07*r.way(from, to)), lift) * float64(16*float64(s*s)*float64((1-s)*(1-s))))
+	}
+	return p
+}
 
 // across is s of the way from from to to, around the sun where there is one.
 func (r Ram) across(from, to mathx.Vec3, s float64) mathx.Vec3 {
