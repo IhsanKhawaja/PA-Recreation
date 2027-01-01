@@ -2870,5 +2870,5 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Titans:** 40,000 metal and 20,000 health, as ours. Flights of 8.7 and about 25 seconds were measured there; 2:30 was far too slow.
 - **Checked:** `TestRam`: 3,000 ways, never more than 11% slower than before for a moment, and that only on the longest. `TestRamFacesAhead`: after the turn never more than 3.5 degrees off its way, near and far. `TestBodyFrame`. The view from the moon, out into space and back, on film. On the M5 Pro the whole flight and the hit ran at 152 FPS or more on High and 514 on Low (the code before this change).
 - **What went wrong:** the first graph of the old flight showed that he was right: it went from 500 up to 890 and back to 500 a second in the last 20 seconds. The time had been spread evenly over a curve whose parts aren't equally long.
-- **Pictures:** `docs/screenshots/planet-engine-speed.png`
+- **Pictures:** `docs/screenshots/planet-engine-speed.png`, `-behind.jpg`, `-falling.jpg`
 - **How I steered / corrected the agent:** Ihsan: "Thrusters should point in the direction the moon or asteroid is moving at all times. It looks really akward.", "it makes sense for it to start slow but slow down a lot when it gets to the target seems odd, make sure it matches PAT too in terms of numbers and speed / travel time."
