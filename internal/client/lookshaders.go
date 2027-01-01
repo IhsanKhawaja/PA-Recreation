@@ -24,7 +24,7 @@ uniform vec4 shadowInfo;  // texel world size x2, map size, on
 uniform sampler2D detailMap; // R scratches, G blotches, B streaks, A fine bump
 uniform float time;
 uniform vec4 lampAt[8];   // explosions and muzzle flashes: place, reach
-uniform vec4 lampCol[8];
+uniform vec4 lampCol[8];  // and its softness (lamp.soft), squared
 uniform float lampN;
 
 const float PI = 3.14159265;
@@ -265,6 +265,7 @@ vec3 surface(Sky s, vec3 p, vec3 n, vec3 albedo, float metal, float rough, float
         if (w <= 0.0) continue;
         d *= inversesqrt(dd);
         float sp = pow(max(dot(n, normalize(V + d)), 0.0), mix(90.0, 6.0, rough));
+        if (lampCol[i].a > 0.0) w *= sqrt(lampCol[i].a / (lampCol[i].a + dd));
         c += (dif / PI * max(dot(n, d) * 0.8 + 0.2, 0.0) + f0 * sp * 0.6) * lampCol[i].rgb * w * w;
     }
     return c;
@@ -971,6 +972,14 @@ void main() {
     vec3 H = normalize(V + s.L);
     float nh = max(dot(n, H), 0.0);
     c += s.sun * shade * pow(nh, 420.0) * 7.0 * (0.05 + fres) * (1.0 - 0.8 * map);
+    for (int i = 0; i < 8; i++) { // a small sun on it (fallout.go)
+        if (float(i) >= lampN) break;
+        vec3 to = lampAt[i].xyz - fragPos;
+        float dd = dot(to, to), w = max(1.0 - dd / (lampAt[i].w * lampAt[i].w), 0.0);
+        if (lampCol[i].a <= 0.0 || w <= 0.0) continue;
+        to *= inversesqrt(dd);
+        c += lampCol[i].rgb * w * w * (body * (0.25 + 0.75 * max(dot(up, to), 0.0)) * lampCol[i].a / (lampCol[i].a + dd) + 0.12 * pow(max(dot(n, normalize(V + to)), 0.0), 90.0) * (0.05 + fres));
+    }
     float a = clamp(1.0 - exp(-depth * (0.55 + 1.6 * map)), 0.0, 1.0);
     a = max(a, fres);
 #ifndef LOW

@@ -47,7 +47,23 @@ func TestFalloutBeam(t *testing.T) {
 	}
 }
 
-// The line lies exactly where the sim's circle ends, over the ground, and the mesh follows hills.
+// The sun shines the same all the time, and goes out without a jump.
+func TestFalloutShine(t *testing.T) {
+	v := falloutView{radius: 150, opens: 1.25, lasts: 10}
+	was := 0.0
+	for v.t = 0; v.t <= 11.25; v.t += 0.02 {
+		now := v.shine()
+		if math.Abs(now-was) > 0.15 || (v.t > 0.3 && v.t < 10.2 && now != 1) {
+			t.Fatalf("at %.2f s it shines with %v, after %v", v.t, now, was)
+		}
+		was = now
+	}
+	if was > 1e-3 {
+		t.Errorf("it is still there at the end: %v", was)
+	}
+}
+
+// The line lies exactly where the sim's sphere ends, over hills too, and the mesh is on the ground.
 func TestFalloutCircle(t *testing.T) {
 	at, radius := mathx.V3(0.3, 0.8, 0.5).Norm().Scale(500), 150.0
 	hills := func(n mathx.Vec3, hint *int32) (mathx.Vec3, mathx.Vec3, bool) {
@@ -57,28 +73,45 @@ func TestFalloutCircle(t *testing.T) {
 	if len(r.Pos)/3 > math.MaxUint16 || len(r.UV)/2 != len(r.Pos)/3 || len(r.Nrm) != len(r.Pos) {
 		t.Fatalf("%d places, %d of them with a distance", len(r.Pos)/3, len(r.UV)/2)
 	}
-	veil := 0
-	for i := range len(r.Pos) / 3 {
-		p := at.Add(mathx.V3(float64(r.Pos[3*i]), float64(r.Pos[3*i+1]), float64(r.Pos[3*i+2])))
-		if got, want := 500*p.AngleTo(at), float64(r.UV[2*i])*radius; math.Abs(got-want) > 0.01 {
-			t.Fatalf("a place %v from the middle says %v", got, want)
-		}
-		ground, _, _ := hills(p.Norm(), nil)
-		if r.Nrm[3*i] == 1 {
-			veil++
-			if h := p.Len() - ground.Len(); math.Abs(h-float64(r.Nrm[3*i+1])*falloutVeil) > 0.01 || r.UV[2*i] != 1 {
-				t.Fatalf("the veil is %v high at %v", h, r.UV[2*i])
+	for j := range falloutSides + 1 {
+		low, high := math.Inf(1), 0.0
+		for k := range falloutRows + 1 {
+			i := j*(falloutRows+1) + k
+			p := at.Add(mathx.V3(float64(r.Pos[3*i]), float64(r.Pos[3*i+1]), float64(r.Pos[3*i+2])))
+			got := float64(r.UV[2*i]) * radius
+			if want := p.Dist(at); math.Abs(got-want) > 0.01 {
+				t.Fatalf("a place %v from the middle says %v", want, got)
 			}
-		} else if p.Dist(ground) > 0.01 {
-			t.Fatalf("%v off the ground", p.Dist(ground))
+			if ground, _, _ := hills(p.Norm(), nil); p.Dist(ground) > 0.01 {
+				t.Fatalf("%v off the ground", p.Dist(ground))
+			}
+			low, high = min(low, got), max(high, got)
 		}
-	}
-	if veil != 3*(falloutSides+1) {
-		t.Errorf("%d places in the veil", veil)
+		if low > radius-5 || high < radius+2 {
+			t.Fatalf("the band goes from %v to %v there", low, high)
+		}
 	}
 	for _, i := range r.Idx {
 		if int(i) >= len(r.Pos)/3 {
 			t.Fatal("a triangle of nothing")
+		}
+	}
+}
+
+// A round ball of radius 1 fits into the mesh that is drawn for it, which faces outward.
+func TestFalloutBall(t *testing.T) {
+	r := falloutBall(24, 48)
+	v := func(i uint16) mathx.Vec3 {
+		return mathx.V3(float64(r.Pos[3*i]), float64(r.Pos[3*i+1]), float64(r.Pos[3*i+2]))
+	}
+	for i := 0; i < len(r.Idx); i += 3 {
+		a, b, c := v(r.Idx[i]), v(r.Idx[i+1]), v(r.Idx[i+2])
+		n := b.Sub(a).Cross(c.Sub(a))
+		if n.Len() < 1e-7 { // at the poles
+			continue
+		}
+		if d := n.Norm().Dot(a); d < 0.9999 || d > 1.02 {
+			t.Fatalf("a side %v from the middle", d)
 		}
 	}
 }

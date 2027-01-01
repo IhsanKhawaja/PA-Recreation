@@ -29,7 +29,8 @@ type lookPost struct {
 	bloom                           rl.RenderTexture2D // the bright light, half the window's size, and with it mipmaps
 	aoFS, blurFS, brightFS, finalFS passShader
 	ready                           bool
-	noContact, noGlow               bool // what these leave behind is in ao and bloom: nothing
+	seen                            rl.RenderTexture2D // the scene's depth as it was, for what is drawn into the scene and reads it (seeDepth)
+	noContact, noGlow               bool               // what these leave behind is in ao and bloom: nothing
 }
 
 // sceneTarget is the light buffer the scene is drawn into.
@@ -119,6 +120,24 @@ func (p *lookPost) begin(scale float64) {
 	p.resize(int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight()), scale)
 	rl.BeginTextureMode(p.scene)
 	rl.ClearBackground(rl.Black)
+}
+
+// seeDepth copies the depth of what is drawn so far, and has it ready as unitDepth: a card can't read the one
+// that it is drawing with.
+func (p *lookPost) seeDepth() {
+	if p.seen.ID == 0 || p.seen.Texture.Width != p.w || p.seen.Texture.Height != p.h {
+		if p.seen.ID != 0 {
+			rl.UnloadRenderTexture(p.seen)
+		}
+		p.seen, _ = depthTarget(p.w, p.h) // High doesn't start on a card that can't (newLookRenderer)
+	}
+	const read, draw, depth = 0x8CA8, 0x8CA9, 0x100
+	rl.DrawRenderBatchActive()
+	rl.BindFramebuffer(read, p.scene.ID)
+	rl.BindFramebuffer(draw, p.seen.ID)
+	rl.BlitFramebuffer(0, 0, p.w, p.h, 0, 0, p.w, p.h, depth)
+	rl.EnableFramebuffer(p.scene.ID)
+	bindTexture(unitDepth, p.seen.Depth.ID)
 }
 
 // pass runs a full-screen shader into dst (nil = the window).
