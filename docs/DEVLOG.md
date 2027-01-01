@@ -2858,3 +2858,17 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Computers:** they save for three engines now, and wait up to 17 minutes for them. 16 matches on Stone Rain between Absurd players who start on different planets all ended (33.5 minutes on average, 53 at most): engines were begun in 15, six asteroids were sent off in 4 and four of them hit, the first at about 30 minutes (25 when one engine was enough). Hard and Relentless ones end their matches earlier, at about 23 minutes, and hardly begin any. No computer has sent a moon yet. The usual 40 matches are the same as on main, to the byte.
 - **Pictures:** `docs/screenshots/planet-engine-moon-six.jpg`, `-across.jpg`, `-smash-high.jpg`, filmed on the M5 Pro on High
 - **How I steered / corrected the agent:** Ihsan: "Make it 3 for asteroids and 5 - 7 for moons depending on size", "It also seems rather slow for one so close, do a test of someone firing one from a moon orbiting a different planet, to another planet across the sun."
+
+## 2027-01-01 08:45 — Engines at the back, and no braking
+- **Session/branch:** sim/planet-smashing (cloud thread), filmed and timed on the Mac
+- **Asked for:** Ihsan on the second clip: engines that always push from behind, a flight that doesn't slow down near its target, and Titans' numbers and times.
+- **What was built:**
+  - The body turns. It swings its engines behind it in the first seconds and follows every bend (`flight.Ram.Facing`). Everything on it turns along, because it isn't told: the client sees the whole system from a frame that turns with a body (`client/bodyturn.go`), so on the moon the sky goes by, and its shadows move.
+  - Its speed follows the length of its way now, and only grows. 12 seconds for a close moon, 52 across the sun, at most 55.
+  - It hits the picked place, or one up to 63 degrees around from where it comes from. To get at the far side it turned around behind the planet before, which was where it braked.
+  - Engines at work are drawn from space, too.
+- **Titans:** 40,000 metal and 20,000 health, as ours. Flights of 8.7 and about 25 seconds were measured there; 2:30 was far too slow.
+- **Checked:** `TestRam`: 3,000 ways, never more than 11% slower than before for a moment, and that only on the longest. `TestRamFacesAhead`: after the turn never more than 3.5 degrees off its way, near and far. `TestBodyFrame`. The view from the moon, out into space and back, on film. On the M5 Pro the whole flight and the hit ran at 152 FPS or more on High and 514 on Low (the code before this change).
+- **What went wrong:** the first graph of the old flight showed that he was right: it went from 500 up to 890 and back to 500 a second in the last 20 seconds. The time had been spread evenly over a curve whose parts aren't equally long.
+- **Pictures:** `docs/screenshots/planet-engine-speed.png`
+- **How I steered / corrected the agent:** Ihsan: "Thrusters should point in the direction the moon or asteroid is moving at all times. It looks really akward.", "it makes sense for it to start slow but slow down a lot when it gets to the target seems odd, make sure it matches PAT too in terms of numbers and speed / travel time."

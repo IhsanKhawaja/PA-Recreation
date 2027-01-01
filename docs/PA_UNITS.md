@@ -524,6 +524,8 @@ From players' guides and posts of Titans' makers (forums.planetaryannihilation.c
 
 - **Every body says how many it takes**, 1 to 25, or that nothing moves it. Here an asteroid takes 3 and a moon 5 to 7 by its size (Ihsan). Everybody sees each from its first stone.
 - **The order** is given in the view of the system: the body, the place on it, and off it goes. Allies' engines count together.
+- **How long it takes:** 8.7 and about 25 seconds in two launches that were measured in Titans (github.com/Quitch/ai-chat, issue 30), under a
+  minute everywhere by a player's word (2014). Ours: 12 to 55. It turns its engines behind it first, which Titans' doesn't.
 - **Both bodies end**, whatever their sizes, with all that is on them, above them and around them.
 - **On its way** nobody new can be sent there, but what is on its way arrives and who is there can leave.
 - **It is stopped** by destroying so many engines that too few are left, or by its owner. Then it goes around the sun where it is.

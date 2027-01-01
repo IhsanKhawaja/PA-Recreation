@@ -95,7 +95,10 @@ delete the row. Agents: add a row whenever you guess a number.
 | Two planets on one path: when they hit | as the creator says, 14:57 in Collision Course | Ihsan: "15 minutes ish" | In game |
 | Planet Engine: cost and health | 40,000 metal, 20,000 health, advanced fabricators | Titans' Halley (palobby.com/units/json) | In game |
 | Planet Engine: how many a body takes | 3 for an asteroid; for a moon 5 below radius 200, 6 below 250 and 7 above, all moons with ground in made-up systems; as the creator says elsewhere; none for planets | Ihsan: "3 for asteroids and 5 - 7 for moons depending on size"; the sizes are mine | In game |
-| A body on its way: how long it takes | 25 s for a close moon onto its own planet, 2:30 around the sun, never more than 2:40; nearly three times as fast at the end as on average when it is close, twice from far away | Ihsan found 75 s slow "for one so close"; the numbers are mine, I found none of Titans' | In game |
+| A body on its way: how long it takes | 12 s for a close moon onto its own planet, about 25 s to the next planet, 52 s across the sun, never more than 55; it sets off slowly and is two and a half times as fast when it hits as on average | Two launches in Titans were measured at 8.7 s and about 25 s (github.com/Quitch/ai-chat, issue 30), and a player of 2014 says that none takes a minute; how ours fits in between is mine | In game |
+| A body on its way: how it speeds up | slowly at first, then faster until it hits, never slower in between | Ihsan. In Titans it has its speed at once and then follows its orbit, as players tell | In game |
+| A body on its way: how it is turned | it swings its engines behind it in 2.5 to 6.6 s and keeps them there | Ihsan. Titans' makers wrote in 2013 that theirs often push another way, and would have liked to change that | In game |
+| A body on its way: where it can hit | up to 63 degrees around from the side that it comes from | Mine: farther around it would have to turn back at full speed | In game |
 | A body on its way: until when it can be stopped | until 5 s before it hits | Mine, as with the Worldbreaker | In game |
 | The landing phase before two planets meet | they stand still, so the 15 minutes begin with the match | Mine | In game |
 
