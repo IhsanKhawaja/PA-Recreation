@@ -65,11 +65,11 @@ func (s slip) off(tick uint64) (pos, vel mathx.Vec3) {
 	return s.vel.Scale(float64(x * k * k)), s.vel.Scale(float64(k * (k - float64(2*x)/slipFor)))
 }
 
-// around is where b is on its orbit at a tick, and how fast, against what it circles. One that has been sent off
-// has left it, and soon stops there.
+// around is where b is on its orbit at a tick, and how fast, against what it circles. A moon that has been sent off
+// has left its orbit, and soon stops there: it would be around its planet twice on the way.
 func (b *Body) around(tick uint64) (pos, vel mathx.Vec3) {
 	at := tick
-	if b.ram != nil && tick > b.ram.Start {
+	if b.ram != nil && b.Orbit.Parent != 0 && tick > b.ram.Start {
 		sec := float64(float64(tick-b.ram.Start) * TickDT)
 		pos, vel = b.Orbit.at(float64(b.ram.Start) + float64(flight.Ease(sec)*TickRate))
 	} else {

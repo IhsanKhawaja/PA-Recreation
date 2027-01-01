@@ -18,8 +18,10 @@ func TestRam(t *testing.T) {
 	for i := range 3000 {
 		to := some(9000 + 28000*rng.Float64())
 		from := some(9000 + 28000*rng.Float64())
-		if i%3 == 0 { // a moon of it
-			from = to.Add(some(1200 + 5000*rng.Float64()))
+		rel := some(1200 + 5000*rng.Float64())
+		moon := i%3 == 0 // of to
+		if moon {
+			from = to.Add(rel)
 		}
 		dir := mathx.V3(rng.NormFloat64(), rng.NormFloat64(), rng.NormFloat64()).Norm()
 		if i%7 == 0 {
@@ -38,10 +40,13 @@ func TestRam(t *testing.T) {
 			t.Fatalf("%d: it begins %v away from where it was", i, last.Dist(from))
 		}
 		for k := 1; k <= n; k++ {
-			f, g := turn(from, Ease(float64(k)/20)*20), turn(to, float64(k))
+			f, g := turn(from, float64(k)), turn(to, float64(k))
+			if moon {
+				f = g.Add(turn(rel, Ease(float64(k)/20)*20))
+			}
 			at := r.At(f, g, r.Done(float64(k)))
 			step := at.Dist(last)
-			if k > 1 && math.Abs(step-lastStep) > 0.15*lastStep+2 || step > 60 {
+			if k > 1 && math.Abs(step-lastStep) > 0.15*lastStep+2 || step > 75 {
 				t.Fatalf("%d: a step of %.1f after one of %.1f, %d of %d (from %v to %v, %v)", i, step, lastStep, k, n, from, to, dir)
 			}
 			if d := at.Dist(g); d < touch-1e-6 {
