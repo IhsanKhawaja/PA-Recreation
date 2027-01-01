@@ -2839,7 +2839,7 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
   - A line at the top counts down for everybody, for engines under construction, bodies on their way and planets that meet. An alert when one is sent, stopped, a minute away, and when an asteroid is in reach.
   - Two planets on one path really meet now (Collision Course: 14:57). They stand still while everybody looks for a place to land, so the time begins with the match. Whoever is left on both has tied.
 - **What went wrong:** my helpers built the creator's page and the computer players a second time, because I waited for them and didn't see that two other threads had been given them. The first flight paths jumped where a body swung around its target, and some were five times as fast as the rest: the side it arrives on is now worked out around the sun. And for an instant between the crash and the flash both planets were missing.
-- **Checked:** CHECKED_HERE
+- **Checked:** the full tests, vet and gofmt (they found one product in the computer players that could round differently between machines, fixed). The usual 40 matches are the same to the byte as on main, and 84 with belts and movable moons all ended, after 17 to 56 minutes (entry of 03:10). Filmed with real mouse and key input: aiming, launch, flight, smash, and a crash on a shared path. Only with software drawing, and nobody has played it by hand
 - **Guesses:** in `ASKS.md`.
 - **Not known:** how it feels in a hand, how fast two breaking planets are on a real graphics card (each costs what the Worldbreaker's does), and how the engines sound on a speaker.
 - **Pictures:** `docs/screenshots/planet-engine-*.jpg` (`-demo-engine`)
