@@ -12,29 +12,35 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// What a Drone Burner leaves (Snapshot.Fallouts, sim/fallout.go): a circle of ground that radiates,
-// and a beam of light out of its middle that goes up through the sky. Whoever is inside of the
-// line is hurt, so the line lies exactly where the circle ends, in every quality and whatever the
-// effects are set to. Inside it is a clock: one piece of band for each second that is left, which
-// go out one after the other.
+// What a Drone Burner leaves (Snapshot.Fallouts, sim/fallout.go): "a mini blue sun, not radiation on the ground but
+// blinding light constant emitting in a sphere from detonation point", and a beam of light out of it that goes up
+// through the sky. Whoever is in the sphere is hurt, so its skin lies exactly where it ends, and so does the line where
+// it cuts the ground, in every quality and whatever the effects are set to. The line is a clock too: it is
+// bright for as much of its round as there is time left.
 //
-// It is two draws each. The circle is a mesh made once, on the ground as it is drawn, whose
-// shader knows how far from the middle it is. The beam is a hull around a line, and its shader works
-// out how close to that line the eye looks. All of it follows from the snapshots alone, so it is right in
-// a pause, a replay and for who comes in late. Dust, motes and light are lookFX's (fallouts).
+// Each is four draws: the line, a mesh made once; the light in the air, a ball the size of the sphere whose shader adds up
+// what shines along the way the eye looks; the sun in the middle of it; and the beam, a hull around a line,
+// whose shader works out how close to that line the eye looks. On High a fifth casts shadows away from it. It lights
+// the land, the sea and the units as a lamp of lookFX's (fallouts), and nothing of it flickers. All of it follows from the snapshots
+// alone, so it is right in a pause, a replay and for who comes in late.
 
 const (
-	falloutRings = 32   // of the mesh, from the middle to the line
+	falloutRows  = 8    // of the line's mesh, across
 	falloutSides = 200  // and around it
-	falloutOver  = 4.0  // how far the line's glow reaches beyond it
-	falloutVeil  = 58.0 // how high the veil over the line is
+	falloutEdge  = 11.0 // how far it reaches in from the line
+	falloutOver  = 4.0  // and out
+
+	sunSize  = 19.0 // the radius of the sun itself
+	sunHigh  = 17.0 // its middle over the ground
+	sunSoft  = 42.0 // as if its light came from a ball of this size
+	sunReach = 2.3  // how far it lights things, in the sphere's radii
 
 	beamCore = 5.0    // the radius of the beam's bright middle, once the explosion is over
 	beamWide = 13.0   // and of what swirls around it
 	beamHigh = 3400.0 // where it ends, far above whatever is in orbit
 	beamHull = 4.0    // the hull around it, in beamWide
-	// From afar it is never drawn smaller than this, in pixels.
-	beamLeastPx, beamLeastHighPx = 2.2, 80.0
+	// From afar they are never drawn smaller than this, in pixels.
+	beamLeastPx, beamLeastHighPx, sunLeastPx = 2.2, 80.0, 4.0
 )
 
 var colBurner = [3]float32{0.30, 0.62, 1.0}
@@ -55,11 +61,14 @@ func (v *falloutView) left() float64 { return mathx.Clamp(v.opens+v.lasts-v.t, 0
 // share is how much of its time is left, 1 to 0.
 func (v *falloutView) share() float64 { return v.left() / max(v.lasts, 1e-9) }
 
-// front is how far the circle has opened, 0 to 1.
+// shine is how bright the sun is, 0 to 1: the same all the time, until it goes out in its last second.
+func (v *falloutView) shine() float64 { return smoothstep(0, 0.25, v.t) * smoothstep(0, 1, v.left()) }
+
+// front is how far the sphere has opened, 0 to 1.
 func (v *falloutView) front() float64 { return mathx.Clamp(v.t/max(v.opens, 1e-9), 0, 1) }
 
 // beam is how wide and how bright the beam is, against what it is once the explosion is over. It gets
-// thinner all the time, and is gone with the circle.
+// thinner all the time, and is gone with the sun.
 func (v *falloutView) beam() (wide, power float64) {
 	rise := smoothstep(0, 0.15, v.t)
 	end := smoothstep(0, 0.6, v.left())
@@ -85,9 +94,13 @@ func falloutViews(s *protocol.Snapshot, alpha, tick float64, out []falloutView) 
 type falloutFX struct {
 	on      []falloutView
 	clock   float64
-	floor   *falloutShader
+	line    *falloutShader
+	air     *falloutShader
+	sun     *falloutShader
 	beam    *falloutShader
+	shade   *falloutShader // the shadows, on High only
 	hull    lookMesh
+	ball    lookMesh
 	failed  bool
 	circles map[protocol.WaveID]lookMesh
 	sound   engineSound // enginesound.go
@@ -111,22 +124,14 @@ func (a *App) stepFallouts(alpha, frame float64) {
 	a.soundFallouts(alpha, frame)
 }
 
-// drawFallouts draws the circles and then the beams. Call it after everything solid and everything that
-// is see-through.
+// drawFallouts draws them. Call it after everything solid and everything that is see-through.
 func (a *App) drawFallouts(alpha float64) {
 	f := &a.fallout
 	if len(f.on) == 0 || f.failed {
 		return
 	}
-	if f.floor == nil {
-		f.floor, f.beam = newFalloutShader(falloutVS, falloutFS, a.quality), newFalloutShader(beamVS, beamFS, a.quality)
-		if f.floor == nil || f.beam == nil {
-			f.failed = true
-			return
-		}
-		h := beamHullOf(24)
-		f.hull = uploadRough(&h, nil)
-		f.circles = map[protocol.WaveID]lookMesh{}
+	if f.line == nil && !f.load(a.quality) {
+		return
 	}
 	c3 := a.camera3D()
 	cam, front := mvec(c3.Position), mvec(c3.Target).Sub(mvec(c3.Position)).Norm()
@@ -134,6 +139,25 @@ func (a *App) drawFallouts(alpha float64) {
 	over := right.Cross(front)
 	tall := 2 * math.Tan(float64(c3.Fovy)*math.Pi/360) / float64(max(rl.GetScreenHeight(), 1)) // a pixel one unit away
 	rl.DrawRenderBatchActive()
+	if a.quality == QualityHigh {
+		a.look.post.seeDepth()
+	}
+	if f.shade != nil && effects.on(effContact) && effects.on(effLights) {
+		rl.BeginBlendMode(rl.BlendAlphaPremultiply)
+		rl.DisableDepthMask()
+		rl.DisableDepthTest()
+		for i := range f.on {
+			v := &f.on[i]
+			if v.body != a.focus || v.shine() <= 0 {
+				continue
+			}
+			s, mid := f.shade, a.bodyPos(v.body, alpha).Add(v.at)
+			s.set("sun", v3f(v.at.Norm().Scale(sunHigh))...)
+			s.set("shine", float32(v.shine()*v.front()))
+			f.drawBall(s, mid, sunReach*v.radius, cam, front)
+		}
+		rl.EnableDepthTest()
+	}
 	rl.BeginBlendMode(rl.BlendAlphaPremultiply)
 	rl.DisableDepthMask()
 	rl.DisableBackfaceCulling()
@@ -149,14 +173,12 @@ func (a *App) drawFallouts(alpha float64) {
 			mesh = uploadRough(&r, nil)
 			f.circles[v.id] = mesh
 		}
-		s, mid := f.floor, a.bodyPos(v.body, alpha).Add(v.at)
+		s, mid := f.line, a.bodyPos(v.body, alpha).Add(v.at)
 		s.set("eye", v3f(cam.Sub(mid))...)
-		s.set("up", v3f(v.at.Norm())...)
 		s.set("reach", float32(v.radius))
 		s.set("open", float32(v.front()))
 		s.set("left", float32(v.left()))
 		s.set("lasts", float32(v.lasts))
-		s.set("clock", float32(f.clock))
 		rl.DrawMesh(mesh.parts[0], s.mat.Material, toMatrix(affine{X: mathx.V3(1, 0, 0), Y: mathx.V3(0, 1, 0), Z: mathx.V3(0, 0, 1), T: mid}))
 	}
 	rl.EnableBackfaceCulling()
@@ -214,61 +236,137 @@ func (a *App) drawFallouts(alpha float64) {
 			rl.BeginBlendMode(rl.BlendAlphaPremultiply)
 		}
 	}
+	for i := range f.on { // the sun, and its light in the air
+		v := &f.on[i]
+		shine, up := v.shine(), v.at.Norm()
+		if shine <= 0 {
+			continue
+		}
+		mid := a.bodyPos(v.body, alpha).Add(v.at)
+		sun := mid.Add(up.Scale(sunHigh))
+		swell := 1 + 0.9*math.Exp(-2*v.t)
+		size := max(sunSize*swell*(0.3+0.7*shine), sunLeastPx*tall*sun.Dist(cam))
+		s := f.sun
+		s.set("eye", v3f(cam.Sub(sun).Scale(1/size))...)
+		s.set("clock", float32(f.clock))
+		s.set("shine", float32(shine))
+		f.drawBall(s, sun, size, cam, front)
+		s = f.air
+		s.set("sun", v3f(up.Scale(sunHigh))...)
+		s.set("middle", v3f(v.at.Neg())...)
+		s.set("right", v3f(right)...)
+		s.set("over", v3f(over)...)
+		s.set("clock", float32(f.clock))
+		s.set("shine", float32(shine))
+		s.set("size", float32(size))
+		f.drawBall(s, mid, v.radius*max(v.front(), 0.05), cam, front)
+	}
 	rl.DrawRenderBatchActive()
 	rl.EnableDepthMask()
 	rl.EndBlendMode()
 }
 
-// falloutCircle is the mesh of a circle around at whose line is radius away over the ground, and
-// the veil that stands on it. Places are from at, along the body's axes. UV is how far out a place is, in
-// radii, and how far around; the normal's x is 1 on the veil, and its y how high up that.
+// load makes what they are drawn with.
+func (f *falloutFX) load(q Quality) bool {
+	f.line, f.beam = newFalloutShader(falloutVS, falloutFS, q), newFalloutShader(beamVS, beamFS, q)
+	f.air, f.sun = newFalloutShader(ballVS, airFS, q), newFalloutShader(ballVS, sunFS, q)
+	if f.line == nil || f.beam == nil || f.air == nil || f.sun == nil {
+		f.failed = true
+		return false
+	}
+	if q == QualityHigh {
+		f.shade = newFalloutShader(ballVS, shadeFS, q) // without it there are no shadows
+	}
+	h, b := beamHullOf(24), falloutBall(24, 48)
+	f.hull, f.ball = uploadRough(&h, nil), uploadRough(&b, nil)
+	f.circles = map[protocol.WaveID]lookMesh{}
+	return true
+}
+
+// drawBall draws the ball of this size around mid with s: what of it faces cam, or from inside of it its far side.
+func (f *falloutFX) drawBall(s *falloutShader, mid mathx.Vec3, size float64, cam, front mathx.Vec3) {
+	s.set("at", v3f(cam.Sub(mid))...)
+	s.set("front", v3f(front)...)
+	s.set("reach", float32(size))
+	s.set("lens", float32(rl.GetCullDistanceNear()), float32(rl.GetCullDistanceFar()))
+	inside := cam.Dist(mid) < 1.06*size+2
+	if inside {
+		rl.DisableDepthTest()
+		rl.SetCullFace(0)
+	}
+	rl.DrawMesh(f.ball.parts[0], s.mat.Material, toMatrix(affine{X: mathx.V3(size, 0, 0), Y: mathx.V3(0, size, 0), Z: mathx.V3(0, 0, size), T: mid}))
+	if inside {
+		rl.SetCullFace(1)
+		rl.EnableDepthTest()
+	}
+}
+
+// falloutCircle is the mesh of the line where a sphere around at cuts the ground, and of a band along it. Places are
+// from at, along the body's axes. UV is how far from at a place is, in radii, and how far around.
 func falloutCircle(ground func(mathx.Vec3, *int32) (mathx.Vec3, mathx.Vec3, bool), at mathx.Vec3, radius float64) lookgen.Rough {
 	var r lookgen.Rough
 	up, far := at.Norm(), at.Len()
 	side := up.AnyPerp().Norm()
 	across := up.Cross(side)
 	hint := int32(-1)
-	vertex := func(p mathx.Vec3, u, v, veil, h float64) {
-		p = p.Sub(at)
-		r.Pos = append(r.Pos, float32(p.X), float32(p.Y), float32(p.Z))
-		r.UV = append(r.UV, float32(u), float32(v))
-		r.Nrm = append(r.Nrm, float32(veil), float32(h), 0)
-		r.Col = append(r.Col, 255, 255, 255, 255)
-	}
-	place := func(u float64, j int) mathx.Vec3 {
+	place := func(d float64, j int) mathx.Vec3 { // d over the ground
 		s, c := math.Sincos(2 * math.Pi * float64(j%falloutSides) / falloutSides)
-		a := u * radius / far
+		a := d / far
 		n := up.Scale(math.Cos(a)).Add(side.Scale(c).Add(across.Scale(s)).Scale(math.Sin(a)))
 		if p, _, ok := ground(n, &hint); ok {
 			return p
 		}
 		return n.Scale(far)
 	}
-	row := func(k, j int) uint16 { return uint16(k*(falloutSides+1) + j) }
-	strip := func(k int) {
-		for j := range falloutSides {
-			r.Idx = append(r.Idx, row(k, j), row(k+1, j), row(k+1, j+1), row(k, j), row(k+1, j+1), row(k, j+1))
+	for j := range falloutSides + 1 {
+		in, out := 0.5*radius, 1.1*radius // the last place the ground is in the sphere, or as good as
+		for range 14 {
+			if d := (in + out) / 2; place(d, j).Dist(at) < radius {
+				in = d
+			} else {
+				out = d
+			}
+		}
+		for k := range falloutRows + 1 {
+			p := place(in-falloutEdge+(falloutEdge+falloutOver)*float64(k)/falloutRows, j)
+			d := p.Sub(at)
+			r.Pos = append(r.Pos, float32(d.X), float32(d.Y), float32(d.Z))
+			r.UV = append(r.UV, float32(d.Len()/radius), float32(j)/falloutSides)
+			r.Nrm = append(r.Nrm, 0, 1, 0)
+			r.Col = append(r.Col, 255, 255, 255, 255)
 		}
 	}
-	for k := range falloutRings + 2 {
-		u := float64(k) / falloutRings
-		if k > falloutRings {
-			u = 1 + falloutOver/radius
-		}
-		for j := range falloutSides + 1 {
-			vertex(place(u, j), u, float64(j)/falloutSides, 0, 0)
-		}
-		if k <= falloutRings {
-			strip(k)
+	const w = falloutRows + 1
+	for j := range uint16(falloutSides) {
+		for k := range uint16(falloutRows) {
+			i := j*w + k
+			r.Idx = append(r.Idx, i, i+1, i+w+1, i, i+w+1, i+w)
 		}
 	}
-	for k, h := range []float64{0, 0.35, 1} {
-		for j := range falloutSides + 1 {
-			p := place(1, j)
-			vertex(p.Add(p.Norm().Scale(h*falloutVeil)), 1, float64(j)/falloutSides, 1, h)
+	return r
+}
+
+// falloutBall is a ball with a radius of a little over 1, so that none of its sides cuts into a round one.
+func falloutBall(rows, sides int) lookgen.Rough {
+	var r lookgen.Rough
+	out := 1 / (math.Cos(math.Pi/float64(sides)) * math.Cos(math.Pi/float64(2*rows)))
+	for k := range rows + 1 {
+		y, q := math.Sincos(math.Pi * (float64(k)/float64(rows) - 0.5))
+		for i := range sides + 1 {
+			s, c := math.Sincos(2 * math.Pi * float64(i%sides) / float64(sides))
+			r.Pos = append(r.Pos, float32(out*q*s), float32(out*y), float32(out*q*c))
+			r.Nrm = append(r.Nrm, 0, 1, 0)
+			r.UV = append(r.UV, 0, 0)
+			r.Col = append(r.Col, 255, 255, 255, 255)
 		}
-		if k < 2 {
-			strip(falloutRings + 2 + k)
+	}
+	w := sides + 1
+	for k := range rows {
+		for i := range sides {
+			a := k*w + i
+			for _, n := range [6]int{a, a + 1, a + w + 1, a, a + w + 1, a + w} {
+				r.Idx = append(r.Idx, uint16(n))
+			}
 		}
 	}
 	return r
@@ -311,19 +409,11 @@ float noise(vec2 p) {
 const falloutVS = `#version 330
 in vec3 vertexPosition;
 in vec2 vertexTexCoord;
-in vec3 vertexNormal;
 uniform mat4 mvp;
 uniform vec3 eye;
-uniform vec3 up;
 out vec2 uv;
-out vec2 veil;
-out float facing;
 void main() {
     uv = vertexTexCoord;
-    vec3 look = eye - vertexPosition, out1 = vertexPosition - up * dot(vertexPosition, up);
-    look -= up * dot(look, up);
-    facing = abs(dot(look, out1)) / max(length(look) * length(out1), 1e-4);
-    veil = vertexNormal.xy;
     gl_Position = mvp * vec4(vertexPosition, 1.0);
     vec3 to = eye - vertexPosition; // test its depth from in front, or dips in the ground cut it
     float far = max(length(to), 1e-3);
@@ -332,62 +422,150 @@ void main() {
 }
 `
 
+// falloutFS is the line where the sphere cuts the ground.
 const falloutFS = `#version 330
 in vec2 uv;
-in vec2 veil;
-in float facing;
 uniform float reach;
 uniform float open;
 uniform float left;
 uniform float lasts;
+out vec4 finalColor;
+void main() {
+    float last = smoothstep(0.0, 0.25, left), e = (1.0 - uv.x) * reach, px = max(fwidth(e), 1e-3);
+    // The line: its outer edge is where the sphere ends. It goes out behind the clock's hand.
+    float w = max(1.7, 2.2 * px), lit = step(uv.y * lasts, left);
+    float line = clamp((0.5 * w - abs(e - 0.5 * w)) / px + 0.5, 0.0, 1.0);
+    float glow = exp(-abs(e - 0.5 * w) / (1.4 * w)) * smoothstep(-4.0, -1.5, e) * smoothstep(11.0, 7.0, e);
+    vec3 emit = mix(vec3(0.06, 0.26, 0.70), vec3(0.62, 0.90, 1.15), lit) * line + vec3(0.04, 0.25, 0.90) * glow * (0.20 + 0.45 * lit);
+    emit *= last * (0.35 + 0.65 * open);
+    float a = max(line * 0.85, glow * 0.30) * last;
+    finalColor = vec4(OUT, a);
+}
+`
+
+// ballVS is for what is worked out along the way the eye looks, inside of a ball.
+const ballVS = `#version 330
+in vec3 vertexPosition;
+uniform mat4 mvp;
+uniform float reach;
+uniform vec3 at;   // the eye, from the middle of the ball
+out vec3 dir;
+void main() {
+    dir = vertexPosition * reach - at;
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}
+`
+
+// airFS is the light in the air: as much of it as shines toward the eye between where it looks into the
+// sphere and the ground. It is blinding near the sun, thin near the skin, and nothing outside.
+const airFS = `#version 330
+in vec3 dir;
+uniform vec3 at;
+uniform float reach;
+uniform vec3 sun;    // its middle
+uniform vec3 middle; // the body's
+uniform vec3 right;
+uniform vec3 over;
+uniform vec3 front;
+uniform vec2 lens;   // near, far
+uniform float size;  // of the sun
+uniform float shine;
+uniform float clock;
+uniform sampler2D depthTex;
+out vec4 finalColor;
+NOISE
+void main() {
+    vec3 d = normalize(dir);
+    float b = dot(at, d), h2 = dot(at, at) - b * b, R2 = reach * reach;
+    float h = sqrt(max(h2, 0.0)), px = max(fwidth(h), 1e-3), in1 = clamp((reach - h) / px + 0.5, 0.0, 1.0);
+    if (in1 <= 0.0) discard;
+    float half1 = sqrt(max(R2 - h2, 0.0)), t0 = max(-b - half1, 0.0), t1 = -b + half1;
+    float whole = t1;
+    DEPTH
+    if (t1 <= t0) discard;
+    // What a light that gets weaker with the square of the distance leaves along a line, less what it has at the skin.
+    vec3 o = at - sun;
+    float c = dot(o, d), s = sqrt(max(dot(o, o) - c * c, 0.0) + size * size * 0.55);
+    float g = max((atan((t1 + c) / s) - atan((t0 + c) / s)) / s - (t1 - t0) / (R2 + size * size), 0.0);
+    // Rays, which turn slowly, and light that runs outward: it never stops shining.
+    vec3 q = o - d * c;
+    float far = length(q);
+    vec2 w = vec2(dot(q, right), dot(q, over)) / max(far, 1e-3);
+    float ray = noise(w * 7.0 + clock * 0.13 + 20.0) * noise(w * 23.0 - clock * 0.21 + 50.0) * 2.0;
+    float run = noise(vec2(far * 0.060 - clock * 1.9, 4.0 + 1.5 * w.x));
+    g *= 1.0 + smoothstep(size, 3.0 * size, far) * (0.75 * ray - 0.32 + 0.35 * (run - 0.5));
+    float skin = t1 < whole ? 0.0 : 1.0; // seen against the sky it has a rim
+    float rim = pow(h / reach, 26.0) * 0.30 * (0.5 + 0.5 * skin) + pow(h / reach, 5.0) * 0.045;
+    float veil = (t1 - t0) / (2.0 * reach) * 0.050;
+    g *= shine; rim *= shine; veil *= shine;
+    LIGHT
+    finalColor *= in1;
+}
+`
+
+// sunFS is the sun itself: white-hot, and blue around its edge.
+const sunFS = `#version 330
+in vec3 dir;
+uniform vec3 eye;    // from its middle, in its radii
+uniform float shine;
 uniform float clock;
 out vec4 finalColor;
 NOISE
-float ridge(vec2 p) { float n = 1.0 - abs(2.0 * noise(p) - 1.0); n *= n; n *= n; return n * n; }
 void main() {
-    float around = uv.y * 6.2831853, power = left / lasts, last = smoothstep(0.0, 0.25, left);
-    vec3 emit;
-    float a = 0.0;
-    if (veil.x > 0.5) { // light that stands on the line
-        float h = veil.y, s = uv.y * 6.2831853 * reach;
-        float n = noise(vec2(s * 0.34, h * 1.6 - clock * 0.7)) * 0.5 + noise(vec2(s * 0.09, h * 3.0 - clock * 1.1)) * 0.5;
-        float f = (1.0 - h) * (1.0 - h);
-        emit = vec3(0.05, 0.30, 1.0) * f * (0.10 + 0.75 * n * n + 0.35 * exp(-h * 14.0)) * (0.35 + 0.65 * power) * smoothstep(0.75, 1.0, open) * last;
-        emit *= smoothstep(0.02, 0.45, facing); // no hard end where it curves away
-    } else {
-        float d = uv.x * reach, e = reach - d, px = max(fwidth(d), 1e-3);
-        // The line: its outer edge is where the circle ends.
-        float w = max(1.5, 2.0 * px);
-        float line = clamp((0.5 * w - abs(e - 0.5 * w)) / px + 0.5, 0.0, 1.0);
-        float shade = exp(-abs(e - 1.5 * w) / (1.6 * w)) * smoothstep(-4.0, -1.0, e);
-        // The clock.
-        float from = 2.4 * w, band = max(2.6, 2.6 * px), sec = uv.y * lasts;
-        float gap = min(fract(sec), 1.0 - fract(sec)) / lasts * 6.2831853 * reach;
-        float piece = clamp((0.5 * band - abs(e - from - 0.5 * band)) / px + 0.5, 0.0, 1.0) * smoothstep(1.2, 2.0 + px, gap) * step(1.0, open);
-        float lit = step(sec, left);
-        // The ground inside.
-        vec2 q = d * vec2(cos(around), sin(around));
-        float m = smoothstep(open * reach + 1.0, open * reach - 9.0, d);
-        vec2 bent = q * 0.040 + 2.1 * vec2(noise(q * 0.021 + clock * 0.13), noise(q * 0.021 + 17.0 - clock * 0.11));
-        float vein = ridge(bent + clock * 0.03) + 0.55 * ridge(bent * 2.7 - clock * 0.05 + 9.0);
-        float mist = noise(q * 0.016 - clock * 0.16) * 0.6 + noise(q * 0.05 + clock * 0.21) * 0.4;
-        float beat = fract(clock * 0.5), ring = exp(-pow((d - beat * reach) / 7.0, 2.0)) * (1.0 - beat);
-        float live = (0.48 + 0.52 * power) * (0.88 + 0.12 * sin(clock * 6.2831853));
-        float edge = smoothstep(70.0, 0.0, e);
-        emit = vec3(0.02, 0.15, 0.80) * (0.16 + 0.34 * mist * mist + 0.30 * edge * edge) + vec3(0.08, 0.46, 1.25) * vein * (0.30 + 0.60 * mist) + vec3(0.05, 0.35, 1.0) * ring * 0.34;
-        emit += vec3(0.45, 0.80, 1.5) * exp(-d / 13.0) * 1.3;
-        emit *= live * m * last;
-        a = m * last * (0.30 + 0.14 * edge);
-        a = max(a, shade * 0.72 * last);
-        emit *= 1.0 - 0.8 * shade;
-        float front = exp(-abs(d - open * reach) / 4.0) * step(open, 0.999);
-        emit += vec3(0.35, 0.75, 1.5) * front * 1.2;
-        emit = mix(emit, vec3(0.30, 0.80, 1.35), line * (open < 1.0 ? 0.6 : 1.0) * last);
-        emit = mix(emit, lit > 0.5 ? vec3(0.62, 0.92, 1.15) : vec3(0.02, 0.10, 0.34), piece * last * (lit > 0.5 ? 0.95 : 0.6));
-        a = max(a, max(line, piece * (lit > 0.5 ? 1.0 : 0.7)) * last);
-        emit += vec3(0.04, 0.25, 0.9) * exp(-abs(e) / (2.2 + 1.5 * px)) * step(e, 0.0) * 0.6 * last * smoothstep(-4.0, -3.0, e);
+    vec3 d = normalize(dir);
+    float b = dot(eye, d), h2 = dot(eye, eye) - b * b, h = sqrt(max(h2, 0.0)), px = max(fwidth(h), 1e-4);
+    float in1 = clamp((1.0 - h) / px + 0.5, 0.0, 1.0);
+    if (in1 <= 0.0) discard;
+    vec3 n = eye - d * (b + sqrt(max(1.0 - h2, 0.0)));
+    float face = sqrt(max(1.0 - h2, 0.0));
+    float boil = noise(n.xy * 4.0 + vec2(clock * 0.5, n.z * 3.0)) * 0.6 + noise(n.zx * 9.0 - vec2(clock * 0.7, n.y * 4.0)) * 0.4;
+    float hot = clamp(face * 1.15 + 0.25 * boil, 0.0, 1.0);
+    SUN
+    finalColor = vec4(emit * in1, in1);
+}
+`
+
+// shadeFS takes the sun's light away again where something stands between it and a place: it goes from there toward
+// the sun and looks whether the picture's depth has anything in the way.
+const shadeFS = `#version 330
+in vec3 dir;
+uniform vec3 at;
+uniform vec3 front;
+uniform vec2 lens;
+uniform float reach;
+uniform vec3 sun;
+uniform float shine;
+uniform mat4 mvp;
+uniform sampler2D depthTex;
+out vec4 finalColor;
+float viewZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * lens.x * lens.y / (lens.y + lens.x - z * (lens.y - lens.x)); }
+void main() {
+    vec2 uv = gl_FragCoord.xy / vec2(textureSize(depthTex, 0));
+    float deep = textureLod(depthTex, uv, 0.0).r;
+    if (deep >= 1.0) discard;
+    vec3 d = normalize(dir);
+    float z = viewZ(deep);
+    vec3 p = at + d * (z / max(dot(d, front), 1e-3)), to = sun - p;
+    float dd = dot(to, to), w = max(1.0 - dd / (reach * reach), 0.0), far = sqrt(dd);
+    if (w <= 0.0 || far < 20.0) discard;
+    vec3 n = normalize(cross(dFdx(p), dFdy(p)));
+    if (dot(n, d) > 0.0) n = -n;
+    to /= far;
+    float E = 150.0 * w * w * 1764.0 / (1764.0 + dd) * smoothstep(-0.05, 0.20, dot(n, to)) * shine;
+    float share = E / (E + 1.1), shade = 0.0;
+    float go = min(far - 18.0, 95.0), jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    vec3 from = p + n * (0.25 + 0.0015 * z);
+    for (int i = 0; i < 26; i++) {
+        float k = (float(i) + jit + 0.15) / 26.0, t = go * k * k;
+        vec3 q = from + to * t;
+        vec4 c = mvp * vec4(q / reach, 1.0);
+        if (c.w <= 0.0) break;
+        vec2 x = c.xy / c.w * 0.5 + 0.5;
+        if (any(lessThan(x, vec2(0.0))) || any(greaterThan(x, vec2(1.0)))) break;
+        float behind = dot(q - at, front) - viewZ(textureLod(depthTex, x, 0.0).r);
+        if (behind > 0.10 + 0.0012 * z + 0.02 * t && behind < 9.0 + 0.10 * t) { shade = 1.0 - 0.75 * k; break; }
     }
-    finalColor = vec4(OUT, a);
+    finalColor = vec4(0.0, 0.0, 0.0, 0.86 * shade * share);
 }
 `
 
@@ -444,27 +622,47 @@ void main() {
 }
 `
 
-// falloutShader is one of the two, with its numbers by name.
+// falloutShader is one of them, with its numbers by name.
 type falloutShader struct {
 	rl.Shader
 	mat  borrowedMaterial
 	locs map[string]int32
 }
 
+// What the sources above leave open: where the ground is, and how light becomes color. Low knows the depth of nothing
+// and takes the ground for round; and it draws display colors, where High draws light for the film curve and the
+// glow to work on.
+const (
+	airDepthHigh = `float deep = textureLod(depthTex, gl_FragCoord.xy / vec2(textureSize(depthTex, 0)), 0.0).r, zz = deep * 2.0 - 1.0;
+    if (deep < 1.0) t1 = min(t1, 2.0 * lens.x * lens.y / (lens.y + lens.x - zz * (lens.y - lens.x)) / max(dot(d, front), 1e-3));`
+	airDepthLow = `vec3 m = at - middle; float mb = dot(m, d), mc = mb * mb - dot(m, m) + dot(middle, middle);
+    if (mc > 0.0 && -mb - sqrt(mc) > 0.0) t1 = min(t1, -mb - sqrt(mc));`
+	airLightHigh = `float G = g * 46.0;
+    vec3 light = vec3(0.004, 0.085, 1.0) * G * 1.25 + vec3(0.004, 0.10, 0.34) * G * G * 0.20 / (1.0 + 0.10 * G) + vec3(0.02, 0.22, 1.0) * (rim + veil);
+    finalColor = vec4(light, 1.0 - exp(-G * 0.75 - veil * 2.0));`
+	airLightLow = `float G = g * 46.0;
+    vec3 light = 1.0 - exp(-(vec3(0.05, 0.27, 1.0) * G * 0.75 + vec3(0.9) * G * G * 0.045 + vec3(0.06, 0.34, 1.0) * (rim * 1.5 + veil)));
+    finalColor = vec4(light, 1.0 - exp(-G * 0.50 - veil));`
+	sunLightHigh = `vec3 emit = mix(vec3(0.02, 0.5, 7.0), vec3(0.15, 1.3, 9.0), hot * hot) * (0.3 + 0.7 * shine);`
+	sunLightLow  = `vec3 emit = mix(vec3(0.42, 0.74, 1.0), vec3(0.95, 0.98, 1.0), smoothstep(0.1, 0.7, hot));`
+)
+
 func newFalloutShader(vs, fs string, q Quality) *falloutShader {
-	out := "min(emit, vec3(1.0))"
+	out, depth, light, sun := "min(emit, vec3(1.0))", airDepthLow, airLightLow, sunLightLow
 	if fs == beamFS {
 		out = "1.0 - exp(-sum * 0.85)"
 	}
 	white, cover := "1.0", "0.0"
-	if q == QualityHigh { // light, for the film curve and the glow to work on
+	if q == QualityHigh {
 		out = strings.NewReplacer("min(emit, vec3(1.0))", "(emit * emit * 0.55 + emit * 0.40) * vec3(0.35, 0.72, 1.15)", "1.0 - exp(-sum * 0.85)", "sum * vec3(0.10, 0.27, 0.62)").Replace(out)
 		white, cover = "0.35", "clamp((c * 0.9 + skin * 0.35) * min(power, 1.0) * up, 0.0, 0.9)" // against a bright sky it would only be white
+		depth, light, sun = airDepthHigh, airLightHigh, sunLightHigh
 	}
-	sh := rl.LoadShaderFromMemory(vs, strings.NewReplacer("NOISE", falloutNoise, "OUT", out, "WHITE", white, "COVER", cover).Replace(fs))
+	sh := rl.LoadShaderFromMemory(vs, strings.NewReplacer("NOISE", falloutNoise, "OUT", out, "WHITE", white, "COVER", cover, "DEPTH", depth, "LIGHT", light, "SUN", sun).Replace(fs))
 	if !rl.IsShaderValid(sh) || sh.ID == rl.GetShaderIdDefault() {
 		return nil
 	}
+	setSampler(sh, "depthTex", unitDepth)
 	return &falloutShader{Shader: sh, mat: newBorrowedMaterial(sh), locs: map[string]int32{}}
 }
 
@@ -475,7 +673,10 @@ func (s *falloutShader) set(name string, v ...float32) {
 		s.locs[name] = loc
 	}
 	kind := rl.ShaderUniformFloat
-	if len(v) == 3 {
+	switch len(v) {
+	case 2:
+		kind = rl.ShaderUniformVec2
+	case 3:
 		kind = rl.ShaderUniformVec3
 	}
 	rl.SetShaderValue(s.Shader, loc, v, rl.ShaderUniformDataType(kind))
@@ -483,19 +684,20 @@ func (s *falloutShader) set(name string, v ...float32) {
 
 // unload frees what they have on the graphics card.
 func (f *falloutFX) unload() {
-	for _, s := range []*falloutShader{f.floor, f.beam} {
+	for _, s := range []*falloutShader{f.line, f.air, f.sun, f.beam, f.shade} {
 		if s != nil {
 			s.mat.unload()
 			rl.UnloadShader(s.Shader)
 		}
 	}
-	if f.beam != nil && f.floor != nil {
+	if f.circles != nil {
 		f.hull.unload()
+		f.ball.unload()
 	}
 	for _, m := range f.circles {
 		m.unload()
 	}
-	f.floor, f.beam, f.circles, f.failed = nil, nil, nil, false
+	f.line, f.air, f.sun, f.beam, f.shade, f.circles, f.failed = nil, nil, nil, nil, nil, nil, false
 }
 
 // ---------------------------------------------------------------- around it
@@ -503,7 +705,7 @@ func (f *falloutFX) unload() {
 // cold reports whether what blew up leaves fallout: then its fire burns blue.
 func (a *App) cold(def protocol.DefID) bool { return a.catalog[def].FalloutRadius > 0 }
 
-// fallouts is what they stir up: the light that the beam throws on everything around, motes that it draws up, and
+// fallouts is what they do around them: the light that falls on everything, motes that are drawn in, and
 // a thin haze. Call it once a frame, after engineBurn, which clears the lights of the frame before.
 func (f *lookFX) fallouts(a *App, alpha, dt float64) {
 	defer f.as(rankBlast)()
@@ -514,9 +716,8 @@ func (f *lookFX) fallouts(a *App, alpha, dt float64) {
 		}
 		up, floor := v.at.Norm(), v.at.Len()
 		_, power := v.beam()
-		flicker := 0.93 + 0.07*math.Sin(a.fallout.clock*19+float64(v.id)) + 0.05*math.Sin(a.fallout.clock*47)
-		k := float32(7 * math.Min(power, 2.2) * flicker)
-		f.light(lamp{body: v.body, p: up.Scale(floor + 34), col: [3]float32{k * 0.22, k * 0.52, k}, reach: 1.25 * v.radius, life: burnLife})
+		k := float32(260 * v.shine() * (1 + 0.5*max(power-1, 0)))
+		f.light(lamp{body: v.body, p: up.Scale(floor + sunHigh + 4), col: [3]float32{k * 0.13, k * 0.44, k}, reach: sunReach * v.radius, soft: sunSoft, life: burnLife})
 		if dt <= 0 || v.left() < 1 || a.bodyPos(v.body, alpha).Add(v.at).Dist(a.camView().Pos) > 1500 {
 			continue
 		}

@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
+	"strconv"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -15,16 +16,22 @@ import (
 // TestBurnerTrials walks a Drone Burner, and a Reckoner for comparison, 400 to the middle of a
 // guarded advanced base, or of 20 Maulers, who do nothing but shoot: alone, behind an army, and while an army attacks
 // from the side. No computer player has a hand in it. Skipped unless ORBITFALL_BURNER_TRIALS is set.
+// ORBITFALL_BURNER_HEALTH tries the Drone Burner with another health.
 func TestBurnerTrials(t *testing.T) {
 	if os.Getenv("ORBITFALL_BURNER_TRIALS") == "" {
 		t.Skip("set ORBITFALL_BURNER_TRIALS to run")
+	}
+	if h, err := strconv.ParseFloat(os.Getenv("ORBITFALL_BURNER_HEALTH"), 64); err == nil {
+		d := defs.Get(defs.BotBurner)
+		defer func(old float64) { d.MaxHealth = old }(d.MaxHealth)
+		d.MaxHealth = h
 	}
 	const n = 20
 	for _, guard := range []string{"light", "typical", "army"} {
 		for _, how := range []string{"alone", "behind an army", "army from the side"} {
 			for _, def := range []protocol.DefID{defs.BotBurner, defs.VehicleNuke} {
 				for _, radar := range []bool{false, true} {
-					there, off, took, lost, secs, all := 0, 0.0, 0.0, 0.0, 0.0, 0.0
+					there, off, took, burnt, lost, secs, all := 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 					for seed := range n {
 						r := burnTrial(uint64(seed+1), def, how, radar, guard)
 						if r.there {
@@ -32,12 +39,13 @@ func TestBurnerTrials(t *testing.T) {
 						}
 						off += r.off
 						took += r.took
+						burnt += r.burnt
 						lost += r.lost
 						secs += r.secs
 						all += r.all
 					}
-					t.Logf("%-7s guard, %-18s %-10s radar %-5v: there %2d of %d, went off %3.0f from the middle on average after %2.0f s, took %5.0f metal of a base of %.0f (and %4.0f of its own side's)",
-						guard, how, def, radar, there, n, off/n, secs/n, took/n, all/n, lost/n)
+					t.Logf("%-7s guard, %-18s %-10s radar %-5v: there %2d of %d, went off %3.0f from the middle on average after %2.0f s, the blast took %5.0f metal of a base of %.0f and the ten seconds after it %5.0f more (and %4.0f of its own side's)",
+						guard, how, def, radar, there, n, off/n, secs/n, took/n, all/n, burnt/n, lost/n)
 				}
 			}
 		}
@@ -45,8 +53,8 @@ func TestBurnerTrials(t *testing.T) {
 }
 
 type trial struct {
-	there                      bool
-	off, took, lost, secs, all float64
+	there                             bool
+	off, took, burnt, lost, secs, all float64
 }
 
 func burnTrial(seed uint64, def protocol.DefID, how string, radar bool, guard string) (r trial) {
@@ -160,11 +168,15 @@ func burnTrial(seed uint64, def protocol.DefID, how string, radar bool, guard st
 		}
 		theirs, ours := metal(2), metal(1)
 		w.Step(cmds)
-		if w.Unit(bomb) == nil { // what the blast took; the radiation comes on top
+		if w.Unit(bomb) == nil { // what the blast took, and then the radiation
 			for range 2 * 20 {
 				w.Step(nil)
 			}
-			r.took, r.lost = theirs-metal(2), ours-metal(1)
+			r.took = theirs - metal(2)
+			for range 10 * 20 {
+				w.Step(nil)
+			}
+			r.burnt, r.lost = theirs-metal(2)-r.took, ours-metal(1)
 			break
 		}
 	}

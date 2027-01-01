@@ -1066,3 +1066,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **The Drone Burner** (Ihsan, 2027-01-01: "add an expensive unit, like the manhattan nuke tank but faster, more damage, less health [...] called the drone burner").
   - [x] 🔒 The unit, its order, the radiation and how radar finds it (`sim/fallout.go`, `sim/radar.go`). Network version 54.
   - [x] 👁 The Detonate button, the circle of its blast, hover text and warnings (`client/detonate.go`).
+  - [x] 👁 Two bots that carry the bomb, walking on four feet (`lookgen/burner.go`, `walker.go`), the blue blast, the beam and the circle with its clock (`client/fallout.go`).
+  - [x] Computer players build, use and avoid it (`ai/burner.go`, `ai/fallout.go`).
+  - [ ] Follow-up: with 720 health it hardly ever reaches a guarded target; Ihsan judges whether that is as he wants it.

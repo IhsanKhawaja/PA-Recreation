@@ -316,8 +316,8 @@ type Blast struct {
 	Damage, Radius float64
 }
 
-// Fallout is radiation that stays where something blew up: it does Damage per second to
-// everybody within Radius over the ground, friends too, up to the sky, for Seconds.
+// Fallout is the small sun that stays where something blew up: it does Damage per second to
+// everybody within Radius in any direction, friends and aircraft too, for Seconds.
 type Fallout struct {
 	Damage, Radius, Seconds float64
 }
@@ -1482,7 +1482,7 @@ var All = []Def{
 		Radius: 9, MaxHealth: 720, Speed: 12, TurnRate: turnStd / 2, Accel: 30, ArriveDist: arriveStd, Cost: cost(9000, 0),
 		Weapon:       Weapon{Damage: 10, Range: 30, Reload: 1, ProjectileSpeed: 20, TargetLayers: surface, Splash: 10, SplashRadius: 15, SplashFull: 10, Stomp: true, SelfDestruct: true, Muzzle: Muzzle{Height: 2}},
 		Blast:        Blast{Damage: 40000, Radius: 150},
-		Fallout:      Fallout{Damage: 1000, Radius: 150, Seconds: 10}, // "500 damage every half second for 10 seconds"
+		Fallout:      Fallout{Damage: 2000, Radius: 150, Seconds: 10}, // "500 damage every half second for 10 seconds", then "up the damage double"
 		Trigger:      true,
 		RadarSeen:    0.2,
 		SightRange:   60,

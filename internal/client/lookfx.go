@@ -73,6 +73,7 @@ type lamp struct {
 	p         mathx.Vec3
 	col       [3]float32
 	reach     float64
+	soft      float64 // > 0: it gets weaker with the square of the distance, as if it came from a ball of this size, and shines on the sea too
 	age, life float64
 	rank      fxRank
 }
@@ -1124,7 +1125,7 @@ func (f *lookFX) lampUniforms(a *App, alpha float64, shaders ...*lookShader) {
 		}
 		p := a.bodyPos(l.body, alpha).Add(l.p)
 		copy(pos[4*n:], []float32{float32(p.X), float32(p.Y), float32(p.Z), float32(l.reach)})
-		copy(col[4*n:], []float32{l.col[0] * k, l.col[1] * k, l.col[2] * k, 0})
+		copy(col[4*n:], []float32{l.col[0] * k, l.col[1] * k, l.col[2] * k, float32(l.soft * l.soft)})
 		n++
 	}
 	for _, s := range shaders {
