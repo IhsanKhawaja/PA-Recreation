@@ -2716,6 +2716,23 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/area-assist.jpg`, `area-load.jpg`, `area-unload.jpg` (`-demo-area assist`, `assist-given` and so on, with `-ai=false`)
 - **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] etc."
 
+## 2026-12-31 22:20 — A war across a galaxy
+- **Session/branch:** `war/galaxy`
+- **What was built:** A run after Titans' Galactic War (`internal/galaxy`, `warmatch/battle.go`, `client/galaxy*.go`). A map of 18 to 78 stars that is new for every war; free stars offer three technologies, held ones are
+  a battle first; four places to begin with, and more only from data banks; three sides with a leader each, and everything else a side holds goes with its leader; five levels; eight loadouts, seven of which the leaders carry.
+  A lost battle ends the war, or can be fought again if the player chose that. The war is kept in `galaxy.json`. Battles are usual matches with the landing at the start, can be saved, left and continued, and show the sides' colors.
+- **Decided:** The seven matches stay as they are, with their own file, behind a button of the new screen: they teach one thing at a time, which a random war can't. Everything a battle needs to be won is always there, since the enemy
+  starts on the same planet. Sides are a name and a color and prefer some ways to play; they have no units of their own (Ihsan: "We'll touch this later"). Nothing of Titans' pictures, sounds or words is in it.
+- **What worked:** Reading Titans' own screens and tables first: the loadouts, the places, the odds by distance and the two kinds of war come from there. Keeping everything a battle follows from in the battle itself, so that saved matches,
+  recordings and rejoining needed almost nothing new.
+- **What went wrong:** The first way to place leaders left one side with a single star. A taken star kept its commanders. Computers can't begin with vehicles, so an ally or a tester without bot factories stood still: `ai.firstFactory`.
+- **Checked:** Computers played 20 whole wars in the smallest galaxy on Normal, giving orders every 15 seconds: 16 won and 4 lost (Armor 3 of 4, Champion 3, General 4, Siege 4, Assault 2), 8 to 14 battles and 1:40 to 3:05 hours of match time for a
+  war that is won. The harder levels, 8 wars each (Armor and Siege): orders every 15 seconds won 4 on Hard and none above it; every 5 seconds won 6 on Hard,
+  2 on Relentless and none on Absurd, where nobody got past two battles. So Hard is a step up and Absurd, with Titans' incomes, is nearly out of a computer's reach. Tried and taken back: Titans' rule for how many commanders hold a star. It won 8 of 16
+  wars on Normal where the present one won 12 on the same seeds, and no more on Relentless or Absurd. A scripted mouse went through a war in the real window, from the setup over two won battles to the lost third; those three battles were ended by the script after 41 seconds, not fought out. Pictures: `docs/screenshots/galaxy-*.jpg`. The 40 usual matches of `simbench` are the same as on main.
+- **Not known:** how a war feels in a person's hands, and for how long it stays fun: nobody has played one. Speeds on a real graphics card; the screen doesn't draw the 3D scene behind it, so it should be light.
+- **How I steered / corrected the agent:** Ihsan: "making the war a galactic rogue like thing similar to PAT".
+
 ## 2026-12-31 22:30 — Up to 32 players, 16 planets and 5 spectators
 - **Session/branch:** `match/more-players`
 - **What was built:** The limits of a match are now the most that Titans allows: 32 players and teams (were 8), 16 planets and moons (10), 5 spectators (3), people and computers mixed, offline and online.
@@ -2760,3 +2777,42 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** whether Titans begins with the previews of all builders or of the selected ones only.
 - **Pictures:** `docs/screenshots/metal-marks-before-after.jpg` (`-ai=false -dist 4.2`), `metal-marks-settings.jpg` (`-demo-pause gameplay`), `metal-marks-enemy.jpg` (`-ai=false -demo-players 3 -teams 112 -demo-stage metal-marks -dist 3`)
 - **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] etc." Then, about deposits that are taken: "Make the dots just become smaller. Say the player forgets that a metal spot was their and it’s unguarded by an enemy. [...] Make the dot dissapear on their own and allied built extractors though."
+
+## 2026-12-31 22:50 — Alliances during a free-for-all
+- **Session/branch:** `sim/alliances` (cloud thread)
+- **How Titans has it** (its own guide to the controls): an option of the free-for-all. Players ally and end it during the match; ending it ends it for both, nobody sees other players' alliances, and computers never answer.
+- **What was built:** The rule "Alliances" in the lobby, and two rings under the box of each other person at the top left: a click offers, takes back or accepts; linked rings are an alliance, and two clicks end it. Offers, new allies and ended alliances come as a line on the left.
+- **Mine, not Titans':** allies share what a team shares. When everybody who is left is allied with everybody else, the match is over and they win.
+- **What worked:** Teams were asked about in so few places (`allied`, `foe`) that fights stop and start again with the alliance. 40 matches between computers are the same to the bit as on main.
+- **Not known:** how it plays with people. It can't be combined with bounty, sudden death or the sandbox, which share the same list.
+- **Pictures:** `docs/screenshots/alliances.jpg` (`-demo-rules alliances -ai=false`)
+- **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] etc."
+
+## 2026-12-31 23:00 — The system creator, closer to Titans' system editor
+- **Session/branch:** client/system-creator-2 (cloud thread)
+- **What was there:** every tool, but the system itself was a small drawing in a corner, in which nothing could be moved. + always added the same moon. Nothing that was placed could be picked up again, no planet had a name, and a system couldn't be given to somebody else.
+- **What Titans does:** from players' guides, posts of its makers and its community's wiki, since I can't run it. It opens on the whole system, planets are dragged around in it, new ones come from a list of templates and of one's own, a planet can be made symmetrical, and the terrain editor has keys for turning, sizing and raising what is selected.
+- **What was built:**
+  - A large map, to scale around the sun. Drag a planet around its orbit, farther out, or over to another planet to circle that. The wheel and a double click look closer. Only moons are drawn farther out than they are, or they would be dots.
+  - A gallery behind +: one of each type, your own saved planets, and those of every system, each with its picture. The pictures are made by the same code as the match's planets.
+  - Planets of 2, 3, 4, 6 or 12 equal parts (**Land > Symmetry**): ground, metal and starts are the same in each, to the last cell.
+  - **Select** on the Place page: drag, turn, resize, raise, restyle, copy or delete what was placed, in all equal parts at once.
+  - Names for planets, which a match uses in place of "planet 2". Water depth. Where the starts are, for 2 to 8 players. Random system. Copy.
+  - **Copy code** and **Paste code**: a system as a line of text.
+- **Old systems stay the same** to the last bit: their hashes are compared with those of main in a test, and files are only written in the new version when something new is used. Older copies of the game say that such a file is from a newer one.
+- **Checked:** 40 usual matches of two computers come out the same as on main, to the last tick and number. 74 matches of 2 to 8 computers on systems made with the new options all ended, the longest after 48 minutes; of 24 matches of four on a planet of four equal parts, the players won 4, 7, 5 and 8. 24 usual matches of four: 23 ended within 50 minutes, as on main. The map, the gallery, names, Select, equal parts, saving and the codes were also tried in the running game, with a mouse and keyboard moved by a script, up to the start of a match on the result.
+- **What went wrong:** the tests were happy and the first try by hand was not. The gallery closed on the very click that opened it, the name of a planet couldn't be typed on a system with few planets, shadows of trees hung in the sky behind the map, and dropping a planet near another pushed the other one away. All four are fixed, the name and the push with a test.
+- **A fault that equal parts brought to light:** where all enemies are equally far, every computer player attacked the one with the lowest number. Of 24 matches of four on such a planet, players 1 and 2 won 4 and players 3 and 4 won 20. A computer now goes for the next player after itself when walks differ by less than a twentieth.
+- **Choices of mine, for Ihsan to look at:** parts are turned onto each other instead of mirrored; sharing is by code, without a server; no settings for engines on planets, since planet smashing isn't decided.
+- **Not known:** how it looks and feels on a real graphics card and on the Mac. Titans' landing zones for certain numbers of players only aren't there.
+- **Pictures:** `docs/screenshots/system-creator-2-*.jpg` (`-demo-menu designer-map`, `designer-gallery`, `designer-select`, `designer-metal`)
+- **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] Further improving system creation."
+
+## 2027-01-01 02:40 — The night's nine pull requests together
+- **Session/branch:** each on its own branch, main merged into it, and the last one (`war/galaxy`) with the checks of all of them
+- **Order:** the window (#338), snow (#339), 32 players (#346), shared armies (#340), area orders (#342), metal marks (#344), alliances (#345), the creator (#343), the galactic war (#341). Every branch passed all tests with everything before it, and main had exactly that tree after each merge.
+- **Where two of them met:** sets of the people in a shared army have 64 bits, and two armies of sixteen people are a test. `-commanders` and `-share` take `2x16` like `-teams`. The marks for alliances stay clear of each other when the players' boxes stand in rows. A planet that somebody designed gets enough metal for everybody who shares its armies. Planet files with sixteen planets and with the creator's new numbers are both version 7, since neither had been released. Network version 52.
+- **What went wrong:** `TestNextHostKeepsTheDelay` failed once and then in 5 of 48 runs on a busy computer. The game was right: a host that crashes can have sent a watcher a turn that the players never got. The test now counts from the host's own last turn, and passed 60 times.
+- **Checked on the last one:** the 40-seed sweep is the same as 0.6.0's to the letter, 0 unfinished, in 78 s against 76. 1,000 small units: a step takes 2.43 ms against 2.39 and a frame on Low 242 ms against 240, on a computer without a graphics card. A match of 32 computers on two teams ended after 13 minutes, four armies of eight commanders after 14. Three whole galactic wars on Normal were won. Twelve copies online with two armies of six, one of them cut off and back, and three copies whose host vanished all had the same state at the end. Sixteen systems and a war of the old kind that 0.6.0 had saved load unchanged.
+- **Not checked:** by hand, on a Mac or Windows, on a real graphics card, between homes.
+- **How I steered / corrected the agent:** Ihsan: "After that changer merge all 3", "All 5*".

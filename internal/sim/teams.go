@@ -25,19 +25,19 @@ func (w *World) team(p protocol.PlayerID) uint8 {
 	return 0
 }
 
-// allied reports whether a and b are one player or on one team.
+// allied reports whether a and b are one player, on one team, or have an alliance.
 func (w *World) allied(a, b protocol.PlayerID) bool {
 	if a == b {
 		return true
 	}
 	t := w.team(a)
-	return t != 0 && t == w.team(b)
+	return t != 0 && t == w.team(b) || w.pact(a, b)
 }
 
 // lead is the first player of p's team, or p.
 func (w *World) lead(p protocol.PlayerID) protocol.PlayerID {
 	for i := range w.Players {
-		if q := w.Players[i].ID; q < p && w.allied(p, q) {
+		if q := w.Players[i].ID; q < p && w.team(p) != 0 && w.team(p) == w.team(q) { // alliances are looked after one by one
 			return q
 		}
 	}
@@ -46,19 +46,32 @@ func (w *World) lead(p protocol.PlayerID) protocol.PlayerID {
 
 // foe reports whether t belongs to somebody u fights.
 func (u *Unit) foe(t *Unit) bool {
-	return t.Owner != u.Owner && (u.team == 0 || u.team != t.team)
+	return t.Owner != u.Owner && (u.team == 0 || u.team != t.team) && u.pacts&(1<<t.Owner) == 0
 }
 
 // decided is the survivor when everybody alive is on one side (0 when nobody
 // is), and whether that is so.
-func (w *World) decided() (survivor protocol.PlayerID, over bool) {
+func (w *World) decided() (survivor protocol.PlayerID, over bool) { return w.decidedWithout(0) }
+
+// OneSide reports whether the match would be over if player without were gone.
+func (w *World) OneSide(without protocol.PlayerID) bool {
+	_, over := w.decidedWithout(without)
+	return over
+}
+
+func (w *World) decidedWithout(without protocol.PlayerID) (survivor protocol.PlayerID, over bool) {
 	for i := range w.Players {
-		switch p := &w.Players[i]; {
-		case !p.Alive:
-		case survivor == 0:
+		p := &w.Players[i]
+		if !p.Alive || p.ID == without {
+			continue
+		}
+		for j := range i { // each with each: two enemies can have the same ally
+			if q := &w.Players[j]; q.Alive && q.ID != without && !w.allied(q.ID, p.ID) {
+				return 0, false
+			}
+		}
+		if survivor == 0 {
 			survivor = p.ID
-		case !w.allied(survivor, p.ID):
-			return 0, false
 		}
 	}
 	return survivor, true

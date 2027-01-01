@@ -146,6 +146,10 @@ const (
 	// vanish; or, without either, player Target has the Sandbox... flags in Count.
 	CmdSandbox
 
+	// Player would like an alliance with player Target (Count 1): they have one if Target has said so too. Count 0: no
+	// more alliance, and no offer, of either's. Only where Snapshot.Alliances is on.
+	CmdAlly
+
 	// CmdRam sends the body that Units, own Planet Engines, stand on into Body, to hit it at Pos. CmdStop
 	// for one of them calls it off. It takes as many finished ones of the player's side as BodyState.Engines says.
 	CmdRam
@@ -223,8 +227,9 @@ type Snapshot struct {
 	Waves       []WaveState       // shockwaves of big explosions under way, by ID
 	Falls       []FallState       // spent rockets on their way down, in the order they let go
 
-	// Sandbox: CmdSandbox works in this match.
-	Sandbox bool
+	// Sandbox: CmdSandbox works in this match. Alliances: CmdAlly does.
+	Sandbox   bool
+	Alliances bool
 
 	// GameOver is set once at most one player is left alive (a commander's
 	// death eliminates its owner). From then on the sim ignores commands.
@@ -649,6 +654,9 @@ type PlayerState struct {
 	// Commanders are a shared army's, by seat (Command.Target of a CmdLand), 0 = gone. nil for
 	// a player with one commander, and for an enemy's army.
 	Commanders []EntityID
+	// With Snapshot.Alliances, a bit for each player ID (1 << ID): who this player is allied with, whom they have
+	// asked, and who has asked them. Only Viewer's own, and everybody's once the match is over.
+	Allies, Offers, Asked uint64
 
 	Fell PlayerID // sudden death: the ally whose commander's end took this player out of the match, 0 = none
 }

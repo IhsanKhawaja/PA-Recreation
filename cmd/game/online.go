@@ -37,6 +37,7 @@ func onlineConfig(st client.GameSetup) sim.Config {
 	useSystem(&cfg, st.System())
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
 	cfg.Bounty, cfg.SuddenDeath, cfg.Sandbox = st.RuleValues()
+	cfg.Alliances = st.Alliances()
 	cfg.Land = st.Land
 	return cfg
 }
@@ -73,8 +74,8 @@ func matchAgain(st client.GameSetup, players []netplay.Player, useAI, sun bool) 
 		g := netmatch.Again(players, withSlots(onlineConfig(st), st, players), nil)
 		return again{g}, g.Terrain
 	}
-	if st.War != nil {
-		return warMatch(*st.War, false)
+	if s, td, ok := ofWar(st, false); ok {
+		return s, td
 	}
 	w, g, td := newMatch(setupConfig(st, sun), useAI)
 	if st.Spectate() {

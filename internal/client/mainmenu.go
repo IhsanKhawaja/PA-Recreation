@@ -24,6 +24,7 @@ const (
 	mmTutorial // the list of lessons (tutorialmenu.go)
 	mmSaves    // the saved matches (savesmenu.go)
 	mmWar      // the war for one player (warscreen.go)
+	mmGalaxy   // the galactic war (galaxyscreen.go)
 	mmSystems  // the solar systems, saved and premade (systemsmenu.go)
 )
 
@@ -56,7 +57,9 @@ const (
 	maNoOffer   // the main menu needn't suggest it again
 	maSaves     // main menu: Saved matches
 	maWar       // main menu: War
-	maWarStart  // the war's next match
+	maSeven     // from there: the seven matches
+	maWarStart  // their next one
+	maBattle    // the galactic war: fight for the star that is picked
 	maRejoin    // back into the match that the game was closed in (rejoin.go)
 	maLetGo     // that isn't wanted
 	maPlayOn    // in a match: don't wait for whoever has lost the connection
@@ -142,6 +145,10 @@ func (a *App) menuEscape() {
 		if a.menu.systems.stop() {
 			return
 		}
+	case mmGalaxy:
+		if a.galaxyBack() {
+			return
+		}
 	}
 	a.menu.pop()
 	a.menuCame()
@@ -177,6 +184,7 @@ func (a *App) returnToMenu() {
 	nameOthers(nil)
 	whoIs(1)
 	lesson, inWar := a.tut.on, a.war.match != nil && !watching
+	inBattle := inWar && a.war.match.Battle != nil
 	if lesson {
 		a.parkLesson()
 	}
@@ -188,7 +196,10 @@ func (a *App) returnToMenu() {
 		a.openLessons()
 	}
 	if inWar {
-		a.openWar()
+		a.openGalaxy()
+		if !inBattle {
+			a.openWar()
+		}
 	}
 	a.resetMenuView()
 }
@@ -258,7 +269,11 @@ func (a *App) menuFrame() {
 		a.menu.action = maPlay
 	case maWar:
 		a.answerOffer()
+		a.openGalaxy()
+	case maSeven:
 		a.openWar()
+	case maBattle:
+		a.startBattle()
 	case maWarStart:
 		a.startWar()
 	case maNoOffer:
@@ -490,6 +505,10 @@ func (a *App) drawMainMenu() {
 		}
 		return
 	}
+	if a.menu.top() == mmGalaxy {
+		zoomed(a.drawGalaxy) // galaxyscreen.go
+		return
+	}
 	a.drawMenuMap(a.menuDisc())
 	zoomed(a.drawMenuScreen)
 }
@@ -499,7 +518,7 @@ func (a *App) drawMenuScreen() {
 	sw, sh := int32(winW()), int32(winH())
 	fillBox(0, 0, sw+1, sh+1, rl.NewColor(0, 6, 9, 150))
 	k := hudScaleFor(float64(sw), float64(sh))
-	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby", mmTutorial: "Tutorial", mmSaves: "Saved matches", mmWar: "The war", mmSystems: "System creator"}[a.menu.top()]
+	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby", mmTutorial: "Tutorial", mmSaves: "Saved matches", mmWar: "Seven matches", mmSystems: "System creator"}[a.menu.top()]
 	if a.menu.top() == mmSystems && a.matchScreen() >= 0 {
 		head = "Load a system"
 	}

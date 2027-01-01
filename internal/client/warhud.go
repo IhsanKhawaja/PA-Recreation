@@ -91,7 +91,7 @@ func (a *App) warInput() bool {
 func (a *App) drawWarPanel() {
 	h := &a.war.hud
 	h.shown = false
-	if a.war.match == nil || a.pause.open() || a.curr.GameOver {
+	if a.war.match == nil || a.war.match.Battle != nil || a.pause.open() || a.curr.GameOver {
 		return
 	}
 	h.shown = true

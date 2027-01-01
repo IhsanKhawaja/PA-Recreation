@@ -79,7 +79,7 @@ func TestStampsInFiles(t *testing.T) {
 	if got, err := Decode(b); err != nil || got != s {
 		t.Errorf("came back otherwise: %v", err)
 	}
-	if !strings.Contains(string(b), `"version": 7`) { // of the depth of its seas (TestNewestFiles has the others)
+	if !strings.Contains(string(b), `"version": 7`) { // of its many moons and the depth of its seas (TestNewestFiles has the others)
 		t.Error("an older game would open it without what was placed")
 	}
 	if s.Home.Hash() == plain.Home.Hash() || s.Moon[0].HashMoon() == plain.Moon[0].HashMoon() {

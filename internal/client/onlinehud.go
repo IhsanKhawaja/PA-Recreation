@@ -13,7 +13,7 @@ import (
 
 // canRestart reports whether this match can begin again: not one with others.
 func (a *App) canRestart() bool {
-	return (a.cfg.Restart != nil || a.tut.on) && a.net == nil && !watching && !a.war.won // a match of the war is won once
+	return (a.cfg.Restart != nil || a.tut.on) && a.net == nil && !watching && !a.war.won && !a.onlyOnce() // a match of the war is won once
 }
 
 // pauseItems are the pause menu's buttons for this match.

@@ -21,8 +21,10 @@ import (
 // Version is the newest file format: 1 is a planet alone, 2 one with moons of
 // its own, 3 has types of planets, knobs and orbits around any body, 4 has things placed by hand,
 // 5 has more than five moons or more metal on the first planet than fitted before, 6 has more
-// than one planet to start on, 7 has names of planets, a moon turned into the first planet, equal parts, deep or shallow water or
-// places on the orbits, 8 has an asteroid belt or bodies that engines can move. A file from a newer game than this one is refused, because it would
+// than one planet to start on, 7 has more than nine moons, a first planet or metal on it for more than
+// eight players, names of planets, a moon turned into the first planet, equal parts, deep or shallow
+// water or places on the orbits, 8 has an
+// asteroid belt or bodies that engines can move. A file from a newer game than this one is refused, because it would
 // come out as something else.
 const Version = 8
 

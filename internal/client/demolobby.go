@@ -2,6 +2,7 @@ package client
 
 import (
 	"net"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,7 +22,7 @@ func (a *App) demoLobby(demo string) {
 	}
 	st := &a.menu.setup
 	if st.Teams, st.TeamCount = [MaxSlots]uint8{1, 2}, 2; ruled {
-		st.Rules = len(matchRules) - 1
+		st.Rules = slices.IndexFunc(matchRules, func(r matchRule) bool { return r.sandbox })
 	}
 	n := 2 // slots in use
 	if demo != "lobby-new" {

@@ -33,6 +33,10 @@ func main() {
 	at := flag.Int("jobs", 3, "matches at the same time")
 	short := flag.Bool("short", false, "only how many of its games each match was won")
 	flag.Parse()
+	if *runs != "" {
+		galaxyRuns(numbers(*levels), numbers(*looks), float64(numbers(*outs)[0]), *ticks, *at)
+		return
+	}
 	slots := make(chan struct{}, *at)
 	var wg sync.WaitGroup
 	for _, n := range numbers(*which) {
