@@ -2760,3 +2760,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** whether Titans begins with the previews of all builders or of the selected ones only.
 - **Pictures:** `docs/screenshots/metal-marks-before-after.jpg` (`-ai=false -dist 4.2`), `metal-marks-settings.jpg` (`-demo-pause gameplay`), `metal-marks-enemy.jpg` (`-ai=false -demo-players 3 -teams 112 -demo-stage metal-marks -dist 3`)
 - **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] etc." Then, about deposits that are taken: "Make the dots just become smaller. Say the player forgets that a metal spot was their and it’s unguarded by an enemy. [...] Make the dot dissapear on their own and allied built extractors though."
+
+## 2027-01-01 08:00 — Asteroid belts and engines in the system creator
+- **Session/branch:** `wip/ram-creator` (cloud subagent)
+- **What was built:** A Belt button beside the planets' adds an asteroid belt or turns to it: how many asteroids, when the first comes, how long until each next one, size, metal, engines, distance. It is dragged on the map and never through a planet. Every planet that isn't a gas giant has "Engines" on the System page: how many it takes to move it, or "Can't be moved". On the creator's map those that can be moved have a small mark behind their number.
+- **Maps:** the belt is a ring of small stones on the creator's map, the list of systems, and the small maps of the creator, the setup and the lobby. The same seed gives the same stones at every size.
+- **Moved:** Random system stands beside the system's name on the System page, since Engines needed its place.
+- **What went wrong:** the first belt on the small maps kept clear of every planet and made systems of ten planets shrink to dots. With many planets it now goes between their orbits and has holes where they are. By hand I also saw a second, large sun drift behind the creator's map after a minute: the menu's own. It is no longer drawn there.
+- **Not known:** how it looks on a real graphics card. The lobby shows no map in a window 720 high, as before.
+- **Pictures:** `-demo-menu designer-belt`, `designer-belt-new`, `designer-belt-many`, `designer-belt-land`, `designer-engines`, `systems-belt`, `setup-belt`, `lobby-belt`
+- **How I steered / corrected the agent:** —

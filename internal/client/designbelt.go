@@ -217,7 +217,7 @@ func drawStones(mid rl.Vector2, r, half float64, seed uint64, clip wRect, light 
 			continue
 		}
 		turn := float32(s.turn * 200)
-		fillSector(p, float32((0.8+1.9*s.size)*k), turn, turn+360, 6, rl.Fade(stoneCol, light*s.light))
+		fillSector(p, float32((1+1.7*s.size)*k), turn, turn+360, 6, rl.Fade(stoneCol, light*s.light))
 	}
 }
 

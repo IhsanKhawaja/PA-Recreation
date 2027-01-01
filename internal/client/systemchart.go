@@ -515,8 +515,11 @@ func (c *chart) drawName(s *planetspec.System, at []place2, n int, on bool) {
 	}
 	x, y := p.X+r, p.Y-size/2
 	switch far := c.toScreen(at[up]); {
-	case up == 0: // below it, clear of its moons as far as they let it
+	case up == 0: // below it, or above where a moon is in the way there
 		x, y = p.X-w/2, p.Y+r+1
+		if over := p.Y - r - size - 1; c.covered(s, at, n, wRect{x, y, w, size}) && !c.covered(s, at, n, wRect{x, over, w, size}) {
+			y = over
+		}
 	case far.X > p.X:
 		x = p.X - r - w
 	}
@@ -525,6 +528,16 @@ func (c *chart) drawName(s *planetspec.System, at []place2, n int, on bool) {
 		col = rl.White
 	}
 	shadowText(faceBody, text, int32(x), int32(y), size, col)
+}
+
+// covered reports whether a body other than n is drawn over r.
+func (c *chart) covered(s *planetspec.System, at []place2, n int, r wRect) bool {
+	for b := 1; b <= s.Bodies(); b++ {
+		if q, d := c.toScreen(at[b]), c.dot(s, b); b != n && r.grown(d).contains(q.X, q.Y) {
+			return true
+		}
+	}
+	return false
 }
 
 // drawSystemMap is the creator's map: the system with what is in the hand, and what is being
