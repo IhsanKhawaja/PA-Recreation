@@ -169,7 +169,7 @@ func (d *designer) spec() *planetspec.Spec { return d.sys.Body(d.body + 1) }
 func (d *designer) shown(i int) bool {
 	gas := d.spec().Kind.Gas()
 	switch {
-	case i > dsBodies && i < dsKind:
+	case i > dsBodies && i < dsCalled:
 		return i-dsBodies <= d.sys.Moons+1
 	case i == dsStart, i == dsFirst:
 		return d.body > 0 && !gas
@@ -566,6 +566,7 @@ func (d *designer) update(in wInput) menuAction {
 		if r := d.parts.Update(listIn(&d.parts), d.focus.Cur == dsParts); r.Changed {
 			d.spec().Parts, d.search = planetspec.Parts[d.parts.Sel], d.body == 0
 			d.changed()
+			d.spread()
 			d.show()
 			return act
 		} else if r.Clicked {

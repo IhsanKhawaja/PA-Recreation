@@ -107,6 +107,14 @@ func TestChartDrag(t *testing.T) {
 	if d.sys.Parent(3) != 0 || d.sys.Check() != nil {
 		t.Errorf("taken away, planet 3 circles %d: %v", d.sys.Parent(3), d.sys.Check())
 	}
+	// Dropped between two that leave no room, it goes to the nearest free orbit, and they stay.
+	c.frame(&d.sys, -1)
+	before3 := d.sys
+	at = c.spots(&d.sys)
+	d.drag(3, place2{-at[1].x * 1.1, 0})
+	if d.sys.OrbitOf(1) != before3.OrbitOf(1) || d.sys.OrbitOf(4) != before3.OrbitOf(4) || d.sys.Check() != nil || d.sys.OrbitOf(3) == before3.OrbitOf(3) {
+		t.Errorf("others moved: %v %v %v", d.sys.OrbitOf(1), d.sys.OrbitOf(3), d.sys.OrbitOf(4))
+	}
 	// Dropped on its own moon, a planet stays around the sun.
 	at = c.spots(&d.sys)
 	if d.drag(1, at[2]); d.sys.Parent(1) != 0 || d.sys.Check() != nil {
@@ -178,5 +186,13 @@ func TestChartZoom(t *testing.T) {
 	}
 	if twice(5); c.zoom != 1 {
 		t.Errorf("the next one leaves it at %v", c.zoom)
+	}
+	c.zoom = 5
+	for i := range 2 { // beside everything
+		d.mouse(place2{1500, 1500}, chartHand{pressed: true, down: true, now: 9 + 0.1*float64(i)})
+		d.mouse(place2{1500, 1500}, chartHand{now: 9.05 + 0.1*float64(i)})
+	}
+	if c.zoom != 1 {
+		t.Errorf("a double click on nothing leaves it at %v", c.zoom)
 	}
 }

@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
@@ -146,5 +147,34 @@ func TestSelectAroundAxis(t *testing.T) {
 	h.stroke(placeAt(1, 0.5))
 	if len(d.brush.picked) != 1 {
 		t.Errorf("%d picked, not one", len(d.brush.picked))
+	}
+}
+
+// What is there already goes into every part when a planet gets equal parts, once.
+func TestSymmetrySpreadsStamps(t *testing.T) {
+	d := openTestDesigner("")
+	h := placer{d, t}
+	h.take(planetspec.Crater)
+	h.stroke(placeAt(0.3, 0.5))
+	h.take(planetspec.Landing)
+	h.stroke(placeAt(1.3, 0.2))
+	d.update(clickAt(d.tabs[tabLand].R))
+	for _, parts := range []int{6, 6, 12} {
+		before := d.sys
+		pickFrom(t, d, &d.parts, d.parts.Options[slices.Index(planetspec.Parts, parts)])
+		if parts == 6 && before.Home.Parts == 6 && d.sys != before {
+			t.Error("the same again changes something")
+		}
+		n := d.spec().Stamps.Len()
+		if d.spec().Parts != parts || n < 2*parts || d.sys.Check() != nil || parts == 6 && n != 12 {
+			t.Errorf("%d parts: %d placed, %v", d.spec().Parts, n, d.sys.Check())
+		}
+	}
+	for d.spec().Stamps.Len() < planetspec.MaxStamps-3 && d.sys.Placed() < planetspec.MaxAllStamps-3 {
+		d.spec().Stamps = d.spec().Stamps.With(planetspec.Stamp{Tool: planetspec.Trees, At: placeAt(float64(d.spec().Stamps.Len()), 0.1), Size: 20})
+	}
+	pickFrom(t, d, &d.parts, d.parts.Options[1])
+	if d.sys.Check() != nil || !d.bad {
+		t.Errorf("full: %q, %v", d.note, d.sys.Check())
 	}
 }

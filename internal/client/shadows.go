@@ -170,6 +170,9 @@ var shadowDecals decalBatch
 // each pixel is shaded once (see flushShadows). Called after the other
 // depth-writing draws, since its depth pass would hide ground-level decals.
 func (a *App) drawShadows(alpha float64) {
+	if a.planetHidden() {
+		return
+	}
 	if a.lookOn() {
 		if !effects.on(effShadows) {
 			return

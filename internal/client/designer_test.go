@@ -308,6 +308,10 @@ func TestDesignerTyping(t *testing.T) {
 	if err := d.sys.Check(); err != nil {
 		t.Errorf("a long name: %v", err)
 	}
+	d.update(clickAt(d.called)) // the planet's own, on a system with few of them
+	if d.typing(put("Cinder")); d.sys.Home.Called != "Cinder" {
+		t.Errorf("the planet is called %q", d.sys.Home.Called)
+	}
 	d.update(clickAt(d.tabs[tabLand].R))
 	d.update(clickAt(d.seed))
 	d.typing(put("2x3"))

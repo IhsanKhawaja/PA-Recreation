@@ -229,6 +229,9 @@ func (a *App) drawDesigner(sw, sh int32) {
 	if d.gallery.on { // it has the mouse and the keys
 		in = in.noMouse()
 		in.Keys = nil
+	} else { // the click that opens it isn't one beside it
+		mouse = mouse.noMouse()
+		mouse.Keys = nil
 	}
 	if act := d.update(in); act != maNone {
 		a.menu.action = act

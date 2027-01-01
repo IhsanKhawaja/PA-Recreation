@@ -372,6 +372,23 @@ func (s System) Settle(keep int) System {
 	return s.settle(0)
 }
 
+// Beside is s with body n on the free orbit nearest to the one that it has, in steps of step
+// and no farther than most away, and everything else where it is. It reports whether there is one.
+func (s System) Beside(n int, step, most float64) (System, bool) {
+	from, can := s.OrbitOf(n), s.OrbitRangeOf(n)
+	for off := 0.0; off <= most; off += step {
+		for _, o := range [2]float64{from + off, from - off} {
+			if can.Clamp(o) != o {
+				continue
+			}
+			if s.Body(n).Orbit = o; s.checkOrbits() == nil {
+				return s, true
+			}
+		}
+	}
+	return s, false
+}
+
 func (s System) settle(keep int) System {
 	// The innermost first: how far a body reaches depends on what circles it.
 	for depth := MaxMoons + 1; depth >= 0; depth-- {

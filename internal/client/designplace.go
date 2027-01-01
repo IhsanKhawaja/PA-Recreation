@@ -226,6 +226,34 @@ func (d *designer) lay(s planetspec.Stamp) bool {
 	return true
 }
 
+// spread puts what was placed before the planet had equal parts into each of them, where
+// there is room for that.
+func (d *designer) spread() {
+	b := d.spec()
+	if b.Parts == 0 {
+		return
+	}
+	all := b.Stamps.All()
+	out := slices.Clone(all)
+	for _, s := range all {
+		for _, t := range planetspec.Turns(b.Parts)[1:] {
+			c := s.In(t)
+			if !slices.ContainsFunc(out, func(o planetspec.Stamp) bool {
+				return o.Tool == c.Tool && o.Style == c.Style && o.Size == c.Size && o.Level == c.Level && o.At.Dist(c.At) < 0.002
+			}) {
+				out = append(out, c)
+			}
+		}
+	}
+	if len(out) > planetspec.MaxStamps || d.sys.Placed()+len(out)-len(all) > planetspec.MaxAllStamps {
+		d.note, d.bad = "Too much placed to have it in every part", true
+		return
+	}
+	for _, s := range out[len(all):] {
+		b.Stamps = b.Stamps.With(s)
+	}
+}
+
 // copies is s with those that go with it: one in each of the planet's equal parts, or around
 // its axis.
 func (d *designer) copies(s planetspec.Stamp) (out []planetspec.Stamp) {

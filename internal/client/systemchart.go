@@ -230,15 +230,20 @@ func (c *chart) drop(s planetspec.System, n int, p place2) planetspec.System {
 		far /= math.Max(c.wide, 1)
 	}
 	b.Orbit = s.OrbitRangeOf(n).Clamp(math.Round(far/round) * round)
-	if n == 1 && to == 0 && b.Orbit == planetspec.UsualSunOrbit {
-		b.Orbit = 0 // as every first planet had it before
-	}
 	deg := math.Round(math.Atan2(p.z-at[to].z, p.x-at[to].x) * 180 / math.Pi)
 	if deg <= 0 {
 		deg += 360
 	}
 	b.Angle = deg
-	return s.Settle(n)
+	if t, ok := s.Beside(n, round, 25*round); ok { // the others stay where they are
+		s = t
+	} else {
+		s = s.Settle(n)
+	}
+	if h := &s.Home; n == 1 && to == 0 && h.Orbit == planetspec.UsualSunOrbit {
+		h.Orbit = 0 // as every first planet had it before
+	}
+	return s
 }
 
 // take puts a planet in the hand: the next click on the map puts it into the system.
@@ -340,7 +345,7 @@ func (d *designer) chartInput(h chartHand) {
 	case h.free && h.pressed && c.over > 0:
 		if c.clicked == c.over && h.now-c.at < 0.35 { // twice: closer
 			c.closer(&d.sys, c.over)
-			c.clicked = 0
+			c.clicked, c.at = 0, math.Inf(-1)
 			break
 		}
 		c.clicked, c.at = c.over, h.now
@@ -348,6 +353,13 @@ func (d *designer) chartInput(h chartHand) {
 		at := c.spots(&d.sys)[c.over]
 		c.drag, c.moved, c.grabbed, c.offX, c.offZ = c.over, false, d.sys, at.x-p.x, at.z-p.z
 	case h.free && (h.pressed || h.panPressed):
+		if h.pressed && c.clicked == 0 && h.now-c.at < 0.35 { // twice beside the planets: all of it again
+			c.zoom = 1
+			break
+		}
+		if h.pressed {
+			c.clicked, c.at = 0, h.now
+		}
 		c.pan, c.panAt = true, screenPt{float64(h.x), float64(h.y)}
 	}
 }
