@@ -21,13 +21,14 @@ import (
 // Version is the newest file format: 1 is a planet alone, 2 one with moons of
 // its own, 3 has types of planets, knobs and orbits around any body, 4 has things placed by hand,
 // 5 has more than five moons or more metal on the first planet than fitted before, 6 has more
-// than one planet to start on. A file from
+// than one planet to start on, 7 has
+// more than nine moons, or a first planet or metal on it for more than eight players. A file from
 // a newer game than this one is refused, because it would come out as something else.
-const Version = 6
+const Version = 7
 
 // MaxMoons is how many bodies a system can have besides the first planet
-// (sim.MaxBodies - 1).
-const MaxMoons = 9
+// (sim.MaxBodies - 1): 16 in all, as in Titans.
+const MaxMoons = 15
 
 // System is a designed solar system: the planet everybody can start on (Home) and
 // the other bodies, called moons here whatever they circle. Its name is the first planet's.
@@ -45,7 +46,7 @@ var (
 	GasRadiusRange  = Range{500, 1000}
 	MoonMetalRange  = Range{0, 60}
 	OrbitRange      = Range{1000, 10000} // around another body
-	SunOrbitRange   = Range{4000, 40000} // around the sun
+	SunOrbitRange   = Range{4000, 60000} // around the sun
 	TiltRange       = Range{-30, 30}
 )
 
@@ -278,6 +279,12 @@ func (s System) NewMoon(seed uint64) Moon {
 	for _, o := range []float64{2000, 4000, 6000, 3000, 5000, 7000, 8000, 9000, 10000} {
 		t, at := s, m
 		if at.Orbit = o; t.Add(at) && t.checkOrbits() == nil {
+			return at
+		}
+	}
+	for o := 24000.0; o <= SunOrbitRange.Max; o += 2000 { // that is full
+		t, at := s, m
+		if at.Around, at.Orbit = AroundSun, o; t.Add(at) && t.checkOrbits() == nil {
 			return at
 		}
 	}
@@ -620,6 +627,9 @@ func (s System) Encode() ([]byte, error) {
 		} else {
 			f.Moons = append(f.Moons, b)
 		}
+	}
+	if s.Moons > 9 || s.Home.Radius > 800 || s.Home.Metal > 120 {
+		f.Version = 7
 	}
 	b, err := json.MarshalIndent(f, "", "  ")
 	return append(b, '\n'), err
