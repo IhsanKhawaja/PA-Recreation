@@ -370,3 +370,37 @@ func TestSystemsLayout(t *testing.T) {
 		}
 	}
 }
+
+// A system somebody sends as a code is saved with the player's own, once, under a name that
+// is free, and is exactly the same system.
+func TestSystemCodes(t *testing.T) {
+	a := systemsApp(t)
+	a.openSystems()
+	u, d := &a.menu.systems, &a.menu.design
+	s := planetspec.Generate(5, 4, 1, 2)
+	s.Home.Name, s.Home.Called, s.Home.Parts, s.Moon[1].Angle = "Gift", "Home", 6, 120
+	code, err := s.Code()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		u.take("Try this one! "+code[:40]+"\n"+code[40:]+" :)", d)
+		if u.note != "" || rowNames(u.own) != "Gift" || u.tab != 0 || u.picked().sys != s {
+			t.Fatalf("%q, has %s", u.note, rowNames(u.own))
+		}
+	}
+	s.Home.Water = 0.11 // another one of that name
+	if code, err = s.Code(); err != nil {
+		t.Fatal(err)
+	}
+	u.take(code, d)
+	if got := u.picked().sys; len(u.own) != 2 || got.Home.Name != "Gift 2" || got.Home.Water != 0.11 {
+		t.Errorf("has %s, picked %+v", rowNames(u.own), u.picked().sys.Home)
+	}
+	for _, bad := range []string{"", "hello", code[:len(code)/2], code[:60] + "AAAA" + code[64:]} {
+		u.note = ""
+		if u.take(bad, d); u.note == "" || len(u.own) != 2 {
+			t.Errorf("%.20q is taken: %q, %s", bad, u.note, rowNames(u.own))
+		}
+	}
+}

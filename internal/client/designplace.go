@@ -361,16 +361,17 @@ func (a *App) designPlace(l designLayout, in wInput) {
 
 	mark := a.marker(l.panel)
 	// What is on its way: the planet with it isn't ready yet.
-	b, shown := d.spec(), 0
-	if s := d.preview.shownStamps(d.body); len(s) <= len(b.Stamps) && b.Stamps[:len(s)] == s {
-		shown = s.Len()
-	}
+	b, shown := d.spec(), d.preview.shownStamps(d.body)
 	near := -1
 	if (d.brush.tool == toolErase || d.brush.tool == toolSelect && !d.brush.down) && d.brush.over {
 		near = d.nearest(d.brush.at)
 	}
 	for i := range b.Stamps.Len() {
 		s := b.Stamps.At(i)
+		there := i < shown.Len() && shown.At(i) == s
+		if there && s.Tool == planetspec.Platform { // on its floor, not half over the edge
+			s.Size -= math.Min(8, s.Size/5)
+		}
 		switch {
 		case slices.Contains(d.brush.picked, i):
 			mark.outline(pm, s, designSpot)
@@ -378,7 +379,7 @@ func (a *App) designPlace(l designLayout, in wInput) {
 			mark.outline(pm, s, rl.White)
 		case i == near:
 			mark.outline(pm, s, designBad)
-		case i >= shown:
+		case !there:
 			mark.outline(pm, s, rl.Fade(lightCol, 0.5))
 		case s.Tool == planetspec.Landing:
 			mark.outline(pm, s, designGood)

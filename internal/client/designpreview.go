@@ -418,7 +418,7 @@ func (m *mainMenu) demoDesign(demo string) {
 		}
 		s.Home.Called, s.Moon[1].Called = "Dustfall", "Deepwater"
 		s.SetStart(3, true)
-	case "designer-parts", "designer-metal":
+	case "designer-parts", "designer-metal", "designer-select":
 		s.Home.Parts, s.Home.Called = 4, "Evenwood"
 		if demo == "designer-metal" {
 			m.design.tab, m.design.players = tabMetal, 4
@@ -480,6 +480,18 @@ func (m *mainMenu) demoDesign(demo string) {
 	switch demo {
 	case "designer-gallery":
 		m.design.gallery.open("")
+	case "designer-select": // three things placed in every part, and one of them picked
+		d, at := &m.design, mathx.Vec3{}
+		d.tab, d.sys.Home.Water = tabPlace, 0.1
+		for i, p := range []planetspec.Stamp{{Tool: planetspec.Trees, Size: 50, Level: 1}, {Tool: planetspec.Plateau, Size: 60, Level: 0.6}, {Tool: planetspec.Platform, Size: 55, Level: 0.2, Style: planetspec.Ramps2}} {
+			p.At = mathx.V3(0.25-0.25*float64(i), 0.55-0.3*float64(i), 1).Norm()
+			if i == 2 {
+				at = p.At
+			}
+			d.lay(p)
+		}
+		d.brush.tool = toolSelect
+		d.pick(d.nearest(at))
 	case "designer-hand":
 		m.design.take(typePlanet(planetspec.Lush, 5))
 	}

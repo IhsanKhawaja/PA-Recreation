@@ -32,8 +32,8 @@ const (
 	moonRound = 50.0  // orbits come out as multiples of this
 	sunRound  = 250.0 // around the sun
 
-	// A planet put down this close to another circles that one: as a part of the other's own
-	// orbit, and no farther than this.
+	// A planet put down this close to another circles that one: on the map as a part of the
+	// other's own orbit, and no farther than this.
 	catchShare = 0.33
 	catchFar   = 6000.0
 	catchHold  = 1.3 // one that circles it already stays this much farther out
@@ -210,7 +210,7 @@ func (c *chart) drop(s planetspec.System, n int, p place2) planetspec.System {
 		if s.Within(b, n) { // it, or something that circles it
 			continue
 		}
-		hold := math.Min(catchShare*s.OrbitOf(b), catchFar)
+		hold := math.Min(catchShare*s.OrbitOf(b)/math.Max(c.wide, 1), catchFar)
 		if b == was {
 			hold = math.Max(hold*catchHold, 1.25*s.OrbitOf(n))
 		}
@@ -256,7 +256,7 @@ func (d *designer) putDown(p place2) (planetspec.System, int) {
 		return d.sys, 0
 	}
 	n := s.Bodies()
-	s.Body(n).Orbit = planetspec.OrbitRange.Max // whatever it is, it has no place yet
+	s.SetParent(n, 0) // it belongs to no planet yet
 	return c.drop(s, n, p), n
 }
 

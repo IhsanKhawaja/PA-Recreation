@@ -1170,3 +1170,29 @@ func BenchmarkDesignPlanet(b *testing.B) {
 		}
 	}
 }
+
+// Random system makes another one with as many planets and the same name, as one change.
+func TestDesignerRandomSystem(t *testing.T) {
+	d := openTestDesigner("")
+	for i := range 3 {
+		d.addAnywhere(typePlanet(planetspec.Ice, uint64(i)))
+	}
+	d.sys.Home.Name = "Keeps it"
+	d.update(wInput{})
+	d.update(clickAt(d.tabs[tabOrbit].R))
+	d.layout(1280, 800)
+	for range 20 {
+		was := d.sys
+		d.update(clickAt(d.other.R))
+		if d.sys == was || d.sys.Bodies() != 4 || d.sys.Home.Name != "Keeps it" || d.sys.Check() != nil {
+			t.Fatalf("%d planets, %q, %v", d.sys.Bodies(), d.sys.Home.Name, d.sys.Check())
+		}
+		next := d.sys
+		if d.undo(); d.sys != was {
+			t.Fatal("it isn't one change")
+		}
+		if d.redo(); d.sys != next {
+			t.Fatal("it can't be made again")
+		}
+	}
+}
