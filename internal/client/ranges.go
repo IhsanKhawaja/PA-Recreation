@@ -10,7 +10,7 @@ import (
 )
 
 // Circles on the ground around what selected turrets reach, and around a turret
-// that is being placed. With one in hand its neighbors' circles show too, fainter,
+// that is being placed, and around what a selected bomb would take. With one in hand its neighbors' circles show too, fainter,
 // so that a gap between them is seen before it is built.
 
 const (
@@ -21,6 +21,8 @@ const (
 var (
 	reachColor = rl.NewColor(255, 150, 90, 230)
 	reachFaint = rl.NewColor(255, 150, 90, 110)
+	blastColor = nukeColor // what a bomb would take, as around an aimed missile; blue is for what units see
+	blastFaint = rl.Fade(nukeColor, 0.5)
 )
 
 // reachOf is how far a building shoots, or shoots missiles down, 0 if it doesn't. A
@@ -38,6 +40,9 @@ type reachRing struct {
 	at    mathx.Vec3 // planet-local
 	r     float64
 	faint bool
+
+	blast  bool       // of a bomb: what it takes, not how far it shoots
+	ground mathx.Vec3 // then: where it is as drawn, in the world, as it walks
 }
 
 // reachRings are the circles to draw: picked says which units are selected, placing is the
@@ -45,7 +50,7 @@ type reachRing struct {
 func reachRings(out []reachRing, units []unitView, picked []bool, placing *protocol.DefInfo, sites []mathx.Vec3, body protocol.BodyID) []reachRing {
 	if r := reachOf(placing); r > 0 && len(sites) > 0 {
 		for _, s := range sites[:min(len(sites), maxReaches/2)] {
-			out = append(out, reachRing{body, s, r, false})
+			out = append(out, reachRing{body: body, at: s, r: r})
 		}
 		n := len(out)
 		for i := range units {
@@ -55,7 +60,7 @@ func reachRings(out []reachRing, units []unitView, picked []bool, placing *proto
 			}
 			// Neighbors: their circle and the new one touch.
 			if q := reachOf(&v.info); q > 0 && v.state.Pos.Dist(sites[0]) < q+r {
-				out = append(out, reachRing{body, v.state.Pos, q, true})
+				out = append(out, reachRing{body: body, at: v.state.Pos, r: q, faint: true})
 			}
 		}
 		slices.SortStableFunc(out[n:], func(x, y reachRing) int {
@@ -75,8 +80,10 @@ func reachRings(out []reachRing, units []unitView, picked []bool, placing *proto
 		if i >= len(picked) || !picked[i] || v.state.Body == 0 || len(out) >= maxReaches {
 			continue
 		}
-		if r := reachOf(&v.info); r > 0 {
-			out = append(out, reachRing{v.state.Body, v.state.Pos, r, false})
+		if v.info.Trigger {
+			out = append(out, reachRing{body: v.state.Body, at: v.state.Pos, r: v.info.BlastRadius, blast: true, ground: v.ground})
+		} else if r := reachOf(&v.info); r > 0 {
+			out = append(out, reachRing{body: v.state.Body, at: v.state.Pos, r: r})
 		}
 	}
 	return out
@@ -104,6 +111,9 @@ func (a *App) drawReaches(alpha float64) {
 	}
 	info := a.catalog[in.placing]
 	reachList = reachRings(reachList[:0], a.units, a.decals.picked, &info, reachSites, in.placeBody)
+	if r := blastInHand(a.units, a.decals.picked); r > 0 && in.mode() == modeAttack && a.hover.ok { // what it would take there
+		reachList = append(reachList, reachRing{body: a.hover.planet.body, at: a.hover.local, r: r, blast: true, faint: true})
+	}
 	if len(reachList) == 0 {
 		return
 	}
@@ -114,6 +124,14 @@ func (a *App) drawReaches(alpha float64) {
 		origin, col, wide := a.bodyPos(c.body, alpha), reachColor, 1.0
 		if c.faint {
 			col, wide = reachFaint, 0.7
+		}
+		if c.blast {
+			if col, wide = blastColor, 1.8; c.faint { // it may lie right on a radar's circle
+				col, wide = blastFaint, 1.2
+			}
+			if c.ground != (mathx.Vec3{}) {
+				c.at = c.ground.Sub(origin)
+			}
 		}
 		b.ring(a.surfaceOf(c.body), origin, c.at, c.r, wide*decalWidth(cam.Dist(origin.Add(c.at)), orderMarkerPx, orderMarkerMinW), reachPoints, col)
 	}

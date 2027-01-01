@@ -271,6 +271,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	t.breakers(&prev, &curr, me, catalog, raise)
 	t.launchers(&prev, &curr, me, catalog, raise)
 	t.rams(&prev, &curr, me, catalog, raise)
+	falloutNews(&prev, &curr, me, catalog, raise) // detonate.go
 	friends := alliesOf(&curr, me)
 	cmdr := false
 	var cmdrUnit protocol.UnitState
@@ -323,6 +324,8 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 				raise(alertOwnCommander, commanderText(&curr, u), *u)
 			} else if hit && underRocket(&prev, &curr, u, catalog) {
 				raise(alertDamage, name(u.Def)+" hit by a falling rocket", *u)
+			} else if hit && irradiated(&curr, u, catalog) {
+				raise(alertDamage, name(u.Def)+" in radiation", *u)
 			} else if hit {
 				raise(alertDamage, name(u.Def)+" under attack", *u)
 			} else if friends && u.Health < p.Health && u.Built >= 1 && p.Built >= 1 && u.Owner != me && allied(u.Owner, me) {

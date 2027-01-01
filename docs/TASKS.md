@@ -1063,3 +1063,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 A choice of 3, 5 or 8 asteroids in match setup and lobby, a Belt page in the creator, belts far out in the galactic war.
   - [x] 👁 Two planets on one path in opposite directions, in the creator and as the ready-made system Collision Course (`planetspec/against.go`).
   - [ ] Follow-up: look at all of it once on a real graphics card.
+- **The Drone Burner** (Ihsan, 2027-01-01: "add an expensive unit, like the manhattan nuke tank but faster, more damage, less health [...] called the drone burner").
+  - [x] 🔒 The unit, its order, the radiation and how radar finds it (`sim/fallout.go`, `sim/radar.go`). Network version 54.
+  - [x] 👁 The Detonate button, the circle of its blast, hover text and warnings (`client/detonate.go`).
