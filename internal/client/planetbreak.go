@@ -82,7 +82,7 @@ func (a *App) followBreaks(frame, alpha float64) {
 			if o, ok := findBody(a.curr, b.Hit); ok && !o.Gone(a.curr.Tick) { // both, where they touch
 				away := o.Pos.Sub(b.Pos).Norm()
 				x, y := a.breakingOf(b.ID), a.breakingOf(o.ID)
-				x.site, x.met, y.site, y.met = away, true, away.Neg(), true
+				x.site, x.met, y.site, y.met = b.Face.Back().Turn(away), true, o.Face.Back().Turn(away.Neg()), true
 			}
 		}
 		if b.Ends == 0 {

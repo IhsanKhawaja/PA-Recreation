@@ -186,7 +186,7 @@ func (a *App) drawShadows(alpha float64) {
 	}
 	b := &shadowDecals
 	b.reset()
-	sun := sunPosition(a.curr)
+	sun := a.sunAt()
 	for i := range a.units {
 		v := &a.units[i]
 		if v.state.Body == 0 || v.info.Layer == protocol.LayerOrbital || v.tiny {

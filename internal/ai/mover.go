@@ -13,7 +13,7 @@ import (
 
 const (
 	halley  = defs.PlanetEngine
-	wayStep = 10   // ticks between two looks at where the bodies will be
+	wayStep = 3    // ticks between two looks at where the bodies will be
 	wayRoom = 40.0 // a launched one wants to pass everything else this far away
 )
 

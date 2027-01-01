@@ -122,63 +122,68 @@ func (a *App) drawEngineBurn(alpha float64) {
 		}
 	}
 	s := f.shader
+	rl.DrawRenderBatchActive()
+	rl.BeginBlendMode(rl.BlendAdditive)
+	rl.DisableDepthMask()
+	for i := range f.on {
+		a.within(f.on[i].body, alpha, func() { a.drawFire(s, &f.on[i], alpha) })
+	}
+	rl.DrawRenderBatchActive()
+	rl.EnableDepthMask()
+	rl.EndBlendMode()
+}
+
+// drawFire draws that of one engine.
+func (a *App) drawFire(s *burnShader, e *burning, alpha float64) {
+	f := &a.burn
 	c3 := a.camera3D()
 	cam, front := mvec(c3.Position), mvec(c3.Target).Sub(mvec(c3.Position)).Norm()
 	right := front.Cross(mvec(c3.Up)).Norm()
 	over := right.Cross(front)
 	tall := 2 * math.Tan(float64(c3.Fovy)*math.Pi/360) / float64(max(rl.GetScreenHeight(), 1)) // a pixel one unit away
-	rl.DrawRenderBatchActive()
-	rl.BeginBlendMode(rl.BlendAdditive)
-	rl.DisableDepthMask()
-	for i := range f.on {
-		e := &f.on[i]
-		center := a.bodyPos(e.body, alpha)
-		foot := center.Add(e.local)
-		mouth := foot.Add(e.up.Scale(lookgen.BellLip * e.radius))
-		d := mouth.Sub(cam)
-		far := d.Len()
-		pixel := tall * far
-		grow := max(1, burnLeastPx*pixel/(burnReach*e.radius)) // how much larger than it is
-		if d.Dot(front) < -burnReach*e.radius*2 {
-			continue
-		}
-		x, y, z := unitFrame(e.up, e.up.AnyPerp())
-		size := e.radius * grow
-		at := affine{X: x.Scale(size), Y: y.Scale(size), Z: z.Scale(size), T: mouth.Sub(e.up.Scale(lookgen.BellLip * size))}
-		rel := cam.Sub(at.T)
-		eye := mathx.V3(rel.Dot(x), rel.Dot(y), rel.Dot(z)).Scale(1 / size)
-		s.set(s.eye, v3f(eye)...)
-		s.set(s.heat, float32(e.heat))
-		s.set(s.reach, float32(burnReach*max(e.reach, 0.02)))
-		s.set(s.clock, float32(f.clock+float64(e.id%97)*3.1))
-		dim := 0.8 * (1 - smoothstep(30, 90, far/e.radius)) // how much less there is of it from straight above: only from close by it blinds
-		s.set(s.dim, float32(dim))
-		inside := insideBurn(eye, burnReach*e.reach, 1.5/size)
-		if inside {
-			rl.DisableDepthTest()
-			rl.SetCullFace(0) // the far side instead: the near one is behind the camera
-		}
-		rl.DrawMesh(s.hull.parts[0], s.mat.Material, toMatrix(at))
-		if inside {
-			rl.SetCullFace(1)
-			rl.EnableDepthTest()
-		}
-		if g := a.rough; g != nil && !hiddenByBody(cam, mouth, center, a.bodyRadius(e.body)) { // what shines in the air and in the eye
-			near := 5.5 * e.radius * (0.35 + 0.65*e.reach)
-			wide := max(near, burnStarPx*pixel)
-			above := math.Abs(d.Norm().Dot(e.up))
-			power := 0.34 * (1 - dim*smoothstep(0.6, 0.97, above)) * e.heat * (1 + 0.06*math.Sin(f.clock*31+float64(e.id)))
-			g.set(g.mode, float32(roughGlow))
-			g.set(g.light, 0.62, 0.72, 1)
-			g.set(g.power, float32(power*mathx.Clamp(wide/near, 1, 3)))
-			rl.DisableDepthTest()
-			g.draw([]lookMesh{g.quad}, toMatrix(affine{X: right.Scale(wide), Y: over.Scale(wide), Z: front.Neg(), T: mouth.Add(e.up.Scale(0.5 * size * e.reach))}))
-			rl.EnableDepthTest()
-		}
+	center := a.bodyPos(e.body, alpha)
+	foot := center.Add(e.local)
+	mouth := foot.Add(e.up.Scale(lookgen.BellLip * e.radius))
+	d := mouth.Sub(cam)
+	far := d.Len()
+	pixel := tall * far
+	grow := max(1, burnLeastPx*pixel/(burnReach*e.radius)) // how much larger than it is
+	if d.Dot(front) < -burnReach*e.radius*2 {
+		return
 	}
-	rl.DrawRenderBatchActive()
-	rl.EnableDepthMask()
-	rl.EndBlendMode()
+	x, y, z := unitFrame(e.up, e.up.AnyPerp())
+	size := e.radius * grow
+	at := affine{X: x.Scale(size), Y: y.Scale(size), Z: z.Scale(size), T: mouth.Sub(e.up.Scale(lookgen.BellLip * size))}
+	rel := cam.Sub(at.T)
+	eye := mathx.V3(rel.Dot(x), rel.Dot(y), rel.Dot(z)).Scale(1 / size)
+	s.set(s.eye, v3f(eye)...)
+	s.set(s.heat, float32(e.heat))
+	s.set(s.reach, float32(burnReach*max(e.reach, 0.02)))
+	s.set(s.clock, float32(f.clock+float64(e.id%97)*3.1))
+	dim := 0.8 * (1 - smoothstep(30, 90, far/e.radius)) // how much less there is of it from straight above: only from close by it blinds
+	s.set(s.dim, float32(dim))
+	inside := insideBurn(eye, burnReach*e.reach, 1.5/size)
+	if inside {
+		rl.DisableDepthTest()
+		rl.SetCullFace(0) // the far side instead: the near one is behind the camera
+	}
+	rl.DrawMesh(s.hull.parts[0], s.mat.Material, toMatrix(at))
+	if inside {
+		rl.SetCullFace(1)
+		rl.EnableDepthTest()
+	}
+	if g := a.rough; g != nil && !hiddenByBody(cam, mouth, center, a.bodyRadius(e.body)) { // what shines in the air and in the eye
+		near := 5.5 * e.radius * (0.35 + 0.65*e.reach)
+		wide := max(near, burnStarPx*pixel)
+		above := math.Abs(d.Norm().Dot(e.up))
+		power := 0.34 * (1 - dim*smoothstep(0.6, 0.97, above)) * e.heat * (1 + 0.06*math.Sin(f.clock*31+float64(e.id)))
+		g.set(g.mode, float32(roughGlow))
+		g.set(g.light, 0.62, 0.72, 1)
+		g.set(g.power, float32(power*mathx.Clamp(wide/near, 1, 3)))
+		rl.DisableDepthTest()
+		g.draw([]lookMesh{g.quad}, toMatrix(affine{X: right.Scale(wide), Y: over.Scale(wide), Z: front.Neg(), T: mouth.Add(e.up.Scale(0.5 * size * e.reach))}))
+		rl.EnableDepthTest()
+	}
 }
 
 // insideBurn reports whether an eye at p, in the engine's own frame, is in the fire's hull or
