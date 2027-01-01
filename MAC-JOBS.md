@@ -67,3 +67,9 @@ Then job 4 (speed) and job 1 (tests) on the code of this commit. Job 5 may finis
 
 The films step frame by frame, so they look the same while the matches run. Please stop only the waiting film queue, start the
 twelve Halley takes right now beside the running matches, and put them in the artifact as soon as they are done. The matches go on as they are.
+
+## 8. New flights: film first, then tests, matches and speed again (this replaces what is left of jobs 2 to 6)
+
+The flights and the drawing changed on the user's notes, so stop whatever still runs for mac/halley on older code and write down what there
+is. Then, on the code of this commit: first the third round of film/halley (FILM-ON-MAC.md there, "Third round"), then job 1, job 3,
+job 2 (all six sets) and job 4. Push after each. In job 4 the flight takes 12 s now.
