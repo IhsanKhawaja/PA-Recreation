@@ -249,13 +249,19 @@ func searchLine(s netplay.Search) string {
 
 // awayNote is what the list of players says about p, "" if they are there.
 func (s *session) awayNote(p protocol.PlayerID) string {
+	who := func(w netplay.Away) string { // of several
+		if len(peopleOf(p)) > 1 {
+			return w.Name + " "
+		}
+		return ""
+	}
 	for _, w := range s.net.Status().Away {
 		switch {
-		case w.Player != p:
+		case netplay.ArmyOf(people, w.Player) != p:
 		case w.Back:
-			return fmt.Sprintf("back, %d%%", w.Done)
+			return who(w) + fmt.Sprintf("back, %d%%", w.Done)
 		default:
-			return "away " + minutes(w.Keep)
+			return who(w) + "away " + minutes(w.Keep)
 		}
 	}
 	return ""
@@ -367,6 +373,9 @@ func (a *App) keepTicket() {
 
 // writeWhole writes a file that only this user can read, whole or not at all.
 func writeWhole(path string, b []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil { // nothing has been saved yet on this computer
+		return err
+	}
 	f, err := os.CreateTemp(filepath.Dir(path), "new-*")
 	if err != nil {
 		return err

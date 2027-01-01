@@ -77,7 +77,7 @@ func addCraters(pl *Planet, seed uint64, amount float64) {
 	rng := rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))
 	size := pl.Radius / 500
 	n := int(math.Round(float64(float64(amount*craterMost) * float64(size*size))))
-	for range n {
+	for k := range n {
 		// Evenly over the ball, most of them small.
 		z := float64(rng.Float64()*2) - 1
 		a := float64(rng.Float64() * 2 * math.Pi)
@@ -85,8 +85,17 @@ func addCraters(pl *Planet, seed uint64, amount float64) {
 		at := mathx.V3(float64(q*mathx.Cos(a)), z, float64(q*mathx.Sin(a)))
 		u := rng.Float64()
 		r := float64(craterSmall * (1 + float64((craterSpread-1)*float64(u*float64(u*u)))))
-		pl.bowl(at, min(r, float64(pl.Radius*0.4)), float64(r*craterDeep))
+		if pl.parts == nil {
+			pl.bowl(at, min(r, float64(pl.Radius*0.4)), float64(r*craterDeep))
+			continue
+		}
+		if k%pl.Parts() == 0 { // as many as without parts
+			for _, t := range pl.parts.turns {
+				pl.bowl(t.Of(at).Norm(), min(r, float64(pl.Radius*0.4)), float64(r*craterDeep))
+			}
+		}
 	}
+	pl.parts.even(pl.Heights)
 }
 
 // bowl digs a round crater of radius r and the given depth at at, with a rim

@@ -511,6 +511,12 @@ func inTri(f, i int) (float64, float64, float64) {
 	return 1 - b - c, b, c
 }
 
+// Under is the three cells around p and how near p is to each, adding up to 1.
+func (s *Surface) Under(p mathx.Vec3) (cells [3]int32, w [3]float64) {
+	t, w := s.loc.Triangle(p.Norm())
+	return [3]int32(s.td.Triangles[3*t : 3*t+3]), w
+}
+
 // Scatter lists the grass and pebbles within reach of the planet-local point
 // at, the same ones every time. density scales the amount of grass. keep
 // reports whether a spot is free (no building on it).

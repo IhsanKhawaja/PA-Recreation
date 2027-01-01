@@ -31,31 +31,81 @@ func (cfg Config) home(world *rand.Rand) (*planet.Planet, uint64) {
 			Freq:          cfg.Freq,
 			WaterFraction: cfg.WaterFraction,
 			MetalSpots:    cfg.MetalSpots,
-			MinClusters:   minClusters(min(cfg.Players, spawnMaxFair)),
+			MinClusters:   minClusters(min(cfg.people(), spawnMaxFair)),
 			Cliffs:        cfg.Cliffs,
 		})
-		if cfg.Players > spawnMaxFair {
-			pl.FillMetal(rand.New(rand.NewPCG(cfg.Seed^fillSalt, cfg.Seed)), minClusters(cfg.Players), fillSize(pl), nil)
+		if cfg.people() > spawnMaxFair {
+			pl.FillMetal(rand.New(rand.NewPCG(cfg.Seed^fillSalt, cfg.Seed)), minClusters(cfg.people()), fillSize(pl), nil)
 		}
 		return pl, cfg.Seed
 	}
 	s := cfg.Planet.Fit() // a caller that skipped CheckHome still gets a planet
-	rng := rand.New(rand.NewPCG(s.Seed, s.Seed^0x9E3779B97F4A7C15))
-	pl := planet.Generate(rng, planet.Params{
+	rng := groundRNG(&s, true)
+	pl := planet.Generate(rng, groundOf(&s, cfg.Cliffs)) // with metal as designed, for up to spawnMaxFair players
+	if cfg.people() > spawnMaxFair && len(pl.Landings) < cfg.Players {
+		pl.FillMetal(rng, minClusters(cfg.people()), fillSize(pl), s.Stamps.All())
+	}
+	return pl, s.Seed
+}
+
+// groundOf is what the ground of s is like, with cells as large as everywhere.
+func groundOf(s *planetspec.Spec, cliffs bool) planet.Params {
+	p := planet.Params{
 		Radius:        s.Radius,
-		Freq:          int(math.Ceil(float64(float64(DefaultFreq*s.Radius) / usualRadius))),
+		Freq:          max(int(math.Ceil(float64(float64(DefaultFreq*s.Radius)/usualRadius))), moonMinFreq),
 		WaterFraction: s.Water,
-		MetalSpots:    s.Metal, // as designed, for up to spawnMaxFair players
+		MetalSpots:    s.Metal,
 		Relief:        s.Relief,
-		Cliffs:        cfg.Cliffs,
+		Cliffs:        cliffs,
 		Kind:          s.Kind,
 		Shape:         shapeOf(s.Knobs),
 		Stamps:        s.Stamps.All(),
-	})
-	if cfg.Players > spawnMaxFair && len(pl.Landings) < cfg.Players {
-		pl.FillMetal(rng, minClusters(cfg.Players), fillSize(pl), s.Stamps.All())
+		Parts:         s.Parts,
+		Depth:         s.Knobs.Depth,
 	}
-	return pl, s.Seed
+	if s.Kind.Gas() {
+		p.Freq = gasFreq
+	}
+	return p
+}
+
+// pictureFreq is how fine the cells of a Picture are at most.
+const pictureFreq = 32
+
+// Picture is s as it looks from far away, and where on its orbit a match finds it, in degrees.
+// It is body 1 of its system if home. Making it takes a few hundredths of a second.
+func Picture(s planetspec.Spec, home bool) (protocol.TerrainData, float64) {
+	b := &Body{ID: 2}
+	if home {
+		s, b.ID = s.Fit(), 1
+	} else {
+		s = s.FitMoon()
+	}
+	p := groundOf(&s, true)
+	p.Freq = min(p.Freq, pictureFreq)
+	rng := groundRNG(&s, home)
+	b.Radius, b.Terrain, b.Look = s.Radius, planet.Generate(rng, p), lookOf(&s)
+	phase := float64(HomeOrbitPhase)
+	if !home {
+		phase = float64(float64(rng.Float64()*2) * math.Pi) // as in designedMoon
+	}
+	if s.Angle != 0 {
+		phase = float64(s.Angle * (math.Pi / 180))
+	}
+	if s.Kind.HasAir() {
+		b.Atmosphere = airOf(s.Kind, s.Knobs.Heat, s.Seed, b.ID)
+	}
+	deg := float64(phase * (180 / math.Pi))
+	return terrainData(b), deg - float64(360*math.Floor(deg/360))
+}
+
+// groundRNG is what the ground of s is made from: home planets and moons with the same seed are
+// not alike, and one that became the other keeps the ground it had.
+func groundRNG(s *planetspec.Spec, home bool) *rand.Rand {
+	if home != s.Moved {
+		return rand.New(rand.NewPCG(s.Seed, s.Seed^0x9E3779B97F4A7C15))
+	}
+	return rand.New(rand.NewPCG(s.Seed^moonSeedSalt, s.Seed*moonSeedSalt2+1))
 }
 
 // fillSalt is for the stream of random numbers that the metal for more than
@@ -78,7 +128,7 @@ func fillSize(pl *planet.Planet) int {
 			size = n
 		}
 	}
-	return max(size, planet.ClusterSizeFor(len(pl.Cells)))
+	return max(size, pl.ClusterSize())
 }
 
 func shapeOf(k planetspec.Knobs) planet.Shape {
@@ -111,25 +161,12 @@ const gasFreq = 32
 // begins on its orbit comes from its seed, as the terrain does.
 func designedMoon(m planetspec.Moon, cfg Config, id protocol.BodyID) *Body {
 	m = m.FitMoon()
-	rng := rand.New(rand.NewPCG(m.Seed^moonSeedSalt, m.Seed*moonSeedSalt2+1))
-	p := planet.Params{
-		Radius:        m.Radius,
-		Freq:          max(int(math.Ceil(float64(float64(DefaultFreq*m.Radius)/usualRadius))), moonMinFreq),
-		WaterFraction: m.Water,
-		MetalSpots:    m.Metal,
-		Relief:        m.Relief,
-		Cliffs:        cfg.Cliffs,
-		Kind:          m.Kind,
-		Shape:         shapeOf(m.Knobs),
-		Stamps:        m.Stamps.All(),
-	}
-	if m.Kind.Gas() {
-		p.Freq = gasFreq
-	}
-	t := planet.Generate(rng, p)
+	rng := groundRNG(&m, false)
+	t := planet.Generate(rng, groundOf(&m, cfg.Cliffs))
 	fillStarts(t, &m, cfg) // startplanets.go
 	b := &Body{
 		ID:      id,
+		Name:    m.Called,
 		Radius:  m.Radius,
 		Terrain: t,
 		Nav:     nav.FromPlanet(t),
@@ -145,6 +182,9 @@ func designedMoon(m planetspec.Moon, cfg Config, id protocol.BodyID) *Body {
 // designedOrbit is where s says it circles, which is usual if it doesn't say.
 func designedOrbit(s *planetspec.Spec, usual protocol.BodyID, phase float64) *Orbit {
 	o := &Orbit{Parent: usual, Radius: s.Orbit, Phase: phase, Inclination: float64(s.Tilt * (math.Pi / 180))}
+	if s.Angle != 0 {
+		o.Phase = float64(s.Angle * (math.Pi / 180))
+	}
 	switch {
 	case s.Around == planetspec.AroundSun:
 		o.Parent = 0
@@ -164,7 +204,18 @@ func PreviewMoon(cfg Config, id protocol.BodyID) (protocol.TerrainData, bool) {
 	if id < 2 || int(id) > cfg.bodies() {
 		return protocol.TerrainData{}, false
 	}
-	return terrainData(newSatellite(cfg, id)), true
+	b := newSatellite(cfg, id)
+	td := terrainData(b)
+	if m := cfg.moons(); len(m) > 0 {
+		if n := roomOn(&m[id-2], cfg.Players); n > 0 { // as in placesFor, if all of them want to
+			teams := checkTeams(cfg.Teams, cfg.Players)
+			if teams == nil {
+				teams = make([]uint8, cfg.Players)
+			}
+			td.Starts = startsOn(rand.New(rand.NewPCG(cfg.Seed^startSalt, uint64(id))), b.Terrain, n, startSize(cfg), teams)
+		}
+	}
+	return td, true
 }
 
 // newRNG is the world's RNG at the start of a game.
@@ -181,12 +232,14 @@ func newHome(cfg Config, rng *rand.Rand) *Body {
 		return b
 	}
 	s := cfg.Planet.Fit()
-	b.Look, b.Atmosphere = lookOf(&s), airOf(s.Kind, s.Knobs.Heat, airSeed, 1)
+	b.Name, b.Look, b.Atmosphere = s.Called, lookOf(&s), airOf(s.Kind, s.Knobs.Heat, airSeed, 1)
 	if s.Around > 0 && s.Around > cfg.bodies() { // nothing is there: the sun
 		s.Around = 0
 	}
 	if s.Around > 0 || cfg.Sun && s.Orbit != 0 {
 		b.Orbit = designedOrbit(&s, 0, HomeOrbitPhase)
+	} else if b.Orbit != nil && s.Angle != 0 { // the usual orbit
+		b.Orbit.Phase = float64(s.Angle * (math.Pi / 180))
 	}
 	return b
 }
@@ -202,7 +255,9 @@ func Preview(cfg Config) (protocol.TerrainData, error) {
 	if err := checkMetal(cfg, b.Terrain); err != nil { // the search for starts would be long and in vain
 		return terrainData(b), err
 	}
-	return terrainData(b), checkHome(cfg, b.Terrain, startCells(rng, b.Terrain, cfg.Players, checkTeams(cfg.Teams, cfg.Players)))
+	td := terrainData(b)
+	td.Starts = startCells(rng, b.Terrain, cfg.Players, checkTeams(cfg.Teams, cfg.Players))
+	return td, checkHome(cfg, b.Terrain, td.Starts)
 }
 
 // CheckHome says why a match on w's home planet wouldn't work, in words for

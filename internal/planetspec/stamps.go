@@ -130,6 +130,11 @@ func (e Stamps) With(s Stamp) Stamps {
 // Without is e without stamp i.
 func (e Stamps) Without(i int) Stamps { return e[:i*stampBytes] + e[(i+1)*stampBytes:] }
 
+// Set is e with s in place of stamp i.
+func (e Stamps) Set(i int, s Stamp) Stamps {
+	return e[:i*stampBytes] + Stamps("").With(s) + e[(i+1)*stampBytes:]
+}
+
 // check says what is wrong with e, for a planet of kind k.
 func (e Stamps) check(k Kind) error {
 	switch {

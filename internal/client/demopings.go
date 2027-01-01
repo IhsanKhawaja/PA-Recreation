@@ -17,13 +17,19 @@ func (a *App) demoPings(frameNo int) {
 	}
 	if frameNo == 1 {
 		people := []netplay.Player{{ID: 1, Name: "Ann"}, {ID: 2, Name: "Bo"}, {ID: 3, Name: "Cy"}}
+		if a.curr.Alliances { // pacts.go
+			people = append(people, netplay.Player{ID: 4, Name: "Di"})
+		}
 		st := defaultSetup()
-		for i := 3; i < len(a.curr.Players); i++ {
+		for i := len(people); i < len(a.curr.Players); i++ {
 			people = append(people, netplay.Player{ID: protocol.PlayerID(i + 1), AI: true, Slot: i})
 			st.Levels[i] = uint8(i % len(aiLevels))
 		}
 		nameOthers(people)
 		noteKinds(st, people)
+	}
+	if a.curr.Alliances {
+		return
 	}
 	ping := func(at int, who protocol.PlayerID, off float64) {
 		if frameNo != at {
@@ -32,7 +38,7 @@ func (a *App) demoPings(frameNo int) {
 		if c, ok := findCommander(a.curr, who); ok {
 			up := c.Pos.Norm()
 			side := mathx.V3(0, 1, 0).Cross(up).Norm().Scale(off)
-			a.showPoint(netplay.Say{Player: who, Name: playerName(who), Body: c.Body, Pos: up.Add(side).Norm().Scale(c.Pos.Len())})
+			a.showPoint(netplay.Say{Player: who, Name: playerName(who), Body: c.Body, Pos: up.Add(side).Norm().Scale(c.Pos.Len())}, who == localPlayer)
 		}
 	}
 	ping(70, 2, 0.12)

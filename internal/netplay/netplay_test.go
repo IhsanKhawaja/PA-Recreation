@@ -461,7 +461,7 @@ func TestHostileHost(t *testing.T) {
 	for i, bad := range [][][]byte{
 		{message(msgPing, make([]byte, 8))},
 		{message(msgTurn, nil)},
-		{jsonMessage(msgLobby, Lobby{You: 9})},
+		{jsonMessage(msgLobby, Lobby{You: MaxPlayers + 1})},
 		{lobby, jsonMessage(msgLobby, Lobby{You: -1})},
 		{lobby, message(msgPing, []byte{1})},
 		{lobby, message(msgTurn, appendTurn(nil, 1, nil))},
@@ -470,7 +470,7 @@ func TestHostileHost(t *testing.T) {
 		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1}, {ID: 2, Slot: 99}}, You: 2})},
 		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1}, {ID: 2, Slot: -1}}, You: 2})},
 		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1, Member: 3}, {ID: 2, Slot: 1, Member: 3}}, You: 2})},
-		{lobby, begin, message(msgTurn, appendTurn(nil, 1, []protocol.Command{{Player: 9, Kind: protocol.CmdStop}}))},
+		{lobby, begin, message(msgTurn, appendTurn(nil, 1, []protocol.Command{{Player: MaxPlayers + 1, Kind: protocol.CmdStop}}))},
 		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1}, {ID: 3, Slot: 1}}, You: 1})},
 		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1}, {ID: 2, Slot: 1, AI: true}}, You: 2})},
 		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1}}, You: 1})},

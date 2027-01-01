@@ -14,21 +14,22 @@ import (
 type designTab int
 
 const (
-	tabLand designTab = iota
+	tabOrbit designTab = iota // the whole system, with the map (systemchart.go) in place of the planet
+	tabLand
 	tabHills
 	tabClimate
-	tabOrbit
+	tabMetal
 	tabPlace
 	numDesignTabs
 )
 
 func (t designTab) String() string {
-	return [...]string{"Land", "Hills", "Climate", "Orbit", "Place"}[t]
+	return [...]string{"System", "Land", "Hills", "Climate", "Metal", "Place"}[t]
 }
 
 // tabShown reports whether page t has anything for the body shown.
 func (d *designer) tabShown(t designTab) bool {
-	return t != tabHills && t != tabPlace || !d.spec().Kind.Gas()
+	return t != tabHills && t != tabMetal && t != tabPlace || !d.spec().Kind.Gas()
 }
 
 // designKinds are the types in the order of the list, the one nobody can land on last.
@@ -54,27 +55,31 @@ type designSlider struct {
 }
 
 // numSliders is how many designSliders there are.
-const numSliders = 17
+const numSliders = 20
 
 // A knob is shown as 0 to 100%, with the usual planet in the middle.
 var designSliders = [numSliders]designSlider{
 	{label: "Size", tab: tabLand, step: 50, unit: 1, at: func(s *planetspec.Spec) *float64 { return &s.Radius }},
 	{label: "Mountains", tab: tabLand, r: planetspec.ReliefRange, step: 0.01, unit: 100, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Relief }, skip: noGround},
-	{label: "Roughness", tab: tabLand, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Rough }, skip: noGround},
 	{label: "Number of continents", tab: tabLand, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Scale }, skip: noGround},
 
+	{label: "Roughness", tab: tabHills, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Rough }, skip: noGround},
 	{label: "Plateaus", tab: tabHills, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Plateaus }, skip: noGround},
 	{label: "Ravines", tab: tabHills, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Ravines }, skip: noGround},
 	{label: "Craters", tab: tabHills, r: planetspec.CraterRange, step: 0.05, unit: 100, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Craters }, skip: noGround},
-	{label: "Metal spots", tab: tabHills, step: 2, unit: 1, skip: noGround},
-	{label: "Metal in clusters", tab: tabHills, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Clumps }, skip: noGround},
+
+	{label: "Metal spots", tab: tabMetal, step: 2, unit: 1, skip: noGround},
+	{label: "Metal in clusters", tab: tabMetal, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Clumps }, skip: noGround},
+	{label: "Starts shown for", tab: tabMetal, step: 1, unit: 1, sign: " players", skip: noGround},
 
 	{label: "Water", tab: tabClimate, r: planetspec.WaterRange, step: 0.05, unit: 100, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Water }, skip: noGround},
+	{label: "Depth", tab: tabClimate, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Depth }, skip: []planetspec.Kind{planetspec.Gas, planetspec.Volcano}},
 	{label: "Warmth", tab: tabClimate, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Heat }, skip: []planetspec.Kind{planetspec.Barren, planetspec.Metal, planetspec.Volcano}},
 	{label: "Rain", tab: tabClimate, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Wet }, skip: []planetspec.Kind{planetspec.Barren, planetspec.Metal, planetspec.Volcano, planetspec.Gas}},
 	{label: "Trees and rocks", tab: tabClimate, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Trees }, skip: []planetspec.Kind{planetspec.Metal, planetspec.Gas}},
 
 	{label: "Distance", tab: tabOrbit, step: 250, unit: 1},
+	{label: "Angle", tab: tabOrbit, r: planetspec.AngleRange, step: 5, unit: 1, sign: "\u00b0"},
 	{label: "Tilt of the orbit", tab: tabOrbit, r: planetspec.TiltRange, step: 5, unit: 1, sign: "\u00b0", at: func(s *planetspec.Spec) *float64 { return &s.Tilt }},
 
 	{label: "Size", tab: tabPlace, step: 5, unit: 1, skip: noGround},
@@ -87,11 +92,13 @@ var noGround = []planetspec.Kind{planetspec.Gas}
 const (
 	slSize       = 0
 	slMetal      = 7
-	slWater      = 9
-	slHeat       = 10
-	slOrbit      = 13
-	slBrushSize  = 15 // of what is placed next (designplace.go)
-	slBrushLevel = 16
+	slPlayers    = 9 // for how many the starts are shown
+	slWater      = 10
+	slHeat       = 12
+	slOrbit      = 15
+	slAngle      = 16
+	slBrushSize  = 18 // of what is placed next, or of what is picked (designplace.go)
+	slBrushLevel = 19
 	sunStep      = 500 // Distance's step around the sun
 	fineness     = 1000
 )
@@ -112,7 +119,7 @@ func (s *designSlider) on(k planetspec.Kind) bool {
 func (s *designSlider) title(d *designer) string {
 	switch k := d.spec().Kind; {
 	case s.is(slBrushLevel):
-		return d.brush.levelTitle()
+		return d.levelTitle()
 	case s.is(slWater) && k == planetspec.Volcano:
 		return "Lava"
 	case s.is(slHeat) && k.Gas():
@@ -138,9 +145,11 @@ func (s *designSlider) limits(d *designer) planetspec.Range {
 	case s.is(slOrbit):
 		return d.sys.OrbitRangeOf(d.body + 1)
 	case s.is(slBrushSize):
-		return d.brush.tool.Sizes()
+		return d.held().Sizes()
 	case s.is(slBrushLevel):
-		return d.brush.levels()
+		return sliderRange(d.held())
+	case s.is(slPlayers):
+		return planetspec.Range{Min: 2, Max: planetspec.MostStarts}
 	}
 	return s.r
 }
@@ -153,9 +162,13 @@ func (s *designSlider) get(d *designer) float64 {
 	case s.is(slOrbit):
 		return d.sys.OrbitOf(d.body + 1)
 	case s.is(slBrushSize):
-		return d.brush.tool.Sizes().Clamp(d.brush.size)
+		return d.brushSize()
 	case s.is(slBrushLevel):
-		return d.brush.level()
+		return d.brushLevel()
+	case s.is(slPlayers):
+		return float64(d.players)
+	case s.is(slAngle):
+		return d.map2.angleOf(&d.sys, d.body+1)
 	}
 	return *s.at(d.spec())
 }
@@ -181,6 +194,10 @@ func (s *designSlider) change(sys planetspec.System, body int, v float64) planet
 			b.Orbit = 0 // as every planet had it before
 		}
 		return sys.Settle(body + 1)
+	case s.is(slAngle):
+		if b.Angle = v; v <= 0 {
+			b.Angle = planetspec.AngleRange.Max // 0 would be wherever its seed says
+		}
 	case s.is(slSize):
 		b.Radius = v
 		return sys.Settle(body + 1)

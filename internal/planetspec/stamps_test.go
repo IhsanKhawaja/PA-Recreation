@@ -64,6 +64,7 @@ func TestStampsInFiles(t *testing.T) {
 		for k := range s.Body(n).Knobs.each() {
 			*s.Body(n).Knobs.each()[k].v = 0.123
 		}
+		s.Body(n).Called, s.Body(n).Parts, s.Body(n).Angle = "Twenty-four letters long", 12, 123.45
 		for range MaxAllStamps / s.Bodies() {
 			s.Body(n).Stamps = s.Body(n).Stamps.With(randomStamp(rng))
 		}
@@ -78,14 +79,14 @@ func TestStampsInFiles(t *testing.T) {
 	if got, err := Decode(b); err != nil || got != s {
 		t.Errorf("came back otherwise: %v", err)
 	}
-	if !strings.Contains(string(b), `"version": 5`) { // of its many moons (TestNewestFiles has the others)
+	if !strings.Contains(string(b), `"version": 7`) { // of its many moons and the depth of its seas (TestNewestFiles has the others)
 		t.Error("an older game would open it without what was placed")
 	}
 	if s.Home.Hash() == plain.Home.Hash() || s.Moon[0].HashMoon() == plain.Moon[0].HashMoon() {
 		t.Error("the hash misses what was placed")
 	}
 	more := s
-	for range 3 {
+	for range MaxAllStamps%s.Bodies() + 3 {
 		more.Home.Stamps = more.Home.Stamps.With(randomStamp(rng))
 	}
 	if more.Check() == nil {

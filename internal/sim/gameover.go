@@ -11,7 +11,8 @@ import (
 // Rules:
 //   - A player is eliminated (Alive = false) in the tick its commander dies,
 //     i.e. when removeDead removes it. Removing a unit any other way
-//     (removeUnit, used by tests) is not a death.
+//     (removeUnit, used by tests) is not a death. A shared army (shared.go) goes on while
+//     it has a commander.
 //   - With sudden death (rules.go) its allies are eliminated with it.
 //   - An eliminated player's remaining units and structures are destroyed in
 //     the same tick (PA-style: no commander, no army). They are removed with
@@ -45,9 +46,11 @@ func (w *World) updateGameOver() {
 		if !p.Alive || p.Commander == 0 {
 			continue
 		}
-		if _, died := slices.BinarySearch(w.deadScratch, p.Commander); died {
+		if some, all := p.loses(w.deadScratch); all || some && w.cfg.SuddenDeath {
 			p.Alive = false
 			out = append(out, p.ID)
+		} else if some {
+			p.slayer = 0 // it isn't over yet
 		}
 	}
 	if len(out) == 0 && !w.inDoubt {
@@ -101,7 +104,7 @@ func (w *World) countLoss(owner protocol.PlayerID) {
 	}
 }
 
-// surrender is CmdSurrender: player's commander blows up on the next
+// surrender is CmdSurrender: player's commander, or all it has, blows up on the next
 // opportunity, which eliminates it like any other way to lose one. Nobody is
 // credited with the kill. During the landing phase it waits until the game is
 // on, and doesn't keep the others waiting for a choice.
@@ -113,12 +116,12 @@ func (w *World) surrender(player protocol.PlayerID) {
 		}
 		if w.landing.on {
 			p.quit = true
-			w.landing.zoneOf(player).chosen = true
+			for seat := range w.cfg.commanders(i) {
+				w.landing.zoneOf(player, seat).chosen = true
+			}
 			continue
 		}
-		if u := w.Unit(p.Commander); u != nil {
-			u.Health, u.combat.killedBy = 0, 0
-		}
+		w.reign(p, func(u *Unit) { u.Health, u.combat.killedBy = 0, 0 })
 	}
 }
 

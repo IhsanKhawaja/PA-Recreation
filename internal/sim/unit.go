@@ -76,8 +76,9 @@ type Unit struct {
 
 	stops []Order // factories: every order that new units get, of which Rally is the first (stops.go)
 
-	team uint8 // its owner's, 0 = none (teams.go)
-	tech table // its owner's defs, nil = the usual ones (tech.go)
+	team  uint8  // its owner's, 0 = none (teams.go)
+	pacts uint64 // and who that one has an alliance with (alliances.go)
+	tech  table  // its owner's defs, nil = the usual ones (tech.go)
 
 	charged int32 // ticks a finished Worldbreaker has charged (planetbreak.go)
 
@@ -215,6 +216,7 @@ func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.
 		Def:     def,
 		Owner:   owner,
 		team:    w.team(owner),
+		pacts:   w.pacts(owner),
 		tech:    tech,
 		Body:    body,
 		Layer:   def.Layer,
@@ -305,6 +307,10 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 	}
 	for i, c := range cmds {
 		if !w.playerAlive(c.Player) || c.Kind == protocol.CmdSurrender {
+			continue
+		}
+		if c.Kind == protocol.CmdAlly {
+			w.ally(c) // alliances.go
 			continue
 		}
 		if c.Kind == protocol.CmdSandbox {

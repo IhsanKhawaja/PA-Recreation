@@ -63,6 +63,9 @@ func startsFrom(rng *rand.Rand, pl *planet.Planet, cand []int32, players int, te
 		out, _ := a.search(rng)
 		return out
 	}
+	if group := evenStarts(rng, pl, cand, players, teams); group != nil { // spawneven.go
+		return group
+	}
 	switch {
 	case players > 2 || haveAllies(teams, players):
 		if players <= spawnMaxFair {

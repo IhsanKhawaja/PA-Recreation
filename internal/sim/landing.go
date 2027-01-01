@@ -48,6 +48,7 @@ type landing struct {
 
 type landingZone struct {
 	player protocol.PlayerID
+	seat   int        // of a shared army's commanders (shared.go)
 	body   int        // index in World.Bodies
 	center mathx.Vec3 // unit direction
 	radius float64    // world units over the ground
@@ -74,13 +75,15 @@ func (w *World) initLanding(places [][]place) {
 			if mc, ok := clusterAt(pl, comps[p.body], p.cell); ok {
 				z.center = pl.Cells[mc.Center]
 			}
-			l.zones = append(l.zones, z)
+			for z.seat = range w.cfg.commanders(i) { // all of an army's are the same but for the spot
+				l.zones = append(l.zones, z)
+			}
 		}
 	}
 	for i := range l.zones {
 		z := &l.zones[i]
 		for j := range l.zones {
-			if j != i && l.zones[j].body == z.body {
+			if l.zones[j].player != z.player && l.zones[j].body == z.body {
 				apart := float64(z.center.AngleTo(l.zones[j].center) * w.Bodies[z.body].Radius)
 				z.radius = math.Min(z.radius, float64(apart*0.5))
 			}
@@ -100,6 +103,16 @@ func (w *World) initLanding(places [][]place) {
 			z.cells = append(z.cells, start)
 			slices.Sort(z.cells)
 		}
+	}
+	for i := 0; i < len(l.zones); { // an army's commanders are offered spots beside each other
+		n := w.cfg.commanders(int(l.zones[i].player) - 1)
+		if n > 1 {
+			b := w.Bodies[l.zones[i].body]
+			for k, c := range spotsAround(b.Terrain, comps[l.zones[i].body], b.Terrain.CellAt(l.zones[i].spot), l.zones[i].cells, n) {
+				l.zones[i+k].spot = b.Terrain.Cells[c]
+			}
+		}
+		i += n
 	}
 }
 
@@ -146,11 +159,11 @@ func (w *World) stepLanding(cmds []protocol.Command) {
 		}
 		for i := range l.zones {
 			z := &l.zones[i]
-			if b := w.Bodies[z.body]; z.player != c.Player || b.ID != c.Body {
+			if b := w.Bodies[z.body]; z.player != c.Player || b.ID != c.Body || protocol.EntityID(z.seat) != c.Target {
 				continue
 			} else if _, ok := slices.BinarySearch(z.cells, b.Terrain.CellAt(c.Pos.Norm())); ok {
 				for j := range l.zones {
-					l.zones[j].chosen = l.zones[j].chosen && l.zones[j].player != z.player
+					l.zones[j].chosen = l.zones[j].chosen && (l.zones[j].player != z.player || l.zones[j].seat != z.seat)
 				}
 				z.spot, z.chosen = c.Pos.Norm(), true
 			}
@@ -159,9 +172,11 @@ func (w *World) stepLanding(cmds []protocol.Command) {
 	l.left--
 	switch l.stage {
 	case protocol.LandingChoice:
-		if l.left <= 0 || !slices.ContainsFunc(w.Players, func(p Player) bool { return !l.zoneOf(p.ID).chosen }) {
+		if l.left <= 0 || w.allChose() {
 			for i := range w.Players {
-				w.lateZone(w.Players[i].ID).chosen = true
+				for seat := range w.cfg.commanders(i) {
+					w.lateZone(w.Players[i].ID, seat).chosen = true
+				}
 			}
 			l.stage, l.left = protocol.LandingCountdown, LandingCountdown
 		}
@@ -182,8 +197,10 @@ func (w *World) stepLanding(cmds []protocol.Command) {
 // land puts every commander down where its player chose and starts the game.
 func (w *World) land() {
 	for i := range w.Players {
-		z := w.landing.zoneOf(w.Players[i].ID)
-		w.settle(i, z.body, z.spot)
+		for seat := range w.cfg.commanders(i) {
+			z := w.landing.zoneOf(w.Players[i].ID, seat)
+			w.settle(i, seat, z.body, z.spot)
+		}
 	}
 	w.landing = landing{}
 	for _, bv := range w.vis { // nobody has seen the places the commanders waited at
@@ -194,29 +211,43 @@ func (w *World) land() {
 	w.updateVision()
 }
 
-// zoneOf is where player lands as things are: what it has chosen, or on the first planet.
-func (l *landing) zoneOf(player protocol.PlayerID) *landingZone {
+// allChose reports whether everybody has chosen.
+func (w *World) allChose() bool {
+	for i := range w.Players {
+		for seat := range w.cfg.commanders(i) {
+			if !w.landing.zoneOf(w.Players[i].ID, seat).chosen {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// zoneOf is where player's commander in seat lands as things are: what it has chosen, or on the first planet.
+func (l *landing) zoneOf(player protocol.PlayerID, seat int) *landingZone {
 	first := -1
 	for i := range l.zones {
-		if z := &l.zones[i]; z.player == player && z.chosen {
+		if z := &l.zones[i]; z.player != player || z.seat != seat {
+			continue
+		} else if z.chosen {
 			return z
-		} else if z.player == player && first < 0 {
+		} else if first < 0 {
 			first = i
 		}
 	}
 	return &l.zones[first]
 }
 
-// lateZone is where player lands when the choice is over: as chosen, or else on the planet
-// that an ally has chosen, or on the first.
-func (w *World) lateZone(player protocol.PlayerID) *landingZone {
+// lateZone is where that commander lands when the choice is over: as chosen, or else on the planet
+// that somebody else in the army or an ally has chosen, or on the first.
+func (w *World) lateZone(player protocol.PlayerID, seat int) *landingZone {
 	l := &w.landing
-	z := l.zoneOf(player)
+	z := l.zoneOf(player, seat)
 	if z.chosen {
 		return z
 	}
 	for i := range l.zones {
-		if q := &l.zones[i]; q.player == player && slices.ContainsFunc(l.zones, func(o landingZone) bool {
+		if q := &l.zones[i]; q.player == player && q.seat == seat && slices.ContainsFunc(l.zones, func(o landingZone) bool {
 			return o.chosen && o.body == q.body && w.allied(o.player, player)
 		}) {
 			return q
@@ -225,13 +256,23 @@ func (w *World) lateZone(player protocol.PlayerID) *landingZone {
 	return z
 }
 
-// settle puts the commander of player i (index) down at spot, a unit direction, on
+// settle puts the commander in seat of player i (index) down at spot, a unit direction, on
 // w.Bodies[body]: that is where the player starts.
-func (w *World) settle(i, body int, spot mathx.Vec3) {
-	b, u := w.Bodies[body], w.Unit(w.Players[i].Commander)
+func (w *World) settle(i, seat, body int, spot mathx.Vec3) {
+	b, u := w.Bodies[body], w.Unit(w.Players[i].king(seat))
 	r, cell := surfaceRadius(b, u.Layer, spot, -1, u.Alt)
 	u.Body, u.Pos, u.Cell, u.Forward = b.ID, spot.Scale(r), cell, defaultForward(spot)
-	w.starts[i], w.startBodies[i] = u.Pos, b.ID
+	if seat == 0 {
+		w.starts[i], w.startBodies[i] = u.Pos, b.ID
+	}
+}
+
+// settleAll puts all the commanders of player i down around p.
+func (w *World) settleAll(i int, p place) {
+	pl := w.Bodies[p.body].Terrain
+	for seat, c := range spotsAround(pl, landComponents(pl), p.cell, nil, w.cfg.commanders(i)) {
+		w.settle(i, seat, p.body, pl.Cells[c])
+	}
 }
 
 // landingState is the phase as viewer sees it: its own zones and spots and those of its
@@ -248,7 +289,7 @@ func (w *World) landingState(viewer protocol.PlayerID) protocol.LandingState {
 		}
 		pl := w.Bodies[z.body].Terrain
 		s.Zones = append(s.Zones, protocol.LandingZone{Player: z.player, Body: w.Bodies[z.body].ID, Center: z.center.Scale(pl.HeightAt(z.center)),
-			Radius: z.radius, Cells: z.cells, Spot: z.spot.Scale(pl.HeightAt(z.spot)), Chosen: z.chosen})
+			Radius: z.radius, Cells: z.cells, Spot: z.spot.Scale(pl.HeightAt(z.spot)), Chosen: z.chosen, Seat: z.seat})
 	}
 	return s
 }

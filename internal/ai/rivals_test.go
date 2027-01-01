@@ -63,6 +63,28 @@ func TestAITakesRivalsInTurn(t *testing.T) {
 	}
 }
 
+// Of enemies who are equally far, as on a planet of equal parts, each player goes for the
+// next one after itself: not everybody for player 1.
+func TestAIEquallyFarRivals(t *testing.T) {
+	for id, want := range map[protocol.PlayerID]protocol.PlayerID{1: 2, 2: 3, 3: 4, 4: 1} {
+		sc := newScene(t)
+		sc.remove(1)
+		p := New(id, sc.td)
+		starts := make([]mathx.Vec3, 4)
+		for i := range starts {
+			if starts[i] = sc.at(500, 1+0.01*float64(i)); protocol.PlayerID(i+1) == id {
+				starts[i] = sc.at(0, 0)
+			}
+		}
+		p.SetStarts(starts)
+		sc.unit(2).Owner = id
+		p.Think(sc.four(0))
+		if p.prey != want {
+			t.Errorf("player %d attacks player %d, not %d", id, p.prey, want)
+		}
+	}
+}
+
 // Seeing another commander doesn't turn the AI away from the one it fights,
 // unless that one's place turns out empty.
 func TestAISticksToARival(t *testing.T) {

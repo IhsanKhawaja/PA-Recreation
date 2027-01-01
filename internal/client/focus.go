@@ -64,10 +64,12 @@ func hideOtherBodies(proj []projectedUnit, units []unitView, focus protocol.Body
 	}
 }
 
-// bodyLabel names a body for the HUD: the first body and those that circle
-// the sun are planets, the others moons.
+// bodyLabel names a body for the HUD: by the name that whoever made the system gave it, or
+// by its number. The first body and those that circle the sun are planets, the others moons.
 func bodyLabel(id protocol.BodyID, s protocol.Snapshot) string {
-	if b, ok := findBody(s, id); ok && (b.Parent == 0 || s.Bodies[0].ID == id) {
+	if b, ok := findBody(s, id); ok && b.Name != "" {
+		return b.Name
+	} else if ok && (b.Parent == 0 || s.Bodies[0].ID == id) {
 		return fmt.Sprintf("planet %d", id)
 	}
 	return fmt.Sprintf("moon %d", id)

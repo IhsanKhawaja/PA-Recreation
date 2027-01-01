@@ -29,7 +29,7 @@ func (w *World) initEconomy() {
 		p := &w.Players[i]
 		p.Metal.Stored = p.Metal.Capacity
 		if w.cfg.StartMetal > 0 {
-			p.Metal.Stored = w.cfg.StartMetal
+			p.Metal.Stored = float64(w.cfg.StartMetal * float64(w.cfg.commanders(i)))
 			p.Metal.Over = max(0, p.Metal.Stored-p.Metal.Capacity)
 		}
 		p.Energy.Stored = p.Energy.Capacity

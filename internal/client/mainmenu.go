@@ -43,8 +43,10 @@ const (
 	maSysNew  // there: design a new one
 	maSysEdit // or the one that is picked
 	maSysUse  // or play on it
-	maUse     // designer: play on this planet
-	maOnline  // main menu: Multiplayer
+	maSysCopy // its code to the clipboard
+	maSysPaste
+	maUse    // designer: play on this planet
+	maOnline // main menu: Multiplayer
 	maCreate
 	maJoin
 	maReady     // lobby: a guest is ready, or not any more
@@ -113,11 +115,11 @@ func (m *mainMenu) reset(s mainMenuScreen) {
 // menuEscape is Esc (or Back) on the menu: an open dropdown closes first,
 // otherwise the screen stack pops.
 func (a *App) menuEscape() {
-	if d := &a.menu.design; a.menu.top() == mmDesign && (d.openList() != nil || d.entering || d.ask != nil) {
+	if d := &a.menu.design; a.menu.top() == mmDesign && (d.openList() != nil || d.entering || d.ask != nil || d.gallery.on || d.map2.hand != nil) {
 		if l := d.openList(); l != nil {
 			l.Open = false
 		}
-		d.entering = false
+		d.entering, d.gallery.on, d.map2.hand = false, false, nil
 		if d.ask != nil {
 			d.unask()
 		}
@@ -179,7 +181,8 @@ func (a *App) returnToMenu() {
 		return
 	}
 	a.leaveOnline()
-	localPlayer, playerNames = 1, nil
+	nameOthers(nil)
+	whoIs(1)
 	lesson, inWar := a.tut.on, a.war.match != nil && !watching
 	inBattle := inWar && a.war.match.Battle != nil
 	if lesson {
@@ -278,7 +281,7 @@ func (a *App) menuFrame() {
 	case maSystems:
 		a.answerOffer()
 		a.openSystems()
-	case maSysNew, maSysEdit, maSysUse:
+	case maSysNew, maSysEdit, maSysUse, maSysCopy, maSysPaste:
 		a.systemAction(act)
 	case maUse:
 		a.useDesign()
@@ -561,7 +564,7 @@ func (a *App) drawReturnToMenu() {
 		if a.war.match != nil && !watching {
 			label = "Back to the war"
 		}
-		x, y := int32(winW()/2), int32(winH()/2)+gameOverBandH/2+15
+		x, y := int32(winW()/2), int32(winH()/2)+gameOverBand(len(a.curr.Players))/2+15
 		back := a.cfg.MenuBackground != nil
 		switch graphs := a.graphsOffered(); {
 		case graphs && back:

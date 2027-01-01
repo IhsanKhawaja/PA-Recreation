@@ -667,11 +667,14 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (PD-3): moons can't circle other moons, and the home planet's distance from the sun is fixed. *PD-4.*
   - [x] **PD-4: types of planets, landscapes and orbits** 👁. Nine types: earth, water world, lush forest, desert, ice, volcano, moon, metal and gas giant. New landscape makes another one that a match works on. Big sliders on four pages, with numbers that can be typed. Up to six bodies, each around the sun or any other one. Undo and redo. Three more premade systems. *Ihsan's list of December 29, points A, C, D and E.*
   - [x] **PD-5: placing things by hand** 👁. The designer's Place page: click or paint hills, plateaus, craters, flat ground, metal platforms with ramps, trees of six kinds, rocks, cleared ground, metal spots and starts straight on the planet, once or on two or four sides at a time, with an eraser. Platforms stand on land, in the sea and on lava, and are built on like ground. A new premade system, Four Forts, is made with it.
-    - [ ] Follow-up (PD-5): a placed thing can be erased but not picked up and moved.
+    - [x] Follow-up (PD-5): a placed thing can be erased but not picked up and moved. *PD-7.*
     - [ ] Follow-up (PD-4): everybody starts on the same planet (PA can spread the players over several).
     - [ ] Follow-up (PD-4): nothing can be earned from a gas giant yet; in PA rigs in its orbit make metal and energy.
   - [x] **PD-6: the system creator in the main menu** 👁 (Ihsan, 2026-12-31). A list of saved and premade systems with a map of each: new, edit, rename, delete, play. Load in the setup and the lobby opens it for the match. *Approved by Ihsan from pictures.*
-    - [ ] Follow-up (PD-6): sharing a system as a file or a code; a guest keeping the host's; a small picture of each planet, as in Titans.
+    - [x] Follow-up (PD-6): sharing a system as a code; a small picture of each planet, as in Titans. *PD-7.*
+    - [ ] Follow-up (PD-6): a guest keeping the host's system.
+  - [ ] **PD-7: closer to Titans' system editor** 👁 (Ihsan, 2026-12-31: "Further improving system creation"). The creator opens on a large map: drag planets around their orbits, farther out or over to another planet. + opens a gallery with a picture of every type, your own saved planets and those of all systems. Planets of 2, 3, 4, 6 or 12 equal parts. Names for planets. Select moves, turns and changes what was placed, with Titans' keys. Starts are shown for any number of players. Copy code and Paste code share a system. *Waiting for Ihsan.*
+    - [ ] Follow-up (PD-7): landing zones for some numbers of players only, as Titans' have; equal parts by mirroring as well as by turning.
 
   **Decisions made overnight** (for Ihsan to review):
   - PD-5: platforms can be walked onto over their ramps only, but for the lowest, which is a step high. Starts you place count when there is one for each player; who gets which is drawn. Trees and rocks are scenery as before: units walk through them, buildings clear them.
@@ -801,9 +804,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (NET-3): chat, and showing allies a place.
     - [x] 👁 Follow-up (NET-3): pings as in Titans (G or the pin over the map, then a click), and a list of who plays at the top left (Ihsan, 2026-12-31).
     - [x] 👁 Follow-up: a ping's alert at the top middle with a bell, the players as a row of boxes that can be clicked, no numbers at the top left (Ihsan, 2026-12-31).
-    - [ ] Follow-up (NET-3): chat in the lobby; shared armies; alliances made during a match, as in Titans' free-for-all.
+    - [x] 👁 Follow-up (NET-3): shared armies, several people with one army, as in Titans (network version 49).
+      - [ ] Follow-up: who gave an order, or has what selected, isn't shown to the others in the army. I found nothing about that in Titans.
+    - [ ] Follow-up (NET-3): chat in the lobby; alliances made during a match, as in Titans' free-for-all.
+    - [ ] Follow-up (NET-3): chat in the lobby; shared armies.
   - [x] **MN-5: eight players, eight teams, ten planets** 👁. The setup screen and the lobby have a card for each team, with + AI, + Player, move and remove; new solar systems of 1 to 10 planets are made from a seed; guests can take any open place.
-    - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: shared armies, picking one's color.
+    - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: picking one's color.
     - [x] 🔒👁 **Bounty and sudden death** (`sim/rules.go`, `client/rules.go`): the Rules list of the setup and the lobby, normal by default.
       (`removeDead` runs twice in that tick, and `updateGameOver` looks at the second only). Older than the rules.
     - [x] 👁 **Starts on several planets** (`sim/startplanets.go`, `ai/planets.go`, `client/starts.go`): the planets marked on the setup's map or in the designer are places to start, each player picks one when landing, and a computer with nobody else on its planet settles it and invades. The usual match still has only the first.
@@ -1005,6 +1011,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Jumping in a match one watches**: `client/replayjump.go`. `-demo-menu watch`.
     - [ ] Follow-up: a state every few minutes, so that going far back in a long match takes no time.
   - [x] 👁 **Extractors on all the metal in a circle**, or on the whole planet: `buildArea` (`client/buildline.go`). `-demo-stage extractor-area`.
+  - [x] 👁 **Assist, Load and Unload for everything in a circle** (`client/areahelp.go`), with buttons, `[` and `]`. `-demo-area assist`, `load`, `unload`.
+  - [x] 👁 **Settings for metal marks and build previews** (`client/metalmarks.go`, `holograms.go`): always, selected, never. Marks keep a size on the screen from far away; an enemy's deposit has a small one, the own side's none.
+  - [x] 🔒👁 **Alliances made and ended during a free-for-all** (network version 50): `CmdAlly`, `sim/alliances.go`, `client/pacts.go`. `-demo-rules alliances`.
 - **Pathfinding in bases** (Ihsan, 2026-12-31: "Pathfinding in bases is really bad and in tight spaces. fix that").
   - [x] **Streets** (`sim/nav/streets.go`): ways between buildings by the size of the unit, one search for an army, passing on the right, pushing by weight.
   - [x] **Factory doors** stay free in computers' bases, and a blocked factory lets its units out at the side.
@@ -1032,8 +1041,15 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] Follow-up: time it on the Mac (`docs/measure/MEASURE.md`, "Settings").
 - **10,000 units on screen** (Ihsan, 2026-12-31: "10000 units on screen at once. My friends tested it with 6000 exploding bomb bots. And started lagging").
   - [x] 🔒 The simulation of 10,000 takes about two fifths of the time, with the same matches (`sim/touch.go`, `sim/spots.go`, `sim/nav/shared.go`, `combatGrid` in `sim/combat.go`). `-horde bombs` and `simbench -horde bombs` stage it.
+- **More players** (Ihsan, 2026-12-31: "Adding support for more players and ai / removing limits maybe").
+  - [x] 👁 🔒 **Up to 32 players and teams, 16 planets and 5 spectators** (network version 49, DEVLOG 2026-12-31 22:30), the most that Titans allows. Waits for Ihsan's word.
+  - [ ] Follow-up: time 24 and 32 players on the Mac and on a mid-range PC (`docs/measure/MEASURE.md`, "More players").
+  - [ ] Follow-up: nobody has played with more than eight people between homes.
 - **Faults seen while filming** (Ihsan, 2026-12-31: "Fix both").
   - [x] 👁 Clouds on High without a mirror image, and pings and the war's target names under the panels (DEVLOG, 2026-12-31 20:10). Approved Dec 31.
+  - [x] The game ends with a message when it can't open its window, in place of a crash (DEVLOG, 2026-12-31 22:00).
+    - [ ] Follow-up: look at the dialog once on Windows and once on a Mac.
+  - [x] 👁 Snow stays white, and trees, boulders and grass out of sight are as dark as the ground (DEVLOG, 2026-12-31 22:00). Approved Jan 1.
 - **More of Titans: the war as a run across a galaxy** (Ihsan, 2026-12-31: "making the war a galactic rogue like thing similar to PAT").
   - [x] 👁 The galactic war: map, technologies, leaders, loadouts, its battles and its file (`internal/galaxy`, `warmatch/battle.go`, `client/galaxy*.go`). The seven matches stay.
   - [ ] Follow-up: nobody has played a war by hand yet. Look at the length of battles, at Relentless and Absurd near the start, and at which technologies nobody takes.

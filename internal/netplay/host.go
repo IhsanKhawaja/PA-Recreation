@@ -41,7 +41,7 @@ const (
 
 	atEvery = 5 // a computer reports where it is every so many ticks
 
-	maxGreeting = 16 // connections that haven't said hello yet
+	maxGreeting = MaxPlayers + 8 // connections that haven't said hello yet
 )
 
 // HostConfig is what a Host needs to know.
@@ -106,8 +106,8 @@ type Host struct {
 	spent   map[int]time.Duration // that the match has waited for whom
 	looked  time.Time             // when it was last seen who is absent
 	looking time.Time             // when this computer's player last found no other host
-	beaten  uint16                // players whose armies are gone
-	ends    uint16                // and with whom the match would be decided
+	beaten  uint64                // players whose armies are gone
+	ends    uint64                // and with whom the match would be decided
 	later   []lateNews            // for the watchers
 	key     ed25519.PrivateKey    // this computer's player's
 	folded  bool
@@ -572,7 +572,7 @@ func (h *Host) take(p *peer, kind msgKind, b []byte) error {
 			return err
 		}
 		if p.local {
-			h.beaten, h.ends = uint16(who), uint16(ends)
+			h.beaten, h.ends = who, ends
 			if h.phase == inMatch && h.decided() {
 				h.tellWatchers(h.live(true))
 				h.show()
@@ -829,7 +829,11 @@ func (h *Host) SetSettings(s json.RawMessage) {
 }
 
 // Start begins the match, or says why it can't.
-func (h *Host) Start() error {
+func (h *Host) Start() error { return h.StartShared(nil) }
+
+// StartShared is Start for a match in which the people in slots with the same number in share,
+// which isn't 0, play one army together (shared.go).
+func (h *Host) StartShared(share []uint8) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.phase != inLobby {
@@ -851,7 +855,7 @@ func (h *Host) Start() error {
 	if h.slots[0].who == nil {
 		return errors.New("the host isn't there")
 	}
-	if len(s.Players) < 2 {
+	if armies(s.Players, share); len(Armies(s.Players)) < 2 {
 		return errors.New("a match needs two players")
 	}
 	for _, p := range h.watch {

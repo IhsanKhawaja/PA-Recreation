@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	newPlanets = flag.Int("planets", 0, "without the menu: play in a new solar system with this many planets and moons, 1 to 10, made from the seed")
+	newPlanets = flag.Int("planets", 0, "without the menu: play in a new solar system with this many planets and moons, 1 to 16, made from the seed")
 	newSize    = flag.Int("planets-size", 1, "with -planets: how large the first planet is, 0 to 2")
 )
 

@@ -145,8 +145,11 @@ func (a *App) layoutSandbox(top float64) {
 	for i, p := range a.curr.Players {
 		if p.Alive {
 			name := playerName(p.ID)
-			if p.ID == localPlayer {
+			switch {
+			case p.ID == localPlayer:
 				name = "You"
+			case len(a.curr.Players) > 8: // in their color
+				name = fmt.Sprint(p.ID)
 			}
 			rows[0] = append(rows[0], sandKey{act: sandSide, n: i, text: name, on: i == s.side, col: teamColors[int(p.ID)%len(teamColors)]})
 		}

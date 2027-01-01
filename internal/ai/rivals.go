@@ -14,7 +14,7 @@ import (
 // commander was in view with the lowest ID, and once that one was gone it
 // searched the map for the others. It now remembers every rival by itself
 // (where its commander was last seen, or its start), and picks one to attack:
-// the closest on foot, with a pull toward whoever attacks the AI's base. It
+// the closest on foot (of several, the next player after itself), with a pull toward whoever attacks the AI's base. It
 // sticks to a rival until that one is out of the game, its base turns out
 // empty, or another is much closer.
 const (
@@ -23,15 +23,17 @@ const (
 	grudgeFull  = 20000.0 // the grudge that has the whole pull (ten tanks for some ten seconds); less has its share of it
 	tooLate     = 450.0   // no other rival while a wave is this close to the commander it attacks
 	grudgeKeep  = 0.98    // what is left of a grudge after each Think (half after 34 s)
+	sameWalk    = 0.05    // walks this much apart are as good as each other. On a planet of equal parts all enemies can be equally far, and everybody would attack player 1: the next player after oneself it is then
 	noWalk      = 2000.0  // added to the straight line for a rival that can't be reached on foot
 )
 
 // rival is one enemy player.
 type rival struct {
 	id    protocol.PlayerID
-	cmdr  contact // its commander, as last seen (or its start)
-	known bool    // cmdr is still believed
-	seen  bool    // ... and in this snapshot
+	cmdr  contact           // its commander, as last seen (or its start)
+	known bool              // cmdr is still believed
+	seen  bool              // ... and in this snapshot
+	was   protocol.EntityID // cmdr before this snapshot
 	alive bool
 
 	// The same for missiles and guns, who go by what scouts see too (intel.go).
@@ -103,7 +105,7 @@ func (p *Player) guessRivals() {
 // at the AI's base.
 func (p *Player) updateRivals(s protocol.Snapshot) {
 	for i := range p.rivals {
-		p.rivals[i].seen = false
+		p.rivals[i].seen, p.rivals[i].was = false, p.rivals[i].cmdr.id
 		p.rivals[i].grudge = float64(p.rivals[i].grudge * grudgeKeep)
 	}
 	for _, pl := range s.Players {
@@ -117,6 +119,9 @@ func (p *Player) updateRivals(s protocol.Snapshot) {
 	for _, e := range p.enemies {
 		if e.def == defs.Commander {
 			r := p.rival(e.owner)
+			if r.seen && e.id != r.was { // a shared army has several: on with the one it went for
+				continue
+			}
 			r.cmdr, r.known, r.seen, r.abroad = e, true, true, 0
 			r.spot, r.seenAt = e.pos, p.tick
 		}
@@ -147,6 +152,10 @@ func (p *Player) updateRivals(s protocol.Snapshot) {
 func (p *Player) chooseRival() *rival {
 	var best, cur *rival
 	bestD, curD := 0.0, 0.0
+	far := func(r *rival) float64 {
+		pull := 1 - float64((1-grudgePull)*min(1, r.grudge/grudgeFull))
+		return float64(p.walkFromBase(r.cmdr.pos) * pull)
+	}
 	for i := range p.rivals {
 		r := &p.rivals[i]
 		if !r.alive {
@@ -158,13 +167,17 @@ func (p *Player) chooseRival() *rival {
 			}
 			continue
 		}
-		pull := 1 - float64((1-grudgePull)*min(1, r.grudge/grudgeFull))
-		d := float64(p.walkFromBase(r.cmdr.pos) * pull)
+		d := far(r)
 		if best == nil || d < bestD {
 			best, bestD = r, d
 		}
 		if r.id == p.prey {
 			cur, curD = r, d
+		}
+	}
+	for i := range p.rivals {
+		if r := &p.rivals[i]; r.alive && r.known && p.turnOf(r.id) < p.turnOf(best.id) && far(r) <= float64((1+sameWalk)*bestD) {
+			best = r
 		}
 	}
 	if cur != nil && (bestD >= float64(switchShare*curD) || p.committed(cur)) {
@@ -174,6 +187,12 @@ func (p *Player) chooseRival() *rival {
 		p.prey = best.id
 	}
 	return best
+}
+
+// turnOf is how many players after this one id comes, the first after the last.
+func (p *Player) turnOf(id protocol.PlayerID) int {
+	n := max(len(p.starts), int(p.id), int(id))
+	return (int(id) - int(p.id) + n) % n
 }
 
 // committed reports whether a wave is close to r's commander (or where it is

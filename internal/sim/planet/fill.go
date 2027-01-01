@@ -67,7 +67,7 @@ func (pl *Planet) FillMetal(rng *rand.Rand, want, size int, stamps []planetspec.
 		add(land[rng.IntN(len(land))])
 	}
 	apart := mathx.Cos((2*ClusterRadius + clusterSpotGap) / pl.Radius)
-	for total := len(pl.MetalSpots); have < want && total+size <= depositMost; {
+	for total := len(pl.MetalSpots); have < want && total+size <= max(depositMost, want*size); {
 		best := slices.Index(near, slices.Min(near))
 		if near[best] > apart {
 			break
@@ -80,10 +80,29 @@ func (pl *Planet) FillMetal(rng *rand.Rand, want, size int, stamps []planetspec.
 			near[best] = 1
 			continue
 		}
-		centers, groups = append(centers, land[best]), append(groups, g)
-		add(land[best])
-		have++
-		total += size
+		from := len(centers)
+		if pl.parts != nil { // the same in every part, where what was placed by hand leaves it room
+			if !pl.clear(land[best], nil, apart) {
+				near[best] = 1
+				continue
+			}
+			all, each := pl.addEven(land[best], g, nil, nil)
+			for i, c := range all {
+				if slices.ContainsFunc(append([]int32{c}, each[i]...), func(c int32) bool { return barred[c] || comp[c] < 0 }) {
+					continue
+				}
+				centers, groups = append(centers, c), append(groups, each[i])
+			}
+		} else {
+			centers, groups = append(centers, land[best]), append(groups, g)
+		}
+		for _, c := range centers[from:] {
+			add(c)
+			if comp[c] == big {
+				have++
+			}
+			total += size
+		}
 	}
 	pl.MetalSpots, pl.MetalClusters = grouped(centers, groups)
 }
