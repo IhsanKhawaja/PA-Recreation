@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"container/heap"
 	"math"
 	"slices"
 
@@ -53,6 +54,51 @@ func newWalkGraph(td *protocol.TerrainData) *walkGraph {
 // before is the heap's order: by distance, then by cell, so the result doesn't
 // depend on how the heap is built.
 func (e edge) before(o edge) bool { return e.d < o.d || e.d == o.d && e.c < o.c }
+
+// cheapest is the cheapest walk from cell start to goal where ground costs price[c] a unit of length:
+// per cell, the one before it on the way; nil if there is no way.
+func (m *walkMap) cheapest(start, goal int32, price []float64) []int32 {
+	if m.water[start] {
+		return nil
+	}
+	dist, prev := make([]float64, len(m.first)-1), make([]int32, len(m.first)-1)
+	for i := range dist {
+		dist[i], prev[i] = math.Inf(1), -1
+	}
+	dist[start] = 0
+	h := edgeHeap(append(m.open[:0], edge{0, start}))
+	defer func() { m.open = h }()
+	for len(h) > 0 {
+		cur := heap.Pop(&h).(edge)
+		if cur.c == goal {
+			return prev
+		}
+		if cur.d > dist[cur.c] {
+			continue
+		}
+		for _, e := range m.edges[m.first[cur.c]:m.first[cur.c+1]] {
+			if d := cur.d + float64(e.d*price[e.c]); d < dist[e.c] {
+				dist[e.c], prev[e.c] = d, cur.c
+				heap.Push(&h, edge{d, e.c})
+			}
+		}
+	}
+	return nil
+}
+
+// edgeHeap is a container/heap of edges, for searches that are rare.
+type edgeHeap []edge
+
+func (h edgeHeap) Len() int           { return len(h) }
+func (h edgeHeap) Less(i, j int) bool { return h[i].before(h[j]) }
+func (h edgeHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *edgeHeap) Push(x any)        { *h = append(*h, x.(edge)) }
+func (h *edgeHeap) Pop() any {
+	old := *h
+	e := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return e
+}
 
 // from returns, per cell, the shortest walk from cell start (+Inf if there is none).
 func (m *walkMap) from(start int32) []float64 {
