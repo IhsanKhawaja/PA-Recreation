@@ -335,7 +335,7 @@ func (d *designer) chartInput(h chartHand) {
 			break
 		}
 		if r := math.Round((p.to(place2{})+c.offX)/sunRound) * sunRound; r != d.sys.Belt.Orbit {
-			if s := c.grabbed.MoveBelt(planetspec.SunOrbitRange.Clamp(r)); s != d.sys {
+			if s := c.grabbed.BeltAt(r); s != d.sys {
 				d.sys = s
 				d.changed()
 			}

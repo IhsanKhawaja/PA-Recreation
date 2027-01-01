@@ -19,8 +19,11 @@ var DemoComes float64
 
 // comesIn is how many seconds are left until b comes, 0 or less if it is there.
 func (a *App) comesIn(b *protocol.BodyState, alpha float64) float64 {
-	at := uint64(DemoComes * 20)
-	if at == 0 || b.Parent != 0 || b.Radius > beltLargest {
+	at := b.Comes
+	if DemoComes > 0 && b.Parent == 0 && b.Radius <= beltLargest {
+		at = uint64(DemoComes * 20)
+	}
+	if at == 0 {
 		return 0
 	}
 	return (float64(at) - float64(a.curr.Tick) - alpha) / 20

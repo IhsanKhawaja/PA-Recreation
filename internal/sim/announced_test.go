@@ -7,7 +7,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
-// Everybody sees what sends up satellites from the first moment of its site, and nothing
+// Everybody sees what sends up satellites, and what moves planets, from the first moment of its site, and nothing
 // else that stands beside it.
 func TestLaunchersAreAnnounced(t *testing.T) {
 	var ids []protocol.DefID
@@ -18,8 +18,8 @@ func TestLaunchersAreAnnounced(t *testing.T) {
 			b := defs.Get(b)
 			makes = makes || b.Layer == protocol.LayerOrbital && b.Kind == protocol.DefUnit
 		}
-		if makes = makes && d.Kind == protocol.DefStructure; makes != d.Announced {
-			t.Errorf("%s: announced %v, makes satellites %v", d.ID, d.Announced, makes)
+		if makes = makes && d.Kind == protocol.DefStructure; (makes || d.Engine) != d.Announced {
+			t.Errorf("%s: announced %v, makes satellites %v, engine %v", d.ID, d.Announced, makes, d.Engine)
 		}
 		if d.Announced {
 			ids = append(ids, d.ID)

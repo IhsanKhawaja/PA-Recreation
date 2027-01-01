@@ -77,7 +77,7 @@ func Generate(seed uint64, planets, size, players int) System {
 		}
 	}
 	g.lay(&s, order)
-	return s.nearFirst()
+	return s.nearFirst().Movable()
 }
 
 // maker draws what a system is made of.

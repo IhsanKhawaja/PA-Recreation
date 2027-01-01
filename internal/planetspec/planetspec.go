@@ -82,6 +82,8 @@ type Spec struct {
 	Moved  bool   // its ground is the one that its seed gives the other sort of body: it was made as a moon and is the first planet now, or the other way around
 	Parts  int    // how many equal parts it has (symmetry.go), 0 = it is as it comes
 
+	Engines int // how many Halleys it takes to move it (belt.go), 0 = nothing does
+
 	// Where it is.
 	Around int     // what it circles: 0 = the usual (the first planet the sun, the others the first planet), AroundSun, or a body's number: 1 = the first planet, 2 = Moon[0] ...
 	Orbit  float64 // from the middle of that to its own, world units; 0 for the first planet = UsualSunOrbit
@@ -89,7 +91,6 @@ type Spec struct {
 	Angle  float64 // where on its orbit a match finds it, degrees, more than 0; 0 = its seed says
 	Back   bool    // it goes around the other way (against.go)
 
-	Engines int // how many engines it takes to move it out of its orbit, 0 = nothing can
 }
 
 // Moon is any body but the first planet.
@@ -222,7 +223,7 @@ func (s Spec) checkNumbers(home bool) error {
 		return errors.New("a planet of a type that this game doesn't have")
 	}
 	radius, metal := s.limits(home)
-	fs := []limited{{"radius", s.Radius, radius}, {"water", s.Water, WaterRange}, {"relief", s.Relief, ReliefRange}, {"metal", float64(s.Metal), metal}, {"tilt", s.Tilt, TiltRange}, {"angle", s.Angle, AngleRange}, {"engines", float64(s.Engines), EnginesRange}}
+	fs := []limited{{"radius", s.Radius, radius}, {"water", s.Water, WaterRange}, {"relief", s.Relief, ReliefRange}, {"metal", float64(s.Metal), metal}, {"tilt", s.Tilt, TiltRange}, {"angle", s.Angle, AngleRange}}
 	for _, k := range s.Knobs.each() {
 		fs = append(fs, limited{k.name, *k.v, k.r})
 	}
@@ -235,8 +236,8 @@ func (s Spec) checkNumbers(home bool) error {
 	if !slices.Contains(Parts, s.Parts) || s.Parts != 0 && s.Kind.Gas() {
 		return fmt.Errorf("a planet can't have %d equal parts", s.Parts)
 	}
-	if s.Engines > 0 && s.Kind.Gas() {
-		return errors.New("nothing can be built on a gas giant to move it")
+	if s.Engines != 0 && (s.Kind.Gas() || !EngineRange.has(float64(s.Engines))) {
+		return fmt.Errorf("%d engines can't move a planet, want %v to %v, and none for a gas giant", s.Engines, EngineRange.Min, EngineRange.Max)
 	}
 	if s.Start && (home || s.Kind.Gas()) {
 		return errors.New("a planet is marked as a place to start that can't be")
@@ -281,12 +282,12 @@ func (s Spec) fit(home bool) Spec {
 	}
 	s.Stamps = s.Stamps.fit(s.Kind)
 	s.Start = s.Start && !home && !s.Kind.Gas()
+	if s.Engines = min(max(s.Engines, 0), int(EngineRange.Max)); s.Kind.Gas() {
+		s.Engines = 0
+	}
 	s.Tilt, s.Angle = TiltRange.Clamp(s.Tilt), AngleRange.Clamp(s.Angle)
 	if !slices.Contains(Parts, s.Parts) || s.Kind.Gas() {
 		s.Parts = 0
-	}
-	if s.Engines = int(EnginesRange.Clamp(float64(s.Engines))); s.Kind.Gas() {
-		s.Engines = 0
 	}
 	if checkName(s.Called) != nil {
 		s.Called = ""
@@ -350,7 +351,7 @@ func (s *Spec) hashMore(h uint64) uint64 {
 		h = fold(h, 0x6261636b) // "back"
 	}
 	if s.Engines != 0 {
-		h = fold(h, 0x656e67696e6573, uint64(s.Engines)) // "engines"
+		h = fold(h, 0x656e67696e65, uint64(s.Engines)) // "engine"
 	}
 	if s.Start {
 		h = fold(h, 0x7374617274) // "start"

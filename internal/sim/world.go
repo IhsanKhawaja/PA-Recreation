@@ -93,6 +93,18 @@ type Config struct {
 	// here, the world has these and the home planet, whatever Bodies and Moon
 	// say. At most MaxBodies - 1.
 	Moons []planetspec.Moon
+
+	// Belt is the asteroid belt around the sun (asteroids.go). Its asteroids are bodies
+	// like the others, with the IDs after those, and nowhere until their time has come.
+	Belt planetspec.Belt
+}
+
+// SetSystem has the match played in s, or for nil on the usual planets.
+func (cfg *Config) SetSystem(s *planetspec.System) {
+	cfg.Planet, cfg.Moons, cfg.Belt = nil, nil, planetspec.Belt{}
+	if s != nil {
+		cfg.Planet, cfg.Moons, cfg.Belt = &s.Home, s.All(), s.Belt
+	}
 }
 
 // DefaultFreq is the home planet's geodesic frequency (T1): 10·45²+2 = 20252
@@ -127,6 +139,16 @@ type Body struct {
 	Ends    uint64            // the tick it breaks apart, or did (planetbreak.go); 0 = nothing is under way
 	endedBy protocol.PlayerID // whose Worldbreaker did it
 	broken  bool              // it has
+
+	// Out of its orbit (ram.go).
+	Engines int               // how many Planet Engines it takes to move it; 0 = nothing does
+	Comes   uint64            // the tick an asteroid comes out of the belt: it isn't there before
+	ram     *ram              // on its way into another one
+	slip    slip              // it came to a halt not long ago
+	loose   bool              // it has left its first orbit, and can run into others
+	mover   protocol.PlayerID // who sent it off last
+	hit     protocol.BodyID   // what it is going to run into
+	hitAt   uint64            // and when
 
 	Atmosphere protocol.Atmosphere  // render-only air shell (AT1); zero = airless
 	Look       protocol.TerrainLook // its kind, and what else the client draws it by (PD-4)
@@ -350,10 +372,10 @@ func (w *World) NewEntityID() protocol.EntityID {
 	return w.nextID
 }
 
-// Body returns the body with the given ID, or nil if there is none or it has broken
-// apart (planetbreak.go).
+// Body returns the body with the given ID, or nil if there is none, or it has broken
+// apart (planetbreak.go) or not come out of the belt yet (ram.go).
 func (w *World) Body(id protocol.BodyID) *Body {
-	if b := w.anyBody(id); b != nil && !b.broken {
+	if b := w.anyBody(id); b != nil && b.there(w.tick) {
 		return b
 	}
 	return nil
@@ -375,6 +397,7 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //	updateProjectiles  combat.go    projectiles fly and hit (Phase 2)
 //	  updateWaves      shockwave.go first in it: the shockwaves of big explosions run on
 //	updateFalls        rocketfall.go spent rockets come down on whoever is there
+//	updateRams         ram.go       bodies out of their orbits: who loses their engines, who runs into whom
 //	updateBreakers     planetbreak.go a planet with a Worldbreaker on it breaks apart
 //	updateBlasts       shockwave.go death explosions of units with Health <= 0 (R3)
 //	removeDead         combat.go    units with Health <= 0 are removed (Phase 2)
@@ -412,6 +435,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateFalls() // rocketfall.go: spent rockets come down
 	w.landThrown()
 	w.updateLifetimes()
+	w.updateRams() // ram.go
 	w.updateBreakers()
 	w.updateBlasts() // shockwave.go: what dies with a bang takes others along
 	w.removeDead()

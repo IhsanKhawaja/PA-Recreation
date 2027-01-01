@@ -22,13 +22,13 @@ func TestDesignerBelt(t *testing.T) {
 	if b := d.sys.Belt; b.Count != 4 || b.Every == 0 || b.Engines != 1 || d.sys.Check() != nil || !d.shown(dsSliders+slBeltSize) {
 		t.Fatalf("belt %+v: %v", b, d.sys.Check())
 	}
-	for i, v := range map[int]float64{slBeltFirst: 8, slBeltEvery: 2, slBeltSize: 200, slBeltPush: 3} {
+	for i, v := range map[int]float64{slBeltFirst: 480, slBeltEvery: 150, slBeltSize: 200, slBeltPush: 3} {
 		d.slide(i, d.sys, v)
 		if got := designSliders[i].get(d); got != v {
 			t.Errorf("slider %d is %v, want %v", i, got, v)
 		}
 	}
-	if got := beltAbout(&d.sys.Belt); got != "4 asteroids, from minute 8 to 14" {
+	if got := beltAbout(&d.sys.Belt); got != "4 asteroids, the last one after 15:30" {
 		t.Error(got)
 	}
 	d.slide(slBeltOrbit, d.sys, d.sys.OrbitOf(1)) // where planet 1 is

@@ -32,3 +32,32 @@ func TestAsteroidDriftsIn(t *testing.T) {
 		was = off
 	}
 }
+
+// The belt is where the asteroids of the match come from, also when all have come and one has been
+// sent off. Before they come they aren't on the small map, and a match without any has no belt.
+func TestBeltOfTheMatch(t *testing.T) {
+	a := &App{}
+	a.curr.Bodies = []protocol.BodyState{{ID: 1, Pos: mathx.V3(12000, 0, 0), Radius: 500}}
+	if a.findBelt(); a.beltRings() != nil {
+		t.Fatal("a belt without asteroids")
+	}
+	a.curr.Bodies = append(a.curr.Bodies, protocol.BodyState{ID: 2, Pos: mathx.V3(0, 0, 18000), Radius: 150, Comes: 100}, protocol.BodyState{ID: 3, Pos: mathx.V3(0, 0, -18000), Radius: 150, Comes: 200})
+	for _, tick := range []uint64{0, 150, 250} {
+		if a.curr.Tick = tick; tick == 250 {
+			a.curr.Bodies[1].Pos, a.curr.Bodies[1].Ram.To = mathx.V3(13000, 0, 0), 1
+		}
+		a.findBelt()
+		if r := a.beltRings(); len(r) != 1 || r[0].orbit != 18000 {
+			t.Fatalf("tick %d: belt %+v", tick, r)
+		}
+		n := 0
+		for _, b := range mapLayout(&a.curr, mathx.Vec3{}, true, a.beltRings()...) {
+			if b.id > 1 {
+				n++
+			}
+		}
+		if want := int(tick / 100); n != want {
+			t.Errorf("tick %d: %d asteroids on the map, want %d", tick, n, want)
+		}
+	}
+}

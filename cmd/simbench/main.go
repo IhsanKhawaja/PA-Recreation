@@ -124,7 +124,7 @@ func main() {
 	if *planet != "" {
 		s, err := planetspec.Find(*planet)
 		if err == nil {
-			cfg.Planet, cfg.Moons = &s.Home, s.All()
+			cfg.SetSystem(&s)
 			if *seeds == "" { // a sweep checks every seed (playGame)
 				_, err = sim.Preview(cfg)
 			}

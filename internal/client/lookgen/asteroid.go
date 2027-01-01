@@ -14,7 +14,7 @@ const asteroidRadius = 175
 
 // IsAsteroid reports whether td is drawn as one.
 func IsAsteroid(td *protocol.TerrainData) bool {
-	return td.Look.Kind == protocol.KindMoon && td.Radius <= asteroidRadius
+	return td.Look.Asteroid || td.Look.Kind == protocol.KindMoon && td.Radius <= asteroidRadius
 }
 
 // pit is a crater in the drawn ground. It is too shallow to matter to what drives through it.

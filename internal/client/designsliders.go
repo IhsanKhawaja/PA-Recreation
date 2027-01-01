@@ -86,14 +86,14 @@ var designSliders = [numSliders]designSlider{
 	{label: "Size", tab: tabPlace, step: 5, unit: 1, skip: noGround},
 	{label: "Height", tab: tabPlace, step: 0.05, unit: 100, sign: "%", skip: noGround},
 
-	{label: "Engines to move it", tab: tabOrbit, r: planetspec.EnginesRange, step: 1, unit: 1, skip: noGround},
+	{label: "Engines to move it", tab: tabOrbit, r: planetspec.Range{Max: planetspec.EngineRange.Max}, step: 1, unit: 1, skip: noGround},
 
 	{label: "Asteroids", tab: tabBelt, r: planetspec.BeltCountRange, step: 1, unit: 1},
-	{label: "Distance", tab: tabBelt, r: planetspec.SunOrbitRange, step: 250, unit: 1},
-	{label: "First after", tab: tabBelt, r: planetspec.BeltFirstRange, step: 1, unit: 1, sign: " min"},
-	{label: "Then one every", tab: tabBelt, r: planetspec.BeltEveryRange, step: 1, unit: 1, sign: " min"},
-	{label: "Size", tab: tabBelt, r: planetspec.BeltRadiusRange, step: 10, unit: 1},
-	{label: "Engines to move one", tab: tabBelt, r: planetspec.Range{Min: 1, Max: planetspec.EnginesRange.Max}, step: 1, unit: 1},
+	{label: "Distance", tab: tabBelt, r: planetspec.BeltOrbitRange, step: 250, unit: 1},
+	{label: "First after", tab: tabBelt, r: planetspec.BeltFirstRange, step: 30, unit: 1.0 / 60},
+	{label: "Then one every", tab: tabBelt, r: planetspec.BeltEveryRange, step: 15, unit: 1.0 / 60},
+	{label: "Size", tab: tabBelt, r: planetspec.AsteroidRange, step: 10, unit: 1},
+	{label: "Engines to move one", tab: tabBelt, r: planetspec.EngineRange, step: 1, unit: 1},
 }
 
 var noGround = []planetspec.Kind{planetspec.Gas}
@@ -249,6 +249,9 @@ func (s *designSlider) change(sys planetspec.System, body int, v float64) planet
 func (s *designSlider) show(v float64) string {
 	if s.is(slEngines) && v < 0.5 {
 		return "Nothing can"
+	}
+	if s.is(slBeltFirst) || s.is(slBeltEvery) { // typed, they are minutes
+		return meetClock(20 * int(math.Round(v)))
 	}
 	return fmt.Sprintf("%.0f%s", v*s.unit+s.zero+0, s.sign)
 }

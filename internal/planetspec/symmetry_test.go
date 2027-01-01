@@ -65,6 +65,7 @@ func TestHashesStay(t *testing.T) {
 	for i, s := range append(Premade()[:8], Generate(7, 10, 1, 4)) {
 		h := s.Home.Hash()
 		for _, m := range s.All() {
+			m.Engines = 0 // those came later too
 			h = fold(h, m.HashMoon())
 		}
 		if h != want[i] {

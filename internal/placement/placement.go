@@ -29,13 +29,14 @@ type Def struct {
 	Layer          protocol.Layer // LayerNaval goes on water, LayerOrbital anywhere above, everything else on land
 	NeedsMetalSpot bool
 	NeedsGas       bool           // in orbit, and only over a gas giant
+	Engine         bool           // only on a body that engines can move
 	Upgrades       protocol.DefID // it may stand on the owner's own finished structure of this def
 }
 
 // FromInfo takes a Def from a definition as the protocol publishes it.
 func FromInfo(d protocol.DefInfo) Def {
 	return Def{ID: d.ID, Structure: d.Kind == protocol.DefStructure, Radius: d.Radius,
-		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Upgrades: d.Upgrades}
+		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Engine: d.Engine, Upgrades: d.Upgrades}
 }
 
 // Terrain is one body's surface, as placement needs it.
@@ -45,6 +46,7 @@ type Terrain struct {
 	Water      []bool       // per cell
 	Lava       bool         // what is in Water is no water: ships and shipyards can't be there either (PD-4)
 	Gas        bool         // a gas giant
+	Moves      bool         // engines can move it
 	Cliff      []bool       // per cell; nil means no cliffs. Land structures are refused on cliff cells
 	MetalSpots []int32      // cell indices, ascending
 	Loc        *geo.Locator // nearest-cell lookup over Cells
@@ -71,6 +73,7 @@ const (
 	NoDirection // the position is the body center
 	NeedsMetalSpot
 	NeedsGas
+	NeedsMovable
 	NeedsWater
 	NeedsLand
 	OnCliff
@@ -90,6 +93,8 @@ func (r Reason) String() string {
 		return "must be on a metal spot"
 	case NeedsGas:
 		return "must be over a gas giant"
+	case NeedsMovable:
+		return "no engine can move this planet"
 	case NeedsWater:
 		return "must be on water"
 	case NeedsLand:
@@ -146,6 +151,9 @@ func Check(t Terrain, def Def, owner protocol.PlayerID, dir mathx.Vec3, structur
 	}
 	if def.NeedsGas && !t.Gas {
 		return Result{Dir: dir, Reason: NeedsGas}
+	}
+	if def.Engine && !t.Moves {
+		return Result{Dir: dir, Reason: NeedsMovable}
 	}
 	orbit := def.Layer == protocol.LayerOrbital
 	if water := t.Water[cell]; !orbit && (water != (def.Layer == protocol.LayerNaval) || water && t.Lava) {

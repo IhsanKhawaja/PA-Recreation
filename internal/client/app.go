@@ -790,6 +790,7 @@ func (a *App) begin(s Sim) {
 	a.combat.shots = a.combat.shots[:0]
 	a.leavers, a.loadings, a.rockets = a.leavers[:0], a.loadings[:0], liftoffs{}
 	a.podAt = 0
+	a.belts.ring = beltRing{}
 	a.mendPlanets() // planetbreak.go
 	a.resetAlerts()
 	a.updateFog(true)
@@ -897,6 +898,7 @@ func (a *App) drawSky(alpha float64) {
 }
 
 func (a *App) draw(alpha float64) {
+	a.findBelt() // belt.go
 	rl.BeginDrawing()
 	ui.frame++
 	a.perf.lap(perfRest)

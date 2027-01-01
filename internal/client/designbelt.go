@@ -24,9 +24,9 @@ func beltGet(b *planetspec.Belt, i int) float64 {
 	case slBeltOrbit:
 		return b.Orbit
 	case slBeltFirst:
-		return b.First
+		return float64(b.First)
 	case slBeltEvery:
-		return b.Every
+		return float64(b.Every)
 	case slBeltSize:
 		return b.Radius
 	}
@@ -49,11 +49,11 @@ func beltChange(sys planetspec.System, i int, v float64) planetspec.System {
 			b.Count = n
 		}
 	case slBeltOrbit:
-		return sys.MoveBelt(v)
+		return sys.BeltAt(v)
 	case slBeltFirst:
-		b.First = v
+		b.First = n
 	case slBeltEvery:
-		b.Every = v
+		b.Every = n
 	case slBeltSize:
 		b.Radius = v
 	default:
@@ -68,9 +68,9 @@ func beltAbout(b *planetspec.Belt) string {
 	case 0:
 		return "No asteroid belt"
 	case 1:
-		return fmt.Sprintf("One asteroid, after %.0f minutes", b.First)
+		return "One asteroid, after " + meetClock(20*b.First)
 	}
-	return fmt.Sprintf("%d asteroids, from minute %.0f to %.0f", b.Count, b.First, b.First+float64(b.Count-1)*b.Every)
+	return fmt.Sprintf("%d asteroids, the last one after %s", b.Count, meetClock(20*b.Comes(b.Count-1)))
 }
 
 // onBelt reports whether p is on the belt's band, and not over a planet.

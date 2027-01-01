@@ -165,7 +165,8 @@ type beltDrawer struct {
 	dustMat    borrowedMaterial
 	near, far  [beltFaces]lookMesh
 	views      []beltView
-	count      int // rocks in a belt
+	ring       beltRing // the match's belt (findBelt)
+	count      int      // rocks in a belt
 	stats      lookStats
 }
 
