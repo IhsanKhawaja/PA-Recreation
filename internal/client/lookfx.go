@@ -161,6 +161,7 @@ type lookFX struct {
 	amount   float64 // particles per event: 1 on High
 	limit    int
 	rank     fxRank        // of what is being added
+	cold     bool          // and that burns blue (fallout.go)
 	ranks    [numRanks]int // puffs alive of each
 	puffs    []puff
 	chunks   []chunk
@@ -287,6 +288,14 @@ func (f *lookFX) add(p puff) {
 	if len(f.puffs) >= f.limit && !f.makeRoom() {
 		return
 	}
+	if f.cold {
+		switch p.kind {
+		case fxFire, fxSpark, fxRing, fxScorch, fxGlow, fxFlash:
+			p.col = colBurner
+		case fxSmoke:
+			p.col = [3]float32{0.72 * p.col[0], 0.84 * p.col[1], 1.12 * p.col[2]}
+		}
+	}
 	if p.kind == fxScorch { // they lie there longest: a battle's would leave no room for anything else
 		p.life *= max(0.1, f.thin(f.rank))
 	}
@@ -338,6 +347,9 @@ func (f *lookFX) makeRoom() bool {
 }
 
 func (f *lookFX) light(l lamp) {
+	if f.cold && l.life != burnLife {
+		l.col = [3]float32{0.45 * l.col[0], 1.2 * l.col[1], 3 * l.col[2]}
+	}
 	l.rank = f.rank
 	if len(f.lamps) < 64 {
 		f.lamps = append(f.lamps, l)
@@ -766,11 +778,21 @@ func (f *lookFX) note(a *App) {
 		r, pos := a.unitRadius(u.Def), a.unitAt(&u)
 		lay := a.catalog[u.Def].Layer
 		grounded := lay == protocol.LayerLand
-		if b := a.catalog[u.Def].BlastRadius; b > 0 {
+		f.cold = a.cold(u.Def)
+		defer func() { f.cold = false }()
+		if b := a.catalog[u.Def].BlastRadius; b > 0 && !f.cold {
 			f.blast(u.Body, pos, b, floorAt(u.Body, pos), a.slopeAt(u.Body, pos))
 		}
 		f.explode(u.Body, pos.Add(pos.Norm().Scale(r*0.6)), r, floorAt(u.Body, pos), a.slopeAt(u.Body, pos), grounded, u.Owner)
 	})
+	for i := range a.curr.Fallouts { // the blast itself: everybody sees it, wherever it is
+		if v := &a.curr.Fallouts[i]; v.Age <= 2 && !hadFallout(&a.prev, v.ID) {
+			f.cold = true
+			g := floorAt(v.Body, v.Pos)
+			f.blast(v.Body, v.Pos, v.Radius, g, a.slopeAt(v.Body, v.Pos))
+			f.cold = false
+		}
+	}
 	for _, p := range a.curr.Projectiles {
 		s, ok := f.shots[p.ID]
 		at := a.shotAt(&p)
@@ -1055,6 +1077,7 @@ func (f *lookFX) prepare(a *App, r *lookRenderer, dt, alpha float64) {
 	f.fallen(a, alpha, dt)
 	f.pods(a, alpha, dt)       // drop.go
 	f.engineBurn(a, alpha, dt) // engineburn.go
+	f.fallouts(a, alpha, dt)   // fallout.go
 	for m := range f.chunkMat {
 		for o := range f.chunkMat[m] {
 			f.chunkMat[m][o] = f.chunkMat[m][o][:0]

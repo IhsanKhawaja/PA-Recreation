@@ -155,6 +155,8 @@ void main() {
     else if (kind == 3) emit *= 0.55 * smoothstep(1.0, 0.15, abs(uv.x));
     else if (kind == 2) emit *= 0.6;
     else if (kind == 0) { body = mix(vec3(dot(body, vec3(0.3, 0.59, 0.11))), body, 0.7); a *= 0.85; }
+    if (col.b > 1.5 * col.r && (kind == 1 || kind == 2 || kind == 6 || kind == 7 || kind == 10 || kind == 11)) // what burns blue (fallout.go)
+        emit = emit.bgr * vec3(1.0, 1.25, 1.35) + vec3(0.0, 0.22, 0.0) * emit.r;
     if ((kind == 6 || kind == 7 || kind == 10) && size > SHEET) { // over a dip a large mark hangs in the air: don't show its edge against the sky
         float k = smoothstep(0.0, 0.10, abs(dot(normalize(fragPos - planetPos), normalize(fragPos - camPos))));
         a *= k;

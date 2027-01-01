@@ -243,6 +243,7 @@ func main() {
 
 	if home, found := homeTerrain(terrain); found { // -demo-stage (demostage.go)
 		stageDemo(world, game, home)
+		game = laterOrders(game) // demoburner.go
 		if stageView != nil && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(stageView.Z, stageView.X), math.Asin(stageView.Y)
 		}

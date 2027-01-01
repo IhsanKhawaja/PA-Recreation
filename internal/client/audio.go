@@ -167,6 +167,7 @@ func (a *App) closeAudio() {
 		au.music[m].close()
 	}
 	a.burn.sound.unload() // enginesound.go
+	a.fallout.sound.unload()
 	rl.CloseAudioDevice()
 	au.ok = false
 }
@@ -344,6 +345,12 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 			hear(sfxNuke, 1, p.Body, p.Pos)
 		}
 	})
+	for i := range curr.Fallouts {
+		if f := &curr.Fallouts[i]; f.Age <= 2 && !hadFallout(&prev, f.ID) {
+			hear(sfxNuke, 1, f.Body, f.Pos)
+			hear(sfxThunder, 1, f.Body, f.Pos)
+		}
+	}
 	for i := range prev.Falls { // a spent rocket has landed
 		if f := &prev.Falls[i]; landed(f, &curr) {
 			hear(sfxBoom, 1, f.Body, f.To)
