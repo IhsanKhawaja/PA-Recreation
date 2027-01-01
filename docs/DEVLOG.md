@@ -2827,3 +2827,20 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Guesses:** in `ASKS.md`.
 - **Not known:** how it looks and how fast it is on a real graphics card.
 - **How I steered / corrected the agent:** Ihsan: "Build both.", then "one example is 2 planets spawning on the same orbit path but heading different directions. so you had 15 minutes ish to kill them before both of you die and tie".
+
+## 2027-01-01 05:00 — Planet Engines: moons and asteroids that are rammed into planets
+- **Session/branch:** sim/planet-smashing (cloud thread), with look/asteroid-belts and ai/halleys merged in. At Ihsan's ask for speed the work was split three ways.
+- **What Titans does:** from players' guides and its makers' posts, in `docs/PA_UNITS.md`. I can't run it.
+- **What was built:**
+  - The Planet Engine, a building of 40,000 metal for advanced fabricators: a bell of steel with four buttresses. It can stand only on a body that engines can move: 1 for an asteroid, 3 for small moons of made-up systems, and what the creator says.
+  - With enough of them selected, D opens the view of the system. Point at a planet: the way there, the time it takes and what gets in the way show before the click. Zoom in first to pick the place exactly. Right-click or Esc drops it, and S stops the engines later on.
+  - The flight takes 75 seconds to 5 minutes, leaves the orbit gently, goes around the sun and comes in from the side that was picked. What is in the way is hit instead.
+  - Both bodies end in one flash, with everybody on them. Their cracks start where they touch, and the pieces there fly farthest.
+  - A line at the top counts down for everybody, for engines under construction, bodies on their way and planets that meet. An alert when one is sent, stopped, a minute away, and when an asteroid is in reach.
+  - Two planets on one path really meet now (Collision Course: 14:57). They stand still while everybody looks for a place to land, so the time begins with the match. Whoever is left on both has tied.
+- **What went wrong:** my helpers built the creator's page and the computer players a second time, because I waited for them and didn't see that two other threads had been given them. The first flight paths jumped where a body swung around its target, and some were five times as fast as the rest: the side it arrives on is now worked out around the sun. And for an instant between the crash and the flash both planets were missing.
+- **Checked:** CHECKED_HERE
+- **Guesses:** in `ASKS.md`.
+- **Not known:** how it feels in a hand, how fast two breaking planets are on a real graphics card (each costs what the Worldbreaker's does), and how the engines sound on a speaker.
+- **Pictures:** `docs/screenshots/planet-engine-*.jpg` (`-demo-engine`)
+- **How I steered / corrected the agent:** Ihsan: "do moons and asteroids have the Haley thruster [...] that allows it to ram into planets destroying both?", "Build both.", "you can have planets collide with eachother durig orbit [...] so you had 15 minutes ish to kill them before both of you die and tie", "can you speed up development?"

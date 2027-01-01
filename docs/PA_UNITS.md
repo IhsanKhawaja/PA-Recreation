@@ -514,6 +514,24 @@ begun. Ours works the same way. What nobody has written down, or what we do diff
 - **Its moons stay** and go on around the place where it was. Rubble is left there for the rest of the match.
 - **It is stopped** by destroying the building at any time until the bomb falls. Its owner can delete it as well.
 
+### The Planet Engine, our Halley (2027-01-01)
+
+| Ours | PA (page id) | Metal | HP | Radius | Built by | What it does |
+|---|---|---|---|---|---|---|
+| Planet Engine | delta_v_engine (Halley) | 40,000 | 20,000 | 25 | every advanced fabricator, on bodies that engines can move | with as many as the body takes, pushes it into another one: both are gone |
+
+From players' guides and posts of Titans' makers (forums.planetaryannihilation.com, steamcommunity.com/app/386070), since we can't run it:
+
+- **Every body says how many it takes**, 1 to 25, or that nothing moves it. Asteroids take one. Everybody sees each from its first stone.
+- **The order** is given in the view of the system: the body, the place on it, and off it goes. Allies' engines count together.
+- **Both bodies end**, whatever their sizes, with all that is on them, above them and around them.
+- **On its way** nobody new can be sent there, but what is on its way arrives and who is there can leave.
+- **It is stopped** by destroying so many engines that too few are left, or by its owner. Then it goes around the sun where it is.
+- **What gets in its way is hit instead**, and moons of a body that is gone go around the sun. Those can run into others, too.
+- **Asteroids** come out of a belt one after the other, and everybody is told.
+- **Planets that meet on their own:** in Titans a system can be made so that orbits cross. Here two planets may share a path
+  in opposite directions. Everybody sees the time that is left. Whoever dies in the same tick has tied.
+
 Whether PA's advanced extractor replaces the basic one is unclear (old builds let both stand on one spot,
 https://forums.planetaryannihilation.com/goto/post?id=798127); replacing it is our choice. As in PA, the basic
 fabricators build only their own class's advanced factory, and an advanced factory also makes the basic units.
