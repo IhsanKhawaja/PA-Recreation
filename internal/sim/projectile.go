@@ -477,7 +477,7 @@ func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, dir
 	if wp.Splash <= 0 {
 		return
 	}
-	skip := uint16(0)
+	skip := sides(0)
 	if spare != 0 {
 		skip = w.cgrid.friends[spare]
 	}
@@ -495,7 +495,7 @@ func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, dir
 // r of at, and for some that are farther away. It leaves out the sides in skip. Like traceHit it searches only the
 // combat grid cells nearby, so its cost depends on how many units stand there and
 // not on the size of the armies.
-func (w *World) around(body protocol.BodyID, at mathx.Vec3, r float64, layers protocol.LayerMask, skip uint16, fn func(*Unit)) {
+func (w *World) around(body protocol.BodyID, at mathx.Vec3, r float64, layers protocol.LayerMask, skip sides, fn func(*Unit)) {
 	g := &w.cgrid
 	for layer := protocol.LayerLand; layer <= protocol.LayerOrbital; layer++ {
 		if !layers.Has(layer) {

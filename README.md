@@ -49,7 +49,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 
 ## The game
 
-- **Round worlds.** Matches are played on whole planets with seas, plateaus and ravines, up to ten of them in a system, which all
+- **Round worlds.** Matches are played on whole planets with seas, plateaus and ravines, up to sixteen of them in a system, which all
   circle a sun, so there is day and night. Nine biomes from ice cap to jungle and lava fields run into each other.
   Buildings clear the trees and rocks off their site.
 - **An economy that flows.** Metal comes from extractors on metal spots and energy from plants, and both are spent
@@ -82,7 +82,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Your commander** builds, fights, and fires the Uber Cannon. If it dies you are out, in an explosion that takes
   everything near it along.
 - **Fog of war and radar.** You see what your units see. Radar shows what is beyond that as blips.
-- **Match setup:** 2 to 8 players on up to eight teams, each a person or the computer, a new solar system of 1 to 10 planets, one of eight
+- **Match setup:** 2 to 32 players on as many teams as you like, each a person or the computer, a new solar system of 1 to 16 planets, one of eight
   premade solar systems or your own, and how much metal everybody starts with. Two rules from Titans can be added: a bounty (whoever destroys
   a commander makes 25% more for the rest of the match) and sudden death (a team is out with its first commander). A sandbox match is for trying things out: while nothing is selected, the menu puts any unit or
   building on the ground, for any side and for nothing. A match can also do without titans, missiles, aircraft or everything in orbit. Then you have 30 seconds to choose where your commander
@@ -92,13 +92,13 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **A war to play alone** (**War** in the main menu): seven linked matches against the computer, each with a situation of its own, from bots on a small
   world to two enemies at once. You begin with bots only. Every match you win opens more units and brings one of two upgrades that stay for the rest of the war.
 - **A tutorial** in six short lessons, from the camera to a first win, that you play with the real controls (**Tutorial** in the main menu).
-- **A system creator** (**System creator** in the main menu) for solar systems of up to ten planets of nine types, from forest and ocean to volcanoes, metal worlds and gas giants.
+- **A system creator** (**System creator** in the main menu) for solar systems of up to sixteen planets of nine types, from forest and ocean to volcanoes, metal worlds and gas giants.
   Drag the planets to where they belong on a map of the whole system and add more from a gallery. Press New landscape until you like one, and shape it
   with sliders for mountains, ravines, craters, water, climate and metal, in equal parts if every start should be as good as the others.
   Then place hills, metal platforms with ramps, trees, metal spots and starts on it with the mouse, and pick them up again to move or change them.
   It shows where everybody would start. Your systems are in a list, where **Copy code** makes one into a line of text for a friend and **Paste code** takes it, and
   **Load** in the setup or in the lobby of a match you host opens the same list. The other players need no file.
-- **Multiplayer** for up to eight, on up to eight teams, by join code ([more below](#playing-with-others)).
+- **Multiplayer** for up to 32, on as many teams as you like, by join code ([more below](#playing-with-others)).
 - **A computer opponent** that plays by your rules, fog included. It expands to other planets, gathers its waves before they attack,
   retreats when it is losing, brings artillery against turrets and anti-air against bombers, and builds advanced
   factories and titans once it is rich. You choose how good it is, how it plays (eleven styles, from rusher and turtle to artillery, swarm and bomber strike, or one of
@@ -206,13 +206,13 @@ seconds for each ten minutes of it. So a match can only go on in the version of 
 
 ## Playing with others
 
-Up to eight play in one match, people and computers mixed. A computer player can be Easy, Normal, Hard, Relentless or Absurd.
+Up to 32 play in one match, people and computers mixed; with more than eight the first planet of a new system grows with them. A computer player can be Easy, Normal, Hard, Relentless or Absurd.
 All of them make as much metal and energy as you do; the better ones react faster, spread faster and stop less. To help or hinder somebody, yourself too, change the number under **Income**: it goes from nothing to five times the usual.
 Beside its level you choose how it plays: a rusher comes early with small groups, a builder digs in and comes late with a big army, a flyer sends bombers. A turtle
 sits in a fortress, an artillery player's guns and a creeper's towers come closer step by step, a swarm floods you with cheap units, an orbital player sends laser satellites, a
 bomber strike comes all at once, and an expander goes for metal first. 
 Every team has a card in the lobby: **+ AI** adds a computer to it, **+ Player** a place for somebody to join, the arrows (or dragging) move a player to another
-team, and the cross takes them out. **Add team** makes another one, up to eight; **Two teams** and **Free for all** sort everybody at once. Guests can take any open place.
+team, and the cross takes them out. **Add team** makes another one; **Two teams** and **Free for all** sort everybody at once, and **− players +** above the cards adds or takes computers one by one. Guests can take any open place.
 The same cards are there for a match against the computer alone. Allies share what they see, don't shoot at each other and win
 together, but each has their own units, metal and energy. Builders heal and help build an ally's things with the same clicks as your own, on your metal. The explosions of nukes and dying commanders hurt allies too.
 
@@ -234,7 +234,7 @@ the host's place with the same join code. To try it alone, open two copies of th
 start it again: it plays the match up to where the others are, which takes seconds. Your place is kept for ten minutes and your army stays where it is. The match waits for
 you for up to three minutes, unless one of the others presses **Play on now**. That works for the host as well, and when somebody else has become the host meanwhile.
 
-**Watching:** up to three can look on. Join with the code like the players and press **Watch** in the lobby; whoever joins once the match has begun watches it. Whoever watches sees the whole
+**Watching:** up to five can look on. Join with the code like the players and press **Watch** in the lobby; whoever joins once the match has begun watches it. Whoever watches sees the whole
 map and everybody's metal and energy (a click on a player's box goes to that player), can't give orders or pause, and talks only with others who watch. So that nobody can help a player, they are 3 minutes behind the match;
 the host can choose 1 or 5 minutes, no delay, or that nobody watches.
 
@@ -303,7 +303,7 @@ scripts/release/try.sh dist/Orbitfall-0.3.0-linux.tar.gz pictures # does it star
 | `-window 1920x1200` | The window's size. |
 | `-fog=false` | Show the whole map. |
 | `-bodies N` | The usual planets and moons, 1 to 4. |
-| `-planets N` | A new solar system of 1 to 10 planets and moons, made from the seed. |
+| `-planets N` | A new solar system of 1 to 16 planets and moons, made from the seed. |
 | `-planet FILE` | Play in a designed solar system: a saved file, `docs/planets/highlands.json`, or a premade one by name, like `"Four Worlds"`. |
 | `-meeting-point URL` | How join codes work; see [docs/MEETING-POINT.md](docs/MEETING-POINT.md). |
 
@@ -319,9 +319,9 @@ With `-planet`, and with nearly every flag below, the game skips the main menu a
 | `-demo-menu NAME` | With `-screenshot`: show the main menu (`main`), Multiplayer (`online`), match setup (`setup`, `setup-eight` and others), the lobby (`lobby`, `lobby-guest`) the list of solar systems (`systems`, `systems-premade`) or their designer (`designer`, `designer-map`, `designer-gallery`, `designer-select` and others). |
 | `-starts 1,3` | With `-planets` or `-planet`: the planets to start on, or `all`. `-landing` lets you choose one, `-start-on 3,1` says who starts where. |
 | `-landing` | Without the menu: start with the landing phase, as after Play. |
-| `-teams 1122` | With `-demo-players`: the players' teams, a digit each. |
+| `-teams 1122` | With `-demo-players`: the players' teams, a digit each, or `1,1,12` or `4x8` (four teams of eight). |
 | `-demo-land-at SEC` | With `-landing`: player 1 takes the marked spot after this many seconds and the allies a little before, for a clip of the drop. |
-| `-demo-players N` | Players when the game starts without the setup screen, 2 to 8. |
+| `-demo-players N` | Players when the game starts without the setup screen, 2 to 32. |
 | `-demo-colors` | With `-screenshot -demo-players 4 -fog=false`: AI plays every side until all players' units are near one spot, camera aimed at it. |
 | `-demo-stage NAME` | With `-ai=false -fog=false`: a staged scene, such as `titans`, `seabattle`, `nuke`, `storm`, `airlift` or `gate` (`-h` has the whole list). |
 | `-demo-match MIN` | Watch the AI play every side, from this many minutes in; the camera follows the fighting. |

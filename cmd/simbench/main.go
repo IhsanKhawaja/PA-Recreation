@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,12 +25,13 @@ func main() {
 	seed := flag.Uint64("seed", 1, "world seed")
 	subdiv := flag.Int("subdiv", 0, "icosphere subdivision level instead of the default geodesic frequency (0 = default)")
 	freq := flag.Int("freq", 0, "home planet geodesic frequency, 10·n²+2 cells (0 = default 45)")
-	players := flag.Int("players", 2, "number of players, 1 to 8; add -ai to drive them")
+	players := flag.Int("players", 2, fmt.Sprintf("number of players, 1 to %d; add -ai to drive them", sim.MaxPlayers))
 	startMetal := flag.Float64("metal", 0, "metal each player starts with (0 = full storage, like the menu's Normal)")
 	aiPlayers := flag.String("ai", "", `comma-separated player IDs driven by the computer opponent, e.g. "2" or "1,2", or "all"`)
 	scenario := flag.String("scenario", "", `scripted scenario: "build" (commander builds an economy and a bot factory, prints the economy every 10 s)`)
 	stopOnEnd := flag.Bool("stop", false, "stop as soon as the game is over (a commander died and at most one player is left)")
-	teams := flag.String("teams", "", "the players' teams, a digit each, 0 = none: 1122 or 1,1,2,2 is two against two")
+	teams := flag.String("teams", "", "the players' teams, a digit each or numbers with commas, 0 = none: 1122 or 1,1,2,2 is two against two; 2x16 is two teams of 16")
+	commanders := flag.String("commanders", "", "how many commanders each player has, a digit each or numbers with commas: 22 are two armies that two people share each")
 	income := flag.String("income", "", "what the players make, times the usual, like 1,1.5")
 	levels := flag.String("levels", "", "how good the computer players are, in ID order: easy, normal, hard, relentless or absurd, like absurd,easy")
 	styles := flag.String("styles", "", "how the computer players play, in ID order, like rusher,balanced: "+strings.Join(styleNames, ", "))
@@ -88,15 +90,16 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	for _, r := range strings.ReplaceAll(*teams, ",", "") {
-		if r < '0' || r > '0'+sim.MaxPlayers {
-			fmt.Fprintf(os.Stderr, "-teams %s: want a digit 0 to %d for each player\n", *teams, sim.MaxPlayers)
-			os.Exit(2)
-		}
-		cfg.Teams = append(cfg.Teams, uint8(r-'0'))
+	if cfg.Teams, err = sim.ParseTeams(*teams); err != nil {
+		fmt.Fprintln(os.Stderr, "-teams:", err)
+		os.Exit(2)
 	}
 	if n := len(cfg.Teams); n > 0 && n != cfg.Players {
 		fmt.Fprintf(os.Stderr, "-teams %s: %d players in teams, but there are %d\n", *teams, n, cfg.Players)
+		os.Exit(2)
+	}
+	if cfg.Commanders, err = sim.ParseTeams(*commanders); err != nil || slices.Contains(cfg.Commanders, 0) {
+		fmt.Fprintf(os.Stderr, "-commanders %s: want a number from 1 on for each player\n", *commanders)
 		os.Exit(2)
 	}
 	cfg.StartMetal = *startMetal

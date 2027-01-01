@@ -166,7 +166,7 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 
 	size := p.ClusterSize
 	if size <= 0 {
-		size = ClusterSizeFor(len(pl.Cells))
+		size = pl.ClusterSize()
 		if p.Shape.Clumps != 0 { // from every spot by itself to twice as many together
 			size = max(1, int(math.Round(float64(float64(size)*(1+p.Shape.Clumps)))))
 		}
@@ -218,6 +218,19 @@ func ClusterSizeFor(cells int) int {
 	default:
 		return 6
 	}
+}
+
+// mostRadius is how large planets were before matches had more than eight players.
+const mostRadius = 800
+
+// ClusterSize is the default metal spots per cluster on pl: ClusterSizeFor, but for the
+// planets that only many players get. Those have four, as the next smaller ones: what a
+// player needs is clusters, and with six in each of a hundred nobody would be short of metal.
+func (pl *Planet) ClusterSize() int {
+	if pl.Radius > mostRadius {
+		return 4
+	}
+	return ClusterSizeFor(len(pl.Cells))
 }
 
 // placeMetal places n metal spots on land in clusters of about size spots

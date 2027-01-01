@@ -141,7 +141,7 @@ func (a *App) newRecording(st GameSetup, players []netplay.Player) *recording {
 	if err != nil || a.cfg.OnlineCheck == nil {
 		return nil // it can be played, only not kept
 	}
-	return &recording{about: savedMatch{At: time.Now(), Check: a.cfg.OnlineCheck(), Match: raw, Slots: st.Slots, Players: players, You: localPlayer}}
+	return &recording{about: savedMatch{At: time.Now(), Check: a.cfg.OnlineCheck(), Match: raw, Slots: st.Slots, Players: players, You: localPerson}}
 }
 
 // write puts the match in w.
@@ -352,7 +352,7 @@ func (a *App) settleRecording() {
 	defer r.mu.Unlock()
 	r.about.Hash = stateOf(a.sim)
 	r.about.Over = s.GameOver
-	b, _ := gameOverFor(s, r.about.You)
+	b, _ := gameOverFor(s, netplay.ArmyOf(r.about.Players, r.about.You))
 	r.about.Won = b.title == "VICTORY"
 }
 

@@ -60,7 +60,7 @@ func anySystem() System {
 func TestSystemRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.json")
 	seen := [MaxMoons + 1]bool{}
-	for range 400 {
+	for i := 0; i < 400 || i < 20000 && slices.Contains(seen[:], false); i++ { // full ones are rare
 		s := anySystem()
 		seen[s.Moons] = true
 		if err := s.Save(path); err != nil {
@@ -116,7 +116,7 @@ func TestSystemCheck(t *testing.T) {
 		"no metal":  {func(s *System) { s.Moon[0].Metal = 0 }, ""},
 		"too close": {func(s *System) { s.Home.Radius, s.Moon[0].Radius, s.Moon[0].Orbit = 800, 400, 1700 }, "planet 2 is too close to what it circles"},
 		"crossing":  {func(s *System) { s.Moon[1].Orbit = s.Moon[0].Orbit + 300 }, "planet 2 and planet 3 are too close together"},
-		"count":     {func(s *System) { s.Moons = MaxMoons + 1 }, "at most 9"},
+		"count":     {func(s *System) { s.Moons = MaxMoons + 1 }, "at most 15"},
 	} {
 		s := base
 		c.change(&s)
@@ -174,12 +174,17 @@ func TestNewestFiles(t *testing.T) {
 			if s.Moon[i].Orbit > 7000 {
 				t.Fatal("the test needs a system that fits version 2")
 			}
+		} else if s.Moons > 9 {
+			want = `"version": 7,`
 		} else if s.Moons > 5 {
 			want = `"version": 5,`
 		}
 		if got := version(s); got != want {
 			t.Errorf("%d moons: %s, want %s", s.Moons, got, want)
 		}
+	}
+	for s.Moons > 9 {
+		s.Remove(s.Moons - 1)
 	}
 	stamped := s
 	stamped.Home.Stamps = stamped.Home.Stamps.With(Stamp{Tool: Hill, At: mathx.V3(1, 0, 0), Size: 40, Level: 0.5})
@@ -198,6 +203,15 @@ func TestNewestFiles(t *testing.T) {
 	rich.Home.Metal = 61
 	if got := version(rich); got != `"version": 5,` {
 		t.Errorf("61 metal spots: %s", got)
+	}
+	rich.Home.Metal = 120
+	if got := version(rich); got != `"version": 5,` {
+		t.Errorf("120 metal spots: %s", got)
+	}
+	large := Default().System()
+	large.Home.Radius = 801
+	if got := version(large); got != `"version": 7,` {
+		t.Errorf("a first planet of more than 800: %s", got)
 	}
 	starts := Default().System()
 	starts.Add(starts.NewMoon(1))
@@ -248,7 +262,7 @@ func TestStarts(t *testing.T) {
 	for _, c := range []struct {
 		radius, water float64
 		want          int
-	}{{180, 0, 1}, {250, 0, 2}, {250, 0.5, 1}, {350, 0.3, 3}, {480, 0.3, 6}, {800, 0, 8}} {
+	}{{180, 0, 1}, {250, 0, 2}, {250, 0.5, 1}, {350, 0.3, 3}, {480, 0.3, 6}, {800, 0, 26}, {1200, 0, 32}} {
 		if got := (&Spec{Radius: c.radius, Water: c.water}).Room(); got != c.want {
 			t.Errorf("radius %v, water %v: room for %d, want %d", c.radius, c.water, got, c.want)
 		}

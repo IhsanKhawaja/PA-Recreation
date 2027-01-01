@@ -137,6 +137,31 @@ done; done
 /tmp/simbench-horde -seed 5 -horde tiny,large,titans -horde-owners 8 -ticks 800 > R/sim-owners8.txt
 ```
 
+## More players
+
+Players and teams go up to 32. What a step of the game takes in whole matches between computers, for the 50 ms that there are, and the memory:
+
+```sh
+go build -o /tmp/simbench ./cmd/simbench
+/tmp/simbench -ai all -times -stop -ticks 96000 -players 16 -teams 2x8 -planets 6 -starts any -seed 10
+/tmp/simbench -ai all -times -stop -ticks 96000 -players 24 -teams 2x12 -planets 4 -seed 14
+/tmp/simbench -ai all -times -stop -ticks 96000 -players 32 -teams 2x16 -planets 6 -seed 16
+/tmp/simbench -ai all -times -stop -ticks 96000 -players 32 -teams 8x4 -planets 16 -seed 18
+/tmp/simbench -ai all -times -stop -ticks 96000 -players 32 -planets 8 -starts any -seed 20
+```
+
+On a cloud computer with four cores and nothing else running (Dec 31):
+
+| | 10 minutes in | 15 minutes in | most memory, whole match |
+|---|---|---|---|
+| 16 on two teams | 2,798 units, 6.7 ms (1 in 100 over 20) | 3,278 units, 11.1 ms (25) | 1.1 GB |
+| 24 on two teams | 2,968 units, 9.8 ms (26) | 3,651 units, 13.5 ms (33) | 2.3 GB |
+| 32 on two teams | 4,177 units, 15.5 ms (40) | 4,786 units, 23.5 ms (54) | 2.0 GB |
+| 32 on eight teams, 16 planets | 2,304 units, 8.3 ms (27) | | 1.8 GB |
+
+Drawing: `-horde tiny -horde-owners 32` as under "Eight colors", against 2. On the same computer, without a graphics card, a frame of 1,000 small units takes 835 ms with 32 owners and 792 with 2 (main: 806).
+Target on a player's computer: no second under 60 FPS with 32 colors, and no mean step over 25 ms with 24 players on two teams.
+
 ## Icons by distance
 
 Every unit now has its own distance at which it is an icon, tested each frame. `A` is main at 222ffd3, `B` is main with that change; both as

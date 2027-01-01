@@ -15,7 +15,7 @@ func TestRuleValues(t *testing.T) {
 		bounty float64
 		sudden bool
 		sand   bool
-	}{{"Normal", 0, false, false}, {"Bounty", 0.25, false, false}, {"Sudden death", 0, true, false}, {"Both", 0.25, true, false}, {"Sandbox", 0, false, true}}
+	}{{"Normal", 0, false, false}, {"Bounty", 0.25, false, false}, {"Sudden death", 0, true, false}, {"Both", 0.25, true, false}, {"Sandbox", 0, false, true}, {"Alliances", 0, false, false}}
 	if len(want) != len(matchRules) {
 		t.Fatal(len(matchRules), "rules")
 	}
@@ -38,6 +38,7 @@ func TestRulesRow(t *testing.T) {
 			if lobby {
 				u.lobby = &lobbyUI{}
 			}
+			u.show(&st)
 			step := func(in wInput) {
 				u.layout(&st, size[0], size[1])
 				u.update(&st, wRect{}, in)
@@ -54,7 +55,7 @@ func TestRulesRow(t *testing.T) {
 			if !u.rules.Open {
 				t.Fatal("a click doesn't open the list")
 			}
-			for i := range matchRules {
+			for i := range ruleNames(lobby) {
 				if r := u.rules.ItemRect(i); r.H == 0 || r.Y < 0 || r.Y+r.H > float32(size[1]) {
 					t.Errorf("%v: choice %d is off the screen: %v", size, i, r)
 				}
@@ -108,7 +109,7 @@ func TestRulesTravel(t *testing.T) {
 			t.Errorf("a saved match has rule %d of %d, %v", got.Rules, i, err)
 		}
 	}
-	for _, bad := range []string{`"Rules":-1`, `"Rules":5`} {
+	for _, bad := range []string{`"Rules":-1`, `"Rules":6`} {
 		if _, err := decodeMatch([]byte(`{"Seed":3,"Size":1,"Planets":2,` + bad + `}`)); err == nil {
 			t.Error(bad, "is taken")
 		}
@@ -129,7 +130,7 @@ func TestRulesHint(t *testing.T) {
 	st.SetSlot(3, SlotAI)
 	st.Teams = [MaxSlots]uint8{1, 1, 2, 2}
 	for i, m := range matchRules {
-		if s := st.rulesHint(i); s != m.says {
+		if s := st.rulesHint(i); m.pacts && !strings.Contains(s, "need a free for all") || !m.pacts && s != m.says {
 			t.Errorf("%s with teams: %q", m.name, s)
 		}
 	}

@@ -1,6 +1,7 @@
 package client
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -116,10 +117,14 @@ func TestThinKeepsTheEnds(t *testing.T) {
 
 // The page fits every window, and its graphs don't touch.
 func TestGraphsLayout(t *testing.T) {
-	for _, sz := range [][2]float64{{800, 600}, {1024, 640}, {1280, 720}, {1280, 800}, {1920, 1080}, {2560, 1440}, {3840, 2160}} {
+	for i, sz := range [][2]float64{{800, 600}, {1024, 640}, {1280, 720}, {1280, 800}, {1920, 1080}, {2560, 1440}, {3840, 2160}, {1024, 640}, {1920, 1080}} {
 		z := zoomFor(sz[0], sz[1])
 		w, h := sz[0]/z, sz[1]/z
-		page, wells, back := graphsLayout(w, h)
+		players := 8
+		if i > 6 { // the last two
+			players = MaxSlots
+		}
+		page, wells, back := graphsLayout(w, h, players)
 		if page.Min.X < 0 || page.Min.Y < 0 || page.Max.X > w || page.Max.Y > h {
 			t.Errorf("%v: %+v", sz, page)
 		}
@@ -188,5 +193,17 @@ func TestGraphsOfALeftMatch(t *testing.T) {
 	}
 	if a.curr.Tick = 500; !a.graphsOffered() {
 		t.Error("not at the end either")
+	}
+}
+
+// With many players only some lines get a number beside them, one's own among them.
+func TestLeadingLines(t *testing.T) {
+	v := []float64{3, 9, math.Inf(1), 0, 7, 7}
+	of := func(i int) float64 { return v[i] }
+	if got := leading(len(v), 8, of); len(got) != len(v) {
+		t.Errorf("all have room, and %v get one", got)
+	}
+	if got := leading(len(v), 3, of); !slices.Equal(got, []int{1, 2, 4}) {
+		t.Errorf("%v", got)
 	}
 }

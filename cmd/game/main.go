@@ -13,6 +13,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/notice"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/war"
@@ -265,6 +266,12 @@ func main() {
 		}
 	}
 
+	if *demoArea != "" && *shot != "" { // demoarea.go
+		if dir, ok := stageArea(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
 	// -demo-eclipse steps to the next solar eclipse and looks at it from the sun's side.
 	if *demoEcl && *shot != "" {
 		if dir, ok := demoEclipse(world, game); ok && *yaw == 0 && *pitch == 0 {
@@ -386,7 +393,13 @@ func main() {
 	lookAtTight(&cfg) // demotight.go
 	defer setupPerf(&cfg)()
 	app := client.New(cfg, view, terrain, hordeCatalog(world.DefCatalog()))
-	app.Run()
+	if err := app.Run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		if !menuSkipped() { // a click on the game, not a script: nobody reads what it prints
+			notice.Show("Orbitfall", err.Error())
+		}
+		os.Exit(1)
+	}
 }
 
 // menuSkipped reports whether any flag other than -seed/-ai/-moon/-sun/-fog/-settings

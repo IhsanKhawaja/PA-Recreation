@@ -174,7 +174,8 @@ func (a *App) returnToMenu() {
 		return
 	}
 	a.leaveOnline()
-	localPlayer, playerNames = 1, nil
+	nameOthers(nil)
+	whoIs(1)
 	lesson, inWar := a.tut.on, a.war.match != nil && !watching
 	if lesson {
 		a.parkLesson()
@@ -544,7 +545,7 @@ func (a *App) drawReturnToMenu() {
 		if a.war.match != nil && !watching {
 			label = "Back to the war"
 		}
-		x, y := int32(winW()/2), int32(winH()/2)+gameOverBandH/2+15
+		x, y := int32(winW()/2), int32(winH()/2)+gameOverBand(len(a.curr.Players))/2+15
 		back := a.cfg.MenuBackground != nil
 		switch graphs := a.graphsOffered(); {
 		case graphs && back:

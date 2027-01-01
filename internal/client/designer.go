@@ -52,6 +52,9 @@ const (
 	dsCount   = dsUse + 1
 )
 
+// aroundMost is how many of the bodies that one can circle the list shows at once.
+const aroundMost = 10
+
 // designer is the designer's state.
 type designer struct {
 	sys      planetspec.System
@@ -366,6 +369,7 @@ func (d *designer) show() {
 		}
 	}
 	d.around.Options, d.orbits = d.around.Options[:0], d.orbits[:0]
+	d.around.Most = aroundMost
 	for p := range d.sys.Bodies() + 1 {
 		if p > 0 && d.sys.Within(p, d.body+1) { // not around itself
 			continue

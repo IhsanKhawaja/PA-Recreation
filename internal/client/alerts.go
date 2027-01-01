@@ -37,12 +37,13 @@ const (
 	alertBreaker                        // a Worldbreaker, and what it does to a planet (planetbreak.go)
 	alertLaunch                         // an enemy builds what sends up satellites, or has finished it (launchalert.go)
 	alertBounty                         // somebody has earned one (rules.go)
+	alertPact                           // an alliance is offered, made or over (pacts.go)
 	alertKinds
 )
 
 // alertCooldown is the minimum ticks between two alerts of one kind, so a big
 // fight does not spam. Indexed by alertKind (20 ticks = 1 second).
-var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0, alertComing: 60, alertBreaker: 0, alertLaunch: 0, alertBounty: 0}
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0, alertComing: 60, alertBreaker: 0, alertLaunch: 0, alertBounty: 0, alertPact: 0}
 
 // Damage and losses are counted apart for units, structures and factories, as
 // StarCraft keeps "forces" and "base" apart: a lost scout must not be why nobody
@@ -126,7 +127,7 @@ func (a *alert) weight() int {
 	switch a.Kind {
 	case alertNuke, alertOwnCommander, alertBreaker:
 		return 3
-	case alertArmy, alertFleet, alertOrbit, alertAllyCommander, alertOut, alertComing, alertLaunch, alertBounty:
+	case alertArmy, alertFleet, alertOrbit, alertAllyCommander, alertOut, alertComing, alertLaunch, alertBounty, alertPact:
 		return 2
 	case alertDamage, alertLost:
 		if a.class != classUnit {
@@ -303,7 +304,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			// one-shot kills included, unless the player deleted it or a
 			// finished upgrade took its place.
 			u := prev.Units[i]
-			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && !slices.Contains(taken, u.ID) && catalog[u.Def].Lifetime == 0 && !bodyGone(curr, u.Body) && !replaced(&u) {
+			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && !slices.Contains(taken, u.ID) && catalog[u.Def].Lifetime == 0 && !bodyGone(curr, u.Body) && !replaced(&u) && !(u.Def == commanderDef && partners() > 0) { // kingFell says that
 				raise(alertLost, name(u.Def)+" lost", u)
 			}
 			delete(t.deleted, u.ID)
@@ -317,7 +318,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 				if commanderStep(u.Health, u.MaxHealth) > commanderStep(p.Health, p.MaxHealth) {
 					t.has[alertOwnCommander][classUnit] = false // much worse than at the last warning
 				}
-				raise(alertOwnCommander, commanderText(u), *u)
+				raise(alertOwnCommander, commanderText(&curr, u), *u)
 			} else if hit && underRocket(&prev, &curr, u, catalog) {
 				raise(alertDamage, name(u.Def)+" hit by a falling rocket", *u)
 			} else if hit {
@@ -354,7 +355,9 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	t.warn(&curr, me, catalog, raise)
 	t.arrivals(&curr, me, catalog, raise)
 	outOf(&prev, &curr, me, raise)
+	kingFell(&prev, &curr, me, raise)
 	bounties(&prev, &curr, me, raise)
+	pactNews(&prev, &curr, me, raise)
 	last := protocol.ProjectileID(0) // both lists are sorted by ID, and IDs only grow
 	if n := len(prev.Projectiles); n > 0 {
 		last = prev.Projectiles[n-1].ID
@@ -405,11 +408,12 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 }
 
 // commanderText is the warning for the own commander u, with what is left of it.
-func commanderText(u *protocol.UnitState) string {
+func commanderText(s *protocol.Snapshot, u *protocol.UnitState) string {
+	who := whoseCommander(s, u) // shared.go
 	if left := 100 * u.Health / u.MaxHealth; left < 95 {
-		return fmt.Sprintf("Commander at %.0f%% under attack", max(1, math.Floor(left)))
+		return fmt.Sprintf("%s at %.0f%% under attack", who, max(1, math.Floor(left)))
 	}
-	return "Commander under attack"
+	return who + " under attack"
 }
 
 // siteTaken finds the enemy structure that ended an order of an own builder,

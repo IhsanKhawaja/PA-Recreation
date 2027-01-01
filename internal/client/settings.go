@@ -67,7 +67,10 @@ type GameplaySettings struct {
 
 	PlayerColors string `json:"player_colors"` // playerColors* constants (teamcolors.go)
 
-	UnitIcons    string  `json:"unit_icons"`    // unitIcons* constants: when units have icons on them (icondistance.go)
+	UnitIcons     string `json:"unit_icons"`     // unitIcons* constants: when units have icons on them (icondistance.go)
+	MetalMarks    string `json:"metal_marks"`    // showNever, showSelected or showAlways: marks on free metal from far away (metalmarks.go)
+	BuildPreviews string `json:"build_previews"` // the same: whose planned buildings are drawn (holograms.go)
+
 	IconDistance float64 `json:"icon_distance"` // a factor on how far from the camera that is
 	IconSize     float64 `json:"icon_size"`     // a factor on the icons' side
 }
@@ -99,6 +102,9 @@ const (
 	unitIconsAlways    = "always"
 	unitIconsDistance  = "distance"
 	unitIconsNever     = "never"
+	showAlways         = "always"
+	showSelected       = "selected"
+	showNever          = "never"
 )
 
 const settingsVersion = 1
@@ -108,6 +114,7 @@ const settingsVersion = 1
 var (
 	healthBarModes  = []string{healthBarsAlways, healthBarsDamaged, healthBarsSelected}
 	unitIconModes   = []string{unitIconsAlways, unitIconsDistance, unitIconsNever}
+	showModes       = []string{showAlways, showSelected, showNever}
 	orderLineModes  = []string{orderLinesOn, orderLinesSelected, orderLinesOff}
 	resolutions     = []string{"1280x800", "1440x900", "1600x1000", "1920x1080", "2560x1440"}
 	fpsCaps         = []int{30, 60, 120, 144, 240, 0}
@@ -119,7 +126,7 @@ var (
 		General:  GeneralSettings{CamDragSpeed: 1, CamRotateSpeed: 1, ZoomSpeed: 1, CamFriction: frictionUsed, UIScale: 1},
 		Graphics: GraphicsSettings{WindowMode: windowed, Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String()},
 		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8, Alerts: 1},
-		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard, UnitIcons: unitIconsDistance, IconDistance: 1, IconSize: 1},
+		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard, UnitIcons: unitIconsDistance, MetalMarks: showAlways, BuildPreviews: showSelected, IconDistance: 1, IconSize: 1},
 		Online:   OnlineSettings{Name: "Player"},
 	}
 )
@@ -181,6 +188,12 @@ func (s *Settings) normalize() {
 	}
 	if !slices.Contains(orderLineModes, s.Gameplay.OrderLines) {
 		s.Gameplay.OrderLines = d.Gameplay.OrderLines
+	}
+	if !slices.Contains(showModes, s.Gameplay.MetalMarks) {
+		s.Gameplay.MetalMarks = d.Gameplay.MetalMarks
+	}
+	if !slices.Contains(showModes, s.Gameplay.BuildPreviews) {
+		s.Gameplay.BuildPreviews = d.Gameplay.BuildPreviews
 	}
 	if !slices.Contains(playerColorSets, s.Gameplay.PlayerColors) {
 		s.Gameplay.PlayerColors = d.Gameplay.PlayerColors

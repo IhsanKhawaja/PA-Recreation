@@ -11,10 +11,16 @@ import (
 // cell to its walkable neighbors. The AI searches a whole planet several times
 // a minute (landDistances), and on a large one working out the 380,000 edge
 // lengths each time took longer than the search itself.
+//
+// The graph itself is the same for every computer player (sharing.go).
 type walkMap struct {
+	*walkGraph
+	open []edge // the search's heap, reused
+}
+
+type walkGraph struct {
 	first []int32 // cell c's edges are edges[first[c]:first[c+1]]
 	edges []edge
-	open  []edge // the search's heap, reused
 	water []bool // the body's
 }
 
@@ -24,7 +30,11 @@ type edge struct {
 }
 
 func newWalkMap(td *protocol.TerrainData) *walkMap {
-	m := &walkMap{first: make([]int32, len(td.Cells)+1), water: td.Water}
+	return &walkMap{walkGraph: graphs.of(td, newWalkGraph)}
+}
+
+func newWalkGraph(td *protocol.TerrainData) *walkGraph {
+	m := &walkGraph{first: make([]int32, len(td.Cells)+1), water: td.Water}
 	blocked := func(c int32) bool { return td.Water[c] || td.Cliff != nil && td.Cliff[c] }
 	for c := range td.Cells {
 		if !td.Water[c] { // a search may start on a cliff

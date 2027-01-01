@@ -217,7 +217,7 @@ func TestWatchRow(t *testing.T) {
 	u.lobby = lu
 	l := &lu.now
 	l.Slots[0], l.Slots[1] = netplay.Slot{Kind: netplay.SlotPlayer, Name: "Ann", Member: 1}, netplay.Slot{Kind: netplay.SlotPlayer, Name: "Bo", Member: 2}
-	l.Watchers, l.Seats, l.Delay = []netplay.Watcher{{Name: "Cem", Member: 3}, {Name: "Dora", Member: 4}, {Name: strings.Repeat("W", netplay.MaxName), Member: 5}}, 4, 3600
+	l.Watchers, l.Seats, l.Delay = []netplay.Watcher{{Name: "Cem", Member: 3}, {Name: "Dora", Member: 4}, {Name: strings.Repeat("W", netplay.MaxName), Member: 5}, {Name: "Eve", Member: 6}}, netplay.MaxWatchers, 3600
 	for _, size := range [][2]int32{{1280, 800}, {1920, 1080}, {1280, 720}} {
 		u.layout(&st, size[0], size[1])
 		w := &lu.look
@@ -226,7 +226,8 @@ func TestWatchRow(t *testing.T) {
 				l.You = 0
 			}
 			w.layout(l, host)
-			for i, r := range w.names {
+			for i := range l.Watchers {
+				r := w.names[i]
 				if host {
 					r = w.out[i].R
 				}

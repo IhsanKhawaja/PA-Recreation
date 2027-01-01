@@ -364,6 +364,9 @@ func demoGameOver(world *sim.World, game client.Sim, outcome string) (mathx.Vec3
 	if len(world.Players) < 2 {
 		return mathx.Vec3{}, false
 	}
+	for i := 2; i < len(world.Players); i++ { // who else is there is out before
+		victims = append(victims, i)
+	}
 	var dir mathx.Vec3
 	if c := world.Unit(world.Players[0].Commander); c != nil {
 		dir = c.Pos.Norm()

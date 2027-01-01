@@ -48,7 +48,7 @@ func (w *World) SnapshotFor(viewer protocol.PlayerID) protocol.Snapshot {
 func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	s := protocol.Snapshot{
 		Tick:     w.tick,
-		GameOver: w.gameOver, Sandbox: w.cfg.Sandbox,
+		GameOver: w.gameOver, Sandbox: w.cfg.Sandbox, Alliances: w.cfg.Alliances,
 		Winner:  w.winner,
 		Viewer:  viewer,
 		Bodies:  make([]protocol.BodyState, 0, len(w.Bodies)),
@@ -67,6 +67,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	for _, p := range w.Players {
 		if viewer != 0 && p.ID != viewer {
 			s.Players = append(s.Players, protocol.PlayerState{ID: p.ID, Team: p.Team, Alive: p.Alive, Kills: p.Kills, Bounty: p.bounty, Fell: p.fell})
+			w.pactState(&s.Players[len(s.Players)-1], &p, viewer)
 			continue
 		}
 		eff := econ.Result{MetalEff: 1, EnergyEff: 1} // before the first tick nothing is throttled
@@ -79,6 +80,12 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			Energy: resource(p.Energy, eff.EnergyEff),
 		})
 		s.Players[len(s.Players)-1].Energy.Weapons = p.shotRate
+		w.pactState(&s.Players[len(s.Players)-1], &p, viewer)
+	}
+	for i := range w.Players { // shared.go: whose commander is whose is for the army's own side
+		if p := &w.Players[i]; p.kings != nil && (viewer == 0 || w.allied(viewer, p.ID)) {
+			s.Players[i].Commanders = slices.Clone(p.kings)
+		}
 	}
 	s.Units = make([]protocol.UnitState, 0, len(w.Units))
 	// Every unit's OrderQueue is a sub-slice of one shared backing array, so
@@ -428,6 +435,9 @@ func (w *World) Hash() uint64 {
 			u64(0)
 		}
 		u64(uint64(p.Commander))
+		for _, id := range p.kings { // shared.go: matches without shared armies keep their hashes
+			u64(uint64(id))
+		}
 		u64(uint64(p.Lost))
 		u64(uint64(p.Kills))
 		if p.quit { // only in the landing phase, so other games keep their hashes
@@ -436,6 +446,10 @@ func (w *World) Hash() uint64 {
 		if w.cfg.Bounty > 0 { // so matches without it keep their hashes
 			f64(p.bounty)
 			u64(uint64(p.lastFoe))
+		}
+		if p.pacts|p.offers != 0 {
+			u64(p.pacts)
+			u64(p.offers)
 		}
 		if p.full || p.still {
 			flags := uint64(1 << 33)

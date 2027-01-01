@@ -21,14 +21,26 @@ type matchRule struct {
 	bounty  bool
 	sudden  bool
 	sandbox bool
+	pacts   bool
 }
 
 var matchRules = []matchRule{
-	{"Normal", "", false, false, false},
-	{"Bounty", "Destroy a commander: 25% more income", true, false, false},
-	{"Sudden death", "One commander dies, the whole team is out", false, true, false},
-	{"Both", "Bounty and sudden death", true, true, false},
-	{"Sandbox", "Place any unit, for any side, for free", false, false, true},
+	{"Normal", "", false, false, false, false},
+	{"Bounty", "Destroy a commander: 25% more income", true, false, false, false},
+	{"Sudden death", "One commander dies, the whole team is out", false, true, false, false},
+	{"Both", "Bounty and sudden death", true, true, false, false},
+	{"Sandbox", "Place any unit, for any side, for free", false, false, true, false},
+	{"Alliances", "Free for all: make and end alliances", false, false, false, true}, // the last: the setup screen leaves it out, since computers make none
+}
+
+// ruleNames are the choices there are, with other people or without.
+func ruleNames(online bool) (out []string) {
+	for _, r := range matchRules {
+		if online || !r.pacts {
+			out = append(out, r.name)
+		}
+	}
+	return out
 }
 
 // bountyShare is what a commander is worth: what Titans' lobby begins with.
@@ -43,6 +55,9 @@ func (st GameSetup) RuleValues() (bounty float64, sudden, sandbox bool) {
 	return bounty, r.sudden, r.sandbox
 }
 
+// Alliances is the same for sim.Config.Alliances.
+func (st GameSetup) Alliances() bool { return matchRules[st.Rules].pacts }
+
 // rulesHint says what the rule r does with st's teams.
 func (st *GameSetup) rulesHint(r int) string {
 	var on [maxTeams + 1]int
@@ -52,6 +67,9 @@ func (st *GameSetup) rulesHint(r int) string {
 			on[t]++
 			shared = shared || on[t] > 1
 		}
+	}
+	if matchRules[r].pacts && shared {
+		return "Alliances need a free for all"
 	}
 	if m := matchRules[r]; m.sudden && !shared {
 		return "Sudden death needs teams of two or more"
@@ -127,6 +145,11 @@ func (u *setupUI) rulesSay(st *GameSetup) string {
 		return st.rulesHint(u.rules.Cursor)
 	case open == &u.limit:
 		return defs.Limits[u.limit.Cursor].Says
+	case open == nil && u.teams.seats.count() > manyPlayers && wHot(u.teams.count.R):
+		if u.lobby != nil {
+			return "With more than 16 players everybody needs a fast computer"
+		}
+		return "More than 16 players need a fast computer"
 	case open == nil && (u.lobby == nil && u.focus.Cur == suLimit || wHot(u.limitRow)):
 		return defs.Limits[st.Limit].Says
 	case open == nil && (u.lobby == nil && u.focus.Cur == suRules || wHot(u.rulesRow)): // in the lobby who is ready matters more

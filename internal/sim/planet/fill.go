@@ -67,7 +67,7 @@ func (pl *Planet) FillMetal(rng *rand.Rand, want, size int, stamps []planetspec.
 		add(land[rng.IntN(len(land))])
 	}
 	apart := mathx.Cos((2*ClusterRadius + clusterSpotGap) / pl.Radius)
-	for total := len(pl.MetalSpots); have < want && total+size <= depositMost; {
+	for total := len(pl.MetalSpots); have < want && total+size <= max(depositMost, want*size); {
 		best := slices.Index(near, slices.Min(near))
 		if near[best] > apart {
 			break

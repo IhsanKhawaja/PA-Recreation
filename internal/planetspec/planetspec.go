@@ -111,10 +111,10 @@ func (r Range) Clamp(v float64) float64 {
 // What a planet can be. Inside these every first planet has land and metal; whether
 // the players' armies can reach each other is sim.CheckHome's question.
 var (
-	RadiusRange = Range{300, 800}
+	RadiusRange = Range{300, 1200} // beyond 800 is for matches of more than eight
 	WaterRange  = Range{0, 0.7}
 	ReliefRange = Range{0.02, 0.12}
-	MetalRange  = Range{12, 120} // eight players need about twelve each
+	MetalRange  = Range{12, 400} // every player needs about twelve
 	KnobRange   = Range{-1, 1}
 	CraterRange = Range{0, 1}
 	AngleRange  = Range{0, 360}

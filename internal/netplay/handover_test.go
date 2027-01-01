@@ -148,7 +148,8 @@ func (p *party) named(n string) *pc {
 	return p.pcs[slices.IndexFunc(p.pcs, func(c *pc) bool { return c.name == n })]
 }
 
-var guestNames = []string{"Host", "Ann", "Bo", "Cem", "Dora", "Eli", "Fay", "Gus"}
+var guestNames = []string{"Host", "Ann", "Bo", "Cem", "Dora", "Eli", "Fay", "Gus",
+	"Hal", "Ida", "Jon", "Kim", "Lea", "Max", "Nia", "Oto", "Pia", "Quin", "Rosa", "Sam", "Tea", "Uwe", "Vera", "Will", "Xan", "Yara", "Zoe", "Abe", "Bea", "Cara", "Dan", "Eve"}
 
 // openParty is a lobby with n players, all of them ready.
 func openParty(t *testing.T, n int, apart func(a, b string) bool) *party {
@@ -230,9 +231,17 @@ func (p *party) config(me *pc) JoinConfig {
 	return cfg
 }
 
-// linked reports whether everybody is connected who can be.
+// linked reports whether everybody is connected who can be: with more than meshMost guests
+// only the first ones are with all the others.
 func (p *party) linked(h *Host) bool {
+	guests := 0
 	for i, a := range h.slots {
+		if a.who == nil || a.who.local {
+			continue
+		}
+		if guests++; guests > meshMost {
+			break
+		}
 		for _, b := range h.slots[i+1:] {
 			if a.who != nil && b.who != nil && !a.who.local && !b.who.local && !h.linked(a.who, b.who) && (p.apart == nil || !p.apart(a.who.name, b.who.name)) {
 				return false
@@ -441,6 +450,33 @@ func TestHostsLeaveOneByOne(t *testing.T) {
 	}
 }
 
+// Of more than nine people the last ones aren't all connected with each other. Any of the
+// first ones can still take the host's place, one after the other, and everybody plays on.
+func TestHostsOfManyLeave(t *testing.T) {
+	t.Parallel()
+	const n = 13
+	p := openParty(t, n, nil)
+	links := 0
+	for _, me := range p.pcs {
+		me.c.mu.Lock()
+		links += len(me.c.links)
+		me.c.mu.Unlock()
+	}
+	if most := meshMost*(meshMost-1) + 2*meshMost*(n-1-meshMost); links > most {
+		t.Errorf("%d ends of connections between the guests, want %d at most", links, most)
+	}
+	p.start()
+	for i := range 3 {
+		p.run(150, p.pcs[i:]...)
+		p.pcs[i].close()
+		p.run(20, p.pcs[i+1:]...)
+		if p.pcs[i+1].c.Host() == nil {
+			t.Fatalf("%s isn't the host", p.pcs[i+1].name)
+		}
+	}
+	p.check(p.pcs[3:]...)
+}
+
 // The states of all who stay are compared too, not only the last one's.
 func TestHostLeaves(t *testing.T) {
 	t.Parallel()
@@ -457,7 +493,7 @@ func TestHostLeaves(t *testing.T) {
 // The host's computer crashes: nobody hears anything from it any more.
 func TestHostCrashes(t *testing.T) {
 	t.Parallel()
-	for _, n := range []int{2, 3, 8} {
+	for _, n := range []int{2, 3, 8, 12} {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			t.Parallel()
 			p := openParty(t, n, nil)

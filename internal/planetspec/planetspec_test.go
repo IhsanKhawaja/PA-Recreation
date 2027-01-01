@@ -28,7 +28,7 @@ func TestCheck(t *testing.T) {
 		"line break":   {func(s *Spec) { s.Name = "a\nb" }, "can't be shown"},
 		"bad UTF-8":    {func(s *Spec) { s.Name = "a\xff" }, "can't be shown"},
 		"too small":    {func(s *Spec) { s.Radius = 299 }, "radius"},
-		"too large":    {func(s *Spec) { s.Radius = 801 }, "radius"},
+		"too large":    {func(s *Spec) { s.Radius = 1201 }, "radius"},
 		"all water":    {func(s *Spec) { s.Water = 1 }, "water"},
 		"no water":     {func(s *Spec) { s.Water = 0 }, ""},
 		"not a number": {func(s *Spec) { s.Water = math.NaN() }, "water"},

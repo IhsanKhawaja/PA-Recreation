@@ -110,7 +110,7 @@ const (
 	CmdReclaim // Units (builders) take the metal out of wreck Target, or of a standing unit Target (own or an enemy's), or of every wreck in the circle (Pos, Radius) on Body
 
 	// G12 (additive).
-	CmdLand // Player's commander comes down at Pos on Body, in Player's own LandingZone; only while Snapshot.Landing is on
+	CmdLand // Player's commander comes down at Pos on Body, in Player's own LandingZone; only while Snapshot.Landing is on. Of a shared army's commanders the one with seat Target
 
 	// Teleporters (additive).
 	CmdLink     // Units (one DefInfo.Teleporter) and Target, another own one, become a pair; Target zero or itself takes its link away
@@ -146,7 +146,11 @@ const (
 	// vanish; or, without either, player Target has the Sandbox... flags in Count.
 	CmdSandbox
 
-	CmdLast = CmdSandbox // the highest kind there is: new kinds go above this line
+	// Player would like an alliance with player Target (Count 1): they have one if Target has said so too. Count 0: no
+	// more alliance, and no offer, of either's. Only where Snapshot.Alliances is on.
+	CmdAlly
+
+	CmdLast = CmdAlly // the highest kind there is: new kinds go above this line
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -219,8 +223,9 @@ type Snapshot struct {
 	Waves       []WaveState       // shockwaves of big explosions under way, by ID
 	Falls       []FallState       // spent rockets on their way down, in the order they let go
 
-	// Sandbox: CmdSandbox works in this match.
-	Sandbox bool
+	// Sandbox: CmdSandbox works in this match. Alliances: CmdAlly does.
+	Sandbox   bool
+	Alliances bool
 
 	// GameOver is set once at most one player is left alive (a commander's
 	// death eliminates its owner). From then on the sim ignores commands.
@@ -266,7 +271,7 @@ type LandingState struct {
 	On        bool
 	Stage     LandingStage
 	TicksLeft int           // of the stage: until the choice is over, chosen or not, until the commanders drop, until they are down
-	Zones     []LandingZone // the Viewer's own, one for each planet it can start on, the first planet's first, and its allies'; for Viewer 0 everybody's; by player ID
+	Zones     []LandingZone // the Viewer's own, one for each planet it can start on, the first planet's first, and its allies'; for Viewer 0 everybody's; by player ID. A shared army has as many of each as it has commanders
 }
 
 // LandingStage is how far the landing phase is.
@@ -294,6 +299,8 @@ type LandingZone struct {
 	Cells  []int32    // the cells a commander can land on, ascending; shared between snapshots: never write to it
 	Spot   mathx.Vec3 // planet-local: the chosen spot, or the one it is offered. Without choosing it lands on that of its first zone
 	Chosen bool       // at most one of a player's
+
+	Seat int // of a shared army: whose commander it is for, from 0. Its zones on one planet are the same place
 }
 
 // WreckState is what is left of a destroyed unit or structure (R6). It has no
@@ -609,8 +616,15 @@ type PlayerState struct {
 	Alive  bool  // false once the player's commander has died
 	Kills  int   // enemy units and structures this player destroyed (the lethal hit was theirs; T15)
 
-	Bounty float64  // what destroying commanders has added to this player's income, as a share of the usual (0.25 = 25% more)
-	Fell   PlayerID // sudden death: the ally whose commander's end took this player out of the match, 0 = none
+	Bounty float64 // what destroying commanders has added to this player's income, as a share of the usual (0.25 = 25% more)
+	// Commanders are a shared army's, by seat (Command.Target of a CmdLand), 0 = gone. nil for
+	// a player with one commander, and for an enemy's army.
+	Commanders []EntityID
+	// With Snapshot.Alliances, a bit for each player ID (1 << ID): who this player is allied with, whom they have
+	// asked, and who has asked them. Only Viewer's own, and everybody's once the match is over.
+	Allies, Offers, Asked uint64
+
+	Fell PlayerID // sudden death: the ally whose commander's end took this player out of the match, 0 = none
 }
 
 // Resource is the flow-economy state for one resource type. Rates are per second.

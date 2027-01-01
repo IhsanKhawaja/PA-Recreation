@@ -19,6 +19,7 @@ type props struct {
 	at    mathx.Vec3
 	busy  bool
 	done  chan propLists
+	now   propLists // what rockB and grassB hold
 }
 
 // propLists is one search's result, by variant, planet-local.
@@ -26,6 +27,8 @@ type propLists struct {
 	of            protocol.BodyID
 	at            mathx.Vec3
 	grass, stones [4][]rl.Matrix
+	grassAt       [4][]fogFoot
+	stonesAt      [4][]fogFoot
 }
 
 // propMove is how far the view moves before they are searched for again.
@@ -113,10 +116,11 @@ func findProps(surf *lookgen.Surface, of protocol.BodyID, at mathx.Vec3, reach, 
 		fwd := rotateAbout(mathx.Vec3{}, s.Up, s.Turn).applyDir(s.Up.AnyPerp().Norm())
 		m := toMatrix(modelFrame(s.Pos, s.Up, fwd, s.Size, 1))
 		setClime(&m, s.Clime)
+		v, ft := s.Variant%4, footOf(surf, s.Pos)
 		if s.Kind == lookgen.SpotRock {
-			l.stones[s.Variant%4] = append(l.stones[s.Variant%4], m)
+			l.stones[v], l.stonesAt[v] = append(l.stones[v], m), append(l.stonesAt[v], ft)
 		} else {
-			l.grass[s.Variant%4] = append(l.grass[s.Variant%4], m)
+			l.grass[v], l.grassAt[v] = append(l.grass[v], m), append(l.grassAt[v], ft)
 		}
 	}
 	return l
@@ -128,7 +132,28 @@ func (r *lookRenderer) forgetProps() { r.props = props{} }
 
 func (r *lookRenderer) takeProps(l propLists) {
 	p := &r.props
-	p.busy, p.kept, p.of, p.at = false, true, l.of, l.at
+	p.busy, p.kept, p.of, p.at, p.now = false, true, l.of, l.at, l
+	r.lightProps()
+	r.packProps()
+}
+
+// lightProps brings the props up to date with the fog and reports whether any changed.
+func (r *lookRenderer) lightProps() bool {
+	p := &r.props
+	b := r.bodies[p.of]
+	if !p.kept || b == nil {
+		return false
+	}
+	changed := false
+	for i := range p.now.grass {
+		changed = resight(p.now.grass[i], p.now.grassAt[i], b.seen) || changed
+		changed = resight(p.now.stones[i], p.now.stonesAt[i], b.seen) || changed
+	}
+	return changed
+}
+
+func (r *lookRenderer) packProps() {
+	l := &r.props.now
 	r.rockB.reset()
 	r.grassB.reset()
 	for i := range r.rocks {
