@@ -221,3 +221,25 @@ wins: p1 17, p2 23, draws 0, unfinished 0 (of 40)
 > built (all games): metal_extractor 1629, energy_plant 976, metal_storage 5, energy_storage 2, laser_tower 234, aa_turret 269, radar 107, artillery_turret 25, teleporter 63, bot_factory 151, vehicle_factory 178, air_factory 113, naval_factory 49, metal_extractor_adv 8, energy_plant_adv 2, laser_tower_adv 1, bot_factory_adv 11, vehicle_factory_adv 5, air_factory_adv 1, naval_factory_adv 15, fab_bot 462, assault_bot 1734, artillery_bot 6432, fab_vehicle 184, aa_vehicle 731, light_tank 3156, fab_bot_adv 12, assault_bot_adv 2, sniper_bot 8, fab_vehicle_adv 3, tank_adv 3, mortar_tank 2, flame_tank 4, fab_air 71, fighter 329, bomber 2697, fab_air_adv 1, fab_ship 46, frigate 568, destroyer 375, battleship 12, bot_tesla 1374, bot_aa 1037, attack_vehicle 2642, tank_armor 1534, air_scout 313, anti_orbital_turret 75, orbital_launcher 78, orbital_fighter 378, orbital_laser 196, orbital_lander 102, fab_bot_combat 986, bot_burner 1, tank_hover 1286, bot_nanoswarm 15, attack_sub 130, nuclear_sub 14, torpedo_launcher 19, drone_carrier 2, bot_missile 11
 > per game: 24.4 energy plants, 40.7 extractors, 13.1 factories (both players)
 ```
+
+## D. Speed with the white sun (8e8546a, nothing else running)
+
+`-settings` with `{"graphics":{"vsync":false,"fps_cap":0}}`: the file as written in job 4 (`{"vsync":false,"fps_cap":0}`) leaves vsync on, because the game reads those two under `"graphics"`, and every run would sit at 55 FPS. 1280x800, camera front, 20 s each, 500 s in all.
+
+| run (kind, look, burners) | FPS | slowest frame ms | slowest second FPS |
+|---|---|---|---|
+
+On High with 4 burners the fallout costs about 20% with tiny (94.9 against 117.9 FPS without it), 17% with large and 11% with titans. The slowest frames on High with 4 burners: 28.6 ms (tiny) and 24.7 ms (large); the slowest seconds stay at 58 to 61 FPS, about what High gives without burners in the heaviest seconds.
+
+## E. All tests again (8e8546a)
+
+vet clean, gofmt empty, 28 of 29 packages ok, race run of Burner, Fallout and Detonate ok. One failure, while the white-sun takes were being filmed beside it:
+
+```
+--- FAIL: TestGuestComesBack (0.00s)
+    --- FAIL: TestGuestComesBack/2 (4.18s)
+        back_test.go:214: Host hears that Ann is back, want lost the connection
+FAIL	github.com/IhsanKhawaja/PA-Recreation/internal/netplay	48.154s
+```
+
+Run again alone, it passes: `-count=5 -run TestGuestComesBack` ok, and the whole package ok. So it looks timing-dependent under load, not a fault of this branch; no fix made.
