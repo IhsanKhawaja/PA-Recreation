@@ -90,9 +90,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   home, 10 metal spots) and a large one 12 out (0.6 ×, 16 spots). Each has its own RNG stream, so adding one changes
   nothing before it, and all work as the moon does below. 0 leaves the count to `Config.Moon`. The setup screen
   makes new systems instead (below), so these are for `-bodies`, tests and matches saved before.
-- **New systems** (`planetspec.Generate`): 1 to `MaxBodies` (10) bodies from a seed, a size and the number of players, as a designed system that nobody designed. Body 2 is always a
+- **New systems** (`planetspec.Generate`): 1 to `MaxBodies` (16, as in Titans) bodies from a seed, a size and the number of players, as a designed system that nobody designed. Body 2 is always a
   moon of the first planet, the others are planets with or without moons, numbered by how near they are because the AI settles them in that order. The first planet has room and at least three
-  metal clusters for each player. `maker.lay` spreads the orbits: the innermost planet 9,000 to 11,000 from the sun, the next ones in steps of about 4,500 or more that grow by 5% each, the last one at
+  metal clusters for each player: with more than eight its radius is 700 + 18 for each, up to 1,130 (`roomFor`). `maker.lay` spreads the orbits: the innermost planet 9,000 to 11,000 from the sun, the next ones in steps of about 4,500 or more that grow by 5% each, the last one at
   37,500 or so (Titans' designer allows 13,400 to 37,500), a first moon at 3.4 radii of its planet and the next ones 1.45 farther each. Only a full system moves closer in. Only whole steps and rounded numbers, so every computer makes the same one; a match still carries the whole system in its settings (`matchSettings.System`), so that a later
   generator doesn't change saved matches. `sim.New` makes the bodies side by side on several cores.
 - **Designed planets** (`designed.go`, `internal/planetspec`, PD-1): `Config.Planet` is a `planetspec.Spec` (name, seed,
@@ -1467,8 +1467,8 @@ have changed, and shows why when a match wouldn't work.
 **Setup screen (`skirmish.go`; G11, MN-1, MN-2).** `GameSetup` holds the choices, `setupUI.update` changes them from one
 `wInput` without raylib, and `drawSetup` draws the result. `Slots[i]` is player i+1. The filled slots are always the
 first ones (`removePlayer`), because player IDs have no gaps, and only slot 1 can be You, because the window controls player 1.
-`GameSetup.New` with `Planets` and `Size` asks for a new system (`GameSetup.System`); the strip of ten numbers picks how many planets.
-**Teams as cards (`teamcards.go`).** One card for each team (`TeamCount`, empty ones too), its players in it, after the armies in the lobby of Titans. `teamUI` has the widgets, `seats` says who is in each
+`GameSetup.New` with `Planets` and `Size` asks for a new system (`GameSetup.System`); a stepper picks how many planets. There are `MaxSlots` (32) slots.
+**Teams as cards (`teamcards.go`).** One card for each team (`TeamCount`, empty ones too), its players in it, after the armies in the lobby of Titans. `teamUI` has the widgets, the cards scroll when there are more than fit (`area`, `scroll`; the wheel, the bar, or moving with the keys), and the stepper over them adds and takes computers (`more`, `fewer`). `seats` says who is in each
 slot, and `settle` gives whoever has no team one of their own. The setup screen changes `GameSetup`; the host's lobby notes `lobbyChange`s, which go to `netplay.Host.SetSlot` after the teams have been sent.
 Tab goes through what is there in the order it is seen (`setupUI.order`). Teams of one are no teams for the simulation (`Together`).
 `cmd/game/setup.go` turns a `GameSetup` into a `sim.Config` (`setupConfig`) and builds the match with one AI per other player (`newMatch`).
@@ -1608,7 +1608,7 @@ Host-clocked lockstep. Every computer runs the whole simulation, computer player
 cross the network, so the size of an army costs nothing: a thousand units told to move are one order of
 about 2 KB.
 
-- **The host** (`netplay.Host`) runs inside the hosting player's game. It has the lobby (eight slots: open, closed,
+- **The host** (`netplay.Host`) runs inside the hosting player's game. It has the lobby (32 slots, `MaxPlayers`: open, closed,
   AI or a player; ready; start) and then the clock: every 50 ms it closes a turn, one tick and the orders that came
   in since the last, stamps each order with the player of the connection it came in on, and sends it to everybody.
   The host's own player is a client like the others, over a pipe.
@@ -1635,7 +1635,7 @@ orders on their way. Another player's computer takes these over. There is no ser
 who plays on has the same turns.
 
 - **Connections beforehand.** As soon as two guests are in a lobby they connect with each other (`JoinConfig.Reach`, which is
-  `connect.Reach`: ICE, SCTP and TLS as with the host). The notes for it go through the host, so it needs no relay. Nothing of the match goes over these
+  `connect.Reach`: ICE, SCTP and TLS as with the host). The notes for it go through the host, so it needs no relay. With more than nine people only the first eight guests (`meshMost`) connect with everybody: one of them is the next host, and 31 guests with a connection each would be 465. Nothing of the match goes over these
   connections; each side says once a second how it stands (`peerState`).
 - **Who is next** the host says (`heirs`): the guest who is connected with the most others first, among equals who came first.
 - **When a host is gone:** at once when it says goodbye (`msgLeaving`) or the connection breaks; after 10 s of silence if all guests hear nothing; after
@@ -1679,7 +1679,7 @@ and playing them again takes 0.3 to 1.3 ms a tick, so 17 minutes with eight play
 
 ### Watching (`netplay/watch.go`, `client/watchers.go`)
 
-Up to three `Watchers` beside the eight slots. They get the turns like everybody and play the match on their own computer, without fog. The host takes no orders, pauses or claims from them,
+Up to five `Watchers` beside the slots. They get the turns like everybody and play the match on their own computer, without fog. The host takes no orders, pauses or claims from them,
 never waits for them, and passes what they write only to other watchers. They can't become the host; after a change they find the new one by the code. The view is the one for saved matches (`watching`), with everybody's income in the list of players.
 
 - **Behind the match.** A watcher sees everything, so the host holds the turns back (`Host.shown`): one goes to a watcher only when the match is `Delay` turns further, 3,600 (three minutes) by default. It isn't the
@@ -1717,7 +1717,7 @@ never waits for them, and passes what they write only to other watchers. They ca
 - **Encryption:** TLS 1.3 on every way. The host makes a certificate for each match, and a guest who came by code accepts only the
   one that was named when they were introduced, so the meeting point can't read what it passes on. By address nobody vouches for the host.
 - **Nothing listens** until somebody hosts, and new guests can't come any more once the `Listener` is closed.
-- **What a stranger sends** is limited: 30 addresses, none of them this computer's own or a multicast one, eight new guests at
+- **What a stranger sends** is limited: 30 addresses, none of them this computer's own or a multicast one, 16 new guests at
   a time, 64 KB a note. The meeting point limits connections and tries at codes by address (`meet.Limits`). `FuzzFrames`, `TestHostileOffers` and `TestSilentStrangers` try it.
 - **Players see each other's internet address** on a direct connection, and those of their home network.
 - **Tried** between network namespaces with a router (NAT) before each player: direct in half a second when at least the ports stay the
@@ -1888,7 +1888,7 @@ reader first, then their team, a gap between teams) and `playerKinds`, which `no
 makes them smaller where they would reach the gauges. Who is out is crossed out, who has lost the connection comes and goes, and the
 name is only there under the cursor. A click (`toCommander`) flies to that player's commander if the snapshot has it, which is only
 when the reader's side sees it. Otherwise it goes to where they saw it last (`playerRow.look` remembers that from the same snapshots)
-or says that nobody has found it, so a click never tells more than the fog of war does.
+or says that nobody has found it, so a click never tells more than the fog of war does. With more than eight players they stand in two to four rows (`placeRows`), smaller, each team that fits kept in one row, and the lines under them move down (`boxesLower`).
 
 The lines of `drawInfo` (what is under the cursor, who is idle) are under the row, and `alertsTop` puts the alerts under those.
 

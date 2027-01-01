@@ -66,8 +66,8 @@ type Client struct {
 	replay   bool         // with all of the match's turns: what it orders now came back long ago
 	rewound  bool         // and hasn't begun with that
 	watching bool
-	beaten   uint16
-	ends     uint16
+	beaten   uint64
+	ends     uint64
 
 	// Watching (watch.go).
 	live  uint64 // the match's last turn
@@ -605,20 +605,23 @@ func (c *Client) Stepped(hash func() uint64) {
 	}
 	c.at++
 	at := c.at
-	c.mu.Unlock()
-	if at%atEvery == 0 {
-		c.send(message(msgAt, binary.AppendUvarint(nil, at)))
+	if at%atEvery == 0 && c.line != nil {
+		c.line.send(message(msgAt, binary.AppendUvarint(nil, at)))
 	}
+	c.mu.Unlock()
 	if at%HashEvery == 0 {
 		m := message(msgHash, binary.LittleEndian.AppendUint64(binary.AppendUvarint(nil, at), hash()))
 		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.rewound { // since then: a host who has never seen that world
+			return
+		}
 		if c.states = append(c.states, m); len(c.states) > 2 {
 			c.states = c.states[1:]
 		}
 		if c.line != nil {
 			c.line.send(m)
 		}
-		c.mu.Unlock()
 	}
 }
 

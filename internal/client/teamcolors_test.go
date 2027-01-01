@@ -74,6 +74,10 @@ func TestPlayerColorsTellApart(t *testing.T) {
 	}
 	for vision := range colorVision {
 		cs := teamColorSet(playerColorsClear)
+		if d, a, b := closest(cs, vision); d < 8 {
+			t.Errorf("%s vision: the clear colors %d and %d are only %.0f apart", vision, a, b, d)
+		}
+		cs = cs[:9]
 		if d, a, b := closest(cs[1:], vision); d < 30 {
 			t.Errorf("%s vision: the clear colors of players %d and %d are only %.0f apart", vision, a+1, b+1, d)
 		}
@@ -81,10 +85,16 @@ func TestPlayerColorsTellApart(t *testing.T) {
 			t.Errorf("%s vision: the clear color of player %d is only %.0f from neutral", vision, b, d)
 		}
 	}
-	if d, a, b := closest(teamColorSet(playerColorsStandard), "full"); d < 40 { // 0 is neutral
+	if d, a, b := closest(teamColorSet(playerColorsStandard)[:9], "full"); d < 40 { // 0 is neutral
 		t.Errorf("the standard colors %d and %d are only %.0f apart", a, b, d)
 	}
-	if d, _, _ := closest(teamColorSet(playerColorsStandard)[1:], "deutan"); d > 25 {
+	if d, a, b := closest(teamColorSet(playerColorsStandard)[:13], "full"); d < 28 {
+		t.Errorf("with twelve players the standard colors %d and %d are only %.0f apart", a, b, d)
+	}
+	if d, a, b := closest(teamColorSet(playerColorsStandard), "full"); d < 20 {
+		t.Errorf("the standard colors %d and %d are only %.0f apart", a, b, d)
+	}
+	if d, _, _ := closest(teamColorSet(playerColorsStandard)[1:9], "deutan"); d > 25 {
 		t.Errorf("the standard colors are %.0f apart with deutan vision: the second set may not be needed any more", d)
 	}
 }
@@ -98,8 +108,11 @@ func TestIconTintsTellApart(t *testing.T) {
 		cs = append(cs, iconTint(p+1))
 	}
 	for vision := range colorVision {
-		if d, a, b := closest(cs, vision); d < 20 {
+		if d, a, b := closest(cs[:8], vision); d < 20 {
 			t.Errorf("%s vision: the icons of players %d and %d are only %.0f apart", vision, a+1, b+1, d)
+		}
+		if d, a, b := closest(cs, vision); d < 8 {
+			t.Errorf("%s vision: the icons of players %d and %d of many are only %.0f apart", vision, a+1, b+1, d)
 		}
 	}
 }

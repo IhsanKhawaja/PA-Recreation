@@ -25,15 +25,15 @@ func withAIOver(game ai.Sim, w *sim.World, list string) (ai.Sim, error) {
 		list = allPlayers(len(w.Players), nil)
 	}
 	var players []*ai.Player
+	td, ok := w.Terrain(1)
+	if !ok {
+		return nil, fmt.Errorf("-ai: body %d has no terrain", 1)
+	}
 	cfg := w.Config()
 	for _, f := range strings.Split(list, ",") {
 		n, err := strconv.Atoi(strings.TrimSpace(f))
 		if err != nil || n < 1 || n > len(w.Players) {
 			return nil, fmt.Errorf("-ai: bad player %q (have players 1..%d)", f, len(w.Players))
-		}
-		td, ok := w.Terrain(1)
-		if !ok {
-			return nil, fmt.Errorf("-ai: body %d has no terrain", 1)
 		}
 		players = append(players, ai.New(protocol.PlayerID(n), td).At(w.Config().Levels).Playing(cfg.Styles, cfg.FirstAttacks).Without(cfg.LockedFor(protocol.PlayerID(n))))
 	}

@@ -417,14 +417,14 @@ func (a *App) showOnline(o Sim, td []protocol.TerrainData, begin netplay.Start) 
 
 // ---------------------------------------------------------------- the lobby
 
-// updateGuest runs one frame of a guest's buttons.
-func (u *lobbyUI) updateGuest(in wInput) menuAction {
+// updateGuest runs one frame of a guest's buttons. cards is the input for those among the teams.
+func (u *lobbyUI) updateGuest(in, cards wInput) menuAction {
 	u.focus.Update(in)
 	if in.Pressed {
 		u.focus.Cur = -1
 	}
 	for i := range u.take {
-		if u.now.Slots[i].Kind == netplay.SlotOpen && u.take[i].Update(in, false).Fired {
+		if u.now.Slots[i].Kind == netplay.SlotOpen && u.take[i].Update(cards, false).Fired {
 			u.taken = i
 		}
 	}
@@ -483,7 +483,8 @@ func (a *App) drawLobby(sw, sh int32) {
 		if lu.ready.Label = "Ready"; !watches && lu.now.Slots[lu.now.You].Ready {
 			lu.ready.Label = "Not ready"
 		}
-		if act = lu.updateGuest(in); lu.taken > 0 {
+		cards := u.teams.scrolled(&in)
+		if act = lu.updateGuest(in, cards); lu.taken > 0 {
 			s.net.Take(lu.taken)
 			lu.taken = 0
 		}

@@ -67,10 +67,10 @@ var (
 	computer  = flag.Int("ai", 0, "with -host: how many computer players besides")
 	seed      = flag.Uint64("seed", 1, "with -host: the match's seed")
 	bodies    = flag.Int("bodies", 2, "with -host: planets and moons")
-	planets   = flag.Int("planets", 0, "with -host: play in a new solar system with this many planets and moons, 1 to 10, made from the seed")
+	planets   = flag.Int("planets", 0, "with -host: play in a new solar system with this many planets and moons, 1 to 16, made from the seed")
 	starts    = flag.Bool("starts", false, "with -planets: the players can start on every planet that has room, and choose one with -landing")
-	share     = flag.String("share", "", "with -host: who plays one army together, a digit each in the order of the slots, 0 = their own: 1100")
-	teams     = flag.String("teams", "", "with -host: everybody's team, a digit each in the order of the slots, 0 = none: 1122 is two against two")
+	share     = flag.String("share", "", "with -host: who plays one army together, a digit each in the order of the slots, 0 = their own: 1100, or 2x16")
+	teams     = flag.String("teams", "", "with -host: everybody's team, a digit each in the order of the slots, 0 = none: 1122 is two against two, and so is 2x2")
 	landing   = flag.Bool("landing", true, "with -host: begin with the landing phase")
 	hordes    = flag.String("horde", "", `with -host: a battle of "tiny", "large" or "titans"`)
 	interval  = flag.Duration("interval", netplay.DefaultInterval, "how long a tick takes where this copy hosts; less plays faster than the game does")
@@ -117,8 +117,9 @@ func (s settings) config() (sim.Config, func(*sim.World) ai.Sim, error) {
 		}
 		cfg.Planet, cfg.Moons = &sys.Home, sys.All()
 	}
-	for _, r := range s.Teams {
-		cfg.Teams = append(cfg.Teams, uint8(r-'0'))
+	var err error
+	if cfg.Teams, err = sim.ParseTeams(s.Teams); err != nil {
+		return cfg, nil, err
 	}
 	if s.Horde == "" {
 		return cfg, nil, nil
@@ -182,11 +183,10 @@ func main() {
 
 func host() (*netplay.Host, *netplay.Client, error) {
 	s := settings{Seed: *seed, Bodies: *bodies, Landing: *landing, Horde: *hordes, Planets: *planets, Players: 1 + *guests + *computer, Teams: *teams, Starts: *starts}
-	if len(s.Teams) > 0 && len(s.Teams) != s.Players || strings.Trim(s.Teams, "012345678") != "" {
-		return nil, nil, errors.New("-teams: a digit for every player")
-	}
-	if _, _, err := s.config(); err != nil {
+	if cfg, _, err := s.config(); err != nil {
 		return nil, nil, err
+	} else if n := len(cfg.Teams); n > 0 && n != s.Players {
+		return nil, nil, errors.New("-teams: a team for every player")
 	}
 	raw, err := json.Marshal(s)
 	if err != nil {
@@ -232,9 +232,9 @@ func host() (*netplay.Host, *netplay.Client, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	var one []uint8
-	for _, r := range *share {
-		one = append(one, uint8(r-'0'))
+	one, err := sim.ParseTeams(*share)
+	if err != nil {
+		return nil, nil, err
 	}
 	for here := false; !here || h.StartShared(one) != nil; {
 		time.Sleep(20 * time.Millisecond)

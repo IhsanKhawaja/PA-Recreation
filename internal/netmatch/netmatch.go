@@ -19,6 +19,9 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
+// The network and the simulation have the same limit.
+var _ [netplay.MaxPlayers]struct{} = [sim.MaxPlayers]struct{}{}
+
 // Game is a match under way on this computer. It is a client.Sim, but each
 // Step plays the host's next turn, which has to be there (Ready).
 type Game struct {
@@ -32,7 +35,7 @@ type Game struct {
 
 	play ai.Sim // World, or World with the computer players
 	net  *netplay.Client
-	seen [2]uint16 // what the host was told last: who is beaten, and who would leave a winner behind
+	seen [2]uint64 // what the host was told last: who is beaten, and who would leave a winner behind
 
 	last   []protocol.Command // the turn played by the last Step
 	played bool
@@ -107,7 +110,7 @@ func (g *Game) Step(cmds []protocol.Command) {
 // when their connections break. And who would decide the match by leaving it: those who
 // watch it see it to its end then.
 func (g *Game) tellBeaten() {
-	out := uint16(0)
+	out := uint64(0)
 	for i := range g.World.Players {
 		if p := &g.World.Players[i]; !p.Alive {
 			out |= g.bits(p.ID)
@@ -117,13 +120,13 @@ func (g *Game) tellBeaten() {
 	if over {
 		out |= 1
 	}
-	ends := uint16(0)
+	ends := uint64(0)
 	for i := range g.World.Players {
 		if p := &g.World.Players[i]; p.Alive && oneSide(g.World.Players, p.ID) {
 			ends |= g.alone(p.ID)
 		}
 	}
-	if now := [2]uint16{out, ends}; now != g.seen {
+	if now := [2]uint64{out, ends}; now != g.seen {
 		g.seen = now
 		g.net.Beaten(out, over, ends)
 	}

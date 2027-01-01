@@ -155,3 +155,60 @@ func TestSharedArmyLeftWhileLanding(t *testing.T) {
 		t.Errorf("stage %d: they wait for Bo", s.Stage)
 	}
 }
+
+// Two armies with sixteen people each, the most there can be: each has a commander, and an army
+// lasts until the last of its people has left.
+func TestSharedArmiesOfSixteen(t *testing.T) {
+	var ps []netplay.Player
+	for i := range netplay.MaxPlayers {
+		ps = append(ps, netplay.Player{ID: protocol.PlayerID(i + 1), Slot: i, Army: protocol.PlayerID(1 + i/16)})
+	}
+	cfg := sim.DefaultConfig()
+	cfg.Landing = true
+	g := Again(ps, cfg, nil)
+	if len(g.World.Players) != 2 {
+		t.Fatalf("%d armies, want 2", len(g.World.Players))
+	}
+	for army, want := range map[protocol.PlayerID]uint64{1: 1<<17 - 2, 2: 1<<33 - 1<<17} {
+		if got := g.bits(army); got != want {
+			t.Errorf("army %d: people %b, want %b", army, got, want)
+		}
+	}
+	gone := func(from, to int) (out []protocol.Command) {
+		for i := from; i <= to; i++ {
+			out = append(out, protocol.Command{Player: protocol.PlayerID(i), Kind: protocol.CmdSurrender})
+		}
+		return out
+	}
+	g.PlayTurn(gone(17, 31)) // they land all the same
+	if p := g.World.Players[1]; !p.Alive || g.alone(2) != 1<<32 {
+		t.Errorf("after fifteen have left: alive %v, alone %b", p.Alive, g.alone(2))
+	}
+	z := g.World.Snapshot().Landing.Zones
+	var land []protocol.Command
+	for _, id := range []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 32} {
+		for _, z := range z {
+			if z.Player == netplay.ArmyOf(ps, protocol.PlayerID(id)) && z.Seat == netplay.SeatOf(ps, protocol.PlayerID(id)) {
+				land = append(land, protocol.Command{Player: protocol.PlayerID(id), Kind: protocol.CmdLand, Body: z.Body, Pos: z.Spot})
+				break
+			}
+		}
+	}
+	g.PlayTurn(land)
+	for range 200 {
+		g.PlayTurn(nil)
+	}
+	s := g.World.Snapshot()
+	if s.Landing.On && s.Landing.Stage != protocol.LandingDrop {
+		t.Fatalf("still choosing: %+v", s.Landing.Stage)
+	}
+	for _, p := range s.Players {
+		if len(p.Commanders) != 16 {
+			t.Errorf("army %d has %d commanders", p.ID, len(p.Commanders))
+		}
+	}
+	g.PlayTurn(gone(32, 32))
+	if g.World.Players[1].Alive || !g.World.Players[0].Alive {
+		t.Error("the second army has nobody left, the first one everybody")
+	}
+}

@@ -1,7 +1,10 @@
 package sim
 
 import (
+	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
@@ -71,4 +74,37 @@ func checkTeams(teams []uint8, n int) []uint8 {
 		return nil
 	}
 	return teams
+}
+
+// ParseTeams reads teams as the tools take them: a digit for each player, or numbers with commas between them, or
+// 4x8 for four teams of eight, one after the other.
+func ParseTeams(s string) ([]uint8, error) {
+	if s == "" {
+		return nil, nil
+	}
+	parts := strings.Split(s, ",")
+	if a, b, ok := strings.Cut(s, "x"); ok {
+		teams, err := strconv.Atoi(a)
+		each, err2 := strconv.Atoi(b)
+		if err != nil || err2 != nil || teams < 1 || each < 1 || teams*each > MaxPlayers {
+			return nil, fmt.Errorf("%s: want so many teams of so many players, like 4x8", s)
+		}
+		parts = nil
+		for t := range teams {
+			for range each {
+				parts = append(parts, strconv.Itoa(t+1))
+			}
+		}
+	} else if len(parts) == 1 {
+		parts = strings.Split(s, "")
+	}
+	var out []uint8
+	for _, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 0 || n > MaxPlayers {
+			return nil, fmt.Errorf("%s: want a number from 0 to %d for each player", s, MaxPlayers)
+		}
+		out = append(out, uint8(n))
+	}
+	return out, nil
 }

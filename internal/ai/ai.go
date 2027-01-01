@@ -508,7 +508,7 @@ func New(id protocol.PlayerID, td protocol.TerrainData) *Player {
 	return &Player{
 		id:    id,
 		td:    td,
-		loc:   geo.NewLocator(td.Cells, td.Neighbors, td.Triangles),
+		loc:   locatorOf(&td),
 		paths: newWalkMap(&td), // here, while the match loads
 		mine:  map[protocol.DefID]int{},
 

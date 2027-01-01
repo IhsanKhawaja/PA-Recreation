@@ -454,6 +454,7 @@ func buildLookBody(pm *planetMesh, q Quality) builtBody {
 	}
 	b := &lookBody{surf: lookgen.NewSurface(td, pm.loc, k), td: &pm.terrain, sea: td.SeaLevel, kind: td.Look.Kind}
 	b.flora = newFlora(b.surf.Grow(), q)
+	b.flora.stand(b.surf)
 	land, water := b.surf.Build()
 	plates := b.surf.Plates()
 	b.surf.Raise() // from here on everything stands on the platforms
@@ -517,6 +518,12 @@ func (r *lookRenderer) applyFog(id protocol.BodyID, visible []bool) {
 		}
 	}
 	b.seen = next
+	if b.flora != nil && resight(b.flora.mats, b.flora.feet, next) {
+		b.flora.dirty = true
+	}
+	if r.props.of == id && r.lightProps() {
+		r.packProps()
+	}
 }
 
 // softCells blends a yes or no per cell with its neighbors': the line where

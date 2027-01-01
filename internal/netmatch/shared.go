@@ -84,7 +84,7 @@ func (g *Game) landsAnyhow(army protocol.PlayerID, seat int) []protocol.Command 
 }
 
 // bits is the people who play army, a bit for each.
-func (g *Game) bits(army protocol.PlayerID) (out uint16) {
+func (g *Game) bits(army protocol.PlayerID) (out uint64) {
 	for _, p := range g.people {
 		if netplay.ArmyOf(g.people, p.ID) == army {
 			out |= 1 << p.ID
@@ -94,9 +94,9 @@ func (g *Game) bits(army protocol.PlayerID) (out uint16) {
 }
 
 // alone is the one who still plays army, if there is no more than one.
-func (g *Game) alone(army protocol.PlayerID) uint16 {
+func (g *Game) alone(army protocol.PlayerID) uint64 {
 	if on := g.staying(army); on&(on-1) == 0 {
-		return uint16(on)
+		return on
 	}
 	return 0
 }
