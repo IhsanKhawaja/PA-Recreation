@@ -19,6 +19,8 @@ import (
 // battleAlly is what an ally makes, times the usual.
 const battleAlly = 0.5
 
+var heavyGuns = []protocol.DefID{defs.Artillery, defs.Lob, defs.MissileTower, defs.AdvArtillery}
+
 // opens is what each technology opens. Whatever is in here and not opened can't be
 // built; everything else always can: metal, energy, the basic towers, radar and
 // teleporters, and a Skylance against what comes from orbit.
@@ -32,7 +34,7 @@ var opens = map[string][]protocol.DefID{
 	"aircraft2": {defs.AirFactory, defs.AdvAirFactory},
 	"ships2":    {defs.NavalFactory, defs.AdvNavalFactory},
 	"orbit":     {defs.OrbitalLauncher, defs.OrbitalFactory},
-	"guns":      {defs.Artillery, defs.Lob, defs.MissileTower, defs.AdvArtillery, defs.UnitCannon},
+	"guns":      append(slices.Clone(heavyGuns), defs.UnitCannon),
 	"towers":    {defs.AdvTurret, defs.AdvAATurret, defs.AdvTorpedoTower, defs.Jammer},
 	"silos":     {defs.NukeLauncher},
 	"titans":    {defs.BotTitanFrame, defs.VehicleTitanFrame, defs.AirTitanFrame, defs.OrbitalTitanFrame, defs.PlanetBreaker},
@@ -97,6 +99,11 @@ var battleBoosts = func() map[string]sim.Boost {
 		"barrels":    {Defs: which(towers), Range: 1.25},
 		"walls":      {Defs: append(which(towers), defs.Wall), Health: 2},
 		"hull":       {Defs: []protocol.DefID{defs.Commander}, Health: 2},
+		"masonry":    {Defs: which(towers), Cost: 0.5},
+		"thrift":     {Defs: append(which(func(d *defs.Def) bool { return d.NeedsMetalSpot }), defs.EnergyPlant, defs.AdvPlant), Cost: 0.5},
+		"foundry":    {Defs: heavyGuns, Cost: 0.25},
+		"shells":     {Defs: heavyGuns, Damage: 1.3},
+		"stride":     {Defs: []protocol.DefID{defs.Commander}, Speed: 2},
 		"cannon":     {Defs: []protocol.DefID{defs.Commander}, Damage: 1.6},
 		"yards":      {Defs: which(titan), Cost: 0.6},
 		"warheads":   {Defs: []protocol.DefID{defs.NukeLauncher, defs.NukeMissile, defs.NukeAcross}, Cost: 0.5},

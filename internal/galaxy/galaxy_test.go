@@ -256,7 +256,7 @@ func TestTables(t *testing.T) {
 				t.Errorf("%s has %q", l.ID, id)
 			}
 		}
-		if l.Places < 2 || l.Places > MostPlaces {
+		if l.Places < 1 || l.Places > MostPlaces {
 			t.Errorf("%s has %d places", l.ID, l.Places)
 		}
 	}

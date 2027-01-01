@@ -26,7 +26,10 @@ const (
 	MostPlaces  = 10
 )
 
-var complete = []string{"bots2", "vehicles2", "aircraft2", "ships2"}
+var (
+	basic    = []string{"bots", "vehicles", "aircraft", "ships"}
+	complete = []string{"bots2", "vehicles2", "aircraft2", "ships2"}
+)
 
 // Techs are all of them.
 var Techs = slices.Concat([]Tech{
@@ -52,8 +55,13 @@ var Techs = slices.Concat([]Tech{
 	{ID: "crash", Name: "Crash program", Text: "Factories work 40% faster", Rarity: 5},
 	{ID: "barrels", Name: "Long barrels", Text: "Towers reach 25% farther", Rarity: 4},
 	{ID: "walls", Name: "Thick walls", Text: "Towers have twice the health", Rarity: 4},
+	{ID: "masonry", Name: "Cheap towers", Text: "Towers cost half", Rarity: 4},
+	{ID: "thrift", Name: "Cheap economy", Text: "Extractors and energy plants cost half", Rarity: 4},
+	{ID: "foundry", Name: "Cheap guns", Text: "Heavy guns cost a quarter", Needs: []string{"guns"}, Rarity: 5},
+	{ID: "shells", Name: "Heavy shells", Text: "30% more damage for heavy guns", Needs: []string{"guns"}, Rarity: 4},
 	{ID: "hull", Name: "Commander hull", Text: "Your commander has twice the health", Rarity: 3},
 	{ID: "cannon", Name: "Commander arms", Text: "Your commander does 60% more damage", Rarity: 3},
+	{ID: "stride", Name: "Commander stride", Text: "Your commander walks twice as fast", Rarity: 2},
 	{ID: "vanguard", Name: "Vanguard", Text: "A builder and eight units at the start", Rarity: 4},
 	{ID: "yards", Name: "Titan yards", Text: "Titans cost 40% less", Needs: []string{"titans"}, Rarity: 5},
 	{ID: "warheads", Name: "Cheap warheads", Text: "Missiles cost half", Needs: []string{"silos"}, Rarity: 5},
@@ -96,11 +104,11 @@ var Loadouts = []Loadout{
 	{ID: "armor", Name: "Armor", Text: "Vehicles", Techs: []string{"vehicles"}, Places: startPlaces},
 	{ID: "infantry", Name: "Infantry", Text: "Bots", Techs: []string{"bots"}, Places: startPlaces},
 	{ID: "wing", Name: "Air wing", Text: "Aircraft, and stronger ones", Techs: []string{"aircraft", "aircraft-armor"}, Places: startPlaces},
-	{ID: "assault", Name: "Assault", Text: "All four basic factories, no towers", Techs: []string{"bots", "vehicles", "aircraft", "ships"}, Places: startPlaces, Bare: true},
-	{ID: "siege", Name: "Siege", Text: "Bots, heavy guns, towers that reach farther", Techs: []string{"bots", "guns", "barrels"}, Places: startPlaces},
+	{ID: "assault", Name: "Assault", Text: "Bots, vehicles and aircraft, no towers", Techs: []string{"bots", "vehicles", "aircraft"}, Places: startPlaces, Bare: true},
+	{ID: "siege", Name: "Siege", Text: "Bots, and heavy guns for a quarter", Techs: []string{"bots", "guns", "foundry"}, Places: startPlaces},
 	{ID: "orbital", Name: "Orbital", Text: "Bots, and everything in orbit", Techs: []string{"bots", "orbit"}, Places: startPlaces},
-	{ID: "general", Name: "General", Text: "Vehicles, two allies, two more places", Techs: []string{"vehicles", Ally, Ally}, Places: startPlaces + 2},
-	{ID: "champion", Name: "Champion", Text: "Bots, a mighty commander, two places fewer", Techs: []string{"bots", "hull", "cannon", "hands"}, Places: startPlaces - 2},
+	{ID: "general", Name: "General", Text: "Vehicles, two allies, two places fewer", Techs: []string{"vehicles", Ally, Ally}, Places: startPlaces - 2},
+	{ID: "champion", Name: "Champion", Text: "Bots, a mighty commander, one place", Techs: []string{"bots", "hull", "cannon", "stride", "hands"}, Places: 1},
 }
 
 // LoadoutOf is the loadout of that ID.

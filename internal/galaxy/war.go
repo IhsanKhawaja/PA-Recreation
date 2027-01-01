@@ -185,10 +185,23 @@ func (w *War) deal(i int) (out []string) {
 	return out
 }
 
-// odds is how often t turns up at star i: the advanced things more often far out.
+// odds is how often t turns up at star i, after Titans: the basic factories near the
+// start, the complete ones far out and more as long as there is none, and a place more
+// above all when every place is taken.
 func (w *War) odds(t Tech, i int) int {
-	if t.Over != "" {
-		return t.Rarity + w.Stars[i].Far
+	far := w.Stars[i].Far
+	has := func(id string) bool { return w.count(id) > 0 }
+	switch {
+	case slices.Contains(complete, t.ID):
+		n := 1 + 2*min(far, 6)
+		if !slices.ContainsFunc(complete, has) {
+			n *= 2
+		}
+		return n
+	case slices.Contains(basic, t.ID):
+		return max(2*t.Rarity-2*far, t.Rarity/2)
+	case t.ID == Bank && len(w.Techs) >= w.Places():
+		return 8 * t.Rarity
 	}
 	return t.Rarity
 }
@@ -203,7 +216,7 @@ func (w *War) useful(t Tech) bool {
 		return false
 	case t.Opens && slices.ContainsFunc(Techs, func(o Tech) bool { return o.Over == t.ID && has(o.ID) }):
 		return false // it is part of one that is there
-	case w.loadout().Bare && (t.ID == "barrels" || t.ID == "walls" || t.ID == "towers"):
+	case w.loadout().Bare && slices.Contains([]string{"barrels", "walls", "masonry", "towers"}, t.ID):
 		return false
 	}
 	return len(t.Needs) == 0 || slices.ContainsFunc(t.Needs, has)

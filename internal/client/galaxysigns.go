@@ -26,6 +26,14 @@ var likeUpgrade = map[string]string{
 	"ally": "ally", "crash": "crash", "stores": "stores", "titans": "yards", "silos": "warheads",
 }
 
+// techSigns are the technologies that have another one's sign, with what gets better in
+// a corner.
+var techSigns = map[string][2]string{
+	"yards": {"titans", "cheap"}, "warheads": {"silos", "cheap"}, "satellites": {"orbit", "armor"},
+	"masonry": {"towers", "cheap"}, "thrift": {"drills", "cheap"}, "foundry": {"guns", "cheap"}, "shells": {"guns", "arms"},
+	"stride": {"star", "engines"},
+}
+
 // drawTechSign draws technology id's sign around c, r large.
 func drawTechSign(id string, c rl.Vector2, r float32) {
 	t, _ := galaxy.TechOf(id)
@@ -42,16 +50,12 @@ func drawTechSign(id string, c rl.Vector2, r float32) {
 		drawSign("star", rl.Vector2{X: c.X + r*0.78, Y: c.Y - r*0.6}, r*0.3, rl.White)
 		return
 	}
-	switch id {
-	case "yards", "warheads":
-		drawSign(map[string]string{"yards": "titans", "warheads": "silos"}[id], rl.Vector2{X: c.X - r*0.16, Y: c.Y - r*0.1}, r*0.8, col)
-		drawSign("cheap", rl.Vector2{X: c.X + r*0.72, Y: c.Y + r*0.62}, r*0.36, rl.White)
-	case "satellites":
-		drawSign("orbit", rl.Vector2{X: c.X - r*0.1, Y: c.Y - r*0.1}, r*0.84, col)
-		drawSign("armor", rl.Vector2{X: c.X + r*0.72, Y: c.Y + r*0.62}, r*0.36, rl.White)
-	default:
-		drawSign(id, c, r, col)
+	if of, ok := techSigns[id]; ok {
+		drawSign(of[0], rl.Vector2{X: c.X - r*0.16, Y: c.Y - r*0.1}, r*0.8, col)
+		drawSign(of[1], rl.Vector2{X: c.X + r*0.72, Y: c.Y + r*0.62}, r*0.36, rl.White)
+		return
 	}
+	drawSign(id, c, r, col)
 }
 
 // drawSign draws one plain sign.
