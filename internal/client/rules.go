@@ -145,6 +145,11 @@ func (u *setupUI) rulesSay(st *GameSetup) string {
 		return st.rulesHint(u.rules.Cursor)
 	case open == &u.limit:
 		return defs.Limits[u.limit.Cursor].Says
+	case open == nil && u.teams.seats.count() > manyPlayers && wHot(u.teams.count.R):
+		if u.lobby != nil {
+			return "With more than 16 players everybody needs a fast computer"
+		}
+		return "More than 16 players need a fast computer"
 	case open == nil && (u.lobby == nil && u.focus.Cur == suLimit || wHot(u.limitRow)):
 		return defs.Limits[st.Limit].Says
 	case open == nil && (u.lobby == nil && u.focus.Cur == suRules || wHot(u.rulesRow)): // in the lobby who is ready matters more

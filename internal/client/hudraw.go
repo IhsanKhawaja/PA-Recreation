@@ -33,8 +33,11 @@ func hudBottom() float64 { return float64(rl.GetScreenHeight()) - 12 }
 // infoLine is the top of line n of the text at the top left, from 0 (drawInfo), under the
 // players' boxes. infoLines is how many there can be.
 func infoLine(n int) float64 {
-	return px(boxTop+boxSide+12) + pactDrop + float64(n)*float64(lineSize(15)+5)
+	return px(boxTop+boxSide+12) + boxesLower + pactDrop + float64(n)*float64(lineSize(15)+5)
 }
+
+// boxesLower is how much lower the boxes end than one row of them does (layoutPlayers).
+var boxesLower float64
 
 const infoLines = 2
 
@@ -470,7 +473,7 @@ func (a *App) drawInfo() {
 		builders, factories := countIdle(a.curr.Units, a.catalog, localPlayer)
 		a.idle.next, a.idle.text = t+idleEvery, idleText(builders, factories, keyName(a.keys.Key(ActIdleBuilders)))
 		for _, pm := range a.planets {
-			pm.noteTaken(&a.curr, a.catalog)
+			pm.noteHolds(&a.curr, a.catalog)
 		}
 	}
 	what := ""
@@ -608,6 +611,7 @@ func (a *App) demoSetup() {
 		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
 	}
 	a.demoPatrolSetup() // G14, commandpaneldraw.go
+	a.demoAreaSetup()
 	a.demoGestureSetup()
 }
 

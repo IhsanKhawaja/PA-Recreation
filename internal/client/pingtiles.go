@@ -16,7 +16,8 @@ import (
 
 // pingTile is one of them.
 type pingTile struct {
-	who  protocol.PlayerID
+	who  protocol.PlayerID // whose color it has
+	name string
 	body protocol.BodyID
 	pos  mathx.Vec3
 	at   uint64  // tick it was put up
@@ -43,7 +44,7 @@ func tileRoom(w float64) int {
 // addTile puts t up: in the place of the same player's last one, in a free one, or in
 // that of the oldest.
 func addTile(tiles []pingTile, t pingTile, room int) []pingTile {
-	i := slices.IndexFunc(tiles, func(o pingTile) bool { return o.who == t.who })
+	i := slices.IndexFunc(tiles, func(o pingTile) bool { return o.who == t.who && o.name == t.name })
 	if i < 0 && len(tiles) >= room {
 		i = 0 // the oldest
 	}
@@ -122,10 +123,7 @@ func (a *App) drawPingTiles() {
 		mid := (r.Min.Y + r.Max.Y) / 2
 		drawPin(rl.NewVector2(float32(r.Min.X+px(30)), float32(mid+px(18))), float32(px(11)), rl.Fade(col, fade), rl.Fade(rl.White, fade))
 
-		who, where := playerName(t.who), ""
-		if t.who == localPlayer {
-			who = "You"
-		}
+		who, where := t.name, ""
 		if t.body != a.focus && !a.sys.on {
 			where = capital(bodyLabel(t.body, a.curr))
 		}

@@ -1,7 +1,6 @@
 package client
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -164,23 +163,5 @@ func TestAlertPlace(t *testing.T) {
 	a.curr.Bodies = a.curr.Bodies[:1]
 	if got := a.alertPlace(&alert{Kind: alertLost, Body: 2}, "lost"); got != "lost" {
 		t.Errorf("with one planet: %q", got)
-	}
-}
-
-// The gold markers are for metal spots with nothing on them.
-func TestTakenSpots(t *testing.T) {
-	pm := &planetMesh{body: 1, terrain: protocol.TerrainData{Radius: 500, Cells: []mathx.Vec3{mathx.V3(1, 0, 0), mathx.V3(0, 1, 0), mathx.V3(0, 0, 1)}, MetalSpots: []int32{0, 1, 2}}}
-	cat := map[protocol.DefID]protocol.DefInfo{"mine": {NeedsMetalSpot: true, Radius: 7}, "tank": {Radius: 5}}
-	s := protocol.Snapshot{
-		Units:  []protocol.UnitState{{Def: "mine", Body: 1, Pos: mathx.V3(502, 0, 0)}, {Def: "tank", Body: 1, Pos: mathx.V3(0, 500, 0)}, {Def: "mine", Body: 2, Pos: mathx.V3(0, 500, 0)}},
-		Ghosts: []protocol.GhostState{{Def: "mine", Body: 1, Pos: mathx.V3(0, 0, 501)}},
-	}
-	pm.noteTaken(&s, cat)
-	if !slices.Equal(pm.taken, []bool{true, false, true}) {
-		t.Errorf("taken: %v", pm.taken)
-	}
-	pm.noteTaken(&protocol.Snapshot{}, cat)
-	if slices.Contains(pm.taken, true) {
-		t.Errorf("with nothing there: %v", pm.taken)
 	}
 }

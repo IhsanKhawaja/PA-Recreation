@@ -38,7 +38,7 @@ func (a *App) demoPings(frameNo int) {
 		if c, ok := findCommander(a.curr, who); ok {
 			up := c.Pos.Norm()
 			side := mathx.V3(0, 1, 0).Cross(up).Norm().Scale(off)
-			a.showPoint(netplay.Say{Player: who, Name: playerName(who), Body: c.Body, Pos: up.Add(side).Norm().Scale(c.Pos.Len())})
+			a.showPoint(netplay.Say{Player: who, Name: playerName(who), Body: c.Body, Pos: up.Add(side).Norm().Scale(c.Pos.Len())}, who == localPlayer)
 		}
 	}
 	ping(70, 2, 0.12)

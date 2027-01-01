@@ -102,3 +102,40 @@ func TestAlliancesRule(t *testing.T) {
 		t.Error("a setup without other people has alliances")
 	}
 }
+
+// With many players in rows the marks keep clear of each other and of every box.
+func TestPactMarksInRows(t *testing.T) {
+	defer func(k, d float64) { hudK, pactDrop = k, d }(hudK, pactDrop)
+	for _, sz := range [][2]float64{{1024, 640}, {1280, 800}, {1920, 1080}, {3440, 1440}} {
+		for _, n := range []int{8, 9, 16, 24, MaxSlots} {
+			hudK = hudScaleFor(sz[0], sz[1])
+			l := playerRow{boxes: make([]playerBox, n)}
+			for i := range l.boxes {
+				if i > 0 {
+					l.boxes[i].pact, l.boxes[i].gap = pactNone, true
+				}
+			}
+			l.all = placeBoxes(l.boxes, sz[0])
+			l.placePacts()
+			var rects []screenRect
+			for _, b := range l.boxes {
+				if rects = append(rects, b.r); b.pact != pactNever {
+					rects = append(rects, b.mark)
+				}
+				if b.mark.Max.Y > l.all.Max.Y+pactDrop+1e-6 {
+					t.Errorf("%v, %d: a mark ends under what is kept free for them", sz, n)
+				}
+			}
+			for i, r := range rects {
+				for _, o := range rects[:i] {
+					if r.Min.X < o.Max.X && o.Min.X < r.Max.X && r.Min.Y < o.Max.Y && o.Min.Y < r.Max.Y {
+						t.Fatalf("%v, %d: %v lies over %v", sz, n, r, o)
+					}
+				}
+			}
+			if l.all.Max.Y+pactDrop > sz[1]/2 {
+				t.Errorf("%v, %d: the marks reach down to %.0f", sz, n, l.all.Max.Y+pactDrop)
+			}
+		}
+	}
+}

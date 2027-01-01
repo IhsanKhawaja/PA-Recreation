@@ -17,10 +17,15 @@ import (
 // pure (no raylib calls); landingdraw.go wires the mouse and paints. The sim
 // decides which cells are open (LandingZone.Cells).
 
-// landingZones returns player's zones while the phase lasts, the one on the first planet first.
+// landingZones returns player's zones while the phase lasts, the one on the first planet first. Of a
+// shared army's they are those for this player's commander.
 func landingZones(s protocol.LandingState, player protocol.PlayerID) (out []protocol.LandingZone) {
+	seat := 0
+	if player == localPlayer {
+		seat = localSeat
+	}
 	for _, z := range s.Zones {
-		if s.On && z.Player == player {
+		if s.On && z.Player == player && z.Seat == seat {
 			out = append(out, z)
 		}
 	}
@@ -115,10 +120,10 @@ func teamView(z protocol.LandingZone, zones []protocol.LandingZone, radius float
 	return over, mathx.Clamp(1+wide/0.4, landingView, teamViewMost)
 }
 
-// alliesOn is who of me's team has chosen a place on body.
+// alliesOn is who of me's team, and who else of the same army, has chosen a place on body.
 func alliesOn(s protocol.LandingState, body protocol.BodyID, me protocol.PlayerID) (out []protocol.PlayerID) {
 	for _, z := range s.Zones {
-		if z.Body == body && z.Chosen && z.Player != me && allied(z.Player, me) {
+		if z.Body == body && z.Chosen && allied(z.Player, me) && (z.Player != me || z.Seat != localSeat) {
 			out = append(out, z.Player)
 		}
 	}

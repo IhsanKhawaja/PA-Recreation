@@ -103,7 +103,7 @@ const (
 	helloTime  = 15 * time.Second // for everything else about a new connection
 	wakeTime   = 90 * time.Second // for the meeting point: on a free plan it sleeps when nobody plays, and takes a minute to wake up
 	stillHere  = 4 * time.Minute  // a host says so this often, which keeps it awake
-	maxNew     = 8                // guests being connected at a time
+	maxNew     = 16               // guests being connected at a time
 )
 
 // Conn is a connection with the other game.

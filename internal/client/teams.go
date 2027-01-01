@@ -2,6 +2,7 @@ package client
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -45,10 +46,10 @@ func allied(a, b protocol.PlayerID) bool {
 func hostile(owner, player protocol.PlayerID) bool { return owner != 0 && !allied(owner, player) }
 
 // maxTeams is how many teams there are to be on.
-const maxTeams = 8
+const maxTeams = MaxSlots
 
-// teamLabels are the team button's words, by team.
-var teamLabels = [maxTeams + 1]string{"No team", "Team 1", "Team 2", "Team 3", "Team 4", "Team 5", "Team 6", "Team 7", "Team 8"}
+// teamLabel is what a card calls team t.
+func teamLabel(t int) string { return fmt.Sprintf("Team %d", t) }
 
 var errOneTeam = errors.New("everybody is on one team, so there is nobody to fight")
 

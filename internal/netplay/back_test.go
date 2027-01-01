@@ -695,3 +695,19 @@ func TestLastOneLeavesMeanwhile(t *testing.T) {
 		t.Errorf("behind: %v, the host: %v", behind, n.c.Host() != nil)
 	}
 }
+
+// A new host who knows another match can come while the state of this one is being worked
+// out, which takes longest in a large world. It never hears of that state.
+func TestStateOfTheWorldBefore(t *testing.T) {
+	line := &writer{out: make(chan []byte, 8)}
+	c := &Client{at: HashEvery - 1}
+	c.Stepped(func() uint64 {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.line, c.at, c.states, c.rewound = line, 0, nil, true // as welcome does
+		return 1
+	})
+	if len(line.out) > 0 || len(c.states) > 0 {
+		t.Errorf("%d messages go to the new host, %d are kept", len(line.out), len(c.states))
+	}
+}

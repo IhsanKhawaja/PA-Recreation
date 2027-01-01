@@ -89,17 +89,30 @@ func pactNews(prev, curr *protocol.Snapshot, me protocol.PlayerID, raise func(al
 // pactDrop is how far the lines under the boxes move down for the marks.
 var pactDrop float64
 
+// notePacts learns which boxes have a mark, and how things are with them. me is 0 for who doesn't play.
+func (l *playerRow) notePacts(s *protocol.Snapshot, me protocol.PlayerID) {
+	for i := range l.boxes {
+		b := &l.boxes[i]
+		if b.pact = pactNever; me != 0 {
+			b.pact = pactWith(s, me, b.id, playerKinds)
+		}
+	}
+}
+
+// pactHigh is a mark's height under a box that is side wide: with many players both are smaller.
+func pactHigh(side float64) float64 { return math.Min(px(pactH), side*pactH/boxSide) }
+
 // placePacts puts the marks under the boxes that have one.
-func (l *playerRow) placePacts(s *protocol.Snapshot, me protocol.PlayerID) {
+func (l *playerRow) placePacts() {
 	pactDrop = 0
 	for i := range l.boxes {
 		b := &l.boxes[i]
-		if b.pact = pactWith(s, me, b.id, playerKinds); b.pact == pactNever {
+		if b.pact == pactNever {
 			continue
 		}
 		side := b.r.Max.X - b.r.Min.X
-		b.mark = boxAt(b.r.Min.X, b.r.Max.Y+px(pactApart), side, px(pactH))
-		pactDrop = px(pactApart + pactH)
+		b.mark = boxAt(b.r.Min.X, b.r.Max.Y+px(pactApart), side, pactHigh(side))
+		pactDrop = max(pactDrop, b.mark.Max.Y-l.all.Max.Y)
 	}
 }
 
@@ -147,7 +160,7 @@ func drawPact(b *playerBox, hot bool) {
 		col = rl.White
 	}
 	c := rl.NewVector2(float32(b.mark.Min.X+b.mark.Max.X)/2, float32(b.mark.Min.Y+b.mark.Max.Y)/2)
-	r := float32(px(7.5))
+	r := float32(px(7.5)) * float32((b.mark.Max.Y-b.mark.Min.Y)/px(pactH))
 	off := r * 1.25
 	if b.pact == pactAllied {
 		off = r * 0.62

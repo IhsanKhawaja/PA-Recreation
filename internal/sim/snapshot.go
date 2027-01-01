@@ -82,6 +82,11 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		s.Players[len(s.Players)-1].Energy.Weapons = p.shotRate
 		w.pactState(&s.Players[len(s.Players)-1], &p, viewer)
 	}
+	for i := range w.Players { // shared.go: whose commander is whose is for the army's own side
+		if p := &w.Players[i]; p.kings != nil && (viewer == 0 || w.allied(viewer, p.ID)) {
+			s.Players[i].Commanders = slices.Clone(p.kings)
+		}
+	}
 	s.Units = make([]protocol.UnitState, 0, len(w.Units))
 	// Every unit's OrderQueue is a sub-slice of one shared backing array, so
 	// order queues cost one allocation per snapshot, not one per unit.
@@ -430,6 +435,9 @@ func (w *World) Hash() uint64 {
 			u64(0)
 		}
 		u64(uint64(p.Commander))
+		for _, id := range p.kings { // shared.go: matches without shared armies keep their hashes
+			u64(uint64(id))
+		}
 		u64(uint64(p.Lost))
 		u64(uint64(p.Kills))
 		if p.quit { // only in the landing phase, so other games keep their hashes

@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -27,9 +28,10 @@ func noteKinds(st GameSetup, players []netplay.Player) {
 	computer := func(slot int) string { return aiLevels[st.Levels[slot]].name + " AI" }
 	if len(players) > 0 {
 		for _, p := range players {
-			playerKinds[p.ID] = ""
+			id := netplay.ArmyOf(players, p.ID)
+			playerKinds[id] = ""
 			if p.AI && p.Slot >= 0 && p.Slot < MaxSlots {
-				playerKinds[p.ID] = computer(p.Slot)
+				playerKinds[id] = computer(p.Slot)
 			}
 		}
 		return
@@ -74,6 +76,9 @@ func playerBoxes(dst []playerBox, s *protocol.Snapshot, me protocol.PlayerID) []
 			if strings.HasPrefix(b.name, "AI ") {
 				b.note = strings.TrimSuffix(b.note, " AI")
 			}
+		}
+		if n := kingsLeft(p); n > 0 {
+			b.note = fmt.Sprintf("%d %s", n, plural(n, "commander"))
 		}
 		if n := bountyText(p.Bounty); n != "" {
 			b.note = strings.TrimSpace(b.note + "  " + n)
@@ -138,8 +143,11 @@ const (
 
 // placeBoxes puts them side by side and returns what they cover. Where they would get to
 // the gauges in the middle of a screen that is screenW wide, first the gaps get smaller,
-// then the boxes.
+// then the boxes. More than eight players get more rows before the boxes get very small.
 func placeBoxes(boxes []playerBox, screenW float64) screenRect {
+	if len(boxes) > oneRow {
+		return placeRows(boxes, screenW)
+	}
 	n, gaps := float64(len(boxes)), 0.0
 	for i := range boxes {
 		if boxes[i].gap {
@@ -147,7 +155,7 @@ func placeBoxes(boxes []playerBox, screenW float64) screenRect {
 		}
 	}
 	x, y, side := px(boxLeft), px(boxTop), px(boxSide)
-	room := resourceBarRects(screenW)[0].Min.X - px(34) - x
+	room := resourceBarRects(screenW)[0].Min.X - px(70) - x // clear of the shade around the gauges
 	between, k := (n-1)*px(boxApart)+gaps*px(teamGap), 1.0
 	if between > 0 && n*side+between > room {
 		k = mathx.Clamp((room-n*side)/between, 0.25, 1)
@@ -164,12 +172,74 @@ func placeBoxes(boxes []playerBox, screenW float64) screenRect {
 	return screenRect{Min: screenPt{x, y}, Max: screenPt{at - k*px(boxApart), y + side}}
 }
 
+const (
+	oneRow   = 8    // so many boxes always stay in one
+	rowApart = 8.0  // between two rows
+	rowsHigh = 84.0 // all of them together
+)
+
+// placeRows is placeBoxes for many players: in as few rows as leave the boxes a good size, a
+// team that is as long as a row in one of its own.
+func placeRows(boxes []playerBox, screenW float64) screenRect {
+	x, y := px(boxLeft), px(boxTop)
+	room := resourceBarRects(screenW)[0].Min.X - px(70) - x // clear of the shade around the gauges
+	marked := slices.ContainsFunc(boxes, func(b playerBox) bool { return b.pact != pactNever })
+	step := func(side float64) float64 { // from one row to the next
+		if marked {
+			return side + px(rowApart) + px(pactApart) + pactHigh(side)
+		}
+		return side + px(rowApart)
+	}
+	flow := func(side, between float64, place bool) (rows int, all screenRect) {
+		at, row := 0.0, 0
+		all = screenRect{Min: screenPt{x, y}, Max: screenPt{x, y}}
+		for i := range boxes {
+			if boxes[i].gap && at > 0 {
+				left := 1
+				for left < len(boxes)-i && !boxes[i+left].gap {
+					left++
+				}
+				if need := float64(left)*(side+between) - between; at+2*between+need > room && need > room/2 && (need <= room || at > room/4) {
+					at, row = 0, row+1
+				} else {
+					at += 2 * between
+				}
+			}
+			if at > 0 && at+side > room {
+				at, row = 0, row+1
+			}
+			r := boxAt(math.Floor(x+at), math.Floor(y+float64(row)*step(side)), side, side)
+			if place {
+				boxes[i].r = r
+			}
+			all.Max = screenPt{math.Max(all.Max.X, r.Max.X), r.Max.Y}
+			at += side + between
+		}
+		return row + 1, all
+	}
+	best, most := 0.0, 0
+	for rows := 1; rows <= 4; rows++ {
+		side := math.Floor(math.Min(px(boxSide), (px(rowsHigh)-float64(rows-1)*px(rowApart))/float64(rows)))
+		for ; side > best*1.15; side-- { // another row has to be worth it
+			if n, _ := flow(side, math.Max(side*0.2, 3), false); n <= rows {
+				best, most = side, rows
+				break
+			}
+		}
+	}
+	if most == 0 { // a very narrow screen
+		best = 8
+	}
+	_, all := flow(best, math.Max(best*0.2, 3), true)
+	return all
+}
+
 // layoutPlayers places the boxes for this frame's input.
 func (a *App) layoutPlayers() {
 	l := &a.players
 	l.shown = !a.menuOn() && !a.tut.on && !a.cfg.Clean && len(a.curr.Players) > 1
 	if !l.shown {
-		l.boxes, l.all = l.boxes[:0], screenRect{}
+		l.boxes, l.all, boxesLower = l.boxes[:0], screenRect{}, 0
 		return
 	}
 	l.look(&a.curr)
@@ -193,10 +263,10 @@ func (a *App) layoutPlayers() {
 			}
 		}
 	}
+	l.notePacts(&a.curr, me)
 	l.all = placeBoxes(l.boxes, float64(rl.GetScreenWidth()))
-	if l.placePacts(&a.curr, me); me == 0 {
-		pactDrop = 0
-	}
+	l.placePacts()
+	boxesLower = math.Max(0, l.all.Max.Y-px(boxTop+boxSide))
 }
 
 // look remembers where the commanders are that the snapshot shows: only those the reader sees.

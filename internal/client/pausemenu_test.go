@@ -94,7 +94,7 @@ func TestSettingItemsCoverEveryTab(t *testing.T) {
 func TestSettingItemActivate(t *testing.T) {
 	s := DefaultSettings()
 	gp := settingItems(tabGameplay, QualityHigh)
-	hb := gp[3] // after the icons
+	hb := gp[5] // after the icons, the metal marks and the previews
 	if hb.value(&s, ActionMap{}) != "Damaged only" {
 		t.Fatalf("default health bars = %q", hb.value(&s, ActionMap{}))
 	}

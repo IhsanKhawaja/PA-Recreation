@@ -29,9 +29,10 @@ const (
 // rival is one enemy player.
 type rival struct {
 	id    protocol.PlayerID
-	cmdr  contact // its commander, as last seen (or its start)
-	known bool    // cmdr is still believed
-	seen  bool    // ... and in this snapshot
+	cmdr  contact           // its commander, as last seen (or its start)
+	known bool              // cmdr is still believed
+	seen  bool              // ... and in this snapshot
+	was   protocol.EntityID // cmdr before this snapshot
 	alive bool
 
 	// The same for missiles and guns, who go by what scouts see too (intel.go).
@@ -103,7 +104,7 @@ func (p *Player) guessRivals() {
 // at the AI's base.
 func (p *Player) updateRivals(s protocol.Snapshot) {
 	for i := range p.rivals {
-		p.rivals[i].seen = false
+		p.rivals[i].seen, p.rivals[i].was = false, p.rivals[i].cmdr.id
 		p.rivals[i].grudge = float64(p.rivals[i].grudge * grudgeKeep)
 	}
 	for _, pl := range s.Players {
@@ -117,6 +118,9 @@ func (p *Player) updateRivals(s protocol.Snapshot) {
 	for _, e := range p.enemies {
 		if e.def == defs.Commander {
 			r := p.rival(e.owner)
+			if r.seen && e.id != r.was { // a shared army has several: on with the one it went for
+				continue
+			}
 			r.cmdr, r.known, r.seen, r.abroad = e, true, true, 0
 			r.spot, r.seenAt = e.pos, p.tick
 		}

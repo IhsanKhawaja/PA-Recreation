@@ -99,7 +99,13 @@ func TestSetupScreenMouse(t *testing.T) {
 	pickRow(t, &u.metal, 1, update)
 	pickRow(t, &u.attack, 3, update)
 	for i := range MaxPlanets {
-		update(clickAt(u.planets.ItemRect(i)))
+		if i > 0 {
+			update(clickAt(u.planets.more()))
+		} else {
+			for range MaxPlanets {
+				update(clickAt(u.planets.less()))
+			}
+		}
 		if st.Planets != i+1 || st.System().Bodies() != i+1 {
 			t.Fatalf("%d planets, and a system of %d, after a click on %d", st.Planets, st.System().Bodies(), i+1)
 		}
@@ -158,8 +164,9 @@ func TestSetupScreenMouse(t *testing.T) {
 	for range 6 {
 		press(&c.add)
 	}
-	if st.Players() != MaxSlots || st.TeamCount != 7 {
-		t.Errorf("%d players on %d teams after adding six", st.Players(), st.TeamCount)
+	press(&c.remove[8])
+	if st.Players() != 8 || st.TeamCount != 7 {
+		t.Errorf("%d players on %d teams after adding six and taking the last away", st.Players(), st.TeamCount)
 	}
 	press(&c.two)
 	if st.Teams != [MaxSlots]uint8{1, 1, 1, 1, 2, 2, 2, 2} || st.TeamCount != 2 {
@@ -172,8 +179,45 @@ func TestSetupScreenMouse(t *testing.T) {
 	if got, err := st.PlayerTeams(); got != nil || err != nil {
 		t.Errorf("everybody alone is no team at all, and they are %v, %v", got, err)
 	}
-	if press(&c.add); st.TeamCount != maxTeams {
+	if press(&c.add); st.TeamCount != 9 || st.Players() != 9 {
 		t.Errorf("%d teams", st.TeamCount)
+	}
+	for st.Players() < MaxSlots {
+		n := st.Players()
+		if update(clickAt(c.count.more())); st.Players() != n+1 || st.TeamCount != n+1 {
+			t.Fatalf("%d players on %d teams after adding one to %d", st.Players(), st.TeamCount, n)
+		}
+	}
+	if update(clickAt(c.count.more())); st.Players() != MaxSlots || st.TeamCount != maxTeams || c.most <= 0 {
+		t.Errorf("%d players, and the cards scroll by %.0f", st.Players(), c.most)
+	}
+	at := c.area
+	if c.ai[1].R = c.drop[maxTeams].R; at.contains(c.ai[1].R.X, c.ai[1].R.Y) {
+		t.Error("the last card shows")
+	}
+	if update(clickAt(c.drop[maxTeams].R)); st.TeamCount != maxTeams {
+		t.Error("a click below the cards took a team away")
+	}
+	update(wInput{MouseX: at.X + 5, MouseY: at.Y + 5, Wheel: -100})
+	if update(clickAt(c.drop[maxTeams].R)); st.TeamCount != maxTeams-1 {
+		t.Error("the last team can't be scrolled to")
+	}
+	if update(clickAt(wRect{c.bar.X, at.Y, 2, 2})); c.scroll != 0 {
+		t.Errorf("after a click on the top of the bar the cards are %.0f down", c.scroll)
+	}
+	update(wInput{MouseX: -1, MouseY: -1})
+	for u.focus.Cur != suRow(20, rowStyle) {
+		update(keys(wkTab))
+	}
+	if r := c.styles[20].R; r.Y < at.Y || r.Y+r.H > at.Y+at.H {
+		t.Errorf("Tab went to a list that doesn't show, at %v", r)
+	}
+	press(&c.two)
+	for st.Players() > 9 {
+		update(clickAt(c.count.less()))
+	}
+	if a, b := len(st.members(&c.seats, 1)), len(st.members(&c.seats, 2)); a+b != 9 || st.TeamCount != 2 {
+		t.Errorf("%d and %d on two teams after taking away all but 9", a, b)
 	}
 	pickRow(t, &c.levels[0], 1, update)
 	if !st.Spectate() || st.LevelOf(0) != uint8(ai.Easy) {
@@ -268,18 +312,20 @@ func TestSetupScreenKeyboard(t *testing.T) {
 
 // arrangements are ways to spread players over teams, empty ones too.
 func arrangements() (out []GameSetup) {
-	st := defaultSetup()
-	st.SetSlot(MaxSlots-1, SlotAI)
-	for teams := 1; teams <= maxTeams; teams++ {
-		for _, on := range []func(i int) int{
-			func(i int) int { return i % teams }, func(i int) int { return min(i, teams-1) }, func(i int) int { return max(0, i-MaxSlots+teams) }, func(int) int { return 0 }, func(int) int { return teams - 1 },
-		} {
-			s := st
-			s.TeamCount = teams
-			for i := range s.Teams {
-				s.Teams[i] = uint8(on(i) + 1)
+	for _, players := range []int{8, 9, 20, MaxSlots} {
+		st := defaultSetup()
+		st.SetSlot(players-1, SlotAI)
+		for teams := 1; teams <= players; teams += 1 + players/10 {
+			for _, on := range []func(i int) int{
+				func(i int) int { return i % teams }, func(i int) int { return min(i, teams-1) }, func(i int) int { return max(0, i-players+teams) }, func(int) int { return 0 }, func(int) int { return teams - 1 },
+			} {
+				s := st
+				s.TeamCount = teams
+				for i := range players {
+					s.Teams[i] = uint8(on(i) + 1)
+				}
+				out = append(out, s)
 			}
-			out = append(out, s)
 		}
 	}
 	return out
@@ -305,8 +351,12 @@ func TestSetupLayoutFits(t *testing.T) {
 				u.show(&st)
 				l := u.layout(&st, int32(w), int32(h))
 				rs := []wRect{l.seed, u.random.R, u.back.R, u.start.R, u.design.R, u.planets.R, l.orbits, u.teams.alone.R, u.teams.two.R, u.teams.add.R}
+				c := &u.teams
+				seen := func(r wRect) bool { // the rest has to be scrolled to
+					return c.most == 0 || r.Y >= c.area.Y && r.Y+r.H <= c.area.Y+c.area.H
+				}
 				for _, d := range u.dropdowns() {
-					if !u.has(&st, d.focus) {
+					if !u.has(&st, d.focus) || d.focus >= suRows && !seen(d.d.R) {
 						continue
 					}
 					rs = append(rs, d.d.R)
@@ -319,17 +369,16 @@ func TestSetupLayoutFits(t *testing.T) {
 					t.Errorf("%s, %d: how the computers choose isn't in the map's corner: %+v, %+v", res, n, b, m)
 				}
 				st.Starts = 0
-				c := &u.teams
 				for i := range MaxSlots {
 					for f, b := range map[int]*Button{rowMove: &c.move[i], rowRemove: &c.remove[i]} {
-						if u.has(&st, suRow(i, f)) {
+						if u.has(&st, suRow(i, f)) && seen(b.R) {
 							rs = append(rs, b.R)
 						}
 					}
 				}
 				for t := 1; t <= st.TeamCount; t++ {
 					for f, b := range []*Button{&c.ai[t], &c.person[t], &c.drop[t]} {
-						if u.has(&st, suCard(t, f)) {
+						if u.has(&st, suCard(t, f)) && seen(b.R) {
 							rs = append(rs, b.R)
 						}
 					}
@@ -352,7 +401,14 @@ func TestSetupLayoutFits(t *testing.T) {
 				for _, k := range c.cards {
 					cards = append(cards, k.r)
 				}
-				apart(cards, l.cards)
+				all := l.cards
+				if c.most > 0 {
+					all.H += c.most
+				}
+				apart(cards, all)
+				if n < 8*5 && st.Players() <= 8 && c.most > 0 {
+					t.Errorf("%s, %d: eight players scroll", res, n)
+				}
 				if l.panel.X < 0 || l.panel.Y+l.panel.H+50 > float32(h) { // the hint is below
 					t.Errorf("%s: panel %+v off screen", res, l.panel)
 				}
@@ -378,7 +434,7 @@ func TestSlotColorsDiffer(t *testing.T) {
 	if len(teamColors) < MaxSlots+1 {
 		t.Fatalf("%d team colors for %d slots", len(teamColors)-1, MaxSlots)
 	}
-	for i := 1; i <= MaxSlots; i++ {
+	for i := 1; i <= 8; i++ { // TestPlayerColorsTellApart has the others
 		for j := 1; j < i; j++ {
 			a, b := teamColors[i], teamColors[j]
 			d := 0

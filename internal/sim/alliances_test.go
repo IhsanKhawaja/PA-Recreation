@@ -169,3 +169,17 @@ func TestAllianceOfAllEndsTheMatch(t *testing.T) {
 		t.Errorf("over %v, winner %d", over, winner)
 	}
 }
+
+// The last of the most players there can be has alliances as well.
+func TestAllianceOfTheLastPlayers(t *testing.T) {
+	w := pactWorld(MaxPlayers, true)
+	a, b := protocol.PlayerID(MaxPlayers-1), protocol.PlayerID(MaxPlayers)
+	w.Step([]protocol.Command{asks(a, b), asks(1, b)})
+	w.Step([]protocol.Command{asks(b, a)})
+	if !w.allied(a, b) || w.allied(1, b) || w.allied(a, 1) {
+		t.Errorf("allied: %v, %v, %v", w.allied(a, b), w.allied(1, b), w.allied(a, 1))
+	}
+	if s := w.SnapshotFor(b).Players[b-1]; s.Allies != 1<<a || s.Asked != 1<<1 {
+		t.Errorf("player %d is told of %b and %b", b, s.Allies, s.Asked)
+	}
+}

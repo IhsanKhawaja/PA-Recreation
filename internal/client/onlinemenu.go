@@ -261,14 +261,16 @@ func (a *App) onlineAction(act menuAction) {
 		if st.New && !st.Designed {
 			st.Made, st.Starts = st.System(), 0 // with room for those who didn't come too
 		}
-		st = st.withPlayers(players(l))
+		st = st.withPlayers(players(l) - st.partnersIn(&l))
+		var share []uint8
 		_, err := st.teamsOf(func(i int) bool { return l.Slots[i].Kind == netplay.SlotAI || l.Slots[i].Kind == netplay.SlotPlayer })
 		if err == nil {
+			share = st.sharing()
 			st.Teams = [MaxSlots]uint8{} // looked at just now, by slot
 			err = a.checkMatch(st)
 		}
 		if err == nil {
-			err = a.net.host.Start()
+			err = a.net.host.StartShared(share)
 		}
 		if err != nil {
 			a.menu.notice = said(err)
@@ -351,16 +353,17 @@ func (s *session) sendMatch(st GameSetup) {
 
 // nameOthers names the players of a match with other people; nil is one without.
 func nameOthers(players []netplay.Player) {
-	playerNames = nil
+	people, playerNames = players, nil
 	n := 0
-	for _, p := range players {
+	for _, p := range netplay.Armies(players) {
 		if playerNames == nil {
 			playerNames = map[protocol.PlayerID]string{}
 		}
-		playerNames[p.ID] = p.Name
+		id := netplay.ArmyOf(players, p.ID)
+		playerNames[id] = armyName(peopleOf(id))
 		if p.AI {
 			n++
-			playerNames[p.ID] = fmt.Sprintf("AI %d", n)
+			playerNames[id] = fmt.Sprintf("AI %d", n)
 		}
 	}
 }
@@ -391,8 +394,8 @@ func (a *App) beginOnline(begin netplay.Start) {
 // showOnline puts begin's match on the screen.
 func (a *App) showOnline(o Sim, td []protocol.TerrainData, begin netplay.Start) {
 	s := a.net
-	localPlayer = max(begin.You, 1)
 	nameOthers(begin.Players)
+	whoIs(begin.You)
 	a.loadGame(o, td)
 	watching = begin.You == 0
 	onlooker = watching
@@ -414,14 +417,14 @@ func (a *App) showOnline(o Sim, td []protocol.TerrainData, begin netplay.Start) 
 
 // ---------------------------------------------------------------- the lobby
 
-// updateGuest runs one frame of a guest's buttons.
-func (u *lobbyUI) updateGuest(in wInput) menuAction {
+// updateGuest runs one frame of a guest's buttons. cards is the input for those among the teams.
+func (u *lobbyUI) updateGuest(in, cards wInput) menuAction {
 	u.focus.Update(in)
 	if in.Pressed {
 		u.focus.Cur = -1
 	}
 	for i := range u.take {
-		if u.now.Slots[i].Kind == netplay.SlotOpen && u.take[i].Update(in, false).Fired {
+		if u.now.Slots[i].Kind == netplay.SlotOpen && u.take[i].Update(cards, false).Fired {
 			u.taken = i
 		}
 	}
@@ -480,7 +483,8 @@ func (a *App) drawLobby(sw, sh int32) {
 		if lu.ready.Label = "Ready"; !watches && lu.now.Slots[lu.now.You].Ready {
 			lu.ready.Label = "Not ready"
 		}
-		if act = lu.updateGuest(in); lu.taken > 0 {
+		cards := u.teams.scrolled(&in)
+		if act = lu.updateGuest(in, cards); lu.taken > 0 {
 			s.net.Take(lu.taken)
 			lu.taken = 0
 		}
