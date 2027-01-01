@@ -14,7 +14,7 @@ import (
 // A Drone Burner goes off in an enemy's base (client/fallout.go), and the same in the middle of
 // -horde's armies.
 var (
-	burnerCam  = flag.String("demo-burner-cam", "rts", "with -demo-stage burner: the camera: 'close' stands in the base, 'rts' looks down on it, 'edge' stands by the line, 'far' sees the beam from across the planet, or 'own' for the player's own (-dist)")
+	burnerCam  = flag.String("demo-burner-cam", "rts", "with -demo-stage burner: the camera: 'close' stands before the base, 'in' in the light, 'rts' looks down on it, 'edge' stands by the line, 'front' behind the army that looks at it, 'far' sees the beam from across the planet, or 'own' for the player's own (-dist)")
 	burnerAt   = flag.Float64("demo-burner-at", 0.5, "with -demo-stage burner: seconds since the explosion when the window opens; less than 0: it is still to come")
 	burnerWalk = flag.Bool("demo-burner-walk", false, "with -demo-stage burner: it walks there first and goes off at its target; -demo-burner-at then counts from the start of the walk")
 	hordeBurn  = flag.Int("horde-burners", 0, "with -horde: this many Drone Burners go off between the armies as the window opens, and again as soon as the ground has calmed down")
@@ -49,11 +49,17 @@ var burnerScenes = []scene{
 		}
 		switch *burnerCam {
 		case "close":
-			s.look(-112, 26, -60, 10, 10)
-			client.StageCam[1] = client.StageCam[1].Add(s.up.Scale(34))
+			s.look(-270, 30, -140, 10, 10)
+			client.StageCam[1] = client.StageCam[1].Add(s.up.Scale(58))
+		case "in":
+			s.look(-95, 30, -50, 10, 10)
+			client.StageCam[1] = client.StageCam[1].Add(s.up.Scale(8))
 		case "edge":
 			s.look(-205, 16, -38, -80, 30)
 			client.StageCam[1] = client.StageCam[1].Add(s.up.Scale(30))
+		case "front":
+			s.look(-268, 15, -46, 0, 0)
+			client.StageCam[1] = client.StageCam[1].Add(s.up.Scale(62))
 		case "far":
 			s.look(-560, 130, -260, 0, 0)
 			client.StageCam[1] = client.StageCam[1].Add(s.up.Scale(210))

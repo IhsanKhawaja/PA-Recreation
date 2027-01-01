@@ -265,7 +265,11 @@ vec3 surface(Sky s, vec3 p, vec3 n, vec3 albedo, float metal, float rough, float
         if (w <= 0.0) continue;
         d *= inversesqrt(dd);
         float sp = pow(max(dot(n, normalize(V + d)), 0.0), mix(90.0, 6.0, rough));
-        if (lampCol[i].a > 0.0) w *= sqrt(lampCol[i].a / (lampCol[i].a + dd));
+        if (lampCol[i].a > 0.0) { // a small sun: it makes what stands before it dark, and its edges bright
+            w *= sqrt(lampCol[i].a / (lampCol[i].a + dd));
+            c += (dif / PI * max(dot(n, d), 0.0) + f0 * sp * 0.6 + (0.05 + 0.25 * dif) * pow(1.0 - nv, 4.0) * smoothstep(0.1, 0.9, -dot(V, d))) * lampCol[i].rgb * w * w;
+            continue;
+        }
         c += (dif / PI * max(dot(n, d) * 0.8 + 0.2, 0.0) + f0 * sp * 0.6) * lampCol[i].rgb * w * w;
     }
     return c;
@@ -1319,7 +1323,7 @@ void main() {
     float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     if (field > 0.5) { // a film print: less color, darker shadows, cool in the dark and warm in the light
         float g = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        c = mix(vec3(g), c, 0.86) * mix(vec3(0.97, 0.99, 1.02), vec3(1.03, 1.0, 0.95), smoothstep(0.05, 0.75, g));
+        c = mix(vec3(g), c, 0.86) * mix(vec3(0.97, 0.99, 1.02), mix(vec3(1.03, 1.0, 0.95), vec3(0.95, 1.0, 1.03), clamp((glow.b - glow.r) * 1.2, 0.0, 1.0)), smoothstep(0.05, 0.75, g)); // but not in a strong blue light
         c = mix(c, c * c * (3.0 - 2.0 * c), 0.20) + grain * 0.012;
     }
     // A little contrast and a faint vignette.
