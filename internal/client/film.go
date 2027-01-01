@@ -30,28 +30,29 @@ type FilmConfig struct {
 }
 
 type film struct {
-	a        *App
-	cfg      FilmConfig
-	next     func() (struct{}, bool)
-	yield    func(struct{}) bool
-	events   []rl.AutomationEvent
-	at       rl.Vector2
-	down     bool
-	pointer  bool // it is shown
-	hidden   bool // play on without a picture
-	lapse    int  // only every so many frames are in the film
-	n, saved int
-	counted  int // frames that are in the film, drawn or not
-	out      *bufio.Writer
-	file     *os.File
-	sound    *filmSound
-	cam      func(t float64) (at, to, up mathx.Vec3, fovy float64) // body-local, of the focused body
-	camFrom  int
-	hud      bool
-	noMouse  bool         // a demo of its own moves it
-	back     rl.Texture2D // what is behind the menu's screen backOf, which hardly moves
-	backOf   mainMenuScreen
-	backAge  int
+	a         *App
+	cfg       FilmConfig
+	next      func() (struct{}, bool)
+	yield     func(struct{}) bool
+	events    []rl.AutomationEvent
+	at        rl.Vector2
+	down      bool
+	pointer   bool // it is shown
+	hidden    bool // play on without a picture
+	part, now int  // only this part of a film is drawn, and the one that plays (films that are made in pieces)
+	lapse     int  // only every so many frames are in the film
+	n, saved  int
+	counted   int // frames that are in the film, drawn or not
+	out       *bufio.Writer
+	file      *os.File
+	sound     *filmSound
+	cam       func(t float64) (at, to, up mathx.Vec3, fovy float64) // body-local, of the focused body
+	camFrom   int
+	hud       bool
+	noMouse   bool         // a demo of its own moves it
+	back      rl.Texture2D // what is behind the menu's screen backOf, which hardly moves
+	backOf    mainMenuScreen
+	backAge   int
 }
 
 const (
@@ -121,11 +122,11 @@ func (a *App) filmFrame() bool {
 func (f *film) skips() bool { return f != nil && f.leftOut() && !f.a.menuOn() && !f.a.curr.GameOver }
 
 func (f *film) leftOut() bool {
-	return (f.hidden || f.lapse > 1 && f.n%f.lapse != 0 || f.cfg.Every > 1 && (f.n/f.lapse)%f.cfg.Every != 0)
+	return (f.hidden || f.part != f.now || f.lapse > 1 && f.n%f.lapse != 0 || f.cfg.Every > 1 && (f.n/f.lapse)%f.cfg.Every != 0)
 }
 
 // counts reports whether this frame is part of the film, drawn or not.
-func (f *film) counts() bool { return !f.hidden && f.n%f.lapse == 0 }
+func (f *film) counts() bool { return !f.hidden && f.part == f.now && f.n%f.lapse == 0 }
 
 func (f *film) save() {
 	if f.leftOut() {

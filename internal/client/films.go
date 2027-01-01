@@ -48,10 +48,12 @@ func init() {
 		"match":   filmMatch,
 		"ram":     filmRam,
 		"crash":   filmCrash,
-		"crashb":  filmCrashB,
-		"crashc":  filmCrashC,
-		"crashd":  filmCrashD,
-		"smash":   filmSmash,
+		"far1":    filmFar(1), "far2": filmFar(2), "far3": filmFar(3), "far4": filmFar(4), "far5": filmFar(5), "far6": filmFar(6), "far7": filmFar(7),
+		"near1": filmNear(1), "near2": filmNear(2), "near3": filmNear(3), "near4": filmNear(4), "near5": filmNear(5),
+		"crashb": filmCrashB,
+		"crashc": filmCrashC,
+		"crashd": filmCrashD,
+		"smash":  filmSmash,
 	}
 }
 
