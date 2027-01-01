@@ -607,7 +607,7 @@ func (r *lookRenderer) drawMany(def protocol.DefID, c protocol.Chassis, frames [
 	return true
 }
 
-// drawSpots draws a body's metal deposits, with the markers also from close by if marked.
+// drawSpots draws a body's metal deposits, with the markers if marked (metalmarks.go).
 func (r *lookRenderer) drawSpots(pm *planetMesh, center mathx.Vec3, ur *unitRenderer, marked bool) {
 	r.scratch = r.scratch[:0]
 	for i, m := range pm.metal {
@@ -624,7 +624,7 @@ func (r *lookRenderer) drawSpots(pm *planetMesh, center mathx.Vec3, ur *unitRend
 	r.unit.mat.GetMap(rl.MapDiffuse).Color = rl.White
 	r.drawInstanced(&r.spot, r.unit.mat.Material, r.scratch)
 	r.setPlain(1)
-	if marked || r.dist > spotPadDist { // too small to find from up here: bright markers instead
+	if marked { // too small to find from up here: bright markers instead
 		pm.drawMetal(center, ur)
 	}
 }
