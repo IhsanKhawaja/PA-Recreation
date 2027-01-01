@@ -149,6 +149,8 @@ type Body struct {
 	mover   protocol.PlayerID // who sent it off last
 	hit     protocol.BodyID   // what it is going to run into
 	hitAt   uint64            // and when
+	cross   protocol.BodyID   // what it meets on its own orbit, and when (crossing.go)
+	crossAt uint64
 
 	Atmosphere protocol.Atmosphere  // render-only air shell (AT1); zero = airless
 	Look       protocol.TerrainLook // its kind, and what else the client draws it by (PD-4)
@@ -323,6 +325,7 @@ func New(cfg Config) *World {
 	making.Wait()
 	w.Bodies = append(w.Bodies, others...)
 	w.updateBodies(false)
+	w.findCrossings() // crossing.go
 	w.initEconomy()
 	if len(starts) == cfg.Players {
 		if places := w.placesFor(starts); cfg.Landing {
