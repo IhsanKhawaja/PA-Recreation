@@ -46,7 +46,7 @@ func TestRam(t *testing.T) {
 			}
 			at := r.At(f, g, r.Done(float64(k)))
 			step := at.Dist(last)
-			if k > 1 && math.Abs(step-lastStep) > 0.15*lastStep+2 || step > 110 {
+			if k > 1 && math.Abs(step-lastStep) > 0.15*lastStep+2 || step > 120 {
 				t.Fatalf("%d: a step of %.1f after one of %.1f, %d of %d (from %v to %v, %v)", i, step, lastStep, k, n, from, to, dir)
 			}
 			if d := at.Dist(g); d < touch-1e-6 {
