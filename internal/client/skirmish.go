@@ -813,7 +813,7 @@ func (m *mainMenu) demoSetup(demo string) {
 		m.ui.limit.Cursor = 4
 	case "setup-rules":
 		m.ui.rules.open()
-		m.ui.rules.Cursor = len(matchRules) - 1
+		m.ui.rules.Cursor = len(ruleNames(false)) - 1
 	case "setup-style":
 		m.ui.teams.styles[1].open()
 	}
