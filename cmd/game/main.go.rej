@@ -1,0 +1,9 @@
+diff a/cmd/game/main.go b/cmd/game/main.go	(rejected hunks)
+@@ -383,6 +383,7 @@ func main() {
+ 	setupOnline(&cfg) // online.go
+ 	setupLook(&cfg)   // demolook.go
+ 	lookAtTight(&cfg) // demotight.go
++	setupFilm(&cfg)   // demofilm.go
+ 	defer setupPerf(&cfg)()
+ 	app := client.New(cfg, view, terrain, hordeCatalog(world.DefCatalog()))
+ 	app.Run()

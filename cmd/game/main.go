@@ -396,6 +396,7 @@ func main() {
 	setupOnline(&cfg) // online.go
 	setupLook(&cfg)   // demolook.go
 	lookAtTight(&cfg) // demotight.go
+	setupFilm(&cfg)   // demofilm.go
 	defer setupPerf(&cfg)()
 	app := client.New(cfg, view, terrain, hordeCatalog(world.DefCatalog()))
 	if err := app.Run(); err != nil {

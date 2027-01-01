@@ -1,0 +1,25 @@
+diff a/internal/client/app.go b/internal/client/app.go	(rejected hunks)
+@@ -671,8 +677,12 @@ func (a *App) Run() {
+ 		a.perf.lap(perfInput)
+ 		a.stageLook(alpha) // lookstage.go
+ 		a.direct(alpha)    // lookdirector.go
+-		if (frameNo <= a.cfg.RecordFrom || a.cfg.RecordEvery > 1 && frameNo%a.cfg.RecordEvery != 0 || a.offFilm()) && a.lookOn() {
++		a.filmCam(alpha)
++		if (frameNo <= a.cfg.RecordFrom || a.cfg.RecordEvery > 1 && frameNo%a.cfg.RecordEvery != 0 || a.offFilm() || a.film.skips()) && a.lookOn() {
+ 			a.look.skip(a, alpha)
++			if a.film != nil {
++				rl.PollInputEvents()
++			}
+ 			continue
+ 		}
+ 		a.draw(alpha)
+@@ -876,6 +886,9 @@ func (a *App) draw(alpha float64) {
+ 		a.drawTourMenu()
+ 		return
+ 	}
++	if a.film.quick() {
++		return
++	}
+ 	a.updateMap(alpha) // minimapdraw.go: a texture, so before the frame itself
+ 	a.updateOrders()   // commandpaneldraw.go: the same
+ 	a.perf.lap(perfMap)

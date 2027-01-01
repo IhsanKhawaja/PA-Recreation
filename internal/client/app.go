@@ -117,6 +117,7 @@ type Config struct {
 	RecordDir string
 	// DemoTour goes from the main menu into a match by itself (tour.go).
 	DemoTour bool
+	Film     *FilmConfig // film.go
 	// DemoAlert is the frame in which the pointer clicks the newest alert, 0 = never (tour.go).
 	DemoAlert int
 	// DemoCamera moves the camera about by itself, with RecordDir (camhand.go).
@@ -260,6 +261,7 @@ type App struct {
 	fakeBody   protocol.BodyID                     // body the fake units live on
 	quality    Quality                             // what loadGraphics loaded
 	director   *director
+	film       *film          // film.go
 	look       *lookRenderer  // Low and High (look.go); nil = Classic
 	tourStop   int            // -look-shot tour: the stop it is at, from 1
 	biomeAt    *[2]mathx.Vec3 // -look-shot biome:...: the place and the way to look
@@ -512,6 +514,7 @@ func (a *App) Run() error {
 	if a.menuOn() {
 		a.menu.back = a.lostMatch() // rejoin.go
 	}
+	a.startFilm()
 	for frameNo := 1; !rl.WindowShouldClose() && !a.quit; frameNo++ {
 		a.frameNo = frameNo
 		a.trialVerdict() // firstquality.go
@@ -523,6 +526,9 @@ func (a *App) Run() error {
 		}
 		if a.cfg.RecordDir != "" || a.cfg.RecordFrom > 0 {
 			frame = 1.0 / 60
+		}
+		if a.filmFrame() {
+			return nil
 		}
 		a.perfCamera()
 		a.menuFrame() // mainmenu.go (G11): last frame's button
@@ -695,8 +701,12 @@ func (a *App) Run() error {
 		a.stageLook(alpha)       // lookstage.go
 		a.direct(alpha)          // lookdirector.go
 		a.stepBurn(alpha, frame) // engineburn.go
-		if (frameNo <= a.cfg.RecordFrom || a.cfg.RecordEvery > 1 && frameNo%a.cfg.RecordEvery != 0 || a.offFilm()) && a.lookOn() {
+		a.filmCam(alpha)
+		if (frameNo <= a.cfg.RecordFrom || a.cfg.RecordEvery > 1 && frameNo%a.cfg.RecordEvery != 0 || a.offFilm() || a.film.skips()) && a.lookOn() {
 			a.look.skip(a, alpha)
+			if a.film != nil {
+				rl.PollInputEvents()
+			}
 			continue
 		}
 		a.draw(alpha)
@@ -920,6 +930,9 @@ func (a *App) draw(alpha float64) {
 		a.endDrawing()
 		return
 	}
+	if a.film.quick() {
+		return
+	}
 	a.updateMap(alpha) // minimapdraw.go: a texture, so before the frame itself
 	a.updateOrders()   // commandpaneldraw.go: the same
 	a.perf.lap(perfMap)
@@ -1056,7 +1069,8 @@ func (a *App) draw(alpha float64) {
 	touched.on = false
 	hudK = a.hudScale()
 	if a.menuOn() {
-		tourHand.keepScene()    // toursetup.go
+		tourHand.keepScene() // toursetup.go
+		a.film.keepScene()
 		a.drawMainMenu()        // mainmenu.go (G11)
 		zoomed(a.drawTrial)     // firstquality.go
 		zoomed(a.drawPauseMenu) // Settings, opened from the menu
