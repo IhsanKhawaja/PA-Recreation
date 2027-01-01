@@ -685,7 +685,7 @@ func (a *App) drawTeamColumn(u *setupUI, l setupLayout, st *GameSetup, lobby *ne
 	if n := u.teams.seats.count(); !change {
 		drawHead(fmt.Sprintf("Players: %d", n), l.right, l.headY)
 	} else {
-		drawStepper(&u.teams.count, u.focus.Cur == suPlayers, fmt.Sprintf("%d players", n), cardPx, false)
+		drawStepper(&u.teams.count, u.focus.Cur == suPlayers, fmt.Sprintf("%d players", n), cardPx, n > manyPlayers)
 		for _, b := range []struct {
 			b *Button
 			f int

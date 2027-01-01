@@ -26,6 +26,11 @@ const (
 	seatComputer          // a computer player
 )
 
+// manyPlayers is from how many players on a match is hard work for a computer: 24 on two teams
+// have 3,700 units after a quarter of an hour, and a step of the game takes 23 ms of the 50
+// that there are on an ordinary processor (docs/measure/MEASURE.md, "More players").
+const manyPlayers = 16
+
 // seats are all of a match's, by slot.
 type seats [MaxSlots]seatKind
 
