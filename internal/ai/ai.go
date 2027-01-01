@@ -487,6 +487,13 @@ type Player struct {
 	expandedAt uint64                       // when it last went for metal away from its base, 0 = never
 	expandedTo mathx.Vec3                   // ... and where
 
+	// Drone Burners (burner.go), and what they leave (fallout.go).
+	trips, oldTrips []trip // its own that are finished, by ID
+	bombsMade       int    // all of them, those in a queue too
+	burnAt          uint64 // when the last was ordered
+	burnLooks       uint64 // when it next looks for a place for one
+	ducked          []duck // who was told to get out of the way of what
+
 	// Halleys (halley.go), and leaving a planet that is about to end (leave.go).
 	later      []outpost            // the bodies that aren't there yet
 	bodies     []protocol.BodyState // all of them, as the last snapshot has them
@@ -572,7 +579,8 @@ func (p *Player) Think(s protocol.Snapshot) []protocol.Command {
 	cmds = p.cannon(cmds, &s)
 	cmds = p.scout(cmds)
 	cmds = p.smash(cmds)
-	return cmds
+	cmds = p.burn(cmds)
+	return p.duck(cmds, &s) // fallout.go: last, it takes back what was ordered before
 }
 
 // observe rebuilds the AI's view of the world from s.
@@ -598,6 +606,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.scouts, p.shipyard = p.scouts[:0], p.shipyard[:0]
 	p.healers, p.healersMade = p.healers[:0], 0
 	p.orbit = orbitWork{fabs: p.orbit.fabs[:0]}
+	p.trips, p.oldTrips, p.bombsMade = p.oldTrips[:0], p.trips, 0
 	p.noteBodies(&s)
 	p.dropGone(&s)
 	p.observeEngines(&s)
@@ -691,6 +700,8 @@ func (p *Player) observe(s protocol.Snapshot) {
 				for _, q := range u.Queue {
 					if qd := defs.Get(q); q == defs.OrbitalFab {
 						p.orbit.made++
+					} else if q == defs.BotBurner {
+						p.bombsMade++
 					} else if qd != nil && qd.Tends {
 						p.healersMade++
 					} else if qd != nil && len(qd.Builds) > 0 && qd.Layer == protocol.LayerNaval {
@@ -743,6 +754,8 @@ func (p *Player) observe(s protocol.Snapshot) {
 			}
 		case isScout(d):
 			p.scouts = append(p.scouts, *u)
+		case u.Def == defs.BotBurner: // no soldier (burner.go)
+			p.noteBurner(u)
 		case d.Weapon.Range > 0 && d.Speed > 0:
 			if u.Built >= 1 {
 				s := soldier{id: u.ID, def: u.Def, layer: d.Layer, pos: u.Pos, orders: u.Orders, hp: u.Health, dps: dps}
@@ -1545,6 +1558,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		switch {
 		case p.hold && (ao == "" || !p.wantAO()):
 			continue // the urgent build needs the metal (T19)
+		case fd.Advanced && p.wantBurner(&f): // burner.go
+			item, p.burnAt = defs.BotBurner, p.tick
+			p.bombsMade++
 		case fd.Advanced && fab != "":
 			if p.advFabs < advFabs && (p.advFabs == 0 || p.produced%4 == 0) {
 				item = fab
