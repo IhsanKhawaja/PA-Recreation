@@ -85,15 +85,23 @@ func addCliffs(pl *Planet, seed uint64, shape Shape) {
 	pv := make([]float64, n)
 	rv := make([]float64, n)
 	ps, rs := float64(plateauScale*shape.scale()), float64(ravineScale*shape.scale())
-	for _, c := range land {
-		d := pl.Cells[c]
-		if pl.Kind == protocol.KindMetal {
-			d = deck(d, pl.Radius)
+	at := func(n *Noise, k float64) func(mathx.Vec3) float64 {
+		return func(d mathx.Vec3) float64 {
+			if pl.Kind == protocol.KindMetal {
+				d = deck(d, pl.Radius)
+			}
+			q := d.Add(off)
+			return n.FBM(float64(q.X*k), float64(q.Y*k), float64(q.Z*k), 2, 2.0, 0.5)
 		}
-		q := d.Add(off)
-		pv[c] = plat.FBM(float64(q.X*ps), float64(q.Y*ps), float64(q.Z*ps), 2, 2.0, 0.5)
-		rv[c] = math.Abs(rav.FBM(float64(q.X*rs), float64(q.Y*rs), float64(q.Z*rs), 2, 2.0, 0.5))
 	}
+	platAt, ravAt := at(plat, ps), at(rav, rs)
+	for _, c := range land {
+		if pl.parts == nil || pl.parts.first[c] == c {
+			pv[c], rv[c] = pl.parts.field(pl.Cells[c], platAt), math.Abs(pl.parts.field(pl.Cells[c], ravAt))
+		}
+	}
+	pl.parts.even(pv)
+	pl.parts.even(rv)
 	pThresh := quantile(land, pv, 1-float64(plateauFrac*(1+shape.Plateaus)))
 	rThresh := quantile(land, rv, float64(ravineFrac*(1+shape.Ravines)))
 	plateau, ravine := make([]bool, n), make([]bool, n)
@@ -195,7 +203,7 @@ func carveRamps(pl *Planet, rng *rand.Rand, minLand float64) {
 	}
 	rng.Shuffle(len(ramp), func(i, j int) { ramp[i], ramp[j] = ramp[j], ramp[i] })
 	cosS := mathx.Cos(rampSpacing / pl.Radius)
-	spaced := ramp[:0]
+	var spaced []int32
 	for _, c := range ramp {
 		far := true
 		for _, r := range spaced {
@@ -205,7 +213,7 @@ func carveRamps(pl *Planet, rng *rand.Rand, minLand float64) {
 			}
 		}
 		if far {
-			spaced = append(spaced, c)
+			spaced = append(spaced, pl.Images(c)...) // none of them has been chosen, since all have the same ones around
 		}
 	}
 	ramp = spaced
@@ -305,6 +313,7 @@ func carveRamps(pl *Planet, rng *rand.Rand, minLand float64) {
 			}
 		}
 	}
+	ramp = pl.parts.all(ramp)
 	// Widen: the cliff neighbors of each ramp cell open too.
 	wide := slices.Clone(ramp)
 	for _, c := range ramp {
@@ -337,6 +346,7 @@ func carveRamps(pl *Planet, rng *rand.Rand, minLand float64) {
 			pl.Heights[c] = next[i]
 		}
 	}
+	pl.parts.even(pl.Heights)
 }
 
 // landmasses labels each land cell (cliffs included) with its connected

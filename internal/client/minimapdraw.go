@@ -108,6 +108,13 @@ type mapGlobeMesh struct {
 
 // newMapGlobe makes pm's. surf is its detailed ground, nil in Classic.
 func newMapGlobe(pm *planetMesh, surf *lookgen.Surface) *mapGlobeMesh {
+	g := makeMapGlobe(pm, surf)
+	g.upload()
+	return g
+}
+
+// makeMapGlobe is newMapGlobe without what needs the window, for any goroutine.
+func makeMapGlobe(pm *planetMesh, surf *lookgen.Surface) *mapGlobeMesh {
 	b, td := unitBall(), &pm.terrain
 	g := &mapGlobeMesh{cell: make([]int32, len(b.dirs)), ground: make([]mathx.Vec3, len(b.dirs)), colors: make([]uint8, 4*len(b.dirs))}
 	switch td.Look.Kind {
@@ -125,11 +132,15 @@ func newMapGlobe(pm *planetMesh, surf *lookgen.Surface) *mapGlobeMesh {
 		}
 	}
 	g.paint(pm)
+	return g
+}
+
+func (g *mapGlobeMesh) upload() {
+	b := unitBall()
 	mesh := &rl.Mesh{VertexCount: int32(len(b.dirs)), TriangleCount: int32(len(b.index) / 3),
 		Vertices: &b.verts[0], Colors: &g.colors[0], Indices: &b.index[0]}
 	rl.UploadMesh(mesh, true)
 	g.mesh = *mesh
-	return g
 }
 
 // paint works out the colors, darker where the player sees nothing, and reports
@@ -176,7 +187,8 @@ type mapPainter struct {
 	points        []rl.Vector2
 }
 
-func (p *mapPainter) load(w, h int32) bool {
+// shader loads what the planets are drawn with, once, and reports whether it is there.
+func (p *mapPainter) shader() bool {
 	if !p.tried {
 		p.tried = true
 		if sh := rl.LoadShaderFromMemory(mapVS, mapFS); rl.IsShaderValid(sh) {
@@ -184,7 +196,11 @@ func (p *mapPainter) load(w, h int32) bool {
 			p.sun, p.eye, p.air = rl.GetShaderLocation(sh, "sun"), rl.GetShaderLocation(sh, "eye"), rl.GetShaderLocation(sh, "air")
 		}
 	}
-	if w < 1 || h < 1 || p.mat.Maps == nil {
+	return p.mat.Maps != nil
+}
+
+func (p *mapPainter) load(w, h int32) bool {
+	if w < 1 || h < 1 || !p.shader() {
 		return false
 	}
 	if p.rt.Texture.Width != w || p.rt.Texture.Height != h {

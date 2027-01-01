@@ -58,7 +58,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		s.History = w.history // history.go: never written again
 	}
 	for _, b := range w.Bodies {
-		bs := protocol.BodyState{ID: b.ID, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius, Ends: b.Ends}
+		bs := protocol.BodyState{ID: b.ID, Name: b.Name, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius, Ends: b.Ends}
 		if b.Orbit != nil {
 			bs.Parent = b.Orbit.Parent
 		}

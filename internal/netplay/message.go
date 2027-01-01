@@ -18,7 +18,7 @@ import (
 )
 
 // Version is the language two copies of the game speak. Both need the same.
-const Version = 51
+const Version = 52
 
 // MaxPlayers is how many can play in a match, sim.MaxPlayers. Sets of them are bits of a
 // uint64, with bit 0 for something else.

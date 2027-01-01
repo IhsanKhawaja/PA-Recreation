@@ -63,8 +63,10 @@ const (
 	syList
 	syBack
 	syNew
-	syDelete
+	syPaste
 	syRename
+	syDelete
+	syCopy
 	syEdit
 	syUse
 	syCount
@@ -92,8 +94,10 @@ type systemsUI struct {
 	list   wRect
 	back   Button
 	fresh  Button
+	paste  Button
 	remove Button
 	rename Button
+	copy   Button
 	edit   Button
 	use    Button
 	field  wRect
@@ -103,14 +107,16 @@ type systemsUI struct {
 	naming bool
 	name   string
 	given  givenName
-	note   string // what couldn't be done
-	chart  designer
+	note   string  // what couldn't be done
+	copied float64 // seconds for which it says that the code is on the clipboard
+	chart  chart   // systemchart.go
+	shown  planetspec.System
 }
 
 func newSystemsUI() systemsUI {
 	u := systemsUI{focus: newFocusRing(syCount), rows: 1,
 		tabs: [2]Button{{Label: "Yours"}, {Label: "Premade"}}, back: Button{Label: "Back"}, fresh: Button{Label: "New system"},
-		rename: Button{Label: "Rename"}, edit: Button{Label: "Edit"}, use: Button{Label: "Play"}}
+		paste: Button{Label: "Paste code"}, copy: Button{Label: "Copy code"}, rename: Button{Label: "Rename"}, edit: Button{Label: "Edit"}, use: Button{Label: "Play"}}
 	for _, s := range planetspec.Premade() {
 		u.pre = append(u.pre, systemRow{sys: s})
 	}
@@ -190,7 +196,7 @@ func (u *systemsUI) has(f int) bool {
 	switch f {
 	case syList, syEdit:
 		return r != nil
-	case syUse:
+	case syUse, syCopy:
 		return r != nil && r.sys.Check() == nil
 	case syDelete:
 		return r != nil && u.tab == 0
@@ -205,6 +211,7 @@ func (u *systemsUI) update(in wInput, frame float64, d *designer) menuAction {
 	if u.left -= frame; u.left <= 0 {
 		u.ask = false
 	}
+	u.copied -= frame
 	if u.naming {
 		away := in.Pressed && !u.field.contains(in.MouseX, in.MouseY)
 		if away || in.key(wkEnter) {
@@ -254,6 +261,12 @@ func (u *systemsUI) update(in wInput, frame float64, d *designer) menuAction {
 		return maBack
 	case fired(&u.fresh, syNew):
 		return maSysNew
+	case fired(&u.paste, syPaste):
+		u.settle()
+		return maSysPaste
+	case fired(&u.copy, syCopy):
+		u.settle()
+		return maSysCopy
 	case fired(&u.edit, syEdit):
 		return maSysEdit
 	case fired(&u.use, syUse), u.focus.Cur == syList && in.key(wkEnter) && u.has(syUse):
@@ -314,6 +327,31 @@ func (u *systemsUI) setName(d *designer) {
 	u.settle()
 	u.load(u.dir, d)
 	u.find(func(r systemRow) bool { return r.path == path })
+}
+
+// take saves the system that code is for among the player's own ones, and picks it. One that is
+// there already is only picked.
+func (u *systemsUI) take(code string, d *designer) {
+	s, err := planetspec.FromCode(code)
+	if err != nil {
+		u.note = sentence(err)
+		return
+	}
+	same := func(r systemRow) bool { return r.sys == s }
+	if u.find(same) {
+		return
+	}
+	if u.dir == "" {
+		u.note = "No settings folder to save in"
+		return
+	}
+	s.Home.Name = freeName(s.Home.Name, u.own)
+	if err := s.Save(filepath.Join(u.dir, planetFile(s.Home.Name))); err != nil {
+		u.note = "It couldn't be saved: " + err.Error()
+		return
+	}
+	u.load(u.dir, d)
+	u.find(same)
 }
 
 // erase deletes the picked system, and what the designer has made of it.
@@ -406,12 +444,21 @@ func freeName(name string, rows []systemRow) string {
 func (a *App) systemAction(act menuAction) {
 	u, d := &a.menu.systems, &a.menu.design
 	r := u.picked()
-	if a.menu.top() != mmSystems || r == nil && act != maSysNew {
+	if a.menu.top() != mmSystems || r == nil && act != maSysNew && act != maSysPaste {
 		return
 	}
 	switch act {
 	case maSysUse:
 		a.useSystem(r.sys)
+	case maSysCopy:
+		if code, err := r.sys.Code(); err != nil {
+			u.note = sentence(err)
+		} else {
+			rl.SetClipboardText(code)
+			u.copied = 2.5
+		}
+	case maSysPaste:
+		u.take(rl.GetClipboardText(), d)
 	case maSysNew:
 		s := a.freshSystem()
 		s.Home.Name = freeName(s.Home.Name, u.own)
@@ -455,15 +502,19 @@ func (u *systemsUI) layout(sw, sh int32) systemsLayout {
 	}
 	u.list = wRect{left, top + sysRowH + 12, setupLeftW, by - 12 - top - sysRowH - 12}
 	u.rows = min(max(int((u.list.H+sysRowStep-sysRowH)/sysRowStep), 1), maxSysRows)
-	u.back.R = wRect{left, by, 150, setupButtonH}
-	u.fresh.R = wRect{left + 158, by, setupLeftW - 158, setupButtonH}
+	u.back.R = wRect{left, by, 92, setupButtonH}
+	u.fresh.R = wRect{left + 100, by, 166, setupButtonH}
+	u.paste.R = wRect{left + 274, by, setupLeftW - 274, setupButtonH}
 
 	end := l.panel.X + l.panel.W - 22
-	k := min((end-l.right-24)/(120+120+150+220), 1) // narrower in a small window
-	u.use.R = wRect{end - 220*k, by, 220 * k, setupButtonH}
-	u.edit.R = wRect{u.use.R.X - 8 - 150*k, by, 150 * k, setupButtonH}
-	u.rename.R = wRect{l.right, by, 120 * k, setupButtonH}
-	u.remove.R = wRect{l.right + 120*k + 8, by, 120 * k, setupButtonH}
+	const least, all = 80, 104 + 98 + 132 + 130 + 200
+	k := min((end-l.right-32-5*least)/(all-5*least), 1) // narrower in a small window, the widest most
+	wide := func(w float32) float32 { return least + (w-least)*k }
+	u.rename.R = wRect{l.right, by, wide(104), setupButtonH}
+	u.remove.R = wRect{u.rename.R.X + u.rename.R.W + 8, by, wide(98), setupButtonH}
+	u.copy.R = wRect{u.remove.R.X + u.remove.R.W + 8, by, wide(132), setupButtonH}
+	u.use.R = wRect{end - wide(200), by, wide(200), setupButtonH}
+	u.edit.R = wRect{u.use.R.X - 8 - wide(130), by, wide(130), setupButtonH}
 	u.field = wRect{l.right, top, min(end-l.right, 420), sysRowH}
 
 	facts := float32(sysFactH)
@@ -549,6 +600,7 @@ func (a *App) drawSystems(sw, sh int32) {
 	}
 	key(&u.back, syBack, false)
 	key(&u.fresh, syNew, false)
+	key(&u.paste, syPaste, false)
 
 	if r := u.picked(); r != nil {
 		if u.naming {
@@ -559,11 +611,14 @@ func (a *App) drawSystems(sw, sh int32) {
 		} else {
 			faceText(faceWide, r.sys.Home.Name, int32(l.right)+2, down(u.field, 26), 26, lightText)
 		}
-		if u.chart.sys != r.sys {
-			u.chart.sys = r.sys
+		if u.shown != r.sys {
+			u.shown, u.chart = r.sys, chart{}
 		}
-		u.chart.body = -1
-		u.chart.drawOrbits(l.orbits)
+		uiPanel(l.orbits.screen())
+		u.chart.area = wRect{l.orbits.X + 3, l.orbits.Y + 3, l.orbits.W - 6, l.orbits.H - 6}
+		a.findAngles(&u.chart, &r.sys)
+		u.chart.frame(&r.sys, a.chartTime())
+		a.drawChart(&u.chart, &r.sys, 0)
 		drawPlanetFacts(l.facts, &r.sys)
 		if u.tab == 0 {
 			if u.remove.Label = "Delete"; u.ask {
@@ -572,6 +627,10 @@ func (a *App) drawSystems(sw, sh int32) {
 			key(&u.rename, syRename, false)
 			key(&u.remove, syDelete, false)
 		}
+		if u.copy.Label = "Copy code"; u.copied > 0 {
+			u.copy.Label = "Copied"
+		}
+		key(&u.copy, syCopy, false)
 		key(&u.edit, syEdit, false)
 		key(&u.use, syUse, false)
 	}

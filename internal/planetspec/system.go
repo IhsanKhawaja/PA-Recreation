@@ -21,9 +21,10 @@ import (
 // Version is the newest file format: 1 is a planet alone, 2 one with moons of
 // its own, 3 has types of planets, knobs and orbits around any body, 4 has things placed by hand,
 // 5 has more than five moons or more metal on the first planet than fitted before, 6 has more
-// than one planet to start on, 7 has
-// more than nine moons, or a first planet or metal on it for more than eight players. A file from
-// a newer game than this one is refused, because it would come out as something else.
+// than one planet to start on, 7 has more than nine moons, a first planet or metal on it for more than
+// eight players, names of planets, a moon turned into the first planet, equal parts, deep or shallow
+// water or places on the orbits. A file from a newer game than this one is refused, because it would
+// come out as something else.
 const Version = 7
 
 // MaxMoons is how many bodies a system can have besides the first planet
@@ -262,7 +263,8 @@ func (s *System) StartOn(i int) bool {
 	s.Home.Orbit = s.OrbitOf(1)
 	s.Home, s.Moon[i] = s.Moon[i], s.Home
 	s.Home.Name, s.Moon[i].Name = s.Moon[i].Name, s.Home.Name
-	s.Home.Start = false // that goes without saying
+	s.Home.Start = false                                            // that goes without saying
+	s.Home.Moved, s.Moon[i].Moved = !s.Home.Moved, !s.Moon[i].Moved // and each keeps its ground
 	for b := 1; b <= s.Bodies(); b++ {
 		s.Body(b).Around = around(b, parents[b])
 	}
@@ -375,6 +377,23 @@ func (s System) Settle(keep int) System {
 		return t
 	}
 	return s.settle(0)
+}
+
+// Beside is s with body n on the free orbit nearest to the one that it has, in steps of step
+// and no farther than most away, and everything else where it is. It reports whether there is one.
+func (s System) Beside(n int, step, most float64) (System, bool) {
+	from, can := s.OrbitOf(n), s.OrbitRangeOf(n)
+	for off := 0.0; off <= most; off += step {
+		for _, o := range [2]float64{from + off, from - off} {
+			if can.Clamp(o) != o {
+				continue
+			}
+			if s.Body(n).Orbit = o; s.checkOrbits() == nil {
+				return s, true
+			}
+		}
+	}
+	return s, false
 }
 
 func (s System) settle(keep int) System {
@@ -507,6 +526,10 @@ type bodyFile struct {
 	Knobs  map[string]float64 `json:"knobs,omitempty"`
 	Stamps string             `json:"stamps,omitempty"`
 	Start  bool               `json:"start,omitempty"` // players can start here too
+	Called string             `json:"called,omitempty"`
+	Moved  bool               `json:"moved,omitempty"`
+	Parts  int                `json:"parts,omitempty"`
+	Angle  float64            `json:"angle,omitempty"`
 }
 
 // usualKind is the kind of a body that doesn't say: what all of them were
@@ -545,6 +568,7 @@ func (s *System) encode(n int) (bodyFile, bool) {
 		}
 	}
 	f.Stamps, f.Start = b.Stamps.text(), b.Start
+	f.Called, f.Moved, f.Parts, f.Angle = b.Called, b.Moved, b.Parts, b.Angle
 	if !home { // what a moon could be in version 2
 		more = more || b.Radius > 400 || b.Metal > 40 || b.Orbit < 1500 || b.Orbit > 7000
 	}
@@ -555,7 +579,8 @@ func (f *bodyFile) decode(home bool) (Spec, error) {
 	if f.Seed == nil || f.Radius == nil || f.Water == nil || f.Relief == nil || f.Metal == nil || !home && (f.Orbit == nil || f.Tilt == nil) {
 		return Spec{}, errMissing
 	}
-	b := Spec{Seed: *f.Seed, Radius: *f.Radius, Water: *f.Water, Relief: *f.Relief, Metal: *f.Metal, Kind: usualKind(home), Start: f.Start}
+	b := Spec{Seed: *f.Seed, Radius: *f.Radius, Water: *f.Water, Relief: *f.Relief, Metal: *f.Metal, Kind: usualKind(home), Start: f.Start,
+		Called: f.Called, Moved: f.Moved, Parts: f.Parts, Angle: f.Angle}
 	if f.Orbit != nil {
 		b.Orbit = *f.Orbit
 	}
@@ -593,6 +618,8 @@ func (f *bodyFile) decode(home bool) (Spec, error) {
 	return b, err
 }
 
+var errNewer = errors.New("this planet was made with a newer version of the game")
+
 var errMissing = errors.New("something is missing")
 
 // Encode is s as JSON. Decode gives back exactly s. A system that needs nothing
@@ -620,7 +647,10 @@ func (s System) Encode() ([]byte, error) {
 			f.Version = max(f.Version, 4)
 		}
 		if b.Start {
-			f.Version = 6
+			f.Version = max(f.Version, 6)
+		}
+		if b.Called != "" || b.Moved || b.Parts != 0 || b.Angle != 0 || b.Knobs[depthKnob] != 0 {
+			f.Version = 7
 		}
 		if n == 1 {
 			f.bodyFile = b
@@ -642,7 +672,7 @@ func Decode(b []byte) (System, error) {
 		Version int `json:"version"`
 	}
 	if json.Unmarshal(b, &v) == nil && v.Version > Version {
-		return System{}, errors.New("this planet was made with a newer version of the game")
+		return System{}, errNewer
 	}
 	var f file
 	d := json.NewDecoder(bytes.NewReader(b))
@@ -690,19 +720,24 @@ const maxFile = 64 << 10
 
 // Load reads the system saved at path.
 func Load(path string) (System, error) {
-	f, err := os.Open(path)
+	b, err := readFile(path)
 	if err != nil {
 		return System{}, err
+	}
+	return Decode(b)
+}
+
+func readFile(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
 	}
 	defer f.Close()
 	b, err := io.ReadAll(io.LimitReader(f, maxFile+1))
-	if err != nil {
-		return System{}, err
+	if err == nil && len(b) > maxFile {
+		err = errors.New("not a planet file: it is too large")
 	}
-	if len(b) > maxFile {
-		return System{}, errors.New("not a planet file: it is too large")
-	}
-	return Decode(b)
+	return b, err
 }
 
 // Find is the premade system called name, or the one saved at that path.
@@ -722,6 +757,10 @@ func (s System) Save(path string) error {
 	if err != nil {
 		return err
 	}
+	return replaceFile(path, b)
+}
+
+func replaceFile(path string, b []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err

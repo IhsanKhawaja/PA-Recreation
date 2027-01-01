@@ -98,7 +98,7 @@ func TestDesignerLayout(t *testing.T) {
 				}
 				d.tab = tab
 				l := d.layout(1280, 800)
-				rects := map[int]wRect{dsUndo: d.undoB.R, dsRedo: d.redoB.R, dsName: d.name, dsKind: d.kind.R, dsStart: d.start.R, dsFirst: d.first.R,
+				rects := map[int]wRect{dsUndo: d.undoB.R, dsRedo: d.redoB.R, dsName: d.name, dsCalled: d.called, dsCopy: d.copy.R, dsKeep: d.keep.R, dsParts: d.parts.R, dsOther: d.other.R, dsKind: d.kind.R, dsStart: d.start.R, dsFirst: d.first.R,
 					dsRemove: d.remove.R, dsSeed: d.seed, dsRandom: d.random.R, dsAround: d.around.R, dsSave: d.save.R, dsBack: d.back.R, dsUse: d.use.R}
 				for i, b := range d.bodies {
 					rects[dsBodies+i] = b.R
@@ -138,7 +138,7 @@ func TestDesignerLayout(t *testing.T) {
 						}
 					}
 				}
-				if tab != tabPlace && l.orbits.X < designPanelRight || l.orbits.X+l.orbits.W > 1280 || l.orbits.Y+l.orbits.H > 800 {
+				if tab != tabPlace && tab != tabOrbit && l.orbits.X < designPanelRight || l.orbits.X+l.orbits.W > 1280 || l.orbits.Y+l.orbits.H > 800 {
 					t.Errorf("the map is at %+v", l.orbits)
 				}
 				if l.panel.Y < 0 || l.panel.Y+l.panel.H > 800 {
@@ -147,8 +147,22 @@ func TestDesignerLayout(t *testing.T) {
 			}
 		}
 	}
+	d.sys.Remove(0) // with room for another planet there is one more button
+	d.look(1)
+	d.layout(1280, 800)
+	for i, r := range map[int]wRect{dsKeep: d.keep.R, dsRemove: d.remove.R, dsStart: d.start.R, dsFirst: d.first.R} {
+		if c := d.copy.R; c.W < 60 || c.X < r.X+r.W && r.X < c.X+c.W && c.Y < r.Y+r.H && r.Y < c.Y+c.H {
+			t.Errorf("Copy is at %+v, control %d at %+v", c, i, r)
+		}
+	}
+	seen[dsCopy] = d.shown(dsCopy)
 	if len(seen) != dsCount+numSliders {
 		t.Errorf("%d controls seen, %d in the tab order", len(seen)-numSliders, dsCount)
+		for i := range dsCount {
+			if !seen[i] {
+				t.Errorf("control %d is nowhere", i)
+			}
+		}
 	}
 	for _, list := range []struct {
 		d    Dropdown
@@ -179,7 +193,7 @@ func TestDesignerControls(t *testing.T) {
 		d.update(clickAt(d.bodies[body].R))
 		for i := range designSliders { // each slider moves its own number, to both ends
 			s := &designSliders[i]
-			if i == slBrushSize || i == slBrushLevel || !showSlider(d, i) { // no numbers of a planet
+			if i == slBrushSize || i == slBrushLevel || i == slPlayers || !showSlider(d, i) { // no numbers of a planet
 				continue
 			}
 			before, was := d.sys, s.get(d)
@@ -214,11 +228,15 @@ func TestDesignerControls(t *testing.T) {
 				d.update(clickAt(d.value[i]))
 				d.typing(putText(strings.TrimSuffix(s.show(v), s.sign)))
 				d.update(keys(wkEnter))
+				if i == slAngle && v == 0 {
+					v = 360 // the same, and not "where its seed says"
+				}
 				if got := s.get(d); math.Abs(got-v) > 0.005*math.Max(1, math.Abs(v)) && (i != slOrbit || v == was) { // the closest orbit may be taken
 					t.Errorf("%s: typing %s gives %v", s.label, s.show(v), got)
 				}
 			}
 			back()
+			d.update(wInput{}) // an angle that was typed is one of its own, also if it says the same
 		}
 	}
 	i := slWater
@@ -290,6 +308,11 @@ func TestDesignerTyping(t *testing.T) {
 	if err := d.sys.Check(); err != nil {
 		t.Errorf("a long name: %v", err)
 	}
+	d.update(clickAt(d.called)) // the planet's own, on a system with few of them
+	if d.typing(put("Cinder")); d.sys.Home.Called != "Cinder" {
+		t.Errorf("the planet is called %q", d.sys.Home.Called)
+	}
+	d.update(clickAt(d.tabs[tabLand].R))
 	d.update(clickAt(d.seed))
 	d.typing(put("2x3"))
 	if d.sys.Home.Seed != 123 {
@@ -854,7 +877,7 @@ func TestDesignerMoons(t *testing.T) {
 	dir := t.TempDir()
 	d := openTestDesigner(dir)
 	for n := 1; n <= planetspec.MaxMoons; n++ {
-		d.update(clickAt(d.bodies[n].R))
+		d.addAnywhere(typePlanet(planetspec.Barren, uint64(n)))
 		if d.sys.Moons != n || d.body != n || d.seedText != strconv.FormatUint(d.sys.Moon[n-1].Seed, 10) {
 			t.Fatalf("after adding body %d: %d moons, looking at %d", n+1, d.sys.Moons, d.body)
 		}
@@ -863,6 +886,7 @@ func TestDesignerMoons(t *testing.T) {
 		}
 	}
 	last := planetspec.MaxMoons - 1
+	d.update(clickAt(d.tabs[tabLand].R))
 	d.update(clickAt(d.random.R))
 	d.update(clickAt(d.seed))
 	d.typing(func(string, int, func(rune) bool) string { return "77" })
@@ -956,7 +980,7 @@ func TestDesignerSystem(t *testing.T) {
 	if d.sys.Home.Kind != planetspec.Volcano || d.sys.Home.Knobs == (planetspec.Knobs{}) || d.sys.Home.Seed != 1 || d.sys.Home.Name != "My planet" {
 		t.Errorf("a volcano: %+v", d.sys.Home)
 	}
-	step("a second planet", func() { d.update(clickAt(d.bodies[1].R)) })
+	step("a second planet", func() { d.addAnywhere(typePlanet(planetspec.Barren, 5)) })
 	step("a gas giant", func() { pickFrom(t, d, &d.kind, "Gas giant") })
 	d.update(clickAt(d.tabs[tabOrbit].R))
 	step("around the sun", func() { pickFrom(t, d, &d.around, "The sun") })
@@ -965,8 +989,8 @@ func TestDesignerSystem(t *testing.T) {
 	if d.sys.Parent(1) != 2 || d.sys.Parent(2) != 0 {
 		t.Errorf("the home planet circles %d, the giant %d", d.sys.Parent(1), d.sys.Parent(2))
 	}
-	step("a third", func() { d.update(clickAt(d.bodies[2].R)) })
-	step("a moon's moon", func() { d.update(clickAt(d.bodies[3].R)); pickFrom(t, d, &d.around, "3: Moon") })
+	step("a third", func() { d.addAnywhere(typePlanet(planetspec.Barren, 6)) })
+	step("a moon's moon", func() { d.addAnywhere(typePlanet(planetspec.Barren, 7)); pickFrom(t, d, &d.around, "3: Moon") })
 	d.update(clickAt(d.bodies[2].R))
 	d.show()
 	if slices.Contains(d.around.Options, "4: Moon") || slices.Contains(d.around.Options, "3: Moon") {
@@ -1003,6 +1027,7 @@ func TestDesignerSystem(t *testing.T) {
 	}
 
 	// The map: everything inside it, no two dots on each other, and a click finds each.
+	d.tab = tabLand
 	r := d.layout(1280, 800).orbits
 	for n, b := range d.orbitMap(r) {
 		if b.at.X-b.r < r.X || b.at.X+b.r > r.X+r.W || b.at.Y-b.r < r.Y || b.at.Y+b.r > r.Y+r.H {
@@ -1066,6 +1091,7 @@ func TestNewLandscapeCanBePlayed(t *testing.T) {
 	if frame(); asked != 1 {
 		t.Fatalf("a new system tried %d seeds", asked)
 	}
+	d.update(clickAt(d.tabs[tabLand].R))
 	d.update(clickAt(d.random.R))
 	first := d.sys.Home.Seed
 	frame()
@@ -1149,6 +1175,32 @@ func BenchmarkDesignPlanet(b *testing.B) {
 					buildLookBody(buildPlanetMesh(td), q)
 				}
 			})
+		}
+	}
+}
+
+// Random system makes another one with as many planets and the same name, as one change.
+func TestDesignerRandomSystem(t *testing.T) {
+	d := openTestDesigner("")
+	for i := range 3 {
+		d.addAnywhere(typePlanet(planetspec.Ice, uint64(i)))
+	}
+	d.sys.Home.Name = "Keeps it"
+	d.update(wInput{})
+	d.update(clickAt(d.tabs[tabOrbit].R))
+	d.layout(1280, 800)
+	for range 20 {
+		was := d.sys
+		d.update(clickAt(d.other.R))
+		if d.sys == was || d.sys.Bodies() != 4 || d.sys.Home.Name != "Keeps it" || d.sys.Check() != nil {
+			t.Fatalf("%d planets, %q, %v", d.sys.Bodies(), d.sys.Home.Name, d.sys.Check())
+		}
+		next := d.sys
+		if d.undo(); d.sys != was {
+			t.Fatal("it isn't one change")
+		}
+		if d.redo(); d.sys != next {
+			t.Fatal("it can't be made again")
 		}
 	}
 }

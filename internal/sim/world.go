@@ -116,6 +116,7 @@ func DefaultConfig() Config {
 // store planet-local positions relative to its center.
 type Body struct {
 	ID      protocol.BodyID
+	Name    string     // its own, "" = it has none
 	Pos     mathx.Vec3 // system coordinates
 	Vel     mathx.Vec3
 	Radius  float64

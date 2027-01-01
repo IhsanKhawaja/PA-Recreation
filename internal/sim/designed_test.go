@@ -219,3 +219,43 @@ func TestDesignedPlanetsPlay(t *testing.T) {
 		t.Errorf("only %d of %d planets passed the check", passed, n)
 	}
 }
+
+// A picture has the land and the place on the orbit that the match has, whether the planet
+// was there first or not.
+func TestPicture(t *testing.T) {
+	s := planetspec.Premade()[5] // Fire and Ice
+	s.Moon[0].Angle = 77
+	cfg := DefaultConfig()
+	cfg.Sun, cfg.Cliffs, cfg.Planet, cfg.Moons = true, true, &s.Home, s.All()
+	w := New(cfg)
+	for n := 1; n <= s.Bodies(); n++ {
+		td, deg := Picture(*s.Body(n), n == 1)
+		real := w.Bodies[n-1]
+		same := 0
+		for i, c := range td.Cells {
+			if real.Terrain.Water[real.Terrain.CellAt(c)] == td.Water[i] {
+				same++
+			}
+		}
+		if same < len(td.Cells)*93/100 {
+			t.Errorf("planet %d: only %d of %d cells of the picture are land where the planet is", n, same, len(td.Cells))
+		}
+		phase := math.Mod(real.Orbit.Phase*180/math.Pi+360, 360)
+		if math.Abs(phase-deg) > 1e-9 {
+			t.Errorf("planet %d: at %v degrees, in the match at %v", n, deg, phase)
+		}
+	}
+	// As the first planet the other one keeps its ground.
+	before, _ := Picture(s.Moon[1], false)
+	if !s.StartOn(1) {
+		t.Fatal("it can't be first")
+	}
+	after, _ := Picture(s.Home, true)
+	if !slices.Equal(before.Heights, after.Heights) {
+		t.Error("a planet that becomes the first changes its landscape")
+	}
+	back, _ := Picture(s.Moon[1], false)
+	if s.Moon[1].Kind != planetspec.Volcano || back.Radius != 550 {
+		t.Error("the one that was first is something else")
+	}
+}

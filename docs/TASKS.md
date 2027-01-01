@@ -667,11 +667,14 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (PD-3): moons can't circle other moons, and the home planet's distance from the sun is fixed. *PD-4.*
   - [x] **PD-4: types of planets, landscapes and orbits** 👁. Nine types: earth, water world, lush forest, desert, ice, volcano, moon, metal and gas giant. New landscape makes another one that a match works on. Big sliders on four pages, with numbers that can be typed. Up to six bodies, each around the sun or any other one. Undo and redo. Three more premade systems. *Ihsan's list of December 29, points A, C, D and E.*
   - [x] **PD-5: placing things by hand** 👁. The designer's Place page: click or paint hills, plateaus, craters, flat ground, metal platforms with ramps, trees of six kinds, rocks, cleared ground, metal spots and starts straight on the planet, once or on two or four sides at a time, with an eraser. Platforms stand on land, in the sea and on lava, and are built on like ground. A new premade system, Four Forts, is made with it.
-    - [ ] Follow-up (PD-5): a placed thing can be erased but not picked up and moved.
+    - [x] Follow-up (PD-5): a placed thing can be erased but not picked up and moved. *PD-7.*
     - [ ] Follow-up (PD-4): everybody starts on the same planet (PA can spread the players over several).
     - [ ] Follow-up (PD-4): nothing can be earned from a gas giant yet; in PA rigs in its orbit make metal and energy.
   - [x] **PD-6: the system creator in the main menu** 👁 (Ihsan, 2026-12-31). A list of saved and premade systems with a map of each: new, edit, rename, delete, play. Load in the setup and the lobby opens it for the match. *Approved by Ihsan from pictures.*
-    - [ ] Follow-up (PD-6): sharing a system as a file or a code; a guest keeping the host's; a small picture of each planet, as in Titans.
+    - [x] Follow-up (PD-6): sharing a system as a code; a small picture of each planet, as in Titans. *PD-7.*
+    - [ ] Follow-up (PD-6): a guest keeping the host's system.
+  - [ ] **PD-7: closer to Titans' system editor** 👁 (Ihsan, 2026-12-31: "Further improving system creation"). The creator opens on a large map: drag planets around their orbits, farther out or over to another planet. + opens a gallery with a picture of every type, your own saved planets and those of all systems. Planets of 2, 3, 4, 6 or 12 equal parts. Names for planets. Select moves, turns and changes what was placed, with Titans' keys. Starts are shown for any number of players. Copy code and Paste code share a system. *Waiting for Ihsan.*
+    - [ ] Follow-up (PD-7): landing zones for some numbers of players only, as Titans' have; equal parts by mirroring as well as by turning.
 
   **Decisions made overnight** (for Ihsan to review):
   - PD-5: platforms can be walked onto over their ramps only, but for the lowest, which is a step high. Starts you place count when there is one for each player; who gets which is drawn. Trees and rocks are scenery as before: units walk through them, buildings clear them.
