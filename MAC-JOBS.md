@@ -9,6 +9,24 @@ the graphics card; jobs 1 to 3 need none and can run side by side.
     mkdir -p /tmp/db && go build -o /tmp/db/sb ./cmd/simbench && go build -o /tmp/db/orb ./cmd/game
     git worktree add /tmp/db/base origin/sim/planet-smashing && (cd /tmp/db/base && go build -o /tmp/db/sb-base ./cmd/simbench)
 
+## NEW, first of all (Jan 1, the radiation does twice the damage and is a sphere now)
+
+Whatever is left of the old jobs 2 to 4 below is out of date: stop it, and skip it, except that job 4 (speed) comes back once the new
+look is in (a commit here will say so). Run these three side by side and push after each. Write to new sections "A", "B" and "C".
+
+    git pull && go build -o /tmp/db/sb ./cmd/simbench
+
+A. The walks, with 720 health and with 3,000:
+
+    ORBITFALL_BURNER_TRIALS=1 go test -timeout 60m -count=1 -run TestBurnerTrials -v ./internal/ai 2>&1 | grep guard > /tmp/db/trials-720.txt &
+    ORBITFALL_BURNER_HEALTH=3000 ORBITFALL_BURNER_TRIALS=1 go test -timeout 60m -count=1 -run TestBurnerTrials -v ./internal/ai 2>&1 | grep guard > /tmp/db/trials-3000.txt; wait
+
+Wanted: all of both files.
+
+B. All tests: the two lines of job 1 below.
+
+C. Matches: the first two lines of job 3 below (40 seeds, old against new).
+
 ## 1. All tests
 
     go vet ./... && gofmt -l cmd internal; go test -count=1 ./... 2>&1 | grep -v "no test files" | tee /tmp/db/tests.txt
