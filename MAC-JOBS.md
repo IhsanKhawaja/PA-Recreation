@@ -62,3 +62,8 @@ Job 1 again too. Job 3 needs no second run if it says "same": tell me if it does
 ## 6. Film first: the second round of film/halley (see FILM-ON-MAC.md there, "Second round")
 
 Then job 4 (speed) and job 1 (tests) on the code of this commit. Job 5 may finish on the code that it runs on.
+
+## 7. Don't wait for the matches to film
+
+The films step frame by frame, so they look the same while the matches run. Please stop only the waiting film queue, start the
+twelve Halley takes right now beside the running matches, and put them in the artifact as soon as they are done. The matches go on as they are.
