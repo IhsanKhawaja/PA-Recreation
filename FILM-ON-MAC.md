@@ -25,7 +25,7 @@ A window of 1280x800 opens and plays by itself. Nobody should move the mouse ove
 The first round looks great. Since then the flights changed a little (a close moon now takes 25 seconds, and asteroids reach each other),
 so please build again and make all twelve takes again, in the same way, and put them in place of the old ones in the same private
 artifact. The "Loading" picture at the start is gone now. Two things: **each file under 4,000,000 bytes**, because I can't fetch larger
-ones (`CRF=21 film/take.sh far7`, and the same for near1 if it is over), and the three stills once more.
+ones. Don't wait for the running matches: the films step frame by frame, so they look the same beside them. (`CRF=21 film/take.sh far7`, and the same for near1 if it is over), and the three stills once more.
 
 ## The takes, most wanted first
 
