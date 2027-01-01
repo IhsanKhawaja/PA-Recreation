@@ -263,8 +263,9 @@ var queueFrames []defFrames
 // pass: holograms are drawn with depth writes off, so they never hide what
 // is behind them.
 func (a *App) drawBuildQueues(alpha float64) {
-	showAll := shiftDown()
-	if len(a.input.sel) == 0 && !showAll {
+	mode := a.settings.Gameplay.BuildPreviews
+	showAll := mode == showAlways || mode == showSelected && shiftDown()
+	if mode == showNever || len(a.input.sel) == 0 && !showAll {
 		return
 	}
 	b := &queueDecals

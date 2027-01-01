@@ -21,6 +21,7 @@ type planetMesh struct {
 	colors   [][]uint8 // per chunk: Go-owned vertex colors the mesh points to
 	material borrowedMaterial
 	metal    []affine // metal spot markers, planet-local cylinder transforms
+	grow     float64  // how many times their size the markers are, to be seen from far away (metalmarks.go); 0 = once
 	taken    []bool   // which of them have something on them (noteTaken)
 
 	terrain   protocol.TerrainData
@@ -85,7 +86,7 @@ func (pm *planetMesh) placeMetal() {
 	for _, c := range pm.terrain.MetalSpots {
 		d := pm.terrain.Cells[c]
 		ground, _, _ := pm.tiles.at(d, c) // the tile center: on the face
-		pm.metal = append(pm.metal, instanceTransform(pad, ground, d, mathx.Vec3{}, 6, 1))
+		pm.metal = append(pm.metal, instanceTransform(pad, ground, d, mathx.Vec3{}, metalPadRadius, 1))
 	}
 }
 
@@ -165,6 +166,9 @@ func (pm *planetMesh) drawMetal(center mathx.Vec3, ur *unitRenderer) {
 		if i < len(pm.taken) && pm.taken[i] {
 			continue
 		}
+		if pm.grow > 1 {
+			m.X, m.Z = m.X.Scale(pm.grow), m.Z.Scale(pm.grow)
+		}
 		m.T = m.T.Add(center)
 		mats = append(mats, toMatrix(m))
 	}
@@ -181,6 +185,9 @@ func (pm *planetMesh) drawMetal(center mathx.Vec3, ur *unitRenderer) {
 		ur.light.setEmissive(0)
 	}
 }
+
+// metalPadRadius is a marker's, in world units.
+const metalPadRadius = 6.0
 
 var metalColor = rl.NewColor(255, 215, 40, 255)
 

@@ -1247,6 +1247,7 @@ of it (enemies' too: it stands there for all to see, unlike their queue). `build
   many holograms are shown, and they never hide what is behind them. A site queued by several selected builders is drawn once.
 - `queueChain` + `queueArc` + `decalBatch.polyline` draw the line builder → each item (sites and
   holograms) as great-circle arcs projected with V1's `projectPoint`, in one decal batch.
+- Settings > Gameplay > Build previews (`GameplaySettings.BuildPreviews`) shows every builder's, the selected ones' or none.
 - No client state: a started build turns into the normal construction visual, and a cancelled one
   disappears, on the next snapshot.
 
@@ -1287,6 +1288,8 @@ V2 order markers and V3 holograms are meant to reuse them.
   aimed at (`iconPick`). The size (`iconSide`, `unitView.iconPx`) depends on the kind of unit, the window and Settings > Gameplay > Icon size, never on the camera. A model up to
   a fifth larger than its icon isn't drawn (`modelTooSmall`). While the model stands out more, the unit keeps the bar over it; after
   that it is the icon's (`iconAlone`). `projectShown` finds the units' places on the screen, also for those who only watch.
+- **Marks on free metal (`metalmarks.go`).** The gold pads on deposits come from 420 units away on, or while something is placed on metal. `growMetal` keeps them
+  at least `metalMarkPx` wide on the screen, at most five times their size. Settings > Gameplay > Metal marks: always, with a builder selected, never.
 
 **Order lines (`orderlines.go`, V2).** Where own units are going, drawn through the surface decals.
 - `orderChain` turns a unit's `OrderQueue` into legs (pure, tested): unit → first destination → second …,
