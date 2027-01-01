@@ -222,6 +222,7 @@ type World struct {
 	nextProjID  protocol.ProjectileID // last projectile ID handed out; own ID space, never reused
 	waves       []shockwave           // shockwaves under way, by ID (shockwave.go)
 	nextWaveID  protocol.WaveID
+	fallouts    []fallout    // radiating ground, by ID (fallout.go)
 	falls       []rocketFall // spent rockets on their way down (rocketfall.go)
 
 	Wrecks    []Wreck                               // sorted by ID (wreck.go, R6)
@@ -399,6 +400,7 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //	updateConstruction build.go     Lane B
 //	updateProjectiles  combat.go    projectiles fly and hit (Phase 2)
 //	  updateWaves      shockwave.go first in it: the shockwaves of big explosions run on
+//	  updateFallouts   fallout.go   after the waves: radiating ground hurts who is on it
 //	updateFalls        rocketfall.go spent rockets come down on whoever is there
 //	updateRams         ram.go       bodies out of their orbits: who loses their engines, who runs into whom
 //	updateBreakers     planetbreak.go a planet with a Worldbreaker on it breaks apart

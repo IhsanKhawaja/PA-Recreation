@@ -165,6 +165,17 @@ type Def struct {
 	// friends too. Zero = none.
 	Blast Blast
 
+	// Fallout is what a death explosion leaves behind (sim/fallout.go). Zero = nothing.
+	Fallout Fallout
+
+	// Trigger marks a bomb on legs that goes off on orders (protocol.CmdDetonate), at what it was told
+	// to attack, and on an attack-move once that is worth its price (sim/fallout.go), never for the
+	// first enemy that happens to come by.
+	Trigger bool
+
+	// RadarSeen is the share of its usual range at which enemy radar finds this one; 0 = all of it.
+	RadarSeen float64
+
 	// Missiles (R8, sim/nuke.go). Ammo marks a def that is a missile: it is made
 	// in a launcher and stays in it, and never stands on the map as a unit. A
 	// launcher is a factory for missiles and holds up to
@@ -303,6 +314,12 @@ type Weapon struct {
 // Radius. It does Damage most of the way, and nothing at the end.
 type Blast struct {
 	Damage, Radius float64
+}
+
+// Fallout is radiation that stays where something blew up: it does Damage per second to
+// everybody within Radius over the ground, friends too, up to the sky, for Seconds.
+type Fallout struct {
+	Damage, Radius, Seconds float64
 }
 
 // Muzzle (C1, sim/combat.go muzzlePos) places a weapon's barrel tip relative
@@ -452,6 +469,7 @@ const (
 	VehicleFlak   protocol.DefID = "tank_flak"
 	VehicleNuke   protocol.DefID = "tank_nuke"
 	BotAdjutant   protocol.DefID = "support_commander"
+	BotBurner     protocol.DefID = "bot_burner"
 
 	// More aircraft, a repair barge and a missile bot (TT-7).
 	AirTransport protocol.DefID = "air_transport"
@@ -752,7 +770,7 @@ var All = []Def{
 		ID: AdvBotFactory, Name: "Advanced Bot Factory", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 18, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, BotMissile, AdvBotMender, BotAdjutant, BotSwarm, BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotMender},
+		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, BotMissile, AdvBotMender, BotAdjutant, BotSwarm, BotBurner, BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotMender},
 		VisionRadius: 110,
 	},
 	{
@@ -1455,6 +1473,22 @@ var All = []Def{
 		SightRange:   60,
 		VisionRadius: 100,
 	},
+	// Not in PA: Ihsan's Drone Burner (2027-01-01), a Manhattan carried by two bots. Health, speed
+	// and the radar are his numbers ("double 360 health", "Speed 12", "20%, very stealthy"); the
+	// price is an eighth more than the Manhattan's, the blast about a fifth stronger and as wide.
+	{
+		ID: BotBurner, Name: "Drone Burner", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "k",
+		Radius: 9, MaxHealth: 720, Speed: 12, TurnRate: turnStd / 2, Accel: 30, ArriveDist: arriveStd, Cost: cost(9000, 0),
+		Weapon:       Weapon{Damage: 10, Range: 30, Reload: 1, ProjectileSpeed: 20, TargetLayers: surface, Splash: 10, SplashRadius: 15, SplashFull: 10, Stomp: true, SelfDestruct: true, Muzzle: Muzzle{Height: 2}},
+		Blast:        Blast{Damage: 40000, Radius: 150},
+		Fallout:      Fallout{Damage: 500, Radius: 150, Seconds: 10},
+		Trigger:      true,
+		RadarSeen:    0.2,
+		RadarRadius:  150,
+		SightRange:   60,
+		VisionRadius: 100,
+	},
 	// Colonel: the commander's right hand, half a titan and half a builder.
 	{
 		ID: BotAdjutant, Name: "Adjutant", Advanced: true, Kind: unit, Layer: land,
@@ -1790,7 +1824,7 @@ func Info(d *Def) protocol.DefInfo {
 		WeaponDamage: d.Weapon.Damage, WeaponSplash: d.Weapon.Splash, WeaponSplashRadius: d.Weapon.SplashRadius, WeaponEnergy: d.Weapon.EnergyPerShot, WeaponHomes: d.Weapon.Homing > 0,
 		SpecialSplash: d.Special.Splash, SpecialRadius: d.Special.SplashRadius, BlastDamage: d.Blast.Damage,
 		Ammo: d.Ammo, Magazine: d.Magazine, Intercept: d.Intercept, Interplanetary: d.Interplanetary,
-		Production: d.Production, Storage: d.Storage, Breaks: d.Breaks, Engine: d.Engine, Announced: d.Announced,
+		Production: d.Production, Storage: d.Storage, Breaks: d.Breaks, Engine: d.Engine, Announced: d.Announced, Trigger: d.Trigger, FalloutDamage: d.Fallout.Damage, FalloutRadius: d.Fallout.Radius, FalloutSeconds: d.Fallout.Seconds, RadarSeen: d.RadarSeen,
 		SecondDamage: d.Second.Damage, SecondDPS: d.Second.DPS(), SecondRange: d.Second.Range, SecondLayers: d.Second.TargetLayers,
 	}
 }
@@ -1977,6 +2011,15 @@ func checkWeapon(d *Def) error {
 	}
 	if b := d.Blast; b.Damage < 0 || (b.Damage > 0) != (b.Radius > 0) {
 		return fmt.Errorf("%s: death explosion %+v needs damage and a radius", d.ID, b)
+	}
+	if f := d.Fallout; f != (Fallout{}) && (f.Damage <= 0 || f.Radius <= 0 || f.Seconds <= 0 || d.Blast.Damage <= 0) {
+		return fmt.Errorf("%s: fallout %+v needs damage, a radius, a time and a death explosion", d.ID, f)
+	}
+	if d.Trigger && (!w.SelfDestruct || d.Blast.Damage <= 0) {
+		return fmt.Errorf("%s: a trigger needs something to set off", d.ID)
+	}
+	if d.RadarSeen < 0 || d.RadarSeen > 1 {
+		return fmt.Errorf("%s: radar finds it at %v of its range", d.ID, d.RadarSeen)
 	}
 	if d.Special != (Weapon{}) {
 		if d.Special.Range <= 0 {

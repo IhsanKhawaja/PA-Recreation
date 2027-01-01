@@ -378,11 +378,12 @@ func (p *Projectile) advance() mathx.Vec3 {
 // updateProjectiles moves every projectile one tick in ID order (C1, see the
 // top of this file). The slice stays sorted by ID.
 func (w *World) updateProjectiles() {
-	if len(w.Projectiles) == 0 && len(w.waves) == 0 {
+	if len(w.Projectiles) == 0 && len(w.waves) == 0 && len(w.fallouts) == 0 {
 		return
 	}
 	w.buildCombatGrid() // units moved and spawned since updateCombat built it
 	w.updateWaves()     // shockwave.go; those that start now move from the next tick on
+	w.updateFallouts()  // fallout.go
 	w.updateIntercepts()
 	keep := w.Projectiles[:0]
 	for _, p := range w.Projectiles {

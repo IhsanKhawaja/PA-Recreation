@@ -590,6 +590,12 @@ func (w *World) updateCombat() {
 			c.target, c.alert = 0, 0
 		} else if f := w.focusTarget(u); f != nil && inRange(u, f) {
 			c.target = f.ID
+		} else if u.Def.Trigger {
+			c.target, c.alert = 0, 0
+			if w.worthIt(u) { // fallout.go
+				u.detonate()
+				continue
+			}
 		} else {
 			scanTick := (w.tick+uint64(u.ID))%ScanInterval == 0
 			lost := false
@@ -674,7 +680,7 @@ func (w *World) focusTarget(u *Unit) *Unit {
 // orders never divert. An engagement already under way is OrderEngage, so
 // it doesn't start another.
 func canEngage(u *Unit) bool {
-	if u.Def.Speed <= 0 || u.Def.SightRange <= 0 || !u.mayFire() {
+	if u.Def.Speed <= 0 || u.Def.SightRange <= 0 || u.Def.Trigger || !u.mayFire() {
 		return false
 	}
 	if len(u.Orders) == 0 {

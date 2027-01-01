@@ -154,7 +154,10 @@ const (
 	// for one of them calls it off. It takes as many finished ones of the player's side as BodyState.Engines says.
 	CmdRam
 
-	CmdLast = CmdRam // the highest kind there is: new kinds go above this line
+	// CmdDetonate sets off Units, own ones with DefInfo.Trigger, where they stand.
+	CmdDetonate
+
+	CmdLast = CmdDetonate // the highest kind there is: new kinds go above this line
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -225,6 +228,7 @@ type Snapshot struct {
 	Players     []PlayerState
 	Projectiles []ProjectileState // shots in flight (hitscan weapons never appear)
 	Waves       []WaveState       // shockwaves of big explosions under way, by ID
+	Fallouts    []FalloutState    // ground that radiates after such an explosion, by ID
 	Falls       []FallState       // spent rockets on their way down, in the order they let go
 
 	// Sandbox: CmdSandbox works in this match. Alliances: CmdAlly does.
@@ -429,6 +433,22 @@ type WaveState struct {
 	Front float64    // how far out it is, along the ground
 	Reach float64    // where it ends
 	Force float64    // the share of its damage it still does at Front, 1 to 0
+}
+
+// FalloutState is the radiation an explosion left: a column over a circle on the ground that
+// hurts everybody in it, its owner's side too. Everybody sees it. It opens with the explosion's wave, whose ID it
+// has, and hurts from Opens ticks on until it ends. One missing from the next snapshot is over.
+type FalloutState struct {
+	ID     WaveID
+	From   DefID // what blew up
+	Owner  PlayerID
+	Body   BodyID
+	Pos    mathx.Vec3 // planet-local: where it blew up
+	Radius float64    // along the ground
+	Damage float64    // per second
+	Age    int        // ticks since the explosion
+	Opens  int        // ticks until the wave has run over all of it
+	Ends   int        // ticks until it is over
 }
 
 // FallState is the spent rocket of an Orbital Launcher on its way down. It hurts the units within
@@ -975,4 +995,10 @@ type DefInfo struct {
 	Interplanetary bool // a missile that flies to other bodies, and only to those
 
 	Announced bool // every player sees it wherever it stands, from the moment its site is marked out
+
+	Trigger        bool    // it goes off on CmdDetonate
+	FalloutDamage  float64 // per second, of the radiation its death explosion leaves (FalloutState); 0 = none
+	FalloutRadius  float64
+	FalloutSeconds float64
+	RadarSeen      float64 // the share of its range at which enemy radar finds it; 0 = all of it
 }

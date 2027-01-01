@@ -1610,6 +1610,14 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		},
 		pair(box(colDark, v(0.44, 0.72, 0.2), v(0.1, 0.36, 0.14))),
 	),
+	"bot_burner": cat(
+		legs(box(colDark, v(0.2, 0.3, 0.6), v(0.2, 0.6, 0.3))),
+		[]modelPart{
+			box(colDark, v(0, 0.8, 0.6), v(0.7, 0.5, 0.4)),
+			box(colDark, v(0, 0.8, -0.6), v(0.7, 0.5, 0.4)),
+			cyl(colGrey, v(0, 0.8, -0.6), 0.3, 1.2).rotated(90, 0, 0),
+		},
+	),
 	"support_commander": cat(
 		legs(box(colDark, v(0.34, 0.37, 0), v(0.3, 0.74, 0.42))),
 		[]modelPart{

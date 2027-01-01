@@ -101,7 +101,8 @@ func (w *World) explodeUnit(u *Unit) {
 	if u.Layer == protocol.LayerOrbital {
 		s.layers = protocol.MaskOf(protocol.LayerOrbital)
 	}
-	w.explode(s, false)
+	w.explode(s, u.Def.Fallout.Damage > 0) // nobody misses a beam up into the sky
+	w.radiate(u)                           // fallout.go
 }
 
 // waveDist is how far a wave from at has to run to t's hit sphere: the way over
