@@ -150,7 +150,7 @@ func (a *App) drawLanding(alpha float64) {
 	zones := landingZones(a.curr.Landing, localPlayer)
 	choosing := a.curr.Landing.Stage == protocol.LandingChoice
 	for _, z := range a.curr.Landing.Zones { // the player's, and the allies'; an onlooker's are everybody's
-		own := z.Player == localPlayer || onlooker
+		own := z.Player == localPlayer && z.Seat == localSeat || onlooker
 		if z.Body != a.focus || !choosing && !z.Chosen {
 			continue
 		}
@@ -165,7 +165,9 @@ func (a *App) drawLanding(alpha float64) {
 			if !own {
 				ring.A = 150
 			}
-			b.ring(surf, origin, z.Center, z.Radius, w, decalMaxPoints, ring)
+			if z.Seat == 0 || own { // an army's are one and the same place
+				b.ring(surf, origin, z.Center, z.Radius, w, decalMaxPoints, ring)
+			}
 		}
 		if !own && !z.Chosen {
 			continue // only offered to them
@@ -326,8 +328,11 @@ func (a *App) drawLandingNames() {
 	cam := a.camera3D()
 	eye := mvec(cam.Position).Sub(a.bodyPos(a.focus, 1))
 	for _, z := range a.curr.Landing.Zones {
-		own := z.Player == localPlayer && !watching
-		if z.Body != a.focus || own && (!hasAllies(&a.curr) || a.curr.Landing.Stage == protocol.LandingDrop) || a.curr.Landing.Stage != protocol.LandingChoice && !z.Chosen {
+		own := z.Player == localPlayer && z.Seat == localSeat && !watching
+		if !own && !z.Chosen && (z.Player == localPlayer || z.Seat > 0) { // one name over the place is enough
+			continue
+		}
+		if z.Body != a.focus || own && (!hasMates(&a.curr) || a.curr.Landing.Stage == protocol.LandingDrop) || a.curr.Landing.Stage != protocol.LandingChoice && !z.Chosen {
 			continue
 		}
 		at := z.Spot
@@ -338,7 +343,7 @@ func (a *App) drawLandingNames() {
 			continue
 		}
 		p := rl.Vector2Scale(rl.GetWorldToScreen(vec(at.Add(a.bodyPos(a.focus, 1))), cam), float32(1/zoom))
-		name, col := playerName(z.Player), teamColors[int(z.Player)%len(teamColors)]
+		name, col := personName(z.Player, z.Seat), teamColors[int(z.Player)%len(teamColors)]
 		if own && playerNames[z.Player] == "" {
 			name = "You"
 		}

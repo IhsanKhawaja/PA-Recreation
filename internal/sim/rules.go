@@ -9,7 +9,8 @@ import "github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 //     half as much again. If no enemy did it (somebody gave up, or their own
 //     blast got them), it goes to the enemy who last damaged anything of theirs.
 //     Whoever is out by then gets nothing, and allies earn nothing from each other.
-//   - Sudden death (Config.SuddenDeath): a team is out in the tick in which one
+//     A shared army (shared.go) has to lose its last one.
+//   - Sudden death (Config.SuddenDeath): a team, or a shared army, is out in the tick in which one
 //     of its commanders dies. Nobody destroyed the others' commanders, so their
 //     bounties go to whoever last damaged something of theirs.
 
@@ -26,7 +27,7 @@ func (w *World) noteFoe(owner, by protocol.PlayerID) {
 // time updateGameOver asks.
 func (w *World) noteSlayer(u *Unit) {
 	if w.cfg.Bounty > 0 {
-		if p := w.player(u.Owner); p != nil && p.Commander == u.ID {
+		if p := w.player(u.Owner); p != nil && p.rules(u.ID) {
 			p.slayer = u.combat.killedBy
 		}
 	}

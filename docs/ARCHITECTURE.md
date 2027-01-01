@@ -1855,6 +1855,20 @@ Lifting the fog only changes what one's own computer shows (`fogView.SeeAll`).
 finds the defs by what they do. `Config.Without` locks them for every player, like the war does (`Config.Tech`), the computers are told with `ai.Player.Without`,
 and the client takes its catalog from `fogView.Own`, so that no menu shows them.
 
+### Shared armies (`sim/shared.go`, `netplay/shared.go`, `netmatch/shared.go`, `client/shared.go`)
+
+The people of a team play one army together, as Titans' lobby offers it. To the simulation that army is one player with several commanders
+(`Config.Commanders`, `Player.kings`): one storage and one income, and it is out when the last of its commanders is gone. Everybody lands a
+commander of their own in the army's zones (`LandingZone.Seat`, and the seat in `CmdLand.Target`). Each brings the metal a match starts
+with, and the home planet has metal for the people rather than for the armies (`Config.people`). Sudden death takes the army with its first commander, a bounty is for its last.
+
+Online everybody keeps an ID of their own, `netplay.Player.ID`, for turns, hashes, chat and coming back; `netplay.Player.Army` says whose army they
+play (`ArmyOf`, `SeatOf`, `Armies`). Only `netmatch.Game.orders` knows both: it turns a person's order into the army's. When one of several leaves,
+nothing happens to the army; the last one's leaving gives it up.
+
+In the client `localPlayer` is the army, `localPerson` who sits here and `localSeat` their commander, where F1 and the match begin. `GameSetup.Shared` has
+a bit for each team, set by "Share army" on its card in the lobby, where only people are in it. Computers have armies of their own, as in Titans.
+
 ### Chat and pings (`client/chat.go`, `client/ping.go`, `netplay.Say`, NET-3)
 
 Neither is an order: they go beside the turns, so they never touch the simulation. `Client.Say` sends a `Say` to the

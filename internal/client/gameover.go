@@ -64,6 +64,14 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 		won, lost = "Your team won: "+strings.ToLower(won[:1])+won[1:], "Your team lost its commanders"
 	}
 	own := "Your commander was destroyed"
+	if p, _ := findPlayer(s, me); len(p.Commanders) > 1 { // shared.go
+		if own = "Your army's last commander was destroyed"; kingsLeft(&p) > 0 {
+			own = "Sudden death: your army lost a commander"
+		}
+		if !alliesOf(&s, me) {
+			lost = own
+		}
+	}
 	if sudden := suddenEnd(&s, me); sudden != "" {
 		own, lost = sudden, sudden
 	}

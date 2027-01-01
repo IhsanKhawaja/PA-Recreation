@@ -60,6 +60,8 @@ type GameSetup struct {
 	Rules  int             // index into matchRules: bounties, sudden death (rules.go)
 	Limit  int             // index into defs.Limits: what nobody can build
 
+	Shared uint64 // the teams that have one army together, a bit for each: bit 1 is team 1's (shared.go); only with other people
+
 	TeamCount int // how many teams the setup screen shows, those without players too
 
 	Design   *planetspec.System // a system from the designer or a premade one, or nil (PD-2); never changed once it is here
@@ -340,7 +342,7 @@ const matchDropdowns = 6
 func (u *setupUI) order(st *GameSetup) []int {
 	all := []int{suSystem, suDesign, suPlanets, suSize, suSeed, suRandom, suMetal, suAttack, suRules, suLimit, suStarts, suLand, suAlone, suTwo, suAddTeam}
 	for t := 1; t <= st.TeamCount; t++ {
-		all = append(all, suCard(t, cardPerson), suCard(t, cardAI), suCard(t, cardRemove))
+		all = append(all, suCard(t, cardPerson), suCard(t, cardAI), suCard(t, cardShare), suCard(t, cardRemove))
 		for _, i := range st.members(&u.teams.seats, t) {
 			for w := range rowWidgets {
 				all = append(all, suRow(i, w))

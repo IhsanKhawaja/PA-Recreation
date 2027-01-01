@@ -18,7 +18,7 @@ import (
 )
 
 // Version is the language two copies of the game speak. Both need the same.
-const Version = 48
+const Version = 49
 
 // MaxPlayers is how many can play in a match.
 const MaxPlayers = 8
@@ -163,6 +163,10 @@ type Player struct {
 	Name string
 	AI   bool
 	Slot int // of the lobby
+
+	// Army is the player of the match whose army they play, in which several share one
+	// (shared.go); 0 = nobody does, and it is ID.
+	Army protocol.PlayerID `json:",omitempty"`
 
 	Member int    `json:",omitempty"` // Slot.Member
 	Key    []byte `json:",omitempty"` // the public one that they come back with (back.go)

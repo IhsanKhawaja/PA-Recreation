@@ -27,9 +27,10 @@ func noteKinds(st GameSetup, players []netplay.Player) {
 	computer := func(slot int) string { return aiLevels[st.Levels[slot]].name + " AI" }
 	if len(players) > 0 {
 		for _, p := range players {
-			playerKinds[p.ID] = ""
+			id := netplay.ArmyOf(players, p.ID)
+			playerKinds[id] = ""
 			if p.AI && p.Slot >= 0 && p.Slot < MaxSlots {
-				playerKinds[p.ID] = computer(p.Slot)
+				playerKinds[id] = computer(p.Slot)
 			}
 		}
 		return
@@ -72,6 +73,9 @@ func playerBoxes(dst []playerBox, s *protocol.Snapshot, me protocol.PlayerID) []
 			if strings.HasPrefix(b.name, "AI ") {
 				b.note = strings.TrimSuffix(b.note, " AI")
 			}
+		}
+		if n := kingsLeft(p); n > 0 {
+			b.note = fmt.Sprintf("%d %s", n, plural(n, "commander"))
 		}
 		if n := bountyText(p.Bounty); n != "" {
 			b.note = strings.TrimSpace(b.note + "  " + n)

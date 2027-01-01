@@ -172,7 +172,8 @@ func (a *App) returnToMenu() {
 		return
 	}
 	a.leaveOnline()
-	localPlayer, playerNames = 1, nil
+	nameOthers(nil)
+	whoIs(1)
 	lesson, inWar := a.tut.on, a.war.match != nil && !watching
 	if lesson {
 		a.parkLesson()

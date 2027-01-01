@@ -210,8 +210,8 @@ func (a *App) useSaved(m *savedMatch, key int) {
 // watch begins to show m, which is r and began as st.
 func (a *App) watch(r *recording, st GameSetup, m *savedMatch, other bool) {
 	s, td := a.cfg.Replay(st, m.Players)
-	localPlayer = m.You
 	nameOthers(m.Players)
+	whoIs(m.You)
 	p := newReplay(s, r)
 	p.setup, p.players = st, m.Players
 	if other {

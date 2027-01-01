@@ -221,7 +221,7 @@ func TestLobbyCards(t *testing.T) {
 	for range MaxSlots {
 		click(c.ai[2].R)
 	}
-	if c.seats.count() != MaxSlots || c.seatID(3) != 0 || c.seatID(4) != 4 {
+	if c.seats.count() != MaxSlots || c.seatID(&st, 3) != 0 || c.seatID(&st, 4) != 4 {
 		t.Errorf("full: %v", c.seats)
 	}
 	if act := click(u.start.R); act != maStart {

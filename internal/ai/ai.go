@@ -649,8 +649,10 @@ func (p *Player) observe(s protocol.Snapshot) {
 		}
 		switch {
 		case u.Def == defs.Commander:
-			commander = u
-			p.kingPos, p.kingLeft = u.Pos, u.Health/u.MaxHealth
+			if commander == nil { // the first of them, if it has several (sim/shared.go)
+				commander = u
+				p.kingPos, p.kingLeft = u.Pos, u.Health/u.MaxHealth
+			}
 			p.sortBuilder(u)
 		case d.Kind == protocol.DefStructure:
 			if dps > 0 {

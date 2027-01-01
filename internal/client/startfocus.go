@@ -5,8 +5,13 @@ import (
 )
 
 // findCommander returns player's commander (the lowest ID if there are
-// several) in s. G13.
+// several, but this player's own in a shared army while there is one) in s. G13.
 func findCommander(s protocol.Snapshot, player protocol.PlayerID) (protocol.UnitState, bool) {
+	if p, ok := findPlayer(s, player); ok && player == localPlayer && localSeat < len(p.Commanders) {
+		if u := unitWith(s.Units, p.Commanders[localSeat]); u != nil && u.Body != 0 {
+			return *u, true
+		}
+	}
 	for _, u := range s.Units {
 		if u.Owner == player && u.Def == commanderDef && u.Body != 0 {
 			return u, true
