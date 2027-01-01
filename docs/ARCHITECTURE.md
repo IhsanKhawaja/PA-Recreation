@@ -601,11 +601,15 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       goes around a small moon. What turns up behind the front has missed it. A unit it kills can start its own wave.
       Waves are hashed, and are in the snapshot (`Waves`) for everybody (missiles) or for the owner's team, who sees the
       spot and whoever is hurt. The client draws them from there (`client/shockwave.go`), so they stand where the damage is.
-    - **Fallout (`fallout.go`):** a `Def.Fallout` stays where its unit blew up: a column over a circle, from the ground through
-      the sky, whose edge is where the damage ends, without a falloff. It opens with the explosion's wave, whose ID it has, and then hurts
+    - **Fallout (`fallout.go`):** a `Def.Fallout` stays where its unit blew up: a sphere around that place, whose
+      edge is where the damage ends, without a falloff. It opens with the explosion's wave, whose ID it has, and then hurts
       everybody in it twice a second, friends and buildings too (`updateFallouts`, right after the waves). It is hashed and in everybody's
       snapshot (`Fallouts`), and so is the wave of such an explosion. `Def.Trigger` marks a bomb that goes off on `CmdDetonate`, at what it
       was told to attack, or on an attack-move where that is worth it (`worthIt`); idle it never picks a target.
+      The client draws it as a small sun (`client/fallout.go`), from the snapshot alone: a darker picture, shadows away from it (High, from a
+      copy of the depth, `lookPost.seeDepth`), the glow around it, the line where it cuts the ground, the beam, and the ball, whose shader
+      adds up the light along the way the eye looks. It is also a lamp with a softness (`lamp.soft`), which falls off with the square of the
+      distance, lights the sea too, and makes what stands before it dark with bright edges.
     - **Hitscan** weapons trace the straight line from the muzzle to the target's hit center at once,
       with the same first-enemy rule.
     Units under construction can be hit.

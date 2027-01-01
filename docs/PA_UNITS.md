@@ -703,12 +703,12 @@ Read on palobby.com, 2026-12-29 (Sentry Gun: 2026-12-14).
 | Shroud | `tank_jammer` | Nyx | 500 | 1,000 | 10 | the same within 75, 700 energy a second; radar 260 | |
 | Thresher | `tank_flak` | Storm | 750 | 400 | 10 | 60 a second at aircraft, range 100; splash 10, full within 40, to 80 | shells fly at 250 instead of 100 and burst beside their target |
 | Reckoner | `tank_nuke` | Manhattan | 8,000 | 15,000 | 10 | goes off within 40 of an enemy, or when destroyed: a shockwave of 33,000 to 150, friends too; radar 150 | not amphibious |
-| Drone Burner | `bot_burner` | not in PA | 9,000 | 720 | 12 | goes off on order, at its target, or when destroyed: a shockwave of 40,000 to 150, then radiation of 500 every half second in the same circle for 10 s, friends too; enemy radar finds it at 20% of its range | Ihsan's own unit, 2027-01-01, see below |
+| Drone Burner | `bot_burner` | not in PA | 9,000 | 720 | 12 | goes off on order, at its target, or when destroyed: a shockwave of 40,000 to 150, then a small sun as big as that for 10 s, which does 1,000 every half second to whoever is in it, friends and aircraft too; enemy radar finds it at 20% of its range | Ihsan's own unit, 2027-01-01, see below |
 | Adjutant | `support_commander` | Colonel | 6,000 | 8,000 | 12 | 400 a second with splash at land, sea and air, range 100; builds at 80 within 45 | not amphibious; no orbital or titan jobs |
 
 The **Drone Burner** is two bots with one bomb, asked for by Ihsan: like the Manhattan, "but faster, more damage, less health",
 "slightly more expensive". His numbers: health ("double 360 health", 360 being the Mauler's), speed ("Speed 12") and the radar
-("20%, very stealthy"; sight finds it as usual) and the radiation ("500 damage every half second for 10 seconds"). Claude's, next to the Manhattan's 8,000 metal and
+("20%, very stealthy"; sight finds it as usual) and the radiation ("500 damage every half second for 10 seconds", then "like a mini blue sun [...] in a sphere" and "up the damage double"). Claude's, next to the Manhattan's 8,000 metal and
 33,000 to 150: 9,000 metal and 40,000 to 150. On an attack-move it goes off once what it would take is worth its price
 and its own side's losses, or a commander is there. Idle or only moving, it never goes off by itself.
 
@@ -816,7 +816,7 @@ button. Batteries stop an IPBM over the planet it leaves and over the one it com
 | Commander main gun (2026-12-28) | PA's value: **160 DPS, range 100** (was 80 since 2026-12-04, PA's damage per shot) |
 | Commander's build menu (2026-12-28) | PA's **teleporter** is on it, click only |
 | Death explosions (2026-12-28) | They **hurt their own side too**, on purpose unlike PA |
-| Radiation (2027-01-01) | The Drone Burner's blast leaves a circle that hurts everybody in it, friends, buildings and aircraft above too, by the same amount up to its edge |
+| Radiation (2027-01-01) | The Drone Burner's blast leaves a sphere of light that hurts everybody in it, friends, buildings and aircraft too, by the same amount up to its edge; what flies over it is safe |
 | Big explosions (2026-12-29) | Nukes, dying commanders, titans, Reckoners and gas rigs send out a **shockwave** that does the damage as it passes: nearly all of it to 85% of the way, then steeply down to nothing. PA's hurt everybody at once |
 | Nukes (2026-12-29) | Both missiles reach **10% farther** than PA's: 165 |
 | Landing phase (2026-12-28, 2026-12-31) | Everybody sees their own zones and, as in PA, **their allies'** with where they land. Enemies' zones stay unknown: rivals have to be found |
