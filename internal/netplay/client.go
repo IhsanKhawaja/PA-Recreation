@@ -66,8 +66,8 @@ type Client struct {
 	replay   bool         // with all of the match's turns: what it orders now came back long ago
 	rewound  bool         // and hasn't begun with that
 	watching bool
-	beaten   uint16
-	ends     uint16
+	beaten   uint64
+	ends     uint64
 
 	// Watching (watch.go).
 	live  uint64 // the match's last turn
