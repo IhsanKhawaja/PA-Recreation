@@ -1058,4 +1058,4 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 How the belt and its asteroids look, in the system, on the small map, close up and on their way in (`client/belt*.go`, `arrive.go`, `lookgen/asteroid.go`).
   - [x] 👁 A choice of 3, 5 or 8 asteroids in match setup and lobby, a Belt page in the creator, belts far out in the galactic war.
   - [x] 👁 Two planets on one path in opposite directions, in the creator and as the ready-made system Collision Course (`planetspec/against.go`).
-  - [ ] Follow-up: `App.beltRings` and `App.comesIn` take the belt and the time from the match, once the rules for both are in the sim.
+  - [ ] Follow-up: look at all of it once on a real graphics card.

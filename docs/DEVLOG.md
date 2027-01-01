@@ -2825,6 +2825,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
   - Match setup and lobby: none, 3, 5 or 8 asteroids in a new system. None is what it was before, to the last bit. In the galactic war every third system with several planets has a belt from the third step on.
   - The creator: a Belt page with how many, where, when and how large, and how many engines one takes; the belt can be dragged on the map. Each planet has a number of engines that can move it, 0 for nothing can.
   - Two planets on one path: **Meets 2** in the creator's System page puts a planet on another's orbit, the other way around. The map and the status line say when they hit. **Collision Course** is a ready-made system in which that is after 14:57. Everywhere else planets that would touch are still refused.
+- **Joined with the rules:** asteroids of a match come out of the belt that is drawn. Another thread's helper had built a creator page for belts too; this one stayed, with the systems list and a fix for a second sun behind the map from the other.
+- **Pictures:** `docs/screenshots/belt-*.jpg`, `collision-*.jpg` (`-demo-menu setup-belt`, `designer-belt`, `designer-path`, `setup-path`; `-demo-belt`, `-demo-comes`)
 - **What went wrong:** the first asteroids were far darker than the rocks beside them. The test for numbers that could round differently on another computer found four in the new code.
 - **Guesses:** in `ASKS.md`.
 - **Not known:** how it looks and how fast it is on a real graphics card.
