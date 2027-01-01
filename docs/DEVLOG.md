@@ -2905,3 +2905,12 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What was built:** 1,000 health instead of 720. Its explosion runs at 360 instead of 120 (`Blast.Speed`), so blast and sun are fully open after 0.45 seconds instead of 1.25. Its light is drawn in the frame of the body it is on, so that it stays in its place on a moon that engines turn.
 - **What the tests say about it:** 20 walks each into a lightly guarded base: alone it arrives 0 times, behind an army 4, beside one 8 (720 health: 0, 3, 6). A usual guard stops it every time.
 - **How I steered / corrected the agent:** Ihsan: "for the drone burner make it make it's explosion grow thrice as fast, then merge it with 1000 hp."
+
+## 2027-01-01 12:45 — Version 0.7.0 is out
+- **Session/branch:** docs/downloads-0.7.0 (cloud thread)
+- **What was built:** The downloads of 0.7.0 for Mac, Windows and Linux, from 6abf114, and their links in the README.
+- **What worked:** The release run went through on the first try, in 18 minutes. All three systems played the same match to the bit. The public files have the checksums of the build, and the tag and the release text are right. Before the run: all tests, and 40 matches between computers that all ended.
+- **The crash with 768 or more units in view:** the same battle of 4,000 units with the race detector, 0.6.0 beside 0.7.0. 0.6.0 reports the shared map in `client/walker.go`; 0.7.0 reports nothing, with 1,957 units in view. Smaller battles and views below 768 had shown nothing in either, so a check of this needs `-fog=false` and a count of the units in view.
+- **What went wrong:** Nothing in the build. The agent can start the run but not put the text on the draft, so Ihsan pasted it before publishing.
+- **Not known:** whether this download opens on a Mac with Apple silicon; GitHub tried it on Intel. The last changes to the flights of moons and to the Drone Burner's explosion aren't timed on a real graphics card. Nobody had played the new things by hand when it came out.
+- **How I steered / corrected the agent:** Ihsan: "Get 0.7.0 ready". Ihsan published the release.
