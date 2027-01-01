@@ -2677,3 +2677,22 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The first version drew the arrows before the panels as well, and the shade around the panels dimmed them.
 - **Not known:** the speed on a real graphics card; the shader reads the texture as often as before. The tutorial's marks over places on the ground can still lie over a panel: left alone, since there they are the instruction. From orbit the clouds use a pattern of their own, in which no mirror image could be seen, so it is unchanged.
 - **How I steered / corrected the agent:** Ihsan: "Fix both".
+
+## 2026-12-31 23:00 — The system creator, closer to Titans' system editor
+- **Session/branch:** client/system-creator-2 (cloud thread)
+- **What was there:** every tool, but the system itself was a small drawing in a corner, in which nothing could be moved. + always added the same moon. Nothing that was placed could be picked up again, no planet had a name, and a system couldn't be given to somebody else.
+- **What Titans does:** from players' guides, posts of its makers and its community's wiki, since I can't run it. It opens on the whole system, planets are dragged around in it, new ones come from a list of templates and of one's own, a planet can be made symmetrical, and the terrain editor has keys for turning, sizing and raising what is selected.
+- **What was built:**
+  - A large map, to scale around the sun. Drag a planet around its orbit, farther out, or over to another planet to circle that. The wheel and a double click look closer. Only moons are drawn farther out than they are, or they would be dots.
+  - A gallery behind +: one of each type, your own saved planets, and those of every system, each with its picture. The pictures are made by the same code as the match's planets.
+  - Planets of 2, 3, 4, 6 or 12 equal parts (**Land > Symmetry**): ground, metal and starts are the same in each, to the last cell.
+  - **Select** on the Place page: drag, turn, resize, raise, restyle, copy or delete what was placed, in all equal parts at once.
+  - Names for planets, which a match uses in place of "planet 2". Water depth. Where the starts are, for 2 to 8 players. Random system. Copy.
+  - **Copy code** and **Paste code**: a system as a line of text.
+- **Old systems stay the same** to the last bit: their hashes are compared with those of main in a test, and files are only written in the new version when something new is used. Older copies of the game say that such a file is from a newer one.
+- **Checked:** see the pull request for the matches. Every control was also used by hand in the running game, with a real mouse and keyboard driven by a script.
+- **What went wrong:** the tests were happy and the first try by hand was not. The gallery closed on the very click that opened it, the name of a planet couldn't be typed on a system with few planets, shadows of trees hung in the sky behind the map, and dropping a planet near another pushed the other one away. All four are fixed, the last three with tests where one is possible.
+- **Choices of mine, for Ihsan to look at:** parts are turned onto each other instead of mirrored; sharing is by code, without a server; no settings for engines on planets, since planet smashing isn't decided.
+- **Not known:** how it looks and feels on a real graphics card and on the Mac. Titans' landing zones for certain numbers of players only aren't there.
+- **Pictures:** `docs/screenshots/system-creator-2-*.jpg` (`-demo-menu designer-map`, `designer-gallery`, `designer-select`, `designer-metal`)
+- **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] Further improving system creation."

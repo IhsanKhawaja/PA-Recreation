@@ -401,6 +401,8 @@ func (a *App) textFocus() bool {
 // too close together), "designer-islands" (a planet that is refused),
 // "designer-orbits", "-hills", "-climate" (pages) and "-gas" (its second body)
 // for a system around a gas giant, "designer-ten", "-ten-orbits" and "-ten-around" for one with ten bodies,
+// "designer-map", "-map-ten", "-hand" (a planet about to be put down) and "-gallery" for the large map,
+// "designer-parts", "-metal" and "-select" for a planet of four equal parts,
 // "designer-small", "systems" and "systems-premade" (the list of them), "designer-unsaved" (the question before changes are
 // dropped) or "setup-designed" (the setup screen with a designed system).
 func (m *mainMenu) demoDesign(demo string) {
