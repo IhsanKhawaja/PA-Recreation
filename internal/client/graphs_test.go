@@ -1,6 +1,7 @@
 package client
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -192,5 +193,17 @@ func TestGraphsOfALeftMatch(t *testing.T) {
 	}
 	if a.curr.Tick = 500; !a.graphsOffered() {
 		t.Error("not at the end either")
+	}
+}
+
+// With many players only some lines get a number beside them, one's own among them.
+func TestLeadingLines(t *testing.T) {
+	v := []float64{3, 9, math.Inf(1), 0, 7, 7}
+	of := func(i int) float64 { return v[i] }
+	if got := leading(len(v), 8, of); len(got) != len(v) {
+		t.Errorf("all have room, and %v get one", got)
+	}
+	if got := leading(len(v), 3, of); !slices.Equal(got, []int{1, 2, 4}) {
+		t.Errorf("%v", got)
 	}
 }
