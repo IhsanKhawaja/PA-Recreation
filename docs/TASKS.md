@@ -1034,3 +1034,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 🔒 The simulation of 10,000 takes about two fifths of the time, with the same matches (`sim/touch.go`, `sim/spots.go`, `sim/nav/shared.go`, `combatGrid` in `sim/combat.go`). `-horde bombs` and `simbench -horde bombs` stage it.
 - **Faults seen while filming** (Ihsan, 2026-12-31: "Fix both").
   - [x] 👁 Clouds on High without a mirror image, and pings and the war's target names under the panels (DEVLOG, 2026-12-31 20:10). Approved Dec 31.
+- **More of Titans: the war as a run across a galaxy** (Ihsan, 2026-12-31: "making the war a galactic rogue like thing similar to PAT").
+  - [x] 👁 The galactic war: map, technologies, leaders, loadouts, its battles and its file (`internal/galaxy`, `warmatch/battle.go`, `client/galaxy*.go`). The seven matches stay.
+  - [ ] Follow-up: nobody has played a war by hand yet. Look at the length of battles, at Relentless and Absurd near the start, and at which technologies nobody takes.
+  - [ ] Follow-up, later and only on Ihsan's word: sides with units of their own (commander types and factions).

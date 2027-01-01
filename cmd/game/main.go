@@ -310,6 +310,8 @@ func main() {
 	}
 	if *demoWar > 0 {
 		view, terrain = demoWarMatch(*fog) // war.go
+	} else if *demoFight > 0 {
+		view, terrain = demoFightMatch(*fog)
 	}
 	if *demoGraphs != "" {
 		view = playedOut(world, terrain) // demographs.go

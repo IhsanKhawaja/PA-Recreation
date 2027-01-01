@@ -43,7 +43,8 @@ imports raylib, the client or the AI.
 | `internal/netmatch` | Plays a `netplay` match with the real sim and AI, and `Check`, which tells different versions of the game apart. | netplay, sim, ai, defs |
 | `internal/lessons` | The matches the tutorial is played in: a `sim.World` with something already on it and a script for the opponent. | sim, defs, protocol |
 | `internal/war` | The war for one player as plain data: its seven matches (`missions.go`), the upgrades, the levels, what is won so far and its file (`progress.go`). A match follows entirely from its `Plan`. | planetspec |
-| `internal/warmatch` | Makes a match of the war: a `sim.World` with who can build what (`Config.Tech`), what stands there at the start, and a script for holding out, marked buildings and the silo's clock. `cmd/warbench` plays them without a window. | war, sim, ai, defs, protocol |
+| `internal/galaxy` | The galactic war as plain data: the map of stars and who holds it (`galaxy.go`), a run and its rules (`war.go`), technologies and loadouts (`techs.go`), a battle (`battle.go`) and the file `galaxy.json` (`file.go`). | planetspec |
+| `internal/warmatch` | Makes a match of the war: a `sim.World` with who can build what (`Config.Tech`), what stands there at the start, and a script for holding out, marked buildings and the silo's clock. `battle.go` makes the galactic war's battles. `cmd/warbench` plays both without a window. | war, galaxy, sim, ai, defs, protocol |
 | `internal/meet` | The meeting point: join codes, introductions, and passing encrypted bytes on. Standard library only, with a small WebSocket of its own. | none |
 | `internal/nostr` | Short messages through public Nostr relays, several at once, with its own Schnorr signatures. `nostrtest` is a pretend relay. | meet (its WebSocket) |
 | `internal/connect` | A connection between two players' games, by join code (public relays, or a meeting point) or by address, always TLS 1.3. | nostr, meet, Pion (ice, sctp) |
@@ -1894,6 +1895,26 @@ The lines of `drawInfo` (what is under the cursor, who is idle) are under the ro
 - **Menus don't pause** a match with others. Pausing is an order to the host (`Pause`), and anybody can end it.
 - **For recordings and tests:** `-online-demo "Ann host 2"` and `"Bo join 127.0.0.1"` get copies of the game into a match by themselves (`"Ann host 2 allies 5"`: together against five computers) (`demoonline.go`), `-online-leave` takes one out again. `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
   `-online-record` picks the ticks to save. A frame of the match has the same name on every computer (`m000123.png`), so two recordings fit together.
+
+## The galactic war (`internal/galaxy`, `warmatch/battle.go`, `client/galaxy*.go`)
+
+A run for one player after Titans' Galactic War; the seven matches of `internal/war` are a war of their own, with a file of their own.
+
+- **The map (`chart`)** follows from seed, size, level and the player's side. Stars are scattered so that none is close to another and linked with their
+  neighbors (the relative neighborhood graph, which leaves none out, and some links more). The start is at the left rim. `leaders` tries 400 places for the
+  three leaders and takes the ones far from the start and each other, with about as much around each. Every other star goes to the side whose leader is the
+  fewest links away. Each has a `planetspec` system, which is written out in the file, so that a change to the generator never changes a war under way.
+- **A run (`War`)**: `Go` to a free star, or `Battle` for a held one and `End` with its result. Either way `find` takes the star and `deal`s an `Offer` of three
+  technologies, from which one is taken (`Take`, with the place to clear when all are full) or none (`Leave`). Offers follow from seed, star and what the player has,
+  so that loading the file again changes nothing. With a leader goes the rest of the side. `End` counts a battle only if it is the one that `Battle` gives now (`Key`), so none counts twice.
+- **Technology**: what `opens` some buildings, and what makes things better (`battleBoosts`, `sim.Boost`). Whatever no technology opens can always be built: metal, energy, basic towers, radar,
+  teleporters, a Skylance. The enemy starts on the player's planet, so no battle needs anything more to be won. A complete factory takes the place of its basic one.
+- **A battle (`galaxy.Battle`)** holds everything it follows from and is part of `GameSetup`, so that saved matches and recordings play it again without the war.
+  `NewBattle` tries other seeds for starts that everybody can play from, and at last another world. The player is 1, then come the enemies, then the allies.
+- **The client**: `galaxyscreen.go` is state and input on rectangles (tests play it without a window), `galaxydraw.go` the picture, `galaxysigns.go` the signs of the technologies and the states for
+  `-demo-menu galaxy`, `galaxy-new`, `-offer`, `-full`, `-won`, `-lost` and `-uber`. `galaxy.go` keeps the file, starts battles and notes their end. In a battle the players have the colors and names of
+  their sides (`battleColors`). The 3D scene isn't drawn behind the map.
+- `cmd/warbench -galaxy 1,2,3 -level 1 -look 15` plays whole wars with a computer that gives orders every 15 seconds.
 
 ## The tutorial (`internal/lessons`, `client/tutorial*.go`, `cmd/game/tutorial.go`)
 

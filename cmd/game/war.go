@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/galaxy"
@@ -15,8 +16,9 @@ import (
 // The matches of the war for one player.
 
 var (
-	demoWar  = flag.Int("demo-war", 0, "start in this match of the war, 1 to 7, without its menu and without counting for it")
-	demoPick = flag.Int("demo-war-pick", 0, "with -demo-war: which of the two upgrades was chosen after every match before it, 0 or 1")
+	demoWar   = flag.Int("demo-war", 0, "start in this match of the war, 1 to 7, without its menu and without counting for it")
+	demoPick  = flag.Int("demo-war-pick", 0, "with -demo-war: which of the two upgrades was chosen after every match before it, 0 or 1")
+	demoFight = flag.Uint64("demo-fight", 0, "start in a battle of the galactic war of this seed, which a computer has played for seven minutes")
 )
 
 // warGame is one as the client plays it.
@@ -82,4 +84,27 @@ func demoWarMatch(fog bool) (client.Sim, []protocol.TerrainData) {
 		os.Exit(2)
 	}
 	return warMatch(p, fog)
+}
+
+// demoFightMatch is the one of -demo-fight: the first star that somebody holds, with some
+// technology.
+func demoFightMatch(fog bool) (client.Sim, []protocol.TerrainData) {
+	w := galaxy.Begin(galaxy.Plan{Seed: *demoFight, Level: galaxy.Usual, Loadout: galaxy.Loadouts[0].ID}, nil, time.Unix(0, 0))
+	w.Techs = []string{"vehicles-armor", "guns", "drills", galaxy.Ally}
+	for i := range w.Stars {
+		w.Stars[i].Seen = w.Stars[i].Side == galaxy.Nobody
+		b, ok := w.Battle(i)
+		if !ok {
+			continue
+		}
+		g, d, err := warmatch.NewBattle(b)
+		if err != nil {
+			panic(err)
+		}
+		for s := g.Stand(d, 5, 1); g.Tick() < 7*1200; {
+			s.Step()
+		}
+		return warGame{playerView(d, fog), g}, g.Terrains()
+	}
+	panic("nobody holds anything")
 }
