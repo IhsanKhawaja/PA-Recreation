@@ -2,6 +2,7 @@ package sim
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
@@ -63,7 +64,7 @@ func rideOut(t *testing.T, w *World, most int, f func() bool) {
 		was := w.placeBodies(nil, w.tick, false)
 		w.Step(nil)
 		for i, b := range w.Bodies {
-			if d := b.Pos.Dist(was[i].pos); !b.broken && d > 40 {
+			if d := b.Pos.Dist(was[i].pos); !b.broken && d > 170 {
 				t.Fatalf("tick %d: body %d jumps %.0f", w.tick, b.ID, d)
 			}
 		}
@@ -85,7 +86,7 @@ func TestSmash(t *testing.T) {
 	if b.Ram.To != 1 || b.Ram.By != 1 || b.Hit != 1 || b.HitAt < b.Ram.End-20 || b.HitAt > b.Ram.End {
 		t.Fatalf("the other player sees %+v", b)
 	}
-	if secs := float64(b.Ram.End-b.Ram.Start) / TickRate; secs != 75 {
+	if secs := float64(b.Ram.End-b.Ram.Start) / TickRate; secs != 32 {
 		t.Errorf("it takes %v s", secs)
 	}
 	rideOut(t, w, 2000, func() bool { return w.Bodies[1].Ends != 0 })
@@ -185,6 +186,98 @@ func TestEnginePlacement(t *testing.T) {
 	}
 }
 
+// Every asteroid and moon has room for all the engines that it takes and two more, and for those who walk
+// around them, also the smallest that the creator makes.
+func TestEnginesFit(t *testing.T) {
+	for seed := range uint64(12) {
+		for _, c := range []struct {
+			radius float64
+			belt   bool
+		}{{100, true}, {150, true}, {150, false}, {200, false}, {250, false}, {300, false}} {
+			s := planetspec.System{Home: planetspec.Spec{Name: "Room", Seed: 9, Radius: 300, Water: 0.1, Relief: 0.04, Metal: 24}}
+			kind := []planetspec.Kind{planetspec.Barren, planetspec.Ice, planetspec.Desert, planetspec.Metal}[seed%4]
+			m := planetspec.Moon{Seed: seed, Radius: c.radius, Metal: 10, Orbit: 2400}.Typical(kind)
+			m.Radius, m.Engines = max(c.radius, planetspec.MoonRadiusRange.Min), planetspec.MoonEngines(c.radius)
+			s.Add(m)
+			s.Belt = planetspec.NewBelt(seed)
+			s.Belt.Count, s.Belt.First, s.Belt.Radius = 1, 0, planetspec.AsteroidRange.Clamp(c.radius)
+			cfg := DefaultConfig()
+			cfg.Sun = true
+			s = s.Settle(0)
+			cfg.SetSystem(&s)
+			w := New(cfg)
+			for range 5 {
+				w.Step(nil)
+			}
+			body := protocol.BodyID(2)
+			if c.belt {
+				body = 3
+			}
+			b := w.Body(body)
+			first := b.Terrain.Cells[int(seed*977)%len(b.Terrain.Cells)]
+			n := 0
+			for _, max := range []float64{0.9, 9} { // next to each other, and then wherever there is room
+				for _, at := range b.Terrain.Cells {
+					if at.AngleTo(first) > max || n >= b.Engines+2 {
+						continue
+					}
+					if dir, other, fit := w.placement(1, defs.Get(defs.PlanetEngine), body, at); fit == siteFree && other == nil {
+						w.SpawnUnit(defs.Get(defs.PlanetEngine), 1, body, dir)
+						n++
+					}
+				}
+			}
+			if n < b.Engines+2 {
+				t.Errorf("seed %d, radius %.0f, %v: %d of %d engines fit", seed, c.radius, kind, n, b.Engines)
+				continue
+			}
+			if w.enginesOf(b, 1) < b.Engines {
+				t.Errorf("seed %d: they don't count", seed)
+			}
+			// Whoever builds one gets to all the others.
+			open := make([]bool, len(b.Terrain.Cells))
+			for i, at := range b.Terrain.Cells {
+				open[i] = (b.Terrain.Cliff == nil || !b.Terrain.Cliff[i]) && !b.Terrain.Water[i]
+				for _, u := range w.Units {
+					if u.Body == body && u.Def.Engine && surfaceDist(b, u.Pos, at) < u.Def.Radius+4 {
+						open[i] = false
+					}
+				}
+			}
+			seen := make([]bool, len(open))
+			var reach []int32 // the largest piece of ground between them
+			for i := range open {
+				if !open[i] || seen[i] {
+					continue
+				}
+				piece := []int32{int32(i)}
+				seen[i] = true
+				for k := 0; k < len(piece); k++ {
+					for _, j := range b.Terrain.Neighbors[piece[k]] {
+						if open[j] && !seen[j] {
+							piece, seen[j] = append(piece, j), true
+						}
+					}
+				}
+				if len(piece) > len(reach) {
+					reach = piece
+				}
+			}
+			there := 0
+			for _, u := range w.Units {
+				if u.Body == body && u.Def.Engine && slices.ContainsFunc(reach, func(i int32) bool {
+					return surfaceDist(b, u.Pos, b.Terrain.Cells[i]) < u.Def.Radius+defs.Get(defs.AdvBotFabricator).BuildRange
+				}) {
+					there++
+				}
+			}
+			if there < b.Engines { // one can be on a plateau
+				t.Errorf("seed %d, radius %.0f, %v: somebody on foot gets to %d of %d engines", seed, c.radius, kind, there, n)
+			}
+		}
+	}
+}
+
 // Without enough engines it stops, and circles the sun from there, without a jump. An engine more than it
 // takes is one to lose.
 func TestRamStops(t *testing.T) {
@@ -200,7 +293,7 @@ func TestRamStops(t *testing.T) {
 		if name == "shot" {
 			w.Unit(ids[1]).Health = 0
 		}
-		for range 1500 {
+		for range 900 {
 			w.Step(nil)
 		}
 		b := w.Body(4)
@@ -267,7 +360,7 @@ func TestTripsToAMovingBody(t *testing.T) {
 	out := w.SpawnUnit(defs.Get(defs.OrbitalFighter), 1, 4, mathx.V3(0, 1, 0))
 	go4 := protocol.Command{Kind: protocol.CmdTransfer, Body: 4, Pos: mathx.V3(0, 300, 0)}
 	give(w, early, go4)
-	for range 1200 {
+	for range 2300 { // far enough to be there in time
 		w.Step(nil)
 	}
 	w.Step(ramTo(1, ids, 1, mathx.V3(-1, 0, 0)))
@@ -305,7 +398,7 @@ func TestAsteroids(t *testing.T) {
 	give(w, ship, goes)
 	give(w, ship, goes)
 	s := w.SnapshotFor(2)
-	if w.Body(5) == nil || w.Body(6) != nil || !ship.InTransit() || s.Left() != 5 || s.Bodies[4].Name != "Asteroid 1" || s.Bodies[4].Engines != 1 {
+	if w.Body(5) == nil || w.Body(6) != nil || !ship.InTransit() || s.Left() != 5 || s.Bodies[4].Name != "Asteroid 1" || s.Bodies[4].Engines != 3 {
 		t.Fatalf("after ten seconds: %+v", s.Bodies[4])
 	}
 	if d := w.Body(5).Pos.Len(); math.Abs(d-w.cfg.Belt.Orbit) > 1 {
@@ -327,8 +420,8 @@ func TestAsteroids(t *testing.T) {
 	if flat < len(dry.Cells)*2/3 || len(dry.MetalSpots) < 4 {
 		t.Errorf("%d of %d cells to build on, %d metal spots", flat, len(dry.Cells), len(dry.MetalSpots))
 	}
-	// One engine, into the other one.
-	w.Step(ramTo(1, engines(w, 1, 5, 1), 6, mathx.V3(1, 0, 0)))
+	// Three engines, into the other one.
+	w.Step(ramTo(1, engines(w, 1, 5, 3), 6, mathx.V3(1, 0, 0)))
 	rideOut(t, w, 7000, func() bool { return w.Body(5) == nil })
 	if w.Body(6) != nil || w.gameOver {
 		t.Error("the other asteroid is left, or the match is over")

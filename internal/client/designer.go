@@ -458,7 +458,9 @@ func (d *designer) bodyTitleIn(s *planetspec.System, n int) string {
 func newPlanet() planetspec.System {
 	s := planetspec.Default().System()
 	s.Home.Seed = rand.Uint64N(1_000_000)
-	s.Add(s.NewMoon(rand.Uint64N(1_000_000)))
+	m := s.NewMoon(rand.Uint64N(1_000_000))
+	m.Engines = planetspec.MoonEngines(m.Radius)
+	s.Add(m)
 	return s
 }
 

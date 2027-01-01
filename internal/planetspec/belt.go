@@ -29,16 +29,30 @@ const MaxAsteroids = 12
 
 // What a belt can be.
 var (
-	BeltOrbitRange   = Range{5000, 52000}
-	BeltFirstRange   = Range{0, 3600}
-	BeltEveryRange   = Range{15, 1800}
-	AsteroidRange    = Range{100, 250}
-	AsteroidMetal    = Range{0, 12}
-	EngineRange      = Range{1, 25} // Titans' system designer has no more either
-	BeltCountRange   = Range{0, MaxAsteroids}
-	usualBeltOrbit   = 16000.0
-	UsualMoonEngines = 3
+	BeltOrbitRange = Range{5000, 52000}
+	BeltFirstRange = Range{0, 3600}
+	BeltEveryRange = Range{15, 1800}
+	AsteroidRange  = Range{100, 250}
+	AsteroidMetal  = Range{0, 12}
+	EngineRange    = Range{1, 25} // Titans' system designer has no more either
+	BeltCountRange = Range{0, MaxAsteroids}
+	usualBeltOrbit = 16000.0
 )
+
+// How many engines a body takes where nobody says (Ihsan's numbers): three for an asteroid, and for a moon
+// five to seven by its size.
+const AsteroidEngines = 3
+
+// MoonEngines is how many a moon of that radius takes.
+func MoonEngines(radius float64) int {
+	switch {
+	case radius < 200:
+		return 5
+	case radius < 250:
+		return 6
+	}
+	return 7
+}
 
 // BeltWidth is how far the rocks of a belt are from its middle, at most.
 const BeltWidth = 1300
@@ -46,14 +60,10 @@ const BeltWidth = 1300
 // beltRoom is how far planets, with everything that circles them, keep from the middle of a belt.
 const beltRoom = BeltWidth + 200
 
-// MovedByFew is the radius from which on a moon is too large for a few engines. In Titans
-// before its systems said how many engines each body takes, everything up to 249 took three.
-const MovedByFew = 250
-
 // NewBelt is the belt that the designer begins with: the first asteroid in the eleventh minute, for
-// matches take about 20, and one engine for each, as in Titans.
+// matches take about 20.
 func NewBelt(seed uint64) Belt {
-	return Belt{Count: 6, Orbit: usualBeltOrbit, First: 600, Every: 180, Radius: 150, Metal: 6, Engines: 1, Seed: seed}
+	return Belt{Count: 6, Orbit: usualBeltOrbit, First: 600, Every: 180, Radius: 150, Metal: 6, Engines: AsteroidEngines, Seed: seed}
 }
 
 // Is reports whether there is a belt.
@@ -134,11 +144,11 @@ func (s System) BeltAt(orbit float64) System {
 	return s
 }
 
-// Movable is s as the game makes it movable where nobody says: its small moons take three engines.
+// Movable is s as the game makes it movable where nobody says: all moons with ground to build on, and no planets.
 func (s System) Movable() System {
 	for i := range s.All() {
-		if m := &s.Moon[i]; !m.Kind.Gas() && s.Parent(i+2) != 0 && m.Radius < MovedByFew {
-			m.Engines = UsualMoonEngines
+		if m := &s.Moon[i]; !m.Kind.Gas() && s.Parent(i+2) != 0 {
+			m.Engines = MoonEngines(m.Radius)
 		}
 	}
 	return s

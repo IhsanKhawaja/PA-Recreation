@@ -19,6 +19,8 @@ type Ram struct {
 	Sun        bool       // there is one, in the middle of the system
 	Turn       float64    // the way around it at the start, radians
 	Via        mathx.Vec3 // the direction, from the other one, that it passes on the way around to Dir
+	Aside      mathx.Vec3 // how far it swings out at first, around the planet that it circled ...
+	Over       float64    // ... over so much of its way
 }
 
 // NewRam is the way from a body at from to one at to, from tick start on, at rate ticks a second. rate 0:
@@ -39,10 +41,58 @@ func NewRam(start uint64, rate float64, from, to, dir mathx.Vec3, touch float64,
 	return r
 }
 
-// ramTicks is how long a body takes for that much way: a minute and a quarter for a moon that falls on its
-// own planet, up to five minutes across the system.
+// Around is r for a moon whose planet is at planet: if that is in the way, r swings out so far that
+// their middles stay room apart.
+func (r Ram) Around(from, to, planet mathx.Vec3, room float64) Ram {
+	all := from.Dist(to)
+	r.Over = math.Min(float64(4*from.Dist(planet)), float64(0.7*all))
+	if r.Over < 1 {
+		return r
+	}
+	room = math.Min(room, float64(0.95*from.Dist(planet)))
+	const looks = 400
+	for range 6 {
+		least, at, out := math.Inf(1), from, 0.0
+		for k := 1; k <= looks; k++ {
+			p, h := r.out(from, to, float64(k)/looks)
+			if h == 0 && p.Dist(from) > r.Over {
+				break
+			}
+			if d := p.Dist(planet); d < least && h > 0.05 {
+				least, at, out = d, p, h
+			}
+		}
+		if least >= room {
+			break
+		}
+		ahead := to.Sub(from).Norm()
+		side := at.Sub(planet).ProjectOnPlane(ahead)
+		if side.Len() < float64(0.05*room) { // right through the middle: over it
+			side = mathx.V3(0, 1, 0).ProjectOnPlane(ahead)
+		}
+		r.Aside = r.Aside.Add(side.Norm().Scale(float64(1.05*(room-least)) / out))
+	}
+	return r
+}
+
+// out is where r is once done of its time has gone, and how much of Aside is in that, 0..1.
+func (r Ram) out(from, to mathx.Vec3, done float64) (mathx.Vec3, float64) {
+	return r.At(from, to, done), r.swing(float64(from.Dist(to) * r.gone(from.Dist(to), done)))
+}
+
+// swing is how much of Aside there is after that much way: none at the start, and none in the end.
+func (r Ram) swing(way float64) float64 {
+	if r.Over <= 0 || way >= r.Over {
+		return 0
+	}
+	u := way / r.Over
+	return float64(16 * float64(u*u) * float64((1-u)*(1-u)))
+}
+
+// ramTicks is how long a body takes for that much way: little more than half a minute for a moon that falls
+// on its own planet, one to two and a half around the sun.
 func ramTicks(way, rate float64) uint64 {
-	return uint64(math.Round(float64(mathx.Clamp(60+way/150, 75, 300) * rate)))
+	return uint64(math.Round(float64(mathx.Clamp(27+way/400, 32, 165) * rate)))
 }
 
 // way is about how far it is from from to to, around the sun.
@@ -69,11 +119,11 @@ func (r Ram) At(from, to mathx.Vec3, done float64) mathx.Vec3 {
 	if all <= r.Touch {
 		return to.Add(r.Dir.Scale(r.Touch))
 	}
-	// It takes a while to get going, and then a moon falls faster and faster. What comes from far away
-	// is fast enough before.
-	even := 0.25 + 1.25*all/(all+float64(8*r.Touch))
-	s := float64(float64(done*done) * (even + float64((1-even)*done)))
+	s := r.gone(all, done)
 	rel := r.across(from, to, s).Sub(to)
+	if r.Aside != (mathx.Vec3{}) {
+		rel = rel.Add(r.Aside.Scale(r.swing(float64(all * s))))
+	}
 	d := rel.Len()
 	dir := r.Dir
 	if d > 1e-6 {
@@ -85,6 +135,17 @@ func (r Ram) At(from, to mathx.Vec3, done float64) mathx.Vec3 {
 	}
 	return to.Add(dir.Scale(r.Touch + float64(d*(1-r.Touch/all))))
 }
+
+// gone is how much of its way is behind it once done of its time has gone. It takes a while to get going,
+// and then a moon falls faster and faster, nearly three times as fast in the end as on average. What comes from
+// far away is fast enough before.
+func (r Ram) gone(all, done float64) float64 {
+	even := 0.25 + 0.85*all/(all+float64(20*r.Touch))
+	return float64(float64(done*done) * (even + float64((1-even)*done)))
+}
+
+// Clear is how far from its planet a moon that is sent off keeps, both measured from their skies.
+const Clear = 250
 
 // nearBy is from how far away it swings around the other body, in Touch, and more from far away.
 const nearBy = 7

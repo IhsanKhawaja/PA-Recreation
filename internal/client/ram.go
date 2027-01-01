@@ -138,7 +138,7 @@ func (w ramWay) at(sec float64) mathx.Vec3 {
 // under is the way that b is on.
 func (f foresight) under(b *protocol.BodyState) ramWay {
 	m := &b.Ram
-	w := ramWay{tick: f.s.Tick, r: flight.Ram{Start: m.Start, End: m.End, Dir: m.At, Touch: m.Touch, Sun: f.sun, Turn: m.Turn, Via: m.Via}}
+	w := ramWay{tick: f.s.Tick, r: flight.Ram{Start: m.Start, End: m.End, Dir: m.At, Touch: m.Touch, Sun: f.sun, Turn: m.Turn, Via: m.Via, Aside: m.Aside, Over: m.Over}}
 	to := f.find(m.To)
 	if to == nil {
 		to = b
@@ -186,6 +186,9 @@ func (f foresight) plan(b, to *protocol.BodyState, dir mathx.Vec3) ramWay {
 	w.to = func(sec float64) mathx.Vec3 { return f.orbit(to, sec) }
 	w.from = func(sec float64) mathx.Vec3 { return f.orbit(b, sec) }
 	if p := f.find(b.Parent); p != nil {
+		if p.ID != to.ID {
+			w.r = w.r.Around(b.Pos.Sub(f.sunAt), to.Pos.Sub(f.sunAt), p.Pos.Sub(f.sunAt), b.Radius+p.Radius+flight.Clear)
+		}
 		c := flight.NewCircle(b.Pos.Sub(p.Pos), b.Vel.Sub(p.Vel))
 		w.from = func(sec float64) mathx.Vec3 { // it leaves that orbit
 			rel, _ := c.In(flight.Ease(sec))

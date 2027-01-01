@@ -135,6 +135,9 @@ func (p *Player) wayTo(from, to protocol.BodyID, at mathx.Vec3) protocol.BodyID 
 	}
 	a, b := &p.bodies[ia], &p.bodies[ib]
 	r := ways.NewRam(p.tick+1, second, a.Pos, b.Pos, at, a.Radius+b.Radius, sun)
+	if k := bodies[ia].parent; k >= 0 && k != ib {
+		r = r.Around(a.Pos, b.Pos, p.bodies[k].Pos, a.Radius+p.bodies[k].Radius+ways.Clear)
+	}
 	for t := p.tick + 1; t <= r.End; t += wayStep {
 		sec := float64(t-p.tick) / second
 		own := sec
