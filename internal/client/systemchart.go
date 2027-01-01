@@ -267,9 +267,9 @@ func (d *designer) putDown(p place2) (planetspec.System, int) {
 
 // addAnywhere puts s on the nearest free orbit.
 func (d *designer) addAnywhere(s planetspec.Spec) {
-	s.Name, s.Around, s.Angle, s.Start = "", 0, 0, false
+	s.Name, s.Angle, s.Start = "", 0, false
 	m := d.sys.NewMoon(s.Seed)
-	s.Orbit, s.Tilt = m.Orbit, m.Tilt
+	s.Around, s.Orbit, s.Tilt = m.Around, m.Orbit, m.Tilt
 	if !d.sys.Add(s.FitMoon()) {
 		return
 	}
