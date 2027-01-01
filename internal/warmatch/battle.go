@@ -37,7 +37,7 @@ var opens = map[string][]protocol.DefID{
 	"guns":      append(slices.Clone(heavyGuns), defs.UnitCannon),
 	"towers":    {defs.AdvTurret, defs.AdvAATurret, defs.AdvTorpedoTower, defs.Jammer},
 	"silos":     {defs.NukeLauncher},
-	"titans":    {defs.BotTitanFrame, defs.VehicleTitanFrame, defs.AirTitanFrame, defs.OrbitalTitanFrame, defs.PlanetBreaker},
+	"titans":    {defs.BotTitanFrame, defs.VehicleTitanFrame, defs.AirTitanFrame, defs.OrbitalTitanFrame, defs.PlanetBreaker, defs.PlanetEngine},
 }
 
 // closedTo is what somebody with that technology can't build.
@@ -82,7 +82,7 @@ func towers(d *defs.Def) bool {
 
 func builds(d *defs.Def) bool { return d.Kind == protocol.DefUnit && d.BuildRate > 0 }
 
-func titan(d *defs.Def) bool { return d.Becomes != "" || d.Breaks > 0 }
+func titan(d *defs.Def) bool { return d.Becomes != "" || d.Breaks > 0 || d.Engine }
 
 func satellite(d *defs.Def) bool {
 	return d.Layer == protocol.LayerOrbital && !titan(d) && d.ID != defs.OrbitalTitan
@@ -146,7 +146,7 @@ func BattleConfig(b galaxy.Battle) sim.Config {
 	cfg := sim.DefaultConfig()
 	cfg.Seed, cfg.Sun, cfg.Cliffs, cfg.Landing = b.Seed, true, true, true
 	home := b.World.Home
-	cfg.Planet, cfg.Moons, cfg.Bodies = &home, slices.Clone(b.World.All()), b.World.Bodies()
+	cfg.Planet, cfg.Moons, cfg.Bodies, cfg.Belt = &home, slices.Clone(b.World.All()), b.World.Bodies(), b.World.Belt
 	cfg.Players, cfg.Teams, cfg.Tech = b.Players(), b.Teams(), battleTech(b)
 	cfg.Income, cfg.Styles, cfg.FirstAttacks, cfg.Levels = []float64{1}, []uint8{0}, []uint64{0}, []uint8{0}
 	add := func(income float64, style uint8, quiet float64) {
@@ -184,7 +184,7 @@ func NewBattle(b galaxy.Battle) (*Game, *ai.Driver, error) {
 			return nil, nil, fmt.Errorf("%s: %w", b.Name, err)
 		case try%battleTries == 0:
 			other := planetspec.Generate(cfg.Seed, 1, 0, cfg.Players)
-			cfg.Planet, cfg.Moons, cfg.Bodies = &other.Home, nil, 1
+			cfg.Planet, cfg.Moons, cfg.Bodies, cfg.Belt = &other.Home, nil, 1, planetspec.Belt{}
 		}
 		cfg.Seed++ // the same world, other starts
 	}

@@ -347,11 +347,11 @@ func (s *Spec) hashMore(h uint64) uint64 {
 	if s.Angle != 0 {
 		h = fold(h, 0x616e676c65, math.Float64bits(s.Angle)) // "angle"
 	}
-	if s.Back {
-		h = fold(h, 0x6261636b) // "back"
-	}
 	if s.Engines != 0 {
 		h = fold(h, 0x656e67696e65, uint64(s.Engines)) // "engine"
+	}
+	if s.Back {
+		h = fold(h, 0x6261636b) // "back"
 	}
 	if s.Start {
 		h = fold(h, 0x7374617274) // "start"

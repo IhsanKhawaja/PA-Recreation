@@ -23,8 +23,8 @@ import (
 // 5 has more than five moons or more metal on the first planet than fitted before, 6 has more
 // than one planet to start on, 7 has more than nine moons, a first planet or metal on it for more than
 // eight players, names of planets, a moon turned into the first planet, equal parts, deep or shallow
-// water or places on the orbits, 8 has an
-// asteroid belt, or planets that engines can move or that go around the other way. A file from a newer game than this one is refused, because it would
+// water or places on the orbits, 8 has an asteroid belt, or bodies that engines can move or that go
+// around the other way. A file from a newer game than this one is refused, because it would
 // come out as something else.
 const Version = 8
 
