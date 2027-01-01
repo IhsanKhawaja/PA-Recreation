@@ -282,6 +282,7 @@ var worldPaint = map[planetspec.Kind][2]rl.Color{
 	planetspec.Ice:     {rl.NewColor(222, 236, 244, 255), rl.NewColor(120, 168, 200, 255)},
 	planetspec.Volcano: {rl.NewColor(74, 62, 60, 255), rl.NewColor(236, 98, 34, 255)},
 	planetspec.Metal:   {rl.NewColor(150, 156, 166, 255), rl.NewColor(92, 98, 110, 255)},
+	planetspec.Gas:     {rl.NewColor(196, 156, 110, 255), rl.NewColor(150, 112, 92, 255)},
 	planetspec.Barren:  {rl.NewColor(140, 134, 126, 255), rl.NewColor(100, 95, 90, 255)},
 }
 

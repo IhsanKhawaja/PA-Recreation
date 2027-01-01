@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/galaxy"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -47,6 +48,7 @@ type Target struct {
 type Game struct {
 	*sim.World
 	Plan    war.Plan
+	Battle  *galaxy.Battle // it is a battle of the galactic war instead (battle.go), and Plan says nothing
 	Targets []Target
 
 	aim      mathx.Vec3    // where the silo's first missile goes
@@ -151,6 +153,9 @@ func (g *Game) Step(cmds []protocol.Command) {
 
 // script is what the mission itself orders in the tick to come.
 func (g *Game) script() []protocol.Command {
+	if g.Battle != nil {
+		return nil
+	}
 	m := g.Plan.Match()
 	if over, _, _ := g.GameOver(); over || !g.began {
 		return nil
@@ -205,24 +210,38 @@ func (g *Game) giveUp() (out []protocol.Command) {
 
 // arrive is what comes with the player's commander.
 func (g *Game) arrive() {
+	if g.Battle != nil {
+		g.supply()
+		return
+	}
 	if g.Plan.Match().ID == "crowns" {
 		g.guns(enemy, 3)
 		g.guns(enemy+1, 3)
 	}
 	p := g.Player(you)
 	if g.Plan.Has("stores") {
-		p.Metal.Stored = max(p.Metal.Stored, fullStores)
-		p.Metal.Over = max(0, p.Metal.Stored-p.Metal.Capacity)
+		fill(p)
 	}
 	c := g.Unit(p.Commander)
 	if c == nil || !g.Plan.Has("vanguard") {
 		return
 	}
+	g.escort(c, defs.BotRaider, defs.BotFabricator)
+}
+
+// fill gives p the metal of full stores.
+func fill(p *sim.Player) {
+	p.Metal.Stored = max(p.Metal.Stored, fullStores)
+	p.Metal.Over = max(0, p.Metal.Stored-p.Metal.Capacity)
+}
+
+// escort puts eight units and a builder around the player's commander c.
+func (g *Game) escort(c *sim.Unit, unit, builder protocol.DefID) {
 	f := g.frame(c.Body, c.Pos.Norm(), mathx.Vec3{})
 	for i := range 9 {
-		def := defs.BotRaider
+		def := unit
 		if i == 8 {
-			def = defs.BotFabricator
+			def = builder
 		}
 		s, co := math.Sincos(2 * math.Pi * float64(i) / 9)
 		if at, ok := f.walkable(f.at(26*co, 26*s), 60); ok {

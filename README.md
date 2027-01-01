@@ -89,8 +89,10 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   comes down. With only computer players you watch.
 - **Starts on several planets, as in Titans:** click planets on the setup's map to let players start there, and each picks a planet and a
   landing spot on it. Computers land anywhere, with people or away from them, settle a planet that they have to themselves and then come over.
-- **A war to play alone** (**War** in the main menu): seven linked matches against the computer, each with a situation of its own, from bots on a small
-  world to two enemies at once. You begin with bots only. Every match you win opens more units and brings one of two upgrades that stay for the rest of the war.
+- **A war across a galaxy** (**War** in the main menu), after Titans' Galactic War: every war has a map of its own, of 18 to 78 stars. Go from star to star. A free one offers three
+  technologies, a held one is a battle first, and you have room for only a few, so choose what to keep. You begin with one kind of factory. Three sides hold the galaxy, and each falls with its
+  leader. A lost battle ends the war, unless you choose otherwise. Every leader brings another way to begin the next war. The war is kept, a battle under way too.
+  The seven linked matches of the older war are still there, under **Seven matches**.
 - **A tutorial** in six short lessons, from the camera to a first win, that you play with the real controls (**Tutorial** in the main menu).
 - **A system creator** (**System creator** in the main menu) for solar systems of up to sixteen planets of nine types, from forest and ocean to volcanoes, metal worlds and gas giants.
   Drag the planets to where they belong on a map of the whole system and add more from a gallery. Press New landscape until you like one, and shape it

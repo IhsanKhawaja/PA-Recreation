@@ -673,7 +673,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **PD-6: the system creator in the main menu** 👁 (Ihsan, 2026-12-31). A list of saved and premade systems with a map of each: new, edit, rename, delete, play. Load in the setup and the lobby opens it for the match. *Approved by Ihsan from pictures.*
     - [x] Follow-up (PD-6): sharing a system as a code; a small picture of each planet, as in Titans. *PD-7.*
     - [ ] Follow-up (PD-6): a guest keeping the host's system.
-  - [ ] **PD-7: closer to Titans' system editor** 👁 (Ihsan, 2026-12-31: "Further improving system creation"). The creator opens on a large map: drag planets around their orbits, farther out or over to another planet. + opens a gallery with a picture of every type, your own saved planets and those of all systems. Planets of 2, 3, 4, 6 or 12 equal parts. Names for planets. Select moves, turns and changes what was placed, with Titans' keys. Starts are shown for any number of players. Copy code and Paste code share a system. *Waiting for Ihsan.*
+  - [x] **PD-7: closer to Titans' system editor** 👁 (Ihsan, 2026-12-31: "Further improving system creation"). The creator opens on a large map: drag planets around their orbits, farther out or over to another planet. + opens a gallery with a picture of every type, your own saved planets and those of all systems. Planets of 2, 3, 4, 6 or 12 equal parts. Names for planets. Select moves, turns and changes what was placed, with Titans' keys. Starts are shown for any number of players. Copy code and Paste code share a system. Approved Jan 1, 2027.
     - [ ] Follow-up (PD-7): landing zones for some numbers of players only, as Titans' have; equal parts by mirroring as well as by turning.
 
   **Decisions made overnight** (for Ihsan to review):
@@ -804,7 +804,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (NET-3): chat, and showing allies a place.
     - [x] 👁 Follow-up (NET-3): pings as in Titans (G or the pin over the map, then a click), and a list of who plays at the top left (Ihsan, 2026-12-31).
     - [x] 👁 Follow-up: a ping's alert at the top middle with a bell, the players as a row of boxes that can be clicked, no numbers at the top left (Ihsan, 2026-12-31).
-    - [x] 👁 Follow-up (NET-3): shared armies, several people with one army, as in Titans (network version 49).
+    - [x] 👁 Follow-up (NET-3): shared armies, several people with one army, as in Titans (network version 50). Approved Jan 1, 2027.
       - [ ] Follow-up: who gave an order, or has what selected, isn't shown to the others in the army. I found nothing about that in Titans.
     - [ ] Follow-up (NET-3): chat in the lobby; alliances made during a match, as in Titans' free-for-all.
     - [ ] Follow-up (NET-3): chat in the lobby; shared armies.
@@ -1013,7 +1013,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Extractors on all the metal in a circle**, or on the whole planet: `buildArea` (`client/buildline.go`). `-demo-stage extractor-area`.
   - [x] 👁 **Assist, Load and Unload for everything in a circle** (`client/areahelp.go`), with buttons, `[` and `]`. `-demo-area assist`, `load`, `unload`.
   - [x] 👁 **Settings for metal marks and build previews** (`client/metalmarks.go`, `holograms.go`): always, selected, never. Marks keep a size on the screen from far away; an enemy's deposit has a small one, the own side's none.
-  - [x] 🔒👁 **Alliances made and ended during a free-for-all** (network version 50): `CmdAlly`, `sim/alliances.go`, `client/pacts.go`. `-demo-rules alliances`.
+  - [x] 🔒👁 **Alliances made and ended during a free-for-all** (network version 51): `CmdAlly`, `sim/alliances.go`, `client/pacts.go`. `-demo-rules alliances`.
 - **Pathfinding in bases** (Ihsan, 2026-12-31: "Pathfinding in bases is really bad and in tight spaces. fix that").
   - [x] **Streets** (`sim/nav/streets.go`): ways between buildings by the size of the unit, one search for an army, passing on the right, pushing by weight.
   - [x] **Factory doors** stay free in computers' bases, and a blocked factory lets its units out at the side.
@@ -1042,7 +1042,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **10,000 units on screen** (Ihsan, 2026-12-31: "10000 units on screen at once. My friends tested it with 6000 exploding bomb bots. And started lagging").
   - [x] 🔒 The simulation of 10,000 takes about two fifths of the time, with the same matches (`sim/touch.go`, `sim/spots.go`, `sim/nav/shared.go`, `combatGrid` in `sim/combat.go`). `-horde bombs` and `simbench -horde bombs` stage it.
 - **More players** (Ihsan, 2026-12-31: "Adding support for more players and ai / removing limits maybe").
-  - [x] 👁 🔒 **Up to 32 players and teams, 16 planets and 5 spectators** (network version 49, DEVLOG 2026-12-31 22:30), the most that Titans allows. Waits for Ihsan's word.
+  - [x] 👁 🔒 **Up to 32 players and teams, 16 planets and 5 spectators** (network version 49, DEVLOG 2026-12-31 22:30), the most that Titans allows. Approved Jan 1, 2027.
   - [ ] Follow-up: time 24 and 32 players on the Mac and on a mid-range PC (`docs/measure/MEASURE.md`, "More players").
   - [ ] Follow-up: nobody has played with more than eight people between homes.
 - **Faults seen while filming** (Ihsan, 2026-12-31: "Fix both").
@@ -1050,3 +1050,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] The game ends with a message when it can't open its window, in place of a crash (DEVLOG, 2026-12-31 22:00).
     - [ ] Follow-up: look at the dialog once on Windows and once on a Mac.
   - [x] 👁 Snow stays white, and trees, boulders and grass out of sight are as dark as the ground (DEVLOG, 2026-12-31 22:00). Approved Jan 1.
+- **More of Titans: the war as a run across a galaxy** (Ihsan, 2026-12-31: "making the war a galactic rogue like thing similar to PAT").
+  - [x] 👁 The galactic war: map, technologies, leaders, loadouts, its battles and its file (`internal/galaxy`, `warmatch/battle.go`, `client/galaxy*.go`). The seven matches stay.
+  - [ ] Follow-up: nobody has played a war by hand yet. Look at the length of battles, at Relentless and Absurd near the start, and at which technologies nobody takes.
+  - [ ] Follow-up, later and only on Ihsan's word: sides with units of their own (commander types and factions).

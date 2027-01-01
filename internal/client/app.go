@@ -206,6 +206,7 @@ type App struct {
 	sand       sandState   // sandbox.go
 	follow     camFollow   // camfollow.go
 	war        warState    // war.go
+	galaxy     galaxyState // galaxy.go
 	net        *session    // a match with other people, or on the way into one (online.go); nil = none
 	tip        *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
 	sim        Sim
@@ -356,8 +357,9 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	for _, d := range catalog {
 		a.catalog[d.ID] = d
 	}
-	a.takeWar(sim)            // war.go
-	a.demoWar(cfg.DemoMenu)   // warscreen.go
+	a.takeWar(sim)          // war.go
+	a.demoWar(cfg.DemoMenu) // warscreen.go
+	a.demoGalaxy(cfg.DemoMenu)
 	a.demoLobby(cfg.DemoMenu) // demolobby.go
 	a.demoLists(cfg.DemoMenu) // tutorialmenu.go
 	first := a.sim.Snapshot()
@@ -895,6 +897,16 @@ func (a *App) draw(alpha float64) {
 	a.perf.lap(perfRest)
 	if tourHand.scene.ID != 0 && a.menuOn() { // toursetup.go
 		a.drawTourMenu()
+		return
+	}
+	if a.menu.top() == mmGalaxy { // it covers everything, so nothing under it is drawn
+		rl.ClearBackground(rl.Black)
+		inMenus, hudK = true, a.hudScale()
+		touched.on = false
+		a.drawMainMenu()
+		a.drawCursor()
+		a.touchSounds()
+		a.endDrawing()
 		return
 	}
 	a.updateMap(alpha) // minimapdraw.go: a texture, so before the frame itself

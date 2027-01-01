@@ -106,7 +106,7 @@ func nextOpponent(played []savedMatch) uint8 {
 		if len(m.Players) > 0 || m.Slots[0] != SlotYou || m.Slots[1] != SlotAI {
 			continue
 		}
-		if st, err := decodeMatch(m.Match); err == nil && st.War == nil {
+		if st, err := decodeMatch(m.Match); err == nil && !st.ofWar() {
 			return st.Levels[1]
 		}
 	}

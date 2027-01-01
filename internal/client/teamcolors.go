@@ -79,7 +79,7 @@ var clearColors = [MaxSlots - 8]uint32{
 // it draws, but for the units' shader and the pictures of the player's own units.
 func (a *App) setPlayerColors(set string) {
 	own := teamColors[localPlayer]
-	teamColors = teamColorSet(set)
+	teamColors = a.battleColors(teamColorSet(set)) // galaxy.go
 	if a.lookOn() {
 		a.look.setTeams()
 	}
