@@ -93,7 +93,7 @@ func (a *App) followBreaks(frame, alpha float64) {
 			a.play(sfxQuake, a.nearBreak(b.ID))
 		}
 		x.ends = b.Ends
-		if !b.Gone(a.curr.Tick) {
+		if !b.Gone(a.curr.Tick) || a.sinceBreak(x, alpha) < 0 { // what is drawn is a little behind the match
 			continue
 		}
 		x.upload(true)

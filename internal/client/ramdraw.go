@@ -203,7 +203,7 @@ func (a *App) drawRams(alpha float64) {
 			if b.Hit != 0 {
 				sec = float64(b.HitAt-min(b.HitAt, a.curr.Tick)) / ramRate
 			}
-			a.drawRamWay(w, sec, b.Radius, to, col, show, alpha)
+			a.drawRamWay(w, sec, b.Radius, to, f.find(b.Hit), col, show, alpha)
 		case b.Crossing && b.ID < b.Hit && a.sys.mix > 0.3: // both come to one place
 			o := f.find(b.Hit)
 			if o == nil {
@@ -217,7 +217,7 @@ func (a *App) drawRams(alpha float64) {
 				}
 				a.spaceLine(way, float32(px(1.5)), ramMeet, func(i int) float32 { return 0.25 + 0.6*float32(i)/ramPoints })
 			}
-			a.drawMeeting(f.orbit(b, sec).Lerp(f.orbit(o, sec), b.Radius/(b.Radius+o.Radius)), b.Radius, ramMeet, 1)
+			a.ringAround(f.orbit(b, sec).Lerp(f.orbit(o, sec), b.Radius/(b.Radius+o.Radius)), b.Radius, rl.Fade(ramMeet, 0.75))
 		}
 	}
 	r := &a.ram
@@ -233,24 +233,28 @@ func (a *App) drawRams(alpha float64) {
 		if col = ramGood; r.hits != r.to {
 			col = ramBad
 		}
-		a.drawRamWay(f.plan(b, to, r.dir), r.in, b.Radius, to, col, 1, alpha)
+		a.drawRamWay(f.plan(b, to, r.dir), r.in, b.Radius, to, f.find(r.hits), col, 1, alpha)
 	}
 	if b, there := findBody(a.curr, r.from); there { // who moves
 		a.ringAround(a.bodyPos(b.ID, alpha), 1.25*b.Radius, rl.Fade(ramGood, 0.8))
 	}
-	a.cursorText(text, mousePt(), col)
+	if p := mousePt(); !a.input.onButton(p) {
+		a.cursorText(text, p, col)
+	}
 }
 
-// drawRamWay draws way w up to sec seconds from now, of a body of radius size: a line that flows along it, a
-// ring where the two meet, and one on the ground that it is to hit.
-func (a *App) drawRamWay(w ramWay, sec, size float64, to *protocol.BodyState, col rl.Color, show float32, alpha float64) {
+// drawRamWay draws way w up to sec seconds from now, of a body of radius size that was sent to to and will hit
+// hits: a line that flows along it, and a ring on the ground that it is to hit, or around what gets in the
+// way. All the planets move meanwhile, so the way is drawn as to sees it: it ends where to is now.
+func (a *App) drawRamWay(w ramWay, sec, size float64, to, hits *protocol.BodyState, col rl.Color, show float32, alpha float64) {
 	if sec <= 0 {
 		return
 	}
+	now := a.bodyPos(to.ID, alpha)
 	way := make([]mathx.Vec3, 0, ramPoints+1)
 	for k := range ramPoints + 1 {
-		x := float64(k) / ramPoints
-		way = append(way, w.at(sec*x))
+		t := sec * float64(k) / ramPoints
+		way = append(way, w.at(t).Sub(w.to(t)).Add(now))
 	}
 	run := math.Mod(rl.GetTime()*0.35, 1)
 	a.spaceLine(way, float32(px(2)), col, func(i int) float32 {
@@ -258,11 +262,11 @@ func (a *App) drawRamWay(w ramWay, sec, size float64, to *protocol.BodyState, co
 		d := math.Abs(x - run)
 		return show * float32(0.5+0.5*math.Exp(-d*d*220))
 	})
-	a.drawMeeting(way[len(way)-1], size, col, show)
-	if w.left() > sec+0.5 {
-		return // something else is in the way
+	if hits != nil && hits.ID != to.ID {
+		a.ringAround(a.bodyPos(hits.ID, alpha), 1.2*hits.Radius, rl.Fade(col, 0.9*show))
+		return
 	}
-	center := a.bodyPos(to.ID, alpha)
+	center := now
 	side := w.r.Dir.AnyPerp().Norm()
 	up := w.r.Dir.Cross(side)
 	wide := mathx.Clamp(size/to.Radius, 0.2, 0.8) // radians, what it covers
@@ -275,11 +279,6 @@ func (a *App) drawRamWay(w ramWay, sec, size float64, to *protocol.BodyState, co
 		}
 		a.spaceLine(ring, float32(px(2)), col, func(int) float32 { return show * float32(0.65+0.35*math.Sin(rl.GetTime()*5)) })
 	}
-}
-
-// drawMeeting rings a place out in space where a body of radius size will be when it hits.
-func (a *App) drawMeeting(at mathx.Vec3, size float64, col rl.Color, show float32) {
-	a.ringAround(at, size, rl.Fade(col, 0.75*show))
 }
 
 // ringAround draws a ring on the screen around a ball in space.
