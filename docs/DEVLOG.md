@@ -2677,3 +2677,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The first version drew the arrows before the panels as well, and the shade around the panels dimmed them.
 - **Not known:** the speed on a real graphics card; the shader reads the texture as often as before. The tutorial's marks over places on the ground can still lie over a panel: left alone, since there they are the instruction. From orbit the clouds use a pattern of their own, in which no mirror image could be seen, so it is unchanged.
 - **How I steered / corrected the agent:** Ihsan: "Fix both".
+
+## 2026-12-31 22:00 — No window, no crash
+- **Session/branch:** `client/window-wont-open`
+- **What was built:** The game crashed once while a submarine scene was filmed, and the log was lost. It had nothing to do with submarines: when raylib can't open the window it only logs that, and the first thing the game then drew called a null pointer. Now `App.Run` returns an error, the game says in a sentence what it needs and ends with status 1. Windows and Mac show it in a dialog of the system's own (`internal/notice`), because a game started there with a click has no terminal.
+- **How it was found:** What was left of the crash fits this and nothing else found: a null pointer inside a C call, status 2, and a film file that was never opened, which the game does right after the window. Starting the saved program four seconds before its screen gives all three, every time. The same program with a screen played the scene 24 times without a crash.
+- **Submarines were tried too:** 100 sea battles of 4,000 ticks with submarines, torpedo towers, ships and planes, 50 new ones every 20 seconds and random orders, and 8 more with the race detector; the scene for 40 s on High, and for 30 s on Low with the race detector. No crash, no race, no NaN.
+- **Not known:** whether that was the cause that evening, since the log is gone. The two dialogs were compiled for Windows and Mac, but nobody has seen them.
+- **How I steered / corrected the agent:** Ihsan, before a nap: "If there's anything to work on, do it."
