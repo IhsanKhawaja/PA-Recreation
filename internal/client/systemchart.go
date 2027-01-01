@@ -475,7 +475,11 @@ func (c *chart) drawMeeting(s *planetspec.System, at []place2, n int) {
 	}
 	text := meetClock(ticks)
 	w := float32(measureText(text, 17)) // outside of the path
-	shadowText(faceBody, text, int32(p.X+float32(cos)*(18+w/2)-w/2), int32(p.Y+float32(sin)*26)-8, 17, designBad)
+	x := p.X + float32(cos)*(18+w/2)
+	if x-w/2 < c.area.X+2 || x+w/2 > c.area.X+c.area.W-2 { // no room there
+		x = p.X - float32(cos)*(18+w/2)
+	}
+	shadowText(faceBody, text, int32(x-w/2), int32(p.Y+float32(sin)*26)-8, 17, designBad)
 }
 
 // drawRing draws the orbit around mid that goes through on, brighter behind the planet, which

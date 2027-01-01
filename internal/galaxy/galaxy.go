@@ -350,7 +350,23 @@ func world(g *rand.Rand, l Level, s *Star) World {
 	if s.Boss {
 		size, planets = 1, max(planets, pick(l.Worlds > 0, 2, 1))
 	}
-	return World{planetspec.Generate(g.Uint64(), planets, size, len(s.Foes)+room)}
+	sys := planetspec.Generate(g.Uint64(), planets, size, len(s.Foes)+room)
+	if n := asteroids(&sys, s); n > 0 {
+		sys.AddBelt(n, sys.Home.Seed)
+	}
+	return World{sys}
+}
+
+// asteroids is how many come in the belt of s: from the third step on, every third system that
+// has several planets has one.
+func asteroids(sys *planetspec.System, s *Star) int {
+	switch {
+	case s.Far < 3 || sys.Bodies() < 2 || sys.Home.Seed%3 != 0:
+		return 0
+	case s.Boss:
+		return 5
+	}
+	return 3
 }
 
 func pick(yes bool, a, b int) int {
