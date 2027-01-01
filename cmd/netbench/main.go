@@ -69,6 +69,7 @@ var (
 	bodies    = flag.Int("bodies", 2, "with -host: planets and moons")
 	planets   = flag.Int("planets", 0, "with -host: play in a new solar system with this many planets and moons, 1 to 16, made from the seed")
 	starts    = flag.Bool("starts", false, "with -planets: the players can start on every planet that has room, and choose one with -landing")
+	share     = flag.String("share", "", "with -host: who plays one army together, a digit each in the order of the slots, 0 = their own: 1100, or 2x16")
 	teams     = flag.String("teams", "", "with -host: everybody's team, a digit each in the order of the slots, 0 = none: 1122 is two against two, and so is 2x2")
 	landing   = flag.Bool("landing", true, "with -host: begin with the landing phase")
 	hordes    = flag.String("horde", "", `with -host: a battle of "tiny", "large" or "titans"`)
@@ -231,7 +232,11 @@ func host() (*netplay.Host, *netplay.Client, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	for here := false; !here || h.Start() != nil; {
+	one, err := sim.ParseTeams(*share)
+	if err != nil {
+		return nil, nil, err
+	}
+	for here := false; !here || h.StartShared(one) != nil; {
 		time.Sleep(20 * time.Millisecond)
 		l := c.Lobby()
 		here = len(l.Watchers) == *watchers

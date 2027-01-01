@@ -26,8 +26,12 @@ var _ [netplay.MaxPlayers]struct{} = [sim.MaxPlayers]struct{}{}
 // Step plays the host's next turn, which has to be there (Ready).
 type Game struct {
 	World   *sim.World
-	You     protocol.PlayerID
+	You     protocol.PlayerID // the player of the world whose army this one plays, 0 for a watcher
 	Terrain []protocol.TerrainData
+
+	people []netplay.Player
+	shares bool   // some of them share an army
+	left   uint64 // of an army that several share: who has left, a bit for each of people (shared.go)
 
 	play ai.Sim // World, or World with the computer players
 	net  *netplay.Client
@@ -39,11 +43,11 @@ type Game struct {
 
 // New makes the match that begin describes, on the world of cfg, and tells the
 // host that this computer is ready for it. Every computer has to pass the
-// same cfg; its Players come from begin. stage, if not nil, may put more into
+// same cfg, which speaks of begin's armies (netplay.Armies); its Players come from begin. stage, if not nil, may put more into
 // the world before it starts and take the world's place in it (netbench).
 func New(net *netplay.Client, begin netplay.Start, cfg sim.Config, stage func(*sim.World) ai.Sim) *Game {
 	g := Again(begin.Players, cfg, stage)
-	g.You, g.net = begin.You, net
+	g.You, g.net = netplay.ArmyOf(begin.Players, begin.You), net
 	if _, _, behind := net.Behind(); !behind { // whoever comes back is there once they have caught up
 		net.Loaded()
 	}
@@ -53,8 +57,9 @@ func New(net *netplay.Client, begin netplay.Start, cfg sim.Config, stage func(*s
 // Again is the same match without the network, for playing its turns once more
 // (PlayTurn).
 func Again(players []netplay.Player, cfg sim.Config, stage func(*sim.World) ai.Sim) *Game {
-	cfg.Players = len(players)
-	g := &Game{World: sim.New(cfg)}
+	armies := netplay.Armies(players)
+	cfg.Players, cfg.Commanders = len(armies), commanders(players)
+	g := &Game{World: sim.New(cfg), people: players, shares: commanders(players) != nil}
 	for _, b := range g.World.Bodies {
 		if td, ok := g.World.Terrain(b.ID); ok {
 			g.Terrain = append(g.Terrain, td)
@@ -65,9 +70,9 @@ func Again(players []netplay.Player, cfg sim.Config, stage func(*sim.World) ai.S
 		g.play = stage(g.World)
 	}
 	var ais []*ai.Player
-	for _, p := range players {
-		if p.AI {
-			ais = append(ais, ai.New(p.ID, g.Terrain[0]).At(cfg.Levels).Playing(cfg.Styles, cfg.FirstAttacks).Landing(cfg.Land).Without(cfg.LockedFor(p.ID))) // the home planet
+	for i, p := range armies {
+		if id := protocol.PlayerID(i + 1); p.AI {
+			ais = append(ais, ai.New(id, g.Terrain[0]).At(cfg.Levels).Playing(cfg.Styles, cfg.FirstAttacks).Landing(cfg.Land).Without(cfg.LockedFor(id))) // the home planet
 		}
 	}
 	if len(ais) > 0 {
@@ -76,8 +81,8 @@ func Again(players []netplay.Player, cfg sim.Config, stage func(*sim.World) ai.S
 	return g
 }
 
-// PlayTurn plays one turn.
-func (g *Game) PlayTurn(turn []protocol.Command) { g.play.Step(turn) }
+// PlayTurn plays one turn, as it came.
+func (g *Game) PlayTurn(turn []protocol.Command) { g.play.Step(g.orders(turn)) }
 
 // Hash is the state of the world.
 func (g *Game) Hash() uint64 { return g.World.Hash() }
@@ -96,7 +101,7 @@ func (g *Game) Step(cmds []protocol.Command) {
 	if g.last, g.played = turn, ok; !ok {
 		return
 	}
-	g.play.Step(turn)
+	g.PlayTurn(turn)
 	g.net.Stepped(g.World.Hash)
 	g.tellBeaten()
 }
@@ -108,7 +113,7 @@ func (g *Game) tellBeaten() {
 	out := uint64(0)
 	for i := range g.World.Players {
 		if p := &g.World.Players[i]; !p.Alive {
-			out |= 1 << p.ID
+			out |= g.bits(p.ID)
 		}
 	}
 	over, _, _ := g.World.GameOver()
@@ -118,7 +123,7 @@ func (g *Game) tellBeaten() {
 	ends := uint64(0)
 	for i := range g.World.Players {
 		if p := &g.World.Players[i]; p.Alive && oneSide(g.World.Players, p.ID) {
-			ends |= 1 << p.ID
+			ends |= g.alone(p.ID)
 		}
 	}
 	if now := [2]uint64{out, ends}; now != g.seen {

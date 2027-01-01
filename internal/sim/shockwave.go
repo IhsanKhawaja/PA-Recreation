@@ -165,23 +165,38 @@ func (w *World) updateBlasts() {
 	}
 }
 
-// waveComing reports whether a wave is on its way to a commander whose player is
-// still in the game.
+// waveComing reports whether waves are on their way to all the commanders of a player who
+// is still in the game.
 func (w *World) waveComing() bool {
 	for i := range w.Players {
 		p := &w.Players[i]
-		u := w.Unit(p.Commander)
-		if !p.Alive || u == nil || u.Health <= 0 {
+		left, hit := 0, 0
+		if p.Alive {
+			w.reign(p, func(u *Unit) {
+				if u.Health <= 0 {
+					return
+				}
+				if left++; w.waveTo(u) {
+					hit++
+				}
+			})
+		}
+		if left > 0 && hit == left {
+			return true
+		}
+	}
+	return false
+}
+
+// waveTo reports whether a wave is on its way to u.
+func (w *World) waveTo(u *Unit) bool {
+	for j := range w.waves {
+		s := &w.waves[j]
+		if _, had := slices.BinarySearch(s.struck, u.ID); had || s.body != u.Body || !s.layers.Has(u.Layer) {
 			continue
 		}
-		for j := range w.waves {
-			s := &w.waves[j]
-			if _, had := slices.BinarySearch(s.struck, u.ID); had || s.body != u.Body || !s.layers.Has(u.Layer) {
-				continue
-			}
-			if d := waveDist(s.at, u); d < s.reach && d >= s.front {
-				return true
-			}
+		if d := waveDist(s.at, u); d < s.reach && d >= s.front {
+			return true
 		}
 	}
 	return false

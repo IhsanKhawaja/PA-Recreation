@@ -2695,6 +2695,17 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/snow-white-in-sight.jpg`, `snow-out-of-sight.jpg`, `snow-noon-evening-night.jpg`
 - **How I steered / corrected the agent:** Ihsan, before a nap: "If there's anything to work on, do it."
 
+## 2026-12-31 22:00 — Shared armies
+- **Session/branch:** `sim/shared-armies` (cloud thread)
+- **How Titans has it** (its own guide to the controls, and players in its forum): one click in the lobby makes a team a single army with as many commanders as people. It is out when the last of them is gone. All begin in the same places, metal, energy and every unit belong to everybody, and computers can't be in one.
+- **What was built:** "Share army" on a team's card in the lobby. To the simulation the army is one player with several commanders (`sim/shared.go`), so nothing that asks whose a unit is had to change; who the people are is only known to `netplay` and `netmatch`, which turn a person's order into the army's. Everybody lands a commander of their own, and F1 goes there. Names say whose it is, and a partner's pings and chat work as an ally's do.
+- **Mine, not Titans':** each commander brings the starting metal and storage of one player; the home planet has metal for the people, not for the armies; whoever leaves takes nothing along, and the army gives up with the last one. (A player's post says that in Titans the whole team blows up five minutes after one is gone.) One income rate for the army. Against the computer there is no such button, because one person alone has nobody to share with.
+- **What worked:** Matches without shared armies are the same to the bit: 40 matches between computers on main and here, every line alike. Two copies of the game played one army on screen, and three copies in a row without one: a partner leaves, the host leaves, a partner loses the connection and comes back, the same state everywhere at tick 3,000. 40 matches between two armies of two commanders each: 39 ended within 40,000 ticks, the last at 47,741.
+- **What went wrong:** Two partners who picked the same spot had their names on top of each other. And a way back after a crash couldn't be saved on a computer where the game had never saved anything: its folder wasn't there (`writeWhole`).
+- **Not known:** how it plays with people, and between two homes.
+- **Pictures:** `docs/screenshots/shared-army-lobby.jpg` (`-demo-menu lobby-shared`), `shared-army-landing.jpg`, `shared-army-base.jpg` (two copies: `-online-demo "Ann host 1 share 2"` and `"Bo join 127.0.0.1"`, both with `-online-autoplay`)
+- **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] Adding support for more players and ai / removing limits maybe, etc."
+
 ## 2026-12-31 22:30 — Up to 32 players, 16 planets and 5 spectators
 - **Session/branch:** `match/more-players`
 - **What was built:** The limits of a match are now the most that Titans allows: 32 players and teams (were 8), 16 planets and moons (10), 5 spectators (3), people and computers mixed, offline and online.
