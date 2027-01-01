@@ -327,6 +327,7 @@ func (a *App) drawZoneChip(r screenRect, z protocol.LandingZone, inView bool) {
 func (a *App) drawLandingNames() {
 	cam := a.camera3D()
 	eye := mvec(cam.Position).Sub(a.bodyPos(a.focus, 1))
+	var drawn []screenRect
 	for _, z := range a.curr.Landing.Zones {
 		own := z.Player == localPlayer && z.Seat == localSeat && !watching
 		if !own && !z.Chosen && (z.Player == localPlayer || z.Seat > 0) { // one name over the place is enough
@@ -349,11 +350,24 @@ func (a *App) drawLandingNames() {
 		}
 		const size = 18
 		w := float64(faceWidth(faceBold, name, size))
-		r := boxAt(float64(p.X)-w/2-14, float64(p.Y)-58, w+28, 28)
+		r := above(drawn, boxAt(float64(p.X)-w/2-14, float64(p.Y)-58, w+28, 28))
+		drawn = append(drawn, r)
 		visorKey(r, keyState{on: z.Chosen})
 		visorBar(boxAt(r.Min.X+5, r.Min.Y+6, 4, 16), col)
 		faceText(faceBold, name, int32(r.Min.X)+17, int32(r.Min.Y)+4, size, rl.White)
 	}
+}
+
+// above is r, moved up until it covers none of drawn: partners land next to each other.
+func above(drawn []screenRect, r screenRect) screenRect {
+	for i := 0; i < len(drawn); i++ {
+		if d := drawn[i]; r.Min.X < d.Max.X && d.Min.X < r.Max.X && r.Min.Y < d.Max.Y && d.Min.Y < r.Max.Y {
+			h := r.Max.Y - r.Min.Y
+			r.Max.Y = d.Min.Y - 3
+			r.Min.Y, i = r.Max.Y-h, -1 // and from the start again
+		}
+	}
+	return r
 }
 
 // drawCountdown is the seconds until the commanders drop, large, each with a small jump. They

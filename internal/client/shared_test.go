@@ -191,3 +191,20 @@ func TestSharedArmyLobby(t *testing.T) {
 		t.Error("everybody for themselves, and shared")
 	}
 }
+
+// Two who land side by side: one name over the other, both to be read.
+func TestLandingNamesApart(t *testing.T) {
+	var drawn []screenRect
+	for i := range 4 {
+		r := above(drawn, boxAt(100+float64(5*i), 200, 60, 28))
+		for _, d := range drawn {
+			if r.Min.Y < d.Max.Y && d.Min.Y < r.Max.Y {
+				t.Errorf("name %d at %v covers %v", i, r, d)
+			}
+		}
+		drawn = append(drawn, r)
+	}
+	if r := above(drawn, boxAt(400, 200, 60, 28)); r.Min.Y != 200 {
+		t.Errorf("a name with room around it moved to %v", r)
+	}
+}
