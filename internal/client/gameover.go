@@ -294,6 +294,15 @@ func (a *App) drawVerdict(b gameOverBanner, sw, sh int) {
 	kills := gameOverKills(a.curr)
 	if rows := killRows(len(kills)); rows == 1 {
 		drawKillTally(kills, int32(mid), bandY+136, 20)
+	} else if len(kills) > 8 { // in columns, and lighter: some of the colors are dark
+		per, wide := (len(kills)+rows-1)/rows, int32(0)
+		for _, k := range kills {
+			wide = max(wide, measureText(k.text, 15)+34)
+		}
+		for i, k := range kills {
+			x := int32(mid) - int32(per)*wide/2 + 17 + int32(i%per)*wide
+			drawText(k.text, x, bandY+130+int32(i/per)*18, 15, mixColor(k.col, rl.White, 0.35))
+		}
 	} else {
 		for i := range rows {
 			drawKillTally(kills[i*len(kills)/rows:(i+1)*len(kills)/rows], int32(mid), bandY+130+int32(i)*18, 15)
