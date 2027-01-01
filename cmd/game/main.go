@@ -237,6 +237,10 @@ func main() {
 		}
 	}
 
+	if *demoEngine != "" { // demoengine.go
+		stageEngine(world, game, focus)
+	}
+
 	if home, found := homeTerrain(terrain); found { // -demo-stage (demostage.go)
 		stageDemo(world, game, home)
 		if stageView != nil && *yaw == 0 && *pitch == 0 {

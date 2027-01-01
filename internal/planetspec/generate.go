@@ -77,7 +77,7 @@ func Generate(seed uint64, planets, size, players int) System {
 		}
 	}
 	g.lay(&s, order)
-	return s.nearFirst()
+	return s.nearFirst().Movable()
 }
 
 // maker draws what a system is made of.
@@ -374,7 +374,7 @@ func (s System) nearFirst() System {
 	slices.SortStableFunc(planets, func(a, b int) int {
 		return cmp.Compare(math.Abs(s.OrbitOf(a)-home), math.Abs(s.OrbitOf(b)-home))
 	})
-	out := System{Home: s.Home}
+	out := System{Home: s.Home, Belt: s.Belt}
 	for _, p := range append([]int{1}, planets...) {
 		if p > 1 {
 			out.Add(*s.Body(p))

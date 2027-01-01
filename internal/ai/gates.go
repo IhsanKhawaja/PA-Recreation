@@ -135,12 +135,15 @@ func (p *Player) wantGate(o *outpost) bool {
 	}
 	stranded := len(o.army.troops) > 0 // the army there has lost its way home
 	return p.gatesOn(o.td.Body) == 0 && p.orbitReady() && !p.energyStalled() &&
-		(stranded || p.contested(o) && o.extractors >= outpostTurretAt && p.metal.Income >= float64(p.gateIncome()*float64(pairs))) &&
+		(stranded || o == p.escape() || p.contested(o) && o.extractors >= outpostTurretAt && p.metal.Income >= float64(p.gateIncome()*float64(pairs))) &&
 		!slices.ContainsFunc(o.reserved, func(r reservation) bool { return r.def == defs.Teleporter })
 }
 
 // gateIncome is the metal per second that a pair of teleporters takes.
 func (p *Player) gateIncome() float64 {
+	if p.trapped() {
+		return trappedGate
+	}
 	if p.alone() {
 		return aloneGate
 	}
@@ -166,7 +169,7 @@ func (p *Player) wantHomeGate() bool {
 	n := 0
 	for i := range p.others {
 		o := &p.others[i]
-		if _, far, _ := p.pair(o); far.id != 0 && (p.contested(o) || len(o.army.troops) > 0) {
+		if _, far, _ := p.pair(o); far.id != 0 && (o == p.escape() || p.contested(o) || len(o.army.troops) > 0) {
 			n++
 		}
 	}
@@ -263,6 +266,9 @@ func (p *Player) quarry(o *outpost, from mathx.Vec3, power strength) (pos mathx.
 	if at, ok := p.breakGuardAt(o); ok {
 		return at, true, true
 	}
+	if p.desperate() {
+		power = strength{math.Inf(1), 1}
+	}
 	if at, ok := p.kingToTake(o, from, power, reach); ok {
 		return at, false, true
 	}
@@ -324,7 +330,7 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 		}
 		target, threat, found := p.quarry(o, from, power)
 		guard := p.strengthOn(o, target, raidGuard)
-		if linked && found && (threat || !p.quiet()) && 8*p.crossing(o) <= len(a.troops) && p.tick >= a.restTo {
+		if linked && found && (threat || !p.quiet()) && (p.desperate() || 8*p.crossing(o) <= len(a.troops) && p.tick >= a.restTo) {
 			cmds = p.sendTroops(cmds, o, near, far, target, power, guard)
 		}
 		crossing := p.crossing(o)
@@ -342,6 +348,9 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 			}
 			gathered := 8*crossing <= len(a.troops) || // all but a few
 				p.tick >= a.sentAt+a.wait
+			if p.desperate() { // those who come later go after them
+				guard, gathered = strength{}, gathered || len(a.troops) >= crossing || p.tick+allInBefore/2 >= p.crashAt(p.td.Body)
+			}
 			switch v, g := power.value(), guard.value(); {
 			case !found || v < float64(brokenRatio*g):
 				a.out = false
@@ -353,7 +362,7 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 				cmds = p.orderTroops(p.takeKing(cmds, o), o, target)
 			case found && far.id != 0:
 				cmds = p.orderTroops(cmds, o, o.musterAt(far, target))
-			case !found && linked && crossing == 0: // nothing left to do here
+			case !found && linked && crossing == 0 && !p.ends(p.td.Body): // nothing left to do here
 				a.useAt = p.tick
 				cmds = append(cmds, p.link(near, far)...)
 				cmds = p.comeHome(cmds, o)
@@ -412,8 +421,9 @@ func (p *Player) sendTroops(cmds []protocol.Command, o *outpost, near, far gate,
 	a := &o.army
 	need := float64(holdRatio * guard.value())
 	clear, least, wait := p.homeClear(), sortieMin, uint64(sortieGather)
+	all := p.desperate()
 	free := func(s *soldier) bool { // to go: with nobody to fight at home those in the waves too, who only search
-		return (s.role == roleHome || clear && s.role == roleWave && dist(s.pos, near.pos) <= sortieFrom) &&
+		return (s.role == roleHome || s.role == roleWave && (all || clear && dist(s.pos, near.pos) <= sortieFrom)) &&
 			!s.guard && s.layer == protocol.LayerLand && canHit(s.def, protocol.LayerLand)
 	}
 	if clear { // there is more over there than meets the eye, and the army has nothing else to do
@@ -427,9 +437,20 @@ func (p *Player) sendTroops(cmds []protocol.Command, o *outpost, near, far gate,
 		if p.alone() {
 			least = max(sortieMin, min(int(aloneSends*float64(n)), sortieMost))
 		}
+	} else if p.enemyEngine(o.td.Body) != nil { // it takes a lot to destroy one, and there is no time to lose
+		n := 0
+		for i := range p.army {
+			if free(&p.army[i]) {
+				n++
+			}
+		}
+		least = max(sortieMin, int(huntShare*float64(n)))
 	}
-	if a.sentAt > 0 && p.tick < a.sentAt+sortieAgain || p.threats().atBase > 0 ||
-		len(a.troops) > 0 && power.value() >= need && (!clear || len(a.troops) >= least/2) {
+	if all { // nothing that stays at home is of any use
+		least, need = sortieMost, 0
+	}
+	if a.sentAt > 0 && p.tick < a.sentAt+sortieAgain || p.threats().atBase > 0 && !all ||
+		len(a.troops) > 0 && !all && power.value() >= need && (!clear || len(a.troops) >= least/2) {
 		return cmds
 	}
 	var going []*soldier
@@ -443,14 +464,14 @@ func (p *Player) sendTroops(cmds []protocol.Command, o *outpost, near, far gate,
 	}
 	var ids []protocol.EntityID
 	for _, s := range going {
-		if len(ids)+len(a.troops) >= least && power.value() >= need {
+		if len(ids)+len(a.troops) >= least && power.value() >= need && !all {
 			break
 		}
 		ids = append(ids, s.id)
 		power.add(s.hp, s.dps)
 	}
 	slices.Sort(ids)
-	if len(ids)+len(a.troops) < sortieMin || power.value() < need {
+	if len(ids)+len(a.troops) < sortieMin && !all || power.value() < need || len(ids) == 0 {
 		return cmds
 	}
 	to := o.musterAt(far, target)

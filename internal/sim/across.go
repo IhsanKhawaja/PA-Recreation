@@ -48,7 +48,7 @@ func (w *World) launchAcross(u *Unit, c protocol.Command) {
 	}
 	from, b := w.Body(u.Body), w.Body(to)
 	wp := &u.Def.Special
-	if from == nil || b == nil || b.Terrain == nil || to == u.Body || at.LenSq() < 1 || !w.pay(u.Owner, wp) {
+	if from == nil || b == nil || b.Terrain == nil || b.ram != nil || to == u.Body || at.LenSq() < 1 || !w.pay(u.Owner, wp) {
 		return
 	}
 	at = w.groundAt(to, at)

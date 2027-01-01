@@ -34,7 +34,7 @@ const (
 // light for the 3D previews drawn later in the frame.
 func (a *App) beginScene(alpha float64) {
 	pos := func(id protocol.BodyID) mathx.Vec3 { return a.bodyPos(id, alpha) }
-	sun := sunPosition(a.curr)
+	sun := a.sunAt()
 	a.light.setScene(sun, sunRadius(a.curr), sceneOccluders(a.curr, a.focus, sun, pos), a.openingLight(), pos(a.focus))
 }
 
@@ -45,7 +45,7 @@ func (a *App) endScene() { a.light.useStudio() }
 // the far plane is pulled in along the view ray at its apparent size.
 func (a *App) drawSun(cam rl.Camera3D) {
 	far := rl.GetCullDistanceFar()
-	pos, r := sunPlacement(mvec(cam.Position), sunPosition(a.curr), sunRadius(a.curr), sunSkyFraction*far)
+	pos, r := sunPlacement(mvec(cam.Position), a.sunAt(), sunRadius(a.curr), sunSkyFraction*far)
 	if a.lookOn() {
 		high := a.look.q == QualityHigh
 		a.look.sun.draw(cam, pos, r, a.look.clock, high) // looksun.go
@@ -68,8 +68,11 @@ func (a *App) drawSun(cam rl.Camera3D) {
 // drawOrbitRings traces each moving body's orbit (system view only), around
 // the sun or around the body it circles.
 func (a *App) drawOrbitRings(alpha float64) {
-	sun := sunPosition(a.curr)
+	sun := a.sunAt()
 	for _, b := range a.curr.Bodies {
+		if a.onBelt(&b) || b.Moving() || b.Gone(a.curr.Tick) { // the belt shows it, or there is nothing to show
+			continue
+		}
 		center, vel := sun, b.Vel
 		if p, ok := findBody(a.curr, b.Parent); ok {
 			center, vel = a.bodyPos(p.ID, alpha), b.Vel.Sub(p.Vel)
@@ -87,7 +90,7 @@ func (a *App) homeOrbitRadius() float64 {
 	far := 0.0
 	for _, b := range a.curr.Bodies {
 		if b.Parent == 0 {
-			far = max(far, b.Pos.Sub(sunPosition(a.curr)).Len())
+			far = max(far, b.Pos.Sub(a.sunAt()).Len())
 		}
 	}
 	return far
@@ -101,7 +104,7 @@ func (a *App) setupSystemView() {
 	a.setSystemView(true)
 	a.sys.mix = 1
 	a.sys.cam = systemOrbitCam(a.homeOrbitRadius()) // the sun in the middle, not the planet
-	a.sys.cam.Target = vec(sunPosition(a.curr))
+	a.sys.cam.Target = vec(a.sunAt())
 	a.setClipPlanes()
 	if a.cfg.CamYaw != 0 || a.cfg.CamPitch != 0 {
 		a.sys.cam.SetYawPitch(a.cfg.CamYaw, a.cfg.CamPitch)

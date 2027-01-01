@@ -27,6 +27,7 @@ type brokenBody struct {
 	ends   uint64
 	site   mathx.Vec3 // where the bomb went down, a direction
 	burst  bool       // its effects have been let off
+	met    bool       // it runs into another one, there
 	left   bool       // the camera has been sent on
 
 	made   chan shattered // the shapes, from another goroutine
@@ -270,6 +271,9 @@ func (b *brokenBody) view(x *lookgen.Shard, i int) shardView {
 		axis: mathx.V3(h(4)-0.5, h(5)-0.5, h(6)-0.5).Norm()}
 	small := 1 - mathx.Clamp(x.Size/b.radius, 0.2, 0.9)
 	v.far = b.radius * (0.22 + 0.55*small + 0.3*h(7))
+	if b.met { // what was hit flies farthest
+		v.far *= 1 + 0.9*math.Max(v.out.Dot(b.site), 0)
+	}
 	v.spin = 0.05 + 0.16*small*h(8)
 	for i := range x.Top {
 		v.top = append(v.top, uploadTop(&x.Top[i]))
@@ -345,45 +349,47 @@ func (a *App) drawRubble(alpha float64) {
 		return
 	}
 	s := a.rough
-	cam, sun := mvec(a.camera3D().Position), sunPosition(a.curr)
 	for _, b := range a.broken {
-		t := a.sinceBreak(b, alpha)
-		if b.ends == 0 || t < 0 {
-			continue
+		if t := a.sinceBreak(b, alpha); b.ends != 0 && t >= 0 {
+			a.within(b.id, alpha, func() { a.drawRubbleOf(s, b, t, alpha) })
 		}
-		c := a.bodyPos(b.id, alpha)
-		rl.DrawRenderBatchActive()
-		s.set(s.mode, float32(roughRock))
-		s.set(s.cool, float32(coolAt(t)))
-		s.set(s.grain, float32(14/b.radius))
-		for i := range b.shards {
-			v := &b.shards[i]
-			f := v.place(t)
-			m := toMatrix(translate(c).then(f))
-			// The shaders work in the shard's own frame, where its ground is still where it
-			// was: so it looks the same as before, however it is turned.
-			back := func(p mathx.Vec3) mathx.Vec3 {
-				d := p.Sub(c).Sub(f.T)
-				return mathx.V3(d.Dot(f.X), d.Dot(f.Y), d.Dot(f.Z))
-			}
-			s.set(s.sun, v3f(back(sun))...)
-			s.draw(v.rock, m)
-			s.draw(v.flat, m)
-			if len(v.top) > 0 && a.lookOn() {
-				a.look.drawShardTop(b, v.top, m, c, back(cam).Add(c), back(sun).Add(c))
-			}
+	}
+}
+
+func (a *App) drawRubbleOf(s *roughShader, b *brokenBody, t, alpha float64) {
+	cam, sun := mvec(a.camera3D().Position), a.sunAt()
+	c := a.bodyPos(b.id, alpha)
+	rl.DrawRenderBatchActive()
+	s.set(s.mode, float32(roughRock))
+	s.set(s.cool, float32(coolAt(t)))
+	s.set(s.grain, float32(14/b.radius))
+	for i := range b.shards {
+		v := &b.shards[i]
+		f := v.place(t)
+		m := toMatrix(translate(c).then(f))
+		// The shaders work in the shard's own frame, where its ground is still where it
+		// was: so it looks the same as before, however it is turned.
+		back := func(p mathx.Vec3) mathx.Vec3 {
+			d := p.Sub(c).Sub(f.T)
+			return mathx.V3(d.Dot(f.X), d.Dot(f.Y), d.Dot(f.Z))
 		}
-		if t < 150 {
-			if b.grit == nil {
-				r, tan := stones(b.radius, int32(b.id))
-				b.grit = []lookMesh{uploadRough(&r, tan)}
-			}
-			s.set(s.mode, float32(roughGrit))
-			s.set(s.sun, v3f(sun.Sub(c))...)
-			s.set(s.spread, float32(b.radius*(0.3+1.9*(1-math.Exp(-t/6))+0.012*t)))
-			s.set(s.turned, float32(t))
-			s.draw(b.grit, toMatrix(translate(c)))
+		s.set(s.sun, v3f(back(sun))...)
+		s.draw(v.rock, m)
+		s.draw(v.flat, m)
+		if len(v.top) > 0 && a.lookOn() {
+			a.look.drawShardTop(b, v.top, m, c, back(cam).Add(c), back(sun).Add(c))
 		}
+	}
+	if t < 150 {
+		if b.grit == nil {
+			r, tan := stones(b.radius, int32(b.id))
+			b.grit = []lookMesh{uploadRough(&r, tan)}
+		}
+		s.set(s.mode, float32(roughGrit))
+		s.set(s.sun, v3f(sun.Sub(c))...)
+		s.set(s.spread, float32(b.radius*(0.3+1.9*(1-math.Exp(-t/6))+0.012*t)))
+		s.set(s.turned, float32(t))
+		s.draw(b.grit, toMatrix(translate(c)))
 	}
 }
 
@@ -398,31 +404,34 @@ func (a *App) drawBreaking(alpha float64) {
 	s := a.rough
 	for _, b := range a.broken {
 		t := a.sinceBreak(b, alpha)
-		if b.ends == 0 || t < -bombSeconds || t > 60 {
-			continue
+		if b.ends != 0 && t >= -bombSeconds && t <= 60 {
+			a.within(b.id, alpha, func() { a.drawBreakOf(s, b, t, alpha) })
 		}
-		c := a.bodyPos(b.id, alpha)
-		rl.DrawRenderBatchActive()
-		rl.BeginBlendMode(rl.BlendAdditive)
-		rl.DisableDepthMask()
-		rl.DisableBackfaceCulling()
-		if t < 0 {
-			open := 1 + t/bombSeconds
-			s.set(s.mode, float32(roughCrack))
-			s.set(s.site, v3f(b.site)...)
-			s.set(s.open, float32(open))
-			s.set(s.power, float32(0.7+0.9*open))
-			s.set(s.grain, float32(40/b.radius))
-			k := 1.001 // off the ground, for a camera that is far away
-			s.draw(b.cracks, toMatrix(translate(c).then(scaleAffine(k, k, k, mathx.Vec3{}))))
-		} else {
-			a.drawBurst(b, c, t)
-		}
-		rl.DrawRenderBatchActive()
-		rl.EnableBackfaceCulling()
-		rl.EnableDepthMask()
-		rl.EndBlendMode()
 	}
+}
+
+func (a *App) drawBreakOf(s *roughShader, b *brokenBody, t, alpha float64) {
+	c := a.bodyPos(b.id, alpha)
+	rl.DrawRenderBatchActive()
+	rl.BeginBlendMode(rl.BlendAdditive)
+	rl.DisableDepthMask()
+	rl.DisableBackfaceCulling()
+	if t < 0 {
+		open := 1 + t/bombSeconds
+		s.set(s.mode, float32(roughCrack))
+		s.set(s.site, v3f(b.site)...)
+		s.set(s.open, float32(open))
+		s.set(s.power, float32(0.7+0.9*open))
+		s.set(s.grain, float32(40/b.radius))
+		k := 1.001 // off the ground, for a camera that is far away
+		s.draw(b.cracks, toMatrix(translate(c).then(scaleAffine(k, k, k, mathx.Vec3{}))))
+	} else {
+		a.drawBurst(b, c, t)
+	}
+	rl.DrawRenderBatchActive()
+	rl.EnableBackfaceCulling()
+	rl.EnableDepthMask()
+	rl.EndBlendMode()
 }
 
 // drawBurst is the flash, the glow of the molten middle and the waves, t seconds after.
@@ -437,6 +446,14 @@ func (a *App) drawBurst(b *brokenBody, c mathx.Vec3, t float64) {
 	}
 	R := b.radius
 	s.set(s.mode, float32(roughGlow))
+	if b.met && t < 20 { // where the two went into each other it is the hottest
+		mid, hot := c, c.Add(b.site.Scale(0.8*R))
+		c = hot
+		s.set(s.light, 1, 0.72, 0.38)
+		s.set(s.power, float32(2.2*math.Exp(-t/4)))
+		s.draw([]lookMesh{s.quad}, disc(side, up, front, R*(1.3+2.4*(1-math.Exp(-t/1.5)))))
+		c = mid
+	}
 	s.set(s.light, 1, 0.50, 0.17)
 	s.set(s.power, float32(1.6*math.Exp(-t/9)))
 	s.draw([]lookMesh{s.quad}, disc(side, up, front, R*(1.5+1.2*math.Exp(-t/2.5))))
@@ -445,7 +462,11 @@ func (a *App) drawBurst(b *brokenBody, c mathx.Vec3, t float64) {
 		rl.DisableDepthTest()
 		s.set(s.light, 1, 0.93, 0.80)
 		s.set(s.power, float32(2.4*math.Exp(-t*3)))
-		s.draw([]lookMesh{s.quad}, disc(side, up, front, R*(2.2+3*math.Min(t*4, 1))))
+		wide := 1.0
+		if b.met {
+			wide = 1.5
+		}
+		s.draw([]lookMesh{s.quad}, disc(side, up, front, wide*R*(2.2+3*math.Min(t*4, 1))))
 		rl.EnableDepthTest()
 	}
 	s.set(s.mode, float32(roughRing))

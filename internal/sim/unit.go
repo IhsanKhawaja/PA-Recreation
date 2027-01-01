@@ -366,6 +366,11 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command, m uint64) {
 		u.clearOrders()
 		u.combat.focus = 0 // stop also forgets the focus target (C2)
 		u.combat.post = mathx.Vec3{}
+		if u.Def.Engine {
+			w.stopRam(w.Body(u.Body), u.Owner) // ram.go
+		}
+	case protocol.CmdRam:
+		w.startRam(u, c)
 	case protocol.CmdMove, protocol.CmdAttackMove:
 		if !mobile || w.Body(c.Body) == nil || !w.reach(u, c.Body, &c.Append, len(c.Units)) {
 			return

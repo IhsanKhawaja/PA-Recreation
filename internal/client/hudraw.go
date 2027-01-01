@@ -98,7 +98,7 @@ func (a *App) layoutPanels() {
 		in.pods = append(in.pods, in.factoryPod)
 	}
 	if k := &in.cmdFor; !k.made || k.tick != a.curr.Tick || !slices.Equal(k.sel, in.sel) { // it asks every unit several times
-		in.cmdButtons = buttonsFor(in.sel, a.curr.Units, a.catalog)
+		in.cmdButtons = append(ramButtons(ramOrderOf(&a.curr, in.sel, localPlayer, a.catalog)), buttonsFor(in.sel, a.curr.Units, a.catalog)...) // ram.go
 		*k = buttonsKey{true, a.curr.Tick, append(k.sel[:0], in.sel...)}
 	}
 	in.cmdRows = append(in.cmdRows[:0], orderRects(len(in.cmdButtons), a.mini.box)...)

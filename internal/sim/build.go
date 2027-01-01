@@ -134,13 +134,13 @@ func (w *World) placement(owner protocol.PlayerID, def *defs.Def, body protocol.
 func placeTerrain(b *Body) placement.Terrain {
 	pl := b.Terrain
 	return placement.Terrain{Radius: b.Radius, Cells: pl.Cells, Water: pl.Water, Cliff: pl.Cliff,
-		MetalSpots: pl.MetalSpots, Loc: pl.Locator(), Lava: !pl.Sails(), Gas: pl.Kind.Gas()}
+		MetalSpots: pl.MetalSpots, Loc: pl.Locator(), Lava: !pl.Sails(), Gas: pl.Kind.Gas(), Moves: b.Engines > 0}
 }
 
 // placeDef is def as placement sees it.
 func placeDef(d *defs.Def) placement.Def {
 	return placement.Def{ID: d.ID, Structure: d.Kind == protocol.DefStructure, Radius: d.Radius,
-		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Upgrades: d.Upgrades}
+		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Engine: d.Engine, Upgrades: d.Upgrades}
 }
 
 // structuresOn yields every structure (finished or not) on body that viewer

@@ -13,7 +13,7 @@ import (
 )
 
 // alertSound is the cue for each alert kind (soft, quieter than combat).
-var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxPing, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo, alertFleet: sfxAlertLost, alertAlly: sfxAlertInfo, alertAllyCommander: sfxAlertWarn, alertPush: sfxAlertInfo, alertOut: sfxAlertInfo, alertComing: sfxAlertWarn, alertBreaker: sfxAlertLost, alertLaunch: sfxAlertWarn, alertBounty: sfxAlertInfo, alertPact: sfxAlertInfo}
+var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxPing, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo, alertFleet: sfxAlertLost, alertAlly: sfxAlertInfo, alertAllyCommander: sfxAlertWarn, alertPush: sfxAlertInfo, alertOut: sfxAlertInfo, alertComing: sfxAlertWarn, alertBreaker: sfxAlertLost, alertLaunch: sfxAlertWarn, alertBounty: sfxAlertInfo, alertPact: sfxAlertInfo, alertAsteroid: sfxAlertInfo}
 
 var alertColor = [alertKinds]rl.Color{
 	alertSighted:   rl.NewColor(240, 200, 90, 255),
@@ -39,6 +39,7 @@ var alertColor = [alertKinds]rl.Color{
 	alertOut:           rl.NewColor(230, 110, 230, 255),
 	alertBounty:        rl.NewColor(120, 220, 160, 255),
 	alertPact:          rl.NewColor(120, 220, 160, 255),
+	alertAsteroid:      rl.NewColor(214, 190, 150, 255),
 }
 
 // noteAlerts (AL1) diffs the new snapshot, shows banners and plays the cues.
@@ -179,7 +180,7 @@ func (a *App) alertPlace(al *alert, what string) string {
 		}
 		return what
 	}
-	if al.Body == 0 || len(a.curr.Bodies) < 2 || al.Body == a.focus && !a.sys.on || al.Kind == alertNuke || al.Kind == alertBreaker || al.Kind == alertLaunch {
+	if al.Body == 0 || len(a.curr.Bodies) < 2 || al.Body == a.focus && !a.sys.on || al.Kind == alertNuke || al.Kind == alertBreaker || al.Kind == alertLaunch || al.Kind == alertAsteroid {
 		return what
 	}
 	return strings.TrimSpace(what + " on " + bodyLabel(al.Body, a.curr))

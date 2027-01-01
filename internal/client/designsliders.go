@@ -15,6 +15,7 @@ type designTab int
 
 const (
 	tabOrbit designTab = iota // the whole system, with the map (systemchart.go) in place of the planet
+	tabBelt                   // its asteroid belt, with the map too (designbelt.go)
 	tabLand
 	tabHills
 	tabClimate
@@ -24,7 +25,7 @@ const (
 )
 
 func (t designTab) String() string {
-	return [...]string{"System", "Land", "Hills", "Climate", "Metal", "Place"}[t]
+	return [...]string{"System", "Belt", "Land", "Hills", "Climate", "Metal", "Place"}[t]
 }
 
 // tabShown reports whether page t has anything for the body shown.
@@ -55,7 +56,7 @@ type designSlider struct {
 }
 
 // numSliders is how many designSliders there are.
-const numSliders = 20
+const numSliders = 27
 
 // A knob is shown as 0 to 100%, with the usual planet in the middle.
 var designSliders = [numSliders]designSlider{
@@ -84,6 +85,15 @@ var designSliders = [numSliders]designSlider{
 
 	{label: "Size", tab: tabPlace, step: 5, unit: 1, skip: noGround},
 	{label: "Height", tab: tabPlace, step: 0.05, unit: 100, sign: "%", skip: noGround},
+
+	{label: "Engines to move it", tab: tabOrbit, r: planetspec.Range{Max: planetspec.EngineRange.Max}, step: 1, unit: 1, skip: noGround},
+
+	{label: "Asteroids", tab: tabBelt, r: planetspec.BeltCountRange, step: 1, unit: 1},
+	{label: "Distance", tab: tabBelt, r: planetspec.BeltOrbitRange, step: 250, unit: 1},
+	{label: "First after", tab: tabBelt, r: planetspec.BeltFirstRange, step: 30, unit: 1.0 / 60},
+	{label: "Then one every", tab: tabBelt, r: planetspec.BeltEveryRange, step: 15, unit: 1.0 / 60},
+	{label: "Size", tab: tabBelt, r: planetspec.AsteroidRange, step: 10, unit: 1},
+	{label: "Engines to move one", tab: tabBelt, r: planetspec.EngineRange, step: 1, unit: 1},
 }
 
 var noGround = []planetspec.Kind{planetspec.Gas}
@@ -97,13 +107,31 @@ const (
 	slHeat       = 12
 	slOrbit      = 15
 	slAngle      = 16
+	slTilt       = 17
 	slBrushSize  = 18 // of what is placed next, or of what is picked (designplace.go)
 	slBrushLevel = 19
+	slEngines    = 20
+	slBeltCount  = 21
+	slBeltOrbit  = 22
+	slBeltFirst  = 23
+	slBeltEvery  = 24
+	slBeltSize   = 25
+	slBeltPush   = 26
 	sunStep      = 500 // Distance's step around the sun
 	fineness     = 1000
 )
 
 func (s *designSlider) is(i int) bool { return s == &designSliders[i] }
+
+// place is where in designSliders it is.
+func (s *designSlider) place() int {
+	for i := range designSliders {
+		if s.is(i) {
+			return i
+		}
+	}
+	return -1
+}
 
 // on reports whether it is there for planets of kind k.
 func (s *designSlider) on(k planetspec.Kind) bool {
@@ -157,6 +185,10 @@ func (s *designSlider) limits(d *designer) planetspec.Range {
 // get is the number of the body that d shows.
 func (s *designSlider) get(d *designer) float64 {
 	switch {
+	case s.isBelt():
+		return beltGet(&d.sys.Belt, s.place())
+	case s.is(slEngines):
+		return float64(d.spec().Engines)
 	case s.is(slMetal):
 		return float64(d.spec().Metal)
 	case s.is(slOrbit):
@@ -187,18 +219,27 @@ func (s *designSlider) change(sys planetspec.System, body int, v float64) planet
 	v = math.Round(v*fineness) / fineness
 	b := sys.Body(body + 1)
 	switch {
+	case s.isBelt():
+		return beltChange(sys, s.place(), v)
+	case s.is(slEngines):
+		b.Engines = int(math.Round(v))
 	case s.is(slMetal):
 		b.Metal = int(math.Round(v))
 	case s.is(slOrbit):
-		if b.Orbit = v; body == 0 && sys.Parent(1) == 0 && v == planetspec.UsualSunOrbit {
+		if sys.SetOrbit(body+1, v); body == 0 && sys.Parent(1) == 0 && v == planetspec.UsualSunOrbit {
 			b.Orbit = 0 // as every planet had it before
 		}
 		return sys.Settle(body + 1)
+	case s.is(slTilt):
+		sys.SetTilt(body+1, v)
 	case s.is(slAngle):
 		if b.Angle = v; v <= 0 {
 			b.Angle = planetspec.AngleRange.Max // 0 would be wherever its seed says
 		}
 	case s.is(slSize):
+		if b.Engines != 0 && b.Engines == planetspec.MoonEngines(b.Radius) { // as it is unless somebody says so
+			b.Engines = planetspec.MoonEngines(v)
+		}
 		b.Radius = v
 		return sys.Settle(body + 1)
 	default:
@@ -209,5 +250,11 @@ func (s *designSlider) change(sys planetspec.System, body int, v float64) planet
 
 // show is v as it stands beside the slider.
 func (s *designSlider) show(v float64) string {
+	if s.is(slEngines) && v < 0.5 {
+		return "Nothing can"
+	}
+	if s.is(slBeltFirst) || s.is(slBeltEvery) { // typed, they are minutes
+		return meetClock(20 * int(math.Round(v)))
+	}
 	return fmt.Sprintf("%.0f%s", v*s.unit+s.zero+0, s.sign)
 }

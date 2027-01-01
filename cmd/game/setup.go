@@ -49,10 +49,7 @@ func gameConfig(seed uint64, moon, sun bool) sim.Config {
 
 // useSystem makes cfg's planets s, or the usual ones for nil.
 func useSystem(cfg *sim.Config, s *planetspec.System) {
-	cfg.Planet, cfg.Moons = nil, nil
-	if s != nil {
-		cfg.Planet, cfg.Moons = &s.Home, s.All()
-	}
+	cfg.SetSystem(s)
 }
 
 // flagPlanet is the system -planet names.

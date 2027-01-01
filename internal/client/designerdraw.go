@@ -104,24 +104,29 @@ func (d *designer) layout(sw, sh int32) designLayout {
 			x += b.w + 8
 		}
 	}
-	shown, at := 0, 0
+	shown, letters := 0, float32(0)
+	wide := func(i int) float32 { return float32(len(d.tabs[i].Label)) + 3 } // the longer names get more
 	for i := range d.tabs {
 		if d.tabShown(designTab(i)) {
-			shown++
+			shown, letters = shown+1, letters+wide(i)
 		}
 	}
+	x = l.left
 	for i := range d.tabs {
 		if d.tabShown(designTab(i)) {
-			d.tabs[i].R = row(l.rowY[4], shown, at)
-			at++
+			w := (inner - 6*float32(shown-1)) * wide(i) / letters
+			d.tabs[i].R = wRect{x, l.rowY[4], w, designRowH}
+			x += w + 6
 		}
 	}
 	l.page = l.rowY[4] + designRowStep + 4
 	d.seed = wRect{l.left + label, l.page, 190, designRowH}
 	d.random.R = wRect{l.left + label + 198, l.page, inner - label - 198, designRowH}
 	d.parts.R = wRect{l.left + label, l.page + designRowStep, inner - label, designRowH}
-	d.other.R = wRect{l.left, l.page + designPage - designRowH + 2, inner, designRowH - 4}
-	d.around.R = wRect{l.left + label, l.page, inner - label, designRowH - 6} // its list of up to ten just fits the smallest window
+	d.other.R = wRect{d.undoB.R.X - 92 - 16, l.panel.Y + 12, 92, 36}
+	half := float32(inner-label-8) / 2
+	d.way.R = wRect{l.left + label + half + 8, l.page, half, designRowH - 6}
+	d.around.R = wRect{l.left + label, l.page, half, designRowH - 6} // its list of up to ten just fits the smallest window
 	y := l.page
 	if d.tab == tabOrbit || d.tab == tabLand && !d.spec().Kind.Gas() { // a row of its own over the sliders
 		y += designRowStep
@@ -143,8 +148,13 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	for i := range d.slider {
 		if d.shown(dsSliders + i) {
 			d.value[i] = wRect{l.left + inner - 96, y, 96, 24}
-			if i == slPlayers {
+			if i == slPlayers || i == slEngines {
 				d.value[i] = wRect{l.left + inner - 130, y, 130, 24}
+			}
+			if d.tab == tabBelt { // one more than on the others
+				d.slider[i].R = wRect{l.left + sliderInset, y + 24, inner - 2*sliderInset, 21}
+				y += designPage / 6
+				continue
 			}
 			d.slider[i].R = wRect{l.left + sliderInset, y + 24, inner - 2*sliderInset, 30}
 			y += designSliderStep
@@ -206,9 +216,14 @@ func (d *designer) about() string {
 		if p := d.sys.Parent(n); p > 0 {
 			what = "planet " + strconv.Itoa(p)
 		}
+		if t, ok := d.sys.Meets(n); ok {
+			return fmt.Sprintf("Hits planet %d after %s", d.sys.Against(n), meetClock(t))
+		}
 		return fmt.Sprintf("Around %s in %.0f minutes", what, orbitMinutes(&d.sys, n))
 	}
 	switch {
+	case d.tab == tabBelt:
+		return beltAbout(&d.sys.Belt)
 	case d.tab == tabPlace:
 		return d.placeAbout()
 	case k.Gas():
@@ -349,6 +364,7 @@ func (a *App) drawDesigner(sw, sh int32) {
 	}
 	if d.shown(dsAround) {
 		drawDropdown(&d.around, d.focus.Cur == dsAround)
+		drawDropdown(&d.way, d.focus.Cur == dsWay)
 	}
 	if d.shown(dsParts) {
 		drawDropdown(&d.parts, d.focus.Cur == dsParts)
@@ -379,7 +395,7 @@ func (a *App) drawDesigner(sw, sh int32) {
 		top := l.panel.Y + 50
 		fillRect(rl.NewRectangle(l.panel.X+1, top, l.panel.W-2, l.status-top), rl.NewColor(3, 19, 24, 170))
 	}
-	for _, list := range []*Dropdown{&d.around, &d.parts, &d.kind} {
+	for _, list := range []*Dropdown{&d.around, &d.way, &d.parts, &d.kind} {
 		drawDropdownList(list)
 	}
 	if d.gallery.on {
@@ -436,6 +452,9 @@ type mapBody struct {
 	r, ring float32
 }
 
+// bandRoom is how wide the belt is on that map.
+const bandRoom = 11.0
+
 // orbitMap places the sun (0) and the bodies in r, as large as they fit. It shows
 // what circles what and in which order, not how far: to scale, the moons of a
 // planet would be one dot with it. Only the rings around the sun go beyond r.
@@ -469,6 +488,7 @@ func (d *designer) orbitMap(r wRect) []mapBody {
 	at := make([]circle, n+1)
 	at[0].r = dot(0)
 	lo, hi := [2]float64{-dot(0), -dot(0)}, [2]float64{dot(0), dot(0)}
+	band := 0.0 // the middle of the asteroid belt
 	var place func(p int)
 	place = func(p int) {
 		out := dot(p)
@@ -478,12 +498,24 @@ func (d *designer) orbitMap(r wRect) []mapBody {
 		around := kids(p)
 		for i, k := range around {
 			own := reach(k)
+			if p == 0 && band == 0 && d.sys.Belt.Count > 0 && d.sys.Belt.Orbit < d.sys.OrbitOf(k) {
+				band = out + gap + bandRoom/2
+				out = band + bandRoom/2
+			}
+			if m := d.sys.Against(k); m > 0 && at[m].ring > 0 { // on the other's path, across from it
+				c := circle{2*at[p].x - at[m].x, 2*at[p].y - at[m].y, dot(k), at[m].ring}
+				if at[k] = c; p == 0 {
+					lo = [2]float64{math.Min(lo[0], c.x-own), math.Min(lo[1], c.y-own)}
+					hi = [2]float64{math.Max(hi[0], c.x+own), math.Max(hi[1], c.y+own)}
+				}
+				continue
+			}
 			ring := out + gap + own
 			out += gap + 2*own
 			turn := float64(i)*2.2 - 0.6 + float64(p)*0.9
 			if p == 0 && n > mapMany { // closer together, as on the minimap
 				turn = float64(i)*2.4 - 0.6
-				ring = dot(0) + 2*gap + own
+				ring = math.Max(dot(0)+2*gap, band+bandRoom/2+gap) + own
 				for j, o := range around[:i] {
 					ring = math.Max(ring, at[o].ring+2*gap)
 					ring = math.Max(ring, clearOf(at[o].ring, math.Cos(float64(i-j)*2.4), reach(o)+own+2*gap))
@@ -499,12 +531,20 @@ func (d *designer) orbitMap(r wRect) []mapBody {
 		}
 	}
 	place(0)
+	if d.sys.Belt.Count > 0 && band == 0 { // the outermost
+		for b := 1; b <= n; b++ {
+			if d.sys.Parent(b) == 0 {
+				band = math.Max(band, at[b].ring+reach(b)+gap+bandRoom/2)
+			}
+		}
+	}
 	const edge = 16
 	scale := math.Min(float64(r.W-2*edge)/(hi[0]-lo[0]), float64(r.H-2*edge)/(hi[1]-lo[1]))
 	scale = math.Min(scale, 1.8)
 	spot := func(b int) rl.Vector2 {
 		return rl.NewVector2(r.X+r.W/2+float32((at[b].x-(lo[0]+hi[0])/2)*scale), r.Y+r.H/2+float32((at[b].y-(lo[1]+hi[1])/2)*scale))
 	}
+	d.band = float32(band * scale)
 	out := make([]mapBody, n+1)
 	for b := range out {
 		out[b] = mapBody{at: spot(b), mid: spot(0), r: float32(at[b].r * scale), ring: float32(at[b].ring * scale)}
@@ -544,6 +584,9 @@ func (d *designer) drawOrbits(r wRect) {
 			col = rl.Fade(lightCol, 0.9)
 		}
 		softRing(b.mid, b.ring, 1.2, col)
+	}
+	if d.band > 0 {
+		drawBand(bodies[0].at, d.band, bandRoom/2)
 	}
 	rl.EndScissorMode()
 	glowDot(bodies[0].at, bodies[0].r*2.6, sunGlowColor)

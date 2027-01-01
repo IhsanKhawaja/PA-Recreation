@@ -78,6 +78,13 @@ func (a *App) followBreaks(frame, alpha float64) {
 	}
 	for i := range a.curr.Bodies {
 		b := &a.curr.Bodies[i]
+		if b.Hit != 0 && b.HitAt < a.curr.Tick+readyAhead*breakTicks && !b.Gone(a.curr.Tick) {
+			if o, ok := findBody(a.curr, b.Hit); ok && !o.Gone(a.curr.Tick) { // both, where they touch
+				away := o.Pos.Sub(b.Pos).Norm()
+				x, y := a.breakingOf(b.ID), a.breakingOf(o.ID)
+				x.site, x.met, y.site, y.met = b.Face.Back().Turn(away), true, o.Face.Back().Turn(away.Neg()), true
+			}
+		}
 		if b.Ends == 0 {
 			continue
 		}
@@ -86,7 +93,7 @@ func (a *App) followBreaks(frame, alpha float64) {
 			a.play(sfxQuake, a.nearBreak(b.ID))
 		}
 		x.ends = b.Ends
-		if !b.Gone(a.curr.Tick) {
+		if !b.Gone(a.curr.Tick) || a.sinceBreak(x, alpha) < 0 { // what is drawn is a little behind the match
 			continue
 		}
 		x.upload(true)
@@ -353,55 +360,98 @@ func breakLine(s *protocol.Snapshot, u *protocol.UnitState, d protocol.DefInfo, 
 	return fmt.Sprintf("%s breaks apart in %s", on, breakClock(u.Breaks)), mathx.Clamp(1-float64(u.Breaks)/breakTicks/total, 0, 1), true
 }
 
-// drawBreakLines draws a line of text for each Worldbreaker, at the top of the screen for as long as
-// it stands: a click goes there. It must come after drawAlerts, whose boxes it adds to.
+// topLine is one of the lines at the top of the screen: what will happen to a planet, and when.
+type topLine struct {
+	text    string
+	done    float64 // how far along it is, 0..1
+	left    int     // ticks, of what has a time
+	urgent  bool
+	hostile bool // bad news
+	alert   alert
+}
+
+// topLines are all of them, in the order that they are shown in, and the most there are.
+func (a *App) topLines() []topLine {
+	var out []topLine
+	for i := range a.curr.Units {
+		u := &a.curr.Units[i]
+		d := a.catalog[u.Def]
+		if d.Breaks <= 0 || u.Body == 0 {
+			continue
+		}
+		l := topLine{left: u.Breaks, hostile: true, alert: alert{Kind: alertBreaker, Body: u.Body, Pos: u.Pos, Unit: u.ID}}
+		l.text, l.done, l.urgent = breakLine(&a.curr, u, d, localPlayer)
+		out = append(out, l)
+	}
+	out = append(out, ramLines(&a.curr, localPlayer, a.catalog)...) // ram.go
+	slices.SortStableFunc(out, func(p, q topLine) int {
+		if p.urgent != q.urgent {
+			if p.urgent {
+				return -1
+			}
+			return 1
+		}
+		if p.urgent {
+			return p.left - q.left
+		}
+		return 0
+	})
+	return out[:min(len(out), 3)]
+}
+
+// drawBreakLines draws a line of text for each Worldbreaker, each Planet Engine that is being built and each
+// body that is going to hit another, at the top of the screen for as long as there is: a click goes
+// there. It must come after drawAlerts, whose boxes it adds to.
 func (a *App) drawBreakLines() {
 	if a.curr.Landing.On || a.curr.GameOver && a.overShown() {
 		return
 	}
 	y := px(170)
-	n := 0
-	for i := range a.curr.Units {
-		u := &a.curr.Units[i]
-		d := a.catalog[u.Def]
-		if d.Breaks <= 0 || u.Body == 0 || n == 3 {
-			continue
-		}
-		n++
-		text, done, urgent := breakLine(&a.curr, u, d, localPlayer)
+	for n, l := range a.topLines() {
 		size := visorSize(26)
-		w := math.Ceil((float64(faceWidth(faceBold, text, size))+px(64))/16) * 16 // in steps: the clock runs
+		w := math.Ceil((float64(faceWidth(faceBold, l.text, size))+px(64))/16) * 16 // in steps: the clock runs
 		r := boxAt(math.Round((float64(rl.GetScreenWidth())-w)/2), y, w, px(46))
 		col := visorWarn
-		if r.contains(mousePt()) {
-			touch(boxAt(300, float64(200*n), 0, 0))
+		if !l.hostile {
+			col = visorIce
 		}
-		if urgent {
-			col = mixColor(alertColor[alertBreaker], rl.White, 0.25)
-			if u.Breaks < 30*breakTicks {
+		if r.contains(mousePt()) {
+			touch(boxAt(300, float64(200*(n+1)), 0, 0))
+		}
+		if l.urgent {
+			if l.hostile {
+				col = mixColor(alertColor[alertBreaker], rl.White, 0.25)
+			}
+			if l.left < 30*breakTicks {
 				col = mixColor(col, rl.White, 0.35+0.35*math.Sin(float64(a.curr.Tick)*0.6))
 			}
 		}
 		visorNote(r, rl.White)
-		bar := boxAt(r.Min.X+px(16), r.Max.Y-px(9), (w-px(32))*done, px(3))
-		fillRect(rl.NewRectangle(float32(r.Min.X+px(16)), float32(bar.Min.Y), float32(w-px(32)), float32(px(3))), rl.NewColor(255, 255, 255, 28))
-		fillRect(rl.NewRectangle(float32(bar.Min.X), float32(bar.Min.Y), float32(bar.Max.X-bar.Min.X), float32(px(3))), col)
-		textMid(faceBold, text, int32((r.Min.X+r.Max.X)/2), int32((r.Min.Y+r.Max.Y)/2)-size*52/100, size, col)
-		a.alertBoxes = append(a.alertBoxes, alertBox{r, alert{Kind: alertBreaker, Body: u.Body, Pos: u.Pos, Unit: u.ID}})
+		if l.done > 0 {
+			bar := boxAt(r.Min.X+px(16), r.Max.Y-px(9), (w-px(32))*mathx.Clamp(l.done, 0, 1), px(3))
+			fillRect(rl.NewRectangle(float32(r.Min.X+px(16)), float32(bar.Min.Y), float32(w-px(32)), float32(px(3))), rl.NewColor(255, 255, 255, 28))
+			fillRect(rl.NewRectangle(float32(bar.Min.X), float32(bar.Min.Y), float32(bar.Max.X-bar.Min.X), float32(px(3))), col)
+		}
+		textMid(faceBold, l.text, int32((r.Min.X+r.Max.X)/2), int32((r.Min.Y+r.Max.Y)/2)-size*52/100, size, col)
+		a.alertBoxes = append(a.alertBoxes, alertBox{r, l.alert})
 		y += px(52)
 	}
 }
 
-// brokeWith is the planet whose end decided a match that was over at tick, "" if it was
-// something else.
+// brokeWith is the planet whose end decided a match that was over at tick, both if two ran into
+// each other, "" if it was something else.
 func brokeWith(s *protocol.Snapshot, tick uint64) string {
+	on := ""
 	for i := range s.Bodies {
 		if b := &s.Bodies[i]; b.Ends != 0 && tick >= b.Ends && tick <= b.Ends+2 {
-			on := bodyLabel(b.ID, *s)
-			return strings.ToUpper(on[:1]) + on[1:]
+			if on != "" {
+				return on + " and " + bodyLabel(b.ID, *s)
+			}
+			on = bodyLabel(b.ID, *s)
+			on = strings.ToUpper(on[:1]) + on[1:]
 		}
 	}
-	return ""
+	return on
 }
 
 // breakHint is what a player is told who is about to place a Worldbreaker on body.
@@ -413,8 +463,8 @@ func breakHint(s *protocol.Snapshot, body protocol.BodyID, me protocol.PlayerID)
 	return text
 }
 
-// rubble marks on the map what is left of a planet, and with a ring one that a Worldbreaker
-// stands on.
+// rubble marks on the map what is left of a planet, and with a ring one that a Worldbreaker or a
+// Planet Engine stands on.
 func (d *mapDraw) rubble() {
 	for _, b := range d.mini.bodies {
 		r := float32(d.size(b))
@@ -433,7 +483,7 @@ func (d *mapDraw) rubble() {
 		}
 		for i := range d.curr.Units {
 			u := &d.curr.Units[i]
-			if u.Body != b.id || d.catalog[u.Def].Breaks <= 0 {
+			if u.Body != b.id || d.catalog[u.Def].Breaks <= 0 && !d.catalog[u.Def].Engine {
 				continue
 			}
 			beat, col := 0.5+0.5*math.Sin(rl.GetTime()*3), visorWarn

@@ -62,7 +62,7 @@ func Config(p war.Plan) sim.Config {
 	cfg := sim.DefaultConfig()
 	cfg.Seed, cfg.Sun, cfg.Cliffs, cfg.Landing = m.Seed, true, true, m.Landing
 	home := m.World.Home
-	cfg.Planet, cfg.Moons = &home, slices.Clone(m.World.All())
+	cfg.Planet, cfg.Moons, cfg.Belt = &home, slices.Clone(m.World.All()), m.World.Belt
 	cfg.Bodies = m.World.Bodies()
 	cfg.Players, cfg.Teams, cfg.Tech = p.Players(), p.Teams(), tech(p)
 	cfg.Income, cfg.Styles, cfg.FirstAttacks = []float64{1}, []uint8{0}, []uint64{0}

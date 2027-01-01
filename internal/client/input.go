@@ -235,6 +235,10 @@ func (a *App) handleInput(alpha float64) {
 		a.landingInput()
 		return
 	}
+	if a.ramInput(alpha) { // ramdraw.go: in either view
+		in.sel = in.sel.prune(a.curr.Units, localPlayer)
+		return
+	}
 	if a.sys.on { // CAM1: commands and selection are disabled in system view
 		in.dragging, in.placeShown, in.landingShown, in.line, in.build = false, false, false, formationDrag{}, buildDrag{}
 		in.sel = in.sel.prune(a.curr.Units, localPlayer)
@@ -250,6 +254,13 @@ func (a *App) handleInput(alpha float64) {
 	in.roles = selectionRolesOf(in.sel, a.curr.Units, a.catalog, in.kind)
 	if a.curr.Left() < 2 { // nowhere to send an IPBM
 		in.roles.factoryMenu = slices.DeleteFunc(in.roles.factoryMenu, func(d protocol.DefInfo) bool { return d.Interplanetary })
+	}
+	if !slices.ContainsFunc(a.curr.Bodies, func(b protocol.BodyState) bool { return b.Engines > 0 && !b.Broken(a.curr.Tick) }) { // nothing to push
+		for i := range in.roles.tabs {
+			t := &in.roles.tabs[i]
+			t.menu = slices.DeleteFunc(t.menu, func(d protocol.DefInfo) bool { return d.Engine })
+			t.groups = groupSpans(t.menu)
+		}
 	}
 	in.tab = activeTab(in.roles.tabs, in.kind)
 	in.menuOpen = in.tab >= 0 // the build menu follows the selection (U2)
@@ -488,7 +499,9 @@ func (a *App) doAction(act action, shift bool) {
 	in := &a.input
 	switch act.kind {
 	case actStop:
-		if len(mobileUnits(in.sel, a.curr.Units, a.catalog, nil)) == 0 { // only factories, or nobody who can stop
+		if o := ramOrderOf(&a.curr, in.sel, localPlayer, a.catalog); o.going && !o.last {
+			a.pending = append(a.pending, protocol.Command{Player: localPlayer, Kind: protocol.CmdStop, Units: o.ids[:1]})
+		} else if len(mobileUnits(in.sel, a.curr.Units, a.catalog, nil)) == 0 { // only factories, or nobody who can stop
 			a.pending = append(a.pending, clearQueues(localPlayer, in.sel, a.curr.Units, a.catalog)...)
 		} else if cmd, ok := stopCommand(localPlayer, in.sel); ok {
 			a.pending = append(a.pending, cmd)
@@ -519,6 +532,10 @@ func (a *App) doAction(act action, shift bool) {
 		}
 		in.setMode(m)
 	case actSpecial:
+		if ramOrderOf(&a.curr, in.sel, localPlayer, a.catalog).ready() {
+			a.aimRam()
+			return
+		}
 		in.setMode(a.armed(modeSpecial))
 	case actPower:
 		if cmd, _, ok := powerCommand(localPlayer, in.sel, a.curr.Units, a.catalog); ok {

@@ -147,6 +147,9 @@ func (o *outpost) landSpots() int {
 // landers on and that has a landing site away from the enemy, or nil. Bodies are sorted by ID, so the moon comes
 // first and the far ones after it (MP-1).
 func (p *Player) target() *outpost {
+	if o := p.flees(); o != nil {
+		return o
+	}
 	alone := p.alone()
 	for i := range p.others {
 		if o := &p.others[i]; p.settles(o) && !(alone && p.ruled(o)) { // there it takes more than one (planets.go)
@@ -158,7 +161,7 @@ func (p *Player) target() *outpost {
 
 // settles reports whether the AI wants an outpost on o, and has none.
 func (p *Player) settles(o *outpost) bool {
-	if o.fabs > 0 || len(o.sent) >= p.landersFor() || o.extractors >= o.landSpots() {
+	if p.ends(o.td.Body) || o.fabs > 0 || len(o.sent) >= p.landersFor() || o.extractors >= o.landSpots() {
 		return false
 	}
 	_, ok := p.landingSite(o)
@@ -169,7 +172,7 @@ func (p *Player) settles(o *outpost) bool {
 // body to expand to, the economy is established, and no lander is queued or
 // out.
 func (p *Player) wantLander() bool {
-	if p.landers < partySize && p.invades() != nil {
+	if p.landers < partySize && p.invades() != nil || p.landers < fleeWith && p.flees() != nil {
 		return true
 	}
 	return p.landers == 0 && p.orbitReady() && p.tick >= p.expandedAt+p.skill.expandEvery && p.target() != nil
@@ -182,7 +185,7 @@ func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
 	if len(p.idleLanders) > 0 && !invade {
 		o := p.target()
 		for i := 0; o == nil && i < len(p.others); i++ { // none needs one: better there than idle
-			if _, ok := p.landingSite(&p.others[i]); ok {
+			if _, ok := p.landingSite(&p.others[i]); ok && !p.ends(p.others[i].td.Body) {
 				o = &p.others[i]
 			}
 		}
@@ -198,6 +201,10 @@ func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
 		}
 		for _, b := range o.builders {
 			if cmd, ok := p.finishGate(&b, o.td.Body, &o.reserved); ok {
+				cmds = append(cmds, cmd)
+				continue
+			}
+			if cmd, ok := p.engineJob(o, &b); ok {
 				cmds = append(cmds, cmd)
 				continue
 			}

@@ -41,7 +41,8 @@ const (
 	dsRandom = dsSeed + 1
 	dsParts  = dsRandom + 1 // how many equal parts it has
 	dsAround = dsParts + 1
-	dsOther  = dsAround + 1         // another system, made up
+	dsWay    = dsAround + 1         // in which direction, or against whom
+	dsOther  = dsWay + 1            // another system, made up
 	dsTools  = dsOther + 1          // one per brushTools
 	dsStyles = dsTools + numBrushes // what the tool in hand can be, and how many copies it makes
 
@@ -102,6 +103,8 @@ type designer struct {
 	random Button
 	around Dropdown
 	orbits []int // the bodies behind around's options, 0 the sun
+	way    Dropdown
+	meets  []int // the bodies behind way's options after the first two
 	tools  [numBrushes]Button
 	styles [numStyles]Button
 	slider [numSliders]Slider
@@ -110,6 +113,7 @@ type designer struct {
 	back   Button
 	use    Button
 
+	band     float32 // how far from the sun orbitMap put the belt, 0 = there is none
 	preview  designPreview
 	backdrop bool    // the designed planet is what the menu shows, instead of a battle
 	zoom     float64 // how close the camera is, 1 as usual
@@ -125,7 +129,7 @@ func (d *designer) open(sys planetspec.System, dir string) {
 	}
 	gallery.on, hand.picked = false, nil
 	*d = designer{dir: dir, focus: newFocusRing(dsCount), preview: keep, backdrop: back, brush: hand, gallery: gallery, players: players, zoom: 1,
-		copy: Button{Label: "Copy"}, other: Button{Label: "Random system"}, keep: Button{Label: "Save planet"},
+		copy: Button{Label: "Copy"}, other: Button{Label: "Random"}, keep: Button{Label: "Save planet"},
 		undoB: Button{Label: "Undo"}, redoB: Button{Label: "Redo"}, random: Button{Label: "New landscape"}, start: Button{Label: "Can start here"}, first: Button{Label: "Make it 1"},
 		remove: Button{Label: "Remove"}, save: Button{Label: "Save system"}, back: Button{Label: "Back"}, use: Button{Label: "Use it"}}
 	for i := range d.tabs {
@@ -184,7 +188,7 @@ func (d *designer) shown(i int) bool {
 		return d.tabShown(designTab(i - dsTabs))
 	case i == dsSeed, i == dsRandom, i == dsParts:
 		return d.tab == tabLand && !gas
-	case i == dsAround, i == dsOther:
+	case i == dsAround, i == dsWay, i == dsOther:
 		return d.tab == tabOrbit
 	case i >= dsTools && i < dsStyles:
 		return d.tab == tabPlace
@@ -194,6 +198,9 @@ func (d *designer) shown(i int) bool {
 		return d.tab == tabPlace && d.has(i-dsSliders)
 	case i >= dsSliders && i < dsSave:
 		s := &designSliders[i-dsSliders]
+		if s.isBelt() && i != dsSliders+slBeltCount && d.sys.Belt.Count == 0 {
+			return false
+		}
 		return s.tab == d.tab && s.on(d.spec().Kind)
 	}
 	return true
@@ -223,7 +230,7 @@ func (d *designer) remember() {
 			return
 		}
 	}
-	if d.brush.down || d.brush.busy || d.map2.drag > 0 { // one stroke is one change, and so is a planet on its way
+	if d.brush.down || d.brush.busy || (d.map2.drag > 0 || d.map2.belt) { // one stroke is one change, and so is a planet on its way
 		return
 	}
 	typing := d.focus.Cur == dsName || d.focus.Cur == dsSeed || d.focus.Cur == dsCalled
@@ -245,7 +252,7 @@ func (d *designer) undo() { d.step(&d.past, &d.future) }
 func (d *designer) redo() { d.step(&d.future, &d.past) }
 
 func (d *designer) step(from, to *[]planetspec.System) {
-	if d.ask != nil || d.openList() != nil || d.brush.down || d.map2.drag > 0 {
+	if d.ask != nil || d.openList() != nil || d.brush.down || (d.map2.drag > 0 || d.map2.belt) {
 		return
 	}
 	d.remember()
@@ -382,6 +389,20 @@ func (d *designer) show() {
 			d.around.Sel = len(d.orbits) - 1
 		}
 	}
+	n := d.body + 1
+	d.way.Most = aroundMost
+	d.way.Options, d.meets, d.way.Sel = append(d.way.Options[:0], "Goes forward", "Goes backward"), d.meets[:0], 0
+	if d.spec().Back {
+		d.way.Sel = 1
+	}
+	for m := 1; m <= d.sys.Bodies(); m++ {
+		if !d.sys.CanGoAgainst(n, m) {
+			continue
+		}
+		if d.way.Options, d.meets = append(d.way.Options, "Meets "+d.bodyTitle(m)), append(d.meets, m); d.sys.Against(n) == m {
+			d.way.Sel = len(d.way.Options) - 1
+		}
+	}
 	d.parts.Options = d.parts.Options[:0]
 	for i, n := range planetspec.Parts {
 		d.parts.Options = append(d.parts.Options, partsTitle(n))
@@ -437,7 +458,9 @@ func (d *designer) bodyTitleIn(s *planetspec.System, n int) string {
 func newPlanet() planetspec.System {
 	s := planetspec.Default().System()
 	s.Home.Seed = rand.Uint64N(1_000_000)
-	s.Add(s.NewMoon(rand.Uint64N(1_000_000)))
+	m := s.NewMoon(rand.Uint64N(1_000_000))
+	m.Engines = planetspec.MoonEngines(m.Radius)
+	s.Add(m)
 	return s
 }
 
@@ -590,6 +613,15 @@ func (d *designer) update(in wInput) menuAction {
 			d.focus.Cur = dsAround
 		}
 	}
+	if d.shown(dsWay) {
+		if r := d.way.Update(listIn(&d.way), d.focus.Cur == dsWay); r.Changed {
+			d.turnTo(d.way.Sel)
+			d.show()
+			return act
+		} else if r.Clicked {
+			d.focus.Cur = dsWay
+		}
+	}
 	if d.shown(dsOther) && d.other.Update(rest, d.focus.Cur == dsOther).Fired {
 		d.focus.Cur = dsOther
 		d.madeUp()
@@ -666,9 +698,30 @@ func (d *designer) madeUp() {
 	d.changed()
 }
 
+// turnTo is option i of the list of directions picked: forward, backward, or on another planet's
+// path toward it.
+func (d *designer) turnTo(i int) {
+	n := d.body + 1
+	switch {
+	case i < 2:
+		if d.sys.Against(n) > 0 || d.spec().Back != (i == 1) {
+			if d.sys.TurnBack(n); d.spec().Back != (i == 1) { // it left a path that it went along this way
+				d.sys.TurnBack(n)
+			}
+		}
+	case i-2 < len(d.meets):
+		m := d.meets[i-2]
+		if !d.sys.GoAgainst(n, m, d.map2.angleOf(&d.sys, m)) {
+			return
+		}
+		d.sys = d.sys.Settle(m)
+	}
+	d.changed()
+}
+
 // openList is the list that is open, or nil.
 func (d *designer) openList() *Dropdown {
-	for _, l := range []*Dropdown{&d.kind, &d.around, &d.parts} {
+	for _, l := range []*Dropdown{&d.kind, &d.around, &d.way, &d.parts} {
 		if l.Open {
 			return l
 		}

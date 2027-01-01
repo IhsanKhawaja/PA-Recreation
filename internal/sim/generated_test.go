@@ -85,7 +85,7 @@ func TestTenBodies(t *testing.T) {
 	s := planetspec.Generate(7, planetspec.MaxBodies, 1, 2)
 	cfg := systemConfig(7, s)
 	w, again := New(cfg), New(cfg)
-	if len(w.Bodies) != MaxBodies {
+	if len(w.Bodies) != planetspec.MaxBodies {
 		t.Fatalf("%d bodies", len(w.Bodies))
 	}
 	type trip struct {

@@ -2748,7 +2748,6 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Choices made without asking:** Titans' most as the limit instead of none (sets of players are 64 bits, so 63 would be the next step); the planet's growth; amber instead of a refusal over 16 players; premade systems stay as they are and say so when they are too small.
 - **Not known:** speed on a real graphics card and on the Mac; a match of more than eight people between homes; whether 32 colors can be told apart on a phone-sized window. Nobody has played any of it by hand.
 - **How I steered / corrected the agent:** Ihsan: "Adding support for more players and ai / removing limits maybe".
-
 ## 2026-12-31 22:30 — Metal marks and build previews
 - **Session/branch:** `client/metal-marks` (cloud thread)
 - **How Titans has it:** its settings say when units' icons, the marks on metal and the previews of planned buildings show. Icons and bars had that here already.
@@ -2797,3 +2796,80 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Checked on the last one:** the 40-seed sweep is the same as 0.6.0's to the letter, 0 unfinished, in 78 s against 76. 1,000 small units: a step takes 2.43 ms against 2.39 and a frame on Low 242 ms against 240, on a computer without a graphics card. A match of 32 computers on two teams ended after 13 minutes, four armies of eight commanders after 14. Three whole galactic wars on Normal were won. Twelve copies online with two armies of six, one of them cut off and back, and three copies whose host vanished all had the same state at the end. Sixteen systems and a war of the old kind that 0.6.0 had saved load unchanged.
 - **Not checked:** by hand, on a Mac or Windows, on a real graphics card, between homes.
 - **How I steered / corrected the agent:** Ihsan: "After that changer merge all 3", "All 5*".
+
+## 2027-01-01 03:10 — Computer players and planets that hit planets
+- **Session/branch:** `ai/halleys` (cloud thread), on top of `sim/planet-smashing`
+- **How Titans has it:** its computers look for a planet "that can be used as a weapon" with the thrust to move it, and want their commander off a planet in danger. When is not written anywhere, so the times below are mine.
+- **Sending one:** from minute 20 (15 for Relentless and Absurd, a few minutes more or less by style) and with the metal for all the engines that a body takes, a computer throws three fabricators and three Maulers at the cheapest one without an enemy commander. It sends the body where the enemies have most, commanders first, when nothing is in the way, and never where a commander of its side is. Easy never does.
+- **Stopping one:** on its own planet everybody goes for the engine, as for a Worldbreaker. Elsewhere it lands a party, sends half its army through teleporters, and satellites and missiles.
+- **Getting away:** the commander goes to the safest planet through a teleporter or in an Orbital Transport, and the army after him. The computer goes on from there, and comes back if somebody stopped the thing.
+- **Two planets that meet on their path:** with a third one to go to, it has teleporters there ten minutes before. With none, it lands at the enemy's early, builds no aircraft, which couldn't get there, and sends everybody in the last seven minutes.
+- **Sweeps, every match ended:** 40 usual seeds, the same to the last byte as on main. With belts and movable moons, 84 matches: two on a planet each in new systems (16, at most 31 minutes), on Stone Rain (24, 35), Normal (12, 25), Easy (8, 31), Relentless against Hard (8, 32), four on a planet each (8, 56), two teams of two (8, 27). Engines were begun in 44 of them, and 5 saw a planet smashed; no match ended in that very moment, because the commander had left. Two equal computers on Collision Course: 10 of 10 decided at 10 to 11 minutes, Absurd against Normal 10 of 10 at 10 to 14, Hard 6 of 6; of two Normal ones 2 of 6 tied, and two Easy ones always tie. With a third planet to go to, both commanders were away before the crash in 10 of 10 matches, which ended after 13 to 48 minutes, none in a tie.
+- **What went wrong:** in the first version two equal computers on Collision Course always tied, though their commanders were often down to half. Half the army stayed at home: aircraft, and waves that waited for raiders.
+- **Changed after those sweeps:** a moon takes three engines, and three fabricators needed fifteen minutes for them. Now nine go, and only when all three can be paid for in eight minutes. 62 more matches all ended, after 44 minutes at most. Asteroids get sent; between equal computers a moon's engines still come too late, and no match has seen a moon sent yet.
+- **Two versions:** a helper of the rules' thread had written one too. Each played itself and the other. They win as often; this one's matches with itself end sooner (26 minutes against 29, the longest 35 against 46). `cmd/simbench/rams.go`, which counts engines and hits in a sweep, is the helper's.
+- **Not known:** how it is against people, who see every engine from its first stone.
+- **How I steered / corrected the agent:** Ihsan: "Build both.", then "you can have planets collide with eachother durig orbit [...] so you had 15 minutes ish to kill them before both of you die and tie."
+
+## 2027-01-01 04:00 — Asteroid belts to look at and to choose, and two planets on one path
+- **Session/branch:** look/asteroid-belts (cloud thread); the rules, the engines and the crash are the work of sim/planet-smashing
+- **What was built:**
+  - The belt: 7,000 rocks on High and 3,600 on Low, each turning, in thin dust, around the sun with the planets. They lie in one buffer on the graphics card that never changes, and leave room around every planet and the camera. The small map has the belt too.
+  - Asteroids: bodies of radius 150 with a lumpy shape, pits, gravel and boulders, and no air. Nothing of one shows until 14 seconds before it comes. Then it drifts out of the belt to its place.
+  - Match setup and lobby: none, 3, 5 or 8 asteroids in a new system. None is what it was before, to the last bit. In the galactic war every third system with several planets has a belt from the third step on.
+  - The creator: a Belt page with how many, where, when and how large, and how many engines one takes; the belt can be dragged on the map. Each planet has a number of engines that can move it, 0 for nothing can.
+  - Two planets on one path: **Meets 2** in the creator's System page puts a planet on another's orbit, the other way around. The map and the status line say when they hit. **Collision Course** is a ready-made system in which that is after 14:57. Everywhere else planets that would touch are still refused.
+- **Joined with the rules:** asteroids of a match come out of the belt that is drawn. Another thread's helper had built a creator page for belts too; this one stayed, with the systems list and a fix for a second sun behind the map from the other.
+- **Pictures:** `docs/screenshots/belt-*.jpg`, `collision-*.jpg` (`-demo-menu setup-belt`, `designer-belt`, `designer-path`, `setup-path`; `-demo-belt`, `-demo-comes`)
+- **What went wrong:** the first asteroids were far darker than the rocks beside them. The test for numbers that could round differently on another computer found four in the new code.
+- **An old crash, found on the way:** with 768 units or more in view, the cores that share the work on their legs also shared a plain map. The first time a kind of walker came close, two of them could write it at once, and the game ended ("concurrent map read and map write"). It is in 0.6.0 too. Fixed in `client/walker.go`, with a test.
+- **Checked:** 40 usual matches are the same as on main to the letter. 8 matches of two computers on Stone Rain, which has a belt, all ended, after 24 minutes on average. 8 on Collision Course: 3 were won before the crash, 5 ended in a tie at 14:57. All tests pass but five that wait for the Planet Engine's picture, icon and key.
+- **Speed**, 1,000 units on a computer without a graphics card, with a belt against without: Low 158 ms a frame against 148, in the system view 97 against 86; High 1,144 against 1,121, in the system view 230 against 205.
+- **Guesses:** in `ASKS.md`.
+- **Not known:** how it looks and how fast it is on a real graphics card.
+- **How I steered / corrected the agent:** Ihsan: "Build both.", then "one example is 2 planets spawning on the same orbit path but heading different directions. so you had 15 minutes ish to kill them before both of you die and tie".
+
+## 2027-01-01 05:00 — Planet Engines: moons and asteroids that are rammed into planets
+- **Session/branch:** sim/planet-smashing (cloud thread), with look/asteroid-belts and ai/halleys merged in. At Ihsan's ask for speed the work was split three ways.
+- **What Titans does:** from players' guides and its makers' posts, in `docs/PA_UNITS.md`. I can't run it.
+- **What was built:**
+  - The Planet Engine, a building of 40,000 metal for advanced fabricators: a bell of steel with four buttresses. It can stand only on a body that engines can move: 1 for an asteroid, 3 for small moons of made-up systems, and what the creator says.
+  - With enough of them selected, D opens the view of the system. Point at a planet: the way there, the time it takes and what gets in the way show before the click. Zoom in first to pick the place exactly. Right-click or Esc drops it, and S stops the engines later on.
+  - The flight takes 75 seconds to 5 minutes, leaves the orbit gently, goes around the sun and comes in from the side that was picked. What is in the way is hit instead.
+  - Both bodies end in one flash, with everybody on them. Their cracks start where they touch, and the pieces there fly farthest.
+  - A line at the top counts down for everybody, for engines under construction, bodies on their way and planets that meet. An alert when one is sent, stopped, a minute away, and when an asteroid is in reach.
+  - Two planets on one path really meet now (Collision Course: 14:57). They stand still while everybody looks for a place to land, so the time begins with the match. Whoever is left on both has tied.
+- **What went wrong:** my helpers built the creator's page and the computer players a second time, because I waited for them and didn't see that two other threads had been given them. The first flight paths jumped where a body swung around its target, and some were five times as fast as the rest: the side it arrives on is now worked out around the sun. And for an instant between the crash and the flash both planets were missing.
+- **Checked:** the full tests, vet and gofmt (they found one product in the computer players that could round differently between machines, fixed). The usual 40 matches are the same to the byte as on main, and 84 with belts and movable moons all ended, after 17 to 56 minutes (entry of 03:10). Filmed with real mouse and key input: aiming, launch, flight, smash, and a crash on a shared path. Only with software drawing, and nobody has played it by hand.
+- **Guesses:** in `ASKS.md`.
+- **Not known:** how it feels in a hand, how fast two breaking planets are on a real graphics card (each costs what the Worldbreaker's does), and how the engines sound on a speaker.
+- **Pictures:** `docs/screenshots/planet-engine-*.jpg` (`-demo-engine`)
+- **How I steered / corrected the agent:** Ihsan: "do moons and asteroids have the Haley thruster [...] that allows it to ram into planets destroying both?", "Build both.", "you can have planets collide with eachother durig orbit [...] so you had 15 minutes ish to kill them before both of you die and tie", "can you speed up development?"
+
+## 2027-01-01 06:00 — More engines, and flights that come in hard
+- **Session/branch:** sim/planet-smashing (cloud thread)
+- **Asked for:** after the first clip, three engines for an asteroid and five to seven for a moon by its size, a quicker flight for a moon that is close, and a test of one that is sent at a planet across the sun.
+- **What was built:**
+  - 3 engines for an asteroid. A moon takes 5 below radius 200, 6 below 250 and 7 above, and every moon with ground in a made-up system can be moved now, not only the small ones. The size slider of the creator takes the number along unless somebody has set another.
+  - Flights: 25 seconds for a close moon (75 before), about 2:30 around the sun (5:00), never more than 2:40. A close one is nearly three times as fast when it hits as on average.
+  - The way: it swings out around its own planet when that is in between (before, one launch in six at another planet was blocked by it), goes around the sun in one curve above the other orbits, and comes down straight on the place that was picked.
+- **Checked:** `TestAcrossTheSun`: from eight places on its orbit, 151 to 160 seconds, never closer than 12,000 to the sun, nothing else touched, exactly on its aim though the planet had gone on by 6,500, and the time that everybody reads is right from the start. `TestEnginesFit`: on asteroids from radius 100 and moons from 150, twelve of each, there is room for all engines and two more, and for builders between them.
+- **What went wrong:** asteroids of a belt were in each other's way (2,080 of 3,020 launches from one at another were blocked, and a match could stall on it); a body now flies over whatever goes around the sun, and none is blocked. With the new times the old way around the target had a kink in it. It was drawn from above in five directions until it was one line.
+- **Computers:** they save for three engines now, and wait up to 17 minutes for them. 16 matches on Stone Rain between Absurd players who start on different planets all ended (33.5 minutes on average, 53 at most): engines were begun in 15, six asteroids were sent off in 4 and four of them hit, the first at about 30 minutes (25 when one engine was enough). Hard and Relentless ones end their matches earlier, at about 23 minutes, and hardly begin any. No computer has sent a moon yet. The usual 40 matches are the same as on main, to the byte.
+- **Pictures:** `docs/screenshots/planet-engine-moon-six.jpg`, `-across.jpg`, `-smash-high.jpg`, filmed on the M5 Pro on High
+- **How I steered / corrected the agent:** Ihsan: "Make it 3 for asteroids and 5 - 7 for moons depending on size", "It also seems rather slow for one so close, do a test of someone firing one from a moon orbiting a different planet, to another planet across the sun."
+
+## 2027-01-01 08:45 — Engines at the back, and no braking
+- **Session/branch:** sim/planet-smashing (cloud thread), filmed and timed on the Mac
+- **Asked for:** Ihsan on the second clip: engines that always push from behind, a flight that doesn't slow down near its target, and Titans' numbers and times.
+- **What was built:**
+  - The body turns. It swings its engines behind it in the first seconds and follows every bend (`flight.Ram.Facing`). Everything on it turns along, because it isn't told: the client sees the whole system from a frame that turns with a body (`client/bodyturn.go`), so on the moon the sky goes by, and its shadows move.
+  - Its speed follows the length of its way now, and only grows. 12 seconds for a close moon, 52 across the sun, at most 55.
+  - It hits the picked place, or one up to 63 degrees around from where it comes from. To get at the far side it turned around behind the planet before, which was where it braked.
+  - Engines at work are drawn from space, too.
+- **Titans:** 40,000 metal and 20,000 health, as ours. Flights of 8.7 and about 25 seconds were measured there; 2:30 was far too slow.
+- **Checked:** `TestRam`: 3,000 ways, never more than 11% slower than before for a moment, and that only on the longest. `TestRamFacesAhead`: after the turn never more than 3.5 degrees off its way, near and far. `TestBodyFrame`. The view from the moon, out into space and back, on film. On the M5 Pro the whole flight and the hit ran at 152 FPS or more on High and 514 on Low (the code before this change).
+- **What went wrong:** the first graph of the old flight showed that he was right: it went from 500 up to 890 and back to 500 a second in the last 20 seconds. The time had been spread evenly over a curve whose parts aren't equally long.
+- **Checks on the final code:** all tests pass; the 40 usual matches are the same as on main. Of 20 Absurd matches on Stone Rain 19 ended within 51 minutes and one took 73 (why, not looked into). 85 engines were begun, 5 bodies sent, 4 hit.
+- **Pictures:** `docs/screenshots/planet-engine-speed.png`, `-behind.jpg`, `-falling.jpg`
+- **How I steered / corrected the agent:** Ihsan: "Thrusters should point in the direction the moon or asteroid is moving at all times. It looks really akward.", "it makes sense for it to start slow but slow down a lot when it gets to the target seems odd, make sure it matches PAT too in terms of numbers and speed / travel time."

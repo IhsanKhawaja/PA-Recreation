@@ -809,9 +809,15 @@ void main() {
     }
     albedo /= sum; bn /= sum; hh /= sum; rough /= sum;
     float snow = w[4] > 0.015 ? max(w[4] + hgt[4] * 0.55 - top + 0.18, 0.0) / sum : 0.0;
+    float bare = 0.0; // no air at all over it
     if (moon > 0.5) {
         float l = dot(albedo, vec3(0.3, 0.59, 0.11));
         albedo = vec3(1.05, 1.0, 0.95) * mix(0.12, 0.30, clamp(l * 2.2, 0.0, 1.0));
+        if (fragClime.w > 0.5) { // an asteroid (lookgen.IsAsteroid): gravel, dark rock and pale dust
+            albedo = vec3(0.205, 0.168, 0.130) * w[1] + vec3(0.105, 0.088, 0.071) * w[2] + vec3(0.315, 0.256, 0.192) * w[3];
+            albedo *= (0.45 + 2.6 * clamp(l, 0.0, 0.5)) * (0.75 + 0.5 * patchy) / max(w[1] + w[2] + w[3], 0.01);
+            bn *= 1.8; rough = 1.0; bare = 1.0;
+        }
     }
     float metal = 0.0, plateAO = 1.0; vec3 glow = vec3(0.0);
     if (style > 1.5) {
@@ -864,7 +870,7 @@ void main() {
     if (cl > 0.0) c = mix(c, weatherLight(s, up), cl);
 #endif
     c = fogged(c, fragAux.y);
-    finalColor = outColor(haze(s, c, fragPos), 1.0);
+    finalColor = outColor(mix(haze(s, c, fragPos), c, bare), 1.0);
 }
 `
 
@@ -1077,6 +1083,7 @@ void main() {
         n = normalize(n + (vec3(0.0, x.y, x.x) * b.x + vec3(y.x, 0.0, y.y) * b.y + vec3(z, 0.0) * b.z) * 0.9);
         albedo = toLinear(t.rgb) * 0.95 * stoneTint(fragClime) * (0.80 + 0.4 * fragHue);
         if (moon > 0.5) albedo = vec3(1.05, 1.0, 0.95) * dot(albedo, vec3(0.30, 0.30, 0.25));
+        if (moon > 0.5 && fragClime.w > 0.5) { albedo *= vec3(0.90, 0.77, 0.63); rough = 1.0; } // an asteroid's
         // Moss, dust or snow on top.
         float cap = smoothstep(0.55, 0.95, dot(n, up)) * smoothstep(0.3, 0.7, t.a);
         float cold = 1.0 - smoothstep(0.22, 0.30, fragClime.x);
@@ -1116,7 +1123,8 @@ void main() {
         vec3 V = normalize(camPos - fragPos);
         c += albedo * vec3(1.1, 1.25, 0.5) * s.sun * shade * pow(max(dot(-V, s.L), 0.0), 3.0) * 0.28 * fragAO;
     }
-    finalColor = outColor(haze(s, fogged(c, fragSeen), fragPos), 1.0);
+    c = fogged(c, fragSeen);
+    finalColor = outColor(moon * fragClime.w > 0.5 ? c : haze(s, c, fragPos), 1.0);
 }
 `
 

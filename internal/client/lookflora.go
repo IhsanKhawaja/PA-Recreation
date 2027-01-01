@@ -417,7 +417,7 @@ func (r *lookRenderer) updateFlora(a *App, alpha, dt float64) {
 	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
 	focus := r.focus.Sub(center)
 	moved := math.Max(1.5, 0.02*(eye.Len()-b.td.Radius))
-	sun := sunDirAt(sunPosition(a.curr), r.focus)
+	sun := sunDirAt(a.sunAt(), r.focus)
 	turned := 0.9995 // High: its shadow maps turn with the sun, and 4*moved below covers less than two degrees
 	if f.low {
 		turned = 0.99999

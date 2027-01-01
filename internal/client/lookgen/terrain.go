@@ -87,6 +87,8 @@ type Surface struct {
 	mat   []weights
 	open  []float64
 
+	pits []pit // of an asteroid (asteroid.go)
+
 	plated []bool // per sim triangle: a platform is over part of it (plates.go)
 }
 
@@ -139,6 +141,9 @@ func NewSurface(td protocol.TerrainData, loc *geo.Locator, k int) *Surface {
 		}
 		mean /= math.Max(float64(len(td.Neighbors[i])), 1)
 		s.ao[i] = math.Max(0.5, math.Min(1, 1-0.045*(mean-td.Heights[i])))
+	}
+	if IsAsteroid(&s.td) {
+		s.pits = asteroidPits(x, td.Radius)
 	}
 	s.bake()
 	return s
@@ -295,6 +300,10 @@ func (s *Surface) bake() {
 				cl := s.climate(d, h, inland)
 				w := s.cover(d, h, inland, cl)
 				h += s.relief(d, h, inland, cl, &w) * (1 - pad)
+				if s.pits != nil {
+					deep, _, _ := s.pitted(d)
+					h += deep * (1 - pad)
+				}
 				s.pts[o], s.clim[o], s.mat[o], s.open[o] = d.Scale(h), cl, w, sky
 				o++
 			}

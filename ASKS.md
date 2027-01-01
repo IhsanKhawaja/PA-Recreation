@@ -88,6 +88,19 @@ delete the row. Agents: add a row whenever you guess a number.
 | The galactic war: how often each technology is offered | basic factories near the start, complete ones far out, another place mostly when all are taken; the rest as in `galaxy.Techs` | The pattern is Titans' (its cards' `chance`), the numbers are mine | In game |
 | The galactic war: what technologies do | 50% more health, 30% more damage, 30% faster, 25% cheaper; heavy guns 75% and towers 50% cheaper | Titans: 50%, 25%, 50% (aircraft 25%), 25%; 75% and 50%. Faster by less, since our armies stay together | In game |
 | The galactic war: neutral stars, several planets, more than one commander | nobody next to the start, and one star in ten; 20 to 50% of systems with more planets; another commander in 10 to 60% of stars from the third on | Mine | In game |
+| Asteroid belt: how many, when and how large | 3, 5 or 8; the first after 10 minutes, then one every 3; radius 150, 6 metal spots | Titans' belts send one asteroid after the other; I found no times for a usual system | In game |
+| Asteroid belt: where | the free orbit nearest to 1.6 times planet 1's, 1,500 clear of every planet | Mine | In game |
+| Asteroid belt: how an asteroid comes | 14 s out of the belt to its place, seen by everybody | Mine; not copied from anything | In game |
+| The galactic war: which systems have a belt | from the third step on, every third one with several planets: 3 asteroids, 5 at a leader's | Mine | In game |
+| Two planets on one path: when they hit | as the creator says, 14:57 in Collision Course | Ihsan: "15 minutes ish" | In game |
+| Planet Engine: cost and health | 40,000 metal, 20,000 health, advanced fabricators | Titans' Halley (palobby.com/units/json) | In game |
+| Planet Engine: how many a body takes | 3 for an asteroid; for a moon 5 below radius 200, 6 below 250 and 7 above, all moons with ground in made-up systems; as the creator says elsewhere; none for planets | Ihsan: "3 for asteroids and 5 - 7 for moons depending on size"; the sizes are mine | In game |
+| A body on its way: how long it takes | 12 s for a close moon onto its own planet, about 25 s to the next planet, 52 s across the sun, never more than 55; it sets off slowly and is two and a half times as fast when it hits as on average | Two launches in Titans were measured at 8.7 s and about 25 s (github.com/Quitch/ai-chat, issue 30), and a player of 2014 says that none takes a minute; how ours fits in between is mine | In game |
+| A body on its way: how it speeds up | slowly at first, then faster until it hits, never slower in between | Ihsan. In Titans it has its speed at once and then follows its orbit, as players tell | In game |
+| A body on its way: how it is turned | it swings its engines behind it in 2.5 to 6.6 s and keeps them there | Ihsan. Titans' makers wrote in 2013 that theirs often push another way, and would have liked to change that | In game |
+| A body on its way: where it can hit | up to 63 degrees around from the side that it comes from | Mine: farther around it would have to turn back at full speed | In game |
+| A body on its way: until when it can be stopped | until 5 s before it hits | Mine, as with the Worldbreaker | In game |
+| The landing phase before two planets meet | they stand still, so the 15 minutes begin with the match | Mine | In game |
 
 ## The camera (2026-12-31)
 

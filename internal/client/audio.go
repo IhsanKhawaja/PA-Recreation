@@ -166,6 +166,7 @@ func (a *App) closeAudio() {
 	for m := range au.music {
 		au.music[m].close()
 	}
+	a.burn.sound.unload() // enginesound.go
 	rl.CloseAudioDevice()
 	au.ok = false
 }

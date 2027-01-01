@@ -197,7 +197,7 @@ func (a *App) zoomBodies(alpha float64) []zoomBody {
 // the system camera. Everything that projects or picks must use it.
 func (a *App) camera3D() rl.Camera3D {
 	if a.lookCam != nil { // staged look shots (lookstage.go)
-		return *a.lookCam
+		return a.home.camera(*a.lookCam, a.frame)
 	}
 	own := a.cam
 	if a.menuOn() {
@@ -221,9 +221,9 @@ func (a *App) camera3D() rl.Camera3D {
 	case a.sys.on:
 		c = a.sys.cam.Camera3D()
 	case a.sys.mix > 0 && !a.sys.over:
-		c = blendCamera(c, a.sys.cam.Camera3D(), a.sys.mix)
+		c = blendCamera(c, bodyFrame{}.camera(a.sys.cam.Camera3D(), a.home), a.sys.mix)
 	}
-	return c
+	return a.home.camera(c, a.frame) // bodyturn.go
 }
 
 // updateSystemCam runs the camera for one frame: the planet camera follows
@@ -292,7 +292,7 @@ func (a *App) setClipPlanes() {
 		rl.SetClipPlanes(1, 20000)
 		return
 	}
-	solid := append(a.zoomBodies(1), zoomBody{Pos: sunPosition(a.curr), Radius: sunGlowMax * sunRadius(a.curr)})
+	solid := append(a.zoomBodies(1), zoomBody{Pos: a.sunAt(), Radius: sunGlowMax * sunRadius(a.curr)})
 	rl.SetClipPlanes(systemNear(mvec(a.camera3D().Position), solid), systemViewFar*r)
 }
 
@@ -316,7 +316,10 @@ func (a *App) setSystemView(on bool) {
 		return
 	}
 	from := a.camera3D() // still of the view as it is
+	was := a.home
 	a.sys.on, a.sys.hold, a.sys.over = on, zoomHold{}, false
+	a.setFrame(a.frameAlpha)
+	from = was.camera(from, a.home)
 	if on {
 		// CAM4: keep the eye and look direction of the view as it is, also in the
 		// middle of the change back from the system view.
@@ -460,13 +463,14 @@ func (a *App) orbitIfClose(alpha float64) {
 // free camera's position and orientation so the hand-over does not jump.
 func (a *App) focusFromSystem(id protocol.BodyID, alpha float64) {
 	sc := a.sys.cam
-	pb := vec(a.bodyPos(id, alpha))
-	off := rl.Vector3Subtract(sc.Position(), pb)
 	a.setFocus(id)
 	a.setSystemView(false)
+	pb := vec(a.bodyPos(id, alpha))
+	m := bodyFrame{}.to(a.home)
+	off := rl.Vector3Subtract(vec(m.apply(mvec(sc.Position()))), pb)
 	a.sys.over = true
 	a.cam.Target = pb
-	a.cam.Dir, a.cam.Up = sc.Dir, sc.Up
+	a.cam.Dir, a.cam.Up = vec(m.applyDir(mvec(sc.Dir))), vec(m.applyDir(mvec(sc.Up)))
 	if l := rl.Vector3Length(off); l > 0 {
 		a.cam.Dir = rl.Vector3Scale(off, 1/l)
 		a.cam.orthonormalize()

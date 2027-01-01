@@ -8,6 +8,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -72,6 +73,8 @@ func (a *App) interpolate(alpha float64, out []unitView, from, to int) {
 	var kinds infoMemo
 	var body protocol.BodyID // the last one looked up, where it is, and the cell that the last unit on it was in
 	var at mathx.Vec3
+	var turn affine // how what stands there is turned
+	var askew bool
 	hint, looked := int32(-1), false
 	for i := from; i < to; i++ {
 		u := &a.curr.Units[i]
@@ -84,7 +87,7 @@ func (a *App) interpolate(alpha float64, out []unitView, from, to int) {
 		}
 		local, fwd := u.Pos, u.Forward
 		aim := u.Aim
-		var speed, turn, climb float64
+		var speed, turns, climb float64
 		var vel mathx.Vec3
 		backward := false
 		if was != nil && was.Body == u.Body && !leapt(was.Pos, u.Pos) {
@@ -92,7 +95,7 @@ func (a *App) interpolate(alpha float64, out []unitView, from, to int) {
 			fwd = was.Forward.Lerp(u.Forward, alpha)
 			vel = u.Pos.Sub(was.Pos).Scale(1 / tick)
 			speed = vel.Len()
-			turn = turnRate(was.Forward, u.Forward, u.Pos, tick)
+			turns = turnRate(was.Forward, u.Forward, u.Pos, tick)
 			if aim != (mathx.Vec3{}) && was.Aim != (mathx.Vec3{}) {
 				if d := was.Aim.Lerp(aim, alpha); d.LenSq() > 1e-6 {
 					aim = d.Norm()
@@ -103,7 +106,7 @@ func (a *App) interpolate(alpha float64, out []unitView, from, to int) {
 		}
 		if was != nil && was.Body != u.Body && u.Layer == was.Layer && u.Bound|was.Bound != 0 {
 			// It leaves a planet or gets to one: the same place, seen from another one's middle.
-			local = a.bodyPos(was.Body, 0).Add(was.Pos).Sub(a.bodyPos(u.Body, 0)).Lerp(u.Pos, alpha)
+			local = a.systemPos(was.Body, 0).Add(was.Pos).Sub(a.systemPos(u.Body, 0)).Lerp(u.Pos, alpha)
 			fwd = was.Forward.Lerp(u.Forward, alpha)
 		}
 		local = a.liftNear(u.Body, local, &hint) // onto the drawn tiles (V6)
@@ -111,7 +114,13 @@ func (a *App) interpolate(alpha float64, out []unitView, from, to int) {
 			local = a.lowered(u.Body, local)
 		}
 		if !looked || body != u.Body {
-			body, at, looked = u.Body, a.bodyPos(u.Body, alpha), true
+			body, at, looked = u.Body, a.systemPos(u.Body, alpha), true
+			of := a.frameOf(u.Body, alpha)
+			if askew = of != a.frame; askew {
+				turn = of.to(a.frame)
+			} else if u.Body != 0 {
+				at = a.frame.in(at)
+			}
 		}
 		ground := at.Add(local)
 		around := local
@@ -131,11 +140,14 @@ func (a *App) interpolate(alpha float64, out []unitView, from, to int) {
 		}
 		v := &out[i]
 		v.set(u, kinds.of(a, u.Owner, u.Def), ground, around, fwd)
+		if askew {
+			v.turnOn(turn)
+		}
 		if travels(u) {
 			v.local = v.center
 		}
 		v.aim = a.aimDrawn(u, aim)
-		v.speed, v.vel, v.turn, v.climb, v.backward = speed, vel, turn, climb, backward
+		v.speed, v.vel, v.turn, v.climb, v.backward = speed, vel, turns, climb, backward
 		if v.made = u.Made; u.Making != "" && was != nil && was.Making == u.Making && was.Made <= u.Made {
 			v.made = was.Made + (u.Made-was.Made)*alpha
 		}
@@ -300,6 +312,14 @@ func modelTooSmall(mPx, iconPx float64) bool { return mPx < tinyModelFrac*iconPx
 // whose icon is all there and covers the model: skipping it (and its shadow) is
 // nearly invisible and saves most of what a far unit costs.
 func (a *App) markTinyModels() {
+	if !a.unitsShown(a.home) { // from space only the engines of what they push
+		for i := range a.units {
+			v := &a.units[i]
+			b, _ := findBody(a.curr, v.state.Body)
+			v.tiny = v.state.Def != defs.PlanetEngine || v.state.Built < 1 || !b.Moving() || a.camView().Pos.Dist(v.center) > 400*v.radius
+		}
+		return
+	}
 	if !a.iconsOn() {
 		for i := range a.units {
 			a.units[i].tiny = a.units[i].off

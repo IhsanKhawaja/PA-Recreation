@@ -21,7 +21,7 @@ type Limit struct {
 // Limits are the choices; 0 is the usual match.
 var Limits = []Limit{
 	{"All units", "", func(*Def) bool { return false }},
-	{"No titans", "Nor the Worldbreaker", titanWork},
+	{"No titans", "Nor what destroys a planet", titanWork},
 	{"No missiles", "Nor launchers that stop them", missileWork},
 	{"Conventional", "No titans or nuclear missiles", func(d *Def) bool { return titanWork(d) || missileWork(d) }},
 	{"No orbit", "No satellites, landers or teleporters", orbitWork},
@@ -31,7 +31,7 @@ var Limits = []Limit{
 	{"Land and sea", "No aircraft, nothing in orbit", func(d *Def) bool { return orbitWork(d) || makes(d, protocol.LayerAir) }},
 }
 
-func titanWork(d *Def) bool   { return d.Becomes != "" || d.Breaks > 0 }
+func titanWork(d *Def) bool   { return d.Becomes != "" || d.Breaks > 0 || d.Engine }
 func missileWork(d *Def) bool { return d.Magazine > 0 }
 func orbitWork(d *Def) bool {
 	return d.Layer == protocol.LayerOrbital || d.Teleporter || d.Holds > 0 || makes(d, protocol.LayerOrbital)

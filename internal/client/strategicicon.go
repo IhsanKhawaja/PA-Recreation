@@ -54,6 +54,7 @@ const (
 	glyphFlame        // a drop of fire
 	glyphGate         // two arrows passing each other
 	glyphCrown        // titans
+	glyphNozzle       // a rocket's bell, its fire going up
 	glyphCargo        // a box under a clamp
 	glyphEye          // scouts
 	glyphBurst        // blows itself up
@@ -167,6 +168,7 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.OrbitalTitanFrame: {shapeRing, glyphCrown, true},
 
 	defs.PlanetBreaker: {shapeHexagon, glyphCrown, true},
+	defs.PlanetEngine:  {shapeHexagon, glyphNozzle, true},
 
 	defs.OrbitalFighter: {Shape: shapeRing, Glyph: glyphUpChevron},
 	defs.OrbitalLaser:   {Shape: shapeRing, Glyph: glyphCrosshair},

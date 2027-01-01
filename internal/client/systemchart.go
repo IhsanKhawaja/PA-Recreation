@@ -52,6 +52,7 @@ type chart struct {
 	grabbed planetspec.System // sys when it was taken
 	offX    float64           // from the mouse to its middle, world units
 	offZ    float64
+	belt    bool // the belt is in the hand
 	pan     bool
 	panAt   screenPt
 	over    int // the body under the mouse
@@ -63,7 +64,7 @@ type chart struct {
 }
 
 // chartOn reports whether the map takes the place of the planet.
-func (d *designer) chartOn() bool { return d.tab == tabOrbit }
+func (d *designer) chartOn() bool { return d.tab == tabOrbit || d.tab == tabBelt }
 
 // place2 is a place on the map: world units from the sun, x to the right and z down.
 type place2 struct{ x, z float64 }
@@ -134,7 +135,13 @@ func (c *chart) widen(s *planetspec.System) float64 {
 	return math.Max(most, 1)
 }
 
-func (c *chart) reach(s *planetspec.System) float64 { return math.Max(c.family(s, 0), 4*s.Home.Radius) }
+func (c *chart) reach(s *planetspec.System) float64 {
+	out := math.Max(c.family(s, 0), 4*s.Home.Radius)
+	if s.Belt.Count > 0 {
+		out = math.Max(out, s.Belt.Orbit+beltHalf)
+	}
+	return out
+}
 
 // fit is the scale at which all of s is in sight.
 func (c *chart) fit(s *planetspec.System) float64 {
@@ -147,7 +154,7 @@ func (c *chart) frame(s *planetspec.System, dt float64) {
 	if c.zoom == 0 {
 		c.zoom, dt = 1, -1
 	}
-	if c.drag > 0 || c.pan { // nothing moves under the hand
+	if c.drag > 0 || c.belt || c.pan { // nothing moves under the hand
 		return
 	}
 	k := 1.0
@@ -229,7 +236,7 @@ func (c *chart) drop(s planetspec.System, n int, p place2) planetspec.System {
 	if to > 0 {
 		far /= math.Max(c.wide, 1)
 	}
-	b.Orbit = s.OrbitRangeOf(n).Clamp(math.Round(far/round) * round)
+	s.SetOrbit(n, s.OrbitRangeOf(n).Clamp(math.Round(far/round)*round))
 	deg := math.Round(math.Atan2(p.z-at[to].z, p.x-at[to].x) * 180 / math.Pi)
 	if deg <= 0 {
 		deg += 360
@@ -248,7 +255,7 @@ func (c *chart) drop(s planetspec.System, n int, p place2) planetspec.System {
 
 // take puts a planet in the hand: the next click on the map puts it into the system.
 func (d *designer) take(s planetspec.Spec) {
-	s.Name, s.Around, s.Orbit, s.Tilt, s.Angle, s.Start = "", 0, 0, 0, 0, false
+	s.Name, s.Around, s.Orbit, s.Tilt, s.Angle, s.Back, s.Start = "", 0, 0, 0, 0, false, false
 	s = s.FitMoon()
 	d.tab, d.map2.hand, d.gallery.on = tabOrbit, &s, false
 	d.changed()
@@ -267,7 +274,7 @@ func (d *designer) putDown(p place2) (planetspec.System, int) {
 
 // addAnywhere puts s on the nearest free orbit.
 func (d *designer) addAnywhere(s planetspec.Spec) {
-	s.Name, s.Angle, s.Start = "", 0, false
+	s.Name, s.Angle, s.Back, s.Start = "", 0, false, false
 	m := d.sys.NewMoon(s.Seed)
 	s.Around, s.Orbit, s.Tilt = m.Around, m.Orbit, m.Tilt
 	if !d.sys.Add(s.FitMoon()) {
@@ -322,6 +329,17 @@ func (d *designer) chartInput(h chartHand) {
 		if c.zoom <= 1 { // from here on it is looked at closer, or it would slip back
 			c.zoom = 1.0001
 		}
+	case c.belt:
+		if !h.down {
+			c.belt = false
+			break
+		}
+		if r := math.Round((p.to(place2{})+c.offX)/sunRound) * sunRound; r != d.sys.Belt.Orbit {
+			if s := c.grabbed.BeltAt(r); s != d.sys {
+				d.sys = s
+				d.changed()
+			}
+		}
 	case c.drag > 0:
 		if !h.down {
 			c.drag = 0
@@ -352,6 +370,9 @@ func (d *designer) chartInput(h chartHand) {
 		d.look(c.over - 1)
 		at := c.spots(&d.sys)[c.over]
 		c.drag, c.moved, c.grabbed, c.offX, c.offZ = c.over, false, d.sys, at.x-p.x, at.z-p.z
+	case h.free && h.pressed && c.onBelt(&d.sys, p):
+		d.tab = tabBelt
+		c.belt, c.grabbed, c.offX = true, d.sys, d.sys.Belt.Orbit-p.to(place2{})
 	case h.free && (h.pressed || h.panPressed):
 		if h.pressed && c.clicked == 0 && h.now-c.at < 0.35 { // twice beside the planets: all of it again
 			c.zoom = 1
@@ -391,7 +412,11 @@ func (a *App) drawChart(c *chart, s *planetspec.System, sel int) {
 		} else if n == c.over {
 			col = rl.Fade(lightCol, 0.6)
 		}
-		c.drawRing(at[s.Parent(n)], at[n], col)
+		c.drawRing(at[s.Parent(n)], at[n], col, s.Body(n).Back)
+	}
+	c.drawBelt(s, c.belt || sel == 0)
+	for n := 1; n <= s.Bodies(); n++ {
+		c.drawMeeting(s, at[:], n)
 	}
 	sun := c.toScreen(place2{})
 	r := float32(math.Max(2.5*s.Home.Radius*c.scale, 8))
@@ -423,8 +448,43 @@ func (a *App) findAngles(c *chart, s *planetspec.System) {
 	}
 }
 
-// drawRing draws the orbit around mid that goes through on, brighter behind the planet.
-func (c *chart) drawRing(mid, on place2, col rl.Color) {
+// meetClock is ticks as minutes and seconds.
+func meetClock(ticks int) string { return fmt.Sprintf("%d:%02d", ticks/20/60, ticks/20%60) }
+
+// drawMeeting marks where and when body n and the one on its path hit each other.
+func (c *chart) drawMeeting(s *planetspec.System, at []place2, n int) {
+	m := s.Against(n)
+	ticks, ok := s.Meets(n)
+	if !ok || s.Body(n).Back { // once for the two
+		return
+	}
+	mid, on := at[s.Parent(n)], at[n]
+	r := mid.to(on)
+	from := math.Atan2(on.z-mid.z, on.x-mid.x)
+	apart := math.Mod(math.Atan2(at[m].z-mid.z, at[m].x-mid.x)-from+4*math.Pi, 2*math.Pi)
+	sin, cos := math.Sincos(from + apart/2)
+	p := c.toScreen(place2{mid.x + r*cos, mid.z + r*sin})
+	glowDot(p, 26, rl.Fade(designBad, 0.45))
+	for i := range 8 { // a burst
+		sin, cos := math.Sincos(float64(i) * math.Pi / 4)
+		far := float32(12)
+		if i%2 == 1 {
+			far = 7
+		}
+		softLine([]rl.Vector2{{X: p.X + 4*float32(cos), Y: p.Y + 4*float32(sin)}, {X: p.X + far*float32(cos), Y: p.Y + far*float32(sin)}}, 2, designBad, nil)
+	}
+	text := meetClock(ticks)
+	w := float32(measureText(text, 17)) // outside of the path
+	x := p.X + float32(cos)*(18+w/2)
+	if x-w/2 < c.area.X+2 || x+w/2 > c.area.X+c.area.W-2 { // no room there
+		x = p.X - float32(cos)*(18+w/2)
+	}
+	shadowText(faceBody, text, int32(x-w/2), int32(p.Y+float32(sin)*26)-8, 17, designBad)
+}
+
+// drawRing draws the orbit around mid that goes through on, brighter behind the planet, which
+// goes the other way with back.
+func (c *chart) drawRing(mid, on place2, col rl.Color, back bool) {
 	m, p := c.toScreen(mid), c.toScreen(on)
 	r := float64(rl.Vector2Distance(m, p))
 	from := math.Atan2(float64(p.Y-m.Y), float64(p.X-m.X))
@@ -435,7 +495,13 @@ func (c *chart) drawRing(mid, on place2, col rl.Color) {
 	flush := func() {
 		if len(pts) > 1 {
 			start := first
-			softLine(pts, 1.5, col, func(i int) float32 { return 0.4 + 0.6*float32(start+i)/float32(n) })
+			softLine(pts, 1.5, col, func(i int) float32 {
+				t := float32(start+i) / float32(n)
+				if back {
+					t = 1 - t
+				}
+				return 0.4 + 0.6*t
+			})
 		}
 		pts = pts[:0]
 	}
@@ -513,12 +579,18 @@ func (a *App) drawSystemMap(l designLayout, in wInput) {
 	if held > 0 {
 		sel = held
 	}
+	if d.tab == tabBelt && c.hand == nil && c.drag == 0 {
+		sel = 0
+	}
 	a.drawChart(c, &s, sel)
 	n := c.drag
 	if held > 0 {
 		n = held
 	}
 	switch {
+	case c.belt:
+		text := fmt.Sprintf("%.0f from the sun", d.sys.Belt.Orbit)
+		shadowText(faceBody, text, int32(min(m.X+18, c.area.X+c.area.W-float32(measureText(text, 18))-8)), int32(m.Y)+20, 18, rl.White)
 	case n > 0 && (held > 0 || c.moved): // what it will circle, and how far out
 		to := "the sun"
 		if p := s.Parent(n); p > 0 {

@@ -55,6 +55,7 @@ func TestDesignerLayout(t *testing.T) {
 		d.sys.Add(d.sys.NewMoon(1))
 	}
 	seen := map[int]bool{}
+	d.sys.AddBelt(3, 1)
 	d.look(0)
 	d.tab = tabPlace
 	for i, tool := range brushTools { // what the tools have of their own
@@ -99,7 +100,7 @@ func TestDesignerLayout(t *testing.T) {
 				d.tab = tab
 				l := d.layout(1280, 800)
 				rects := map[int]wRect{dsUndo: d.undoB.R, dsRedo: d.redoB.R, dsName: d.name, dsCalled: d.called, dsCopy: d.copy.R, dsKeep: d.keep.R, dsParts: d.parts.R, dsOther: d.other.R, dsKind: d.kind.R, dsStart: d.start.R, dsFirst: d.first.R,
-					dsRemove: d.remove.R, dsSeed: d.seed, dsRandom: d.random.R, dsAround: d.around.R, dsSave: d.save.R, dsBack: d.back.R, dsUse: d.use.R}
+					dsRemove: d.remove.R, dsSeed: d.seed, dsRandom: d.random.R, dsAround: d.around.R, dsWay: d.way.R, dsSave: d.save.R, dsBack: d.back.R, dsUse: d.use.R}
 				for i, b := range d.bodies {
 					rects[dsBodies+i] = b.R
 				}
@@ -115,7 +116,7 @@ func TestDesignerLayout(t *testing.T) {
 				}
 				for i, s := range d.slider {
 					rects[dsSliders+i] = s.R
-					if rects[dsCount+i] = d.value[i]; d.shown(dsSliders+i) && (s.R.W < 480 || s.R.H < 30) {
+					if rects[dsCount+i] = d.value[i]; d.shown(dsSliders+i) && (s.R.W < 480 || s.R.H < 21) {
 						t.Errorf("slider %d is small: %+v", i, s.R)
 					}
 				}
@@ -138,7 +139,7 @@ func TestDesignerLayout(t *testing.T) {
 						}
 					}
 				}
-				if tab != tabPlace && tab != tabOrbit && l.orbits.X < designPanelRight || l.orbits.X+l.orbits.W > 1280 || l.orbits.Y+l.orbits.H > 800 {
+				if tab != tabPlace && tab != tabOrbit && tab != tabBelt && l.orbits.X < designPanelRight || l.orbits.X+l.orbits.W > 1280 || l.orbits.Y+l.orbits.H > 800 {
 					t.Errorf("the map is at %+v", l.orbits)
 				}
 				if l.panel.Y < 0 || l.panel.Y+l.panel.H > 800 {

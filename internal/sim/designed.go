@@ -141,7 +141,7 @@ func lookOf(s *planetspec.Spec) protocol.TerrainLook {
 
 // moons are the designed satellites (PD-3), as many as a world can have.
 func (cfg Config) moons() []planetspec.Moon {
-	return cfg.Moons[:min(len(cfg.Moons), MaxBodies-1)]
+	return cfg.Moons[:min(len(cfg.Moons), planetspec.MaxMoons)]
 }
 
 // moonYear is how long a designed moon takes around its planet, in ticks
@@ -172,6 +172,7 @@ func designedMoon(m planetspec.Moon, cfg Config, id protocol.BodyID) *Body {
 		Nav:     nav.FromPlanet(t),
 		Look:    lookOf(&m),
 		Orbit:   designedOrbit(&m, 1, float64(float64(rng.Float64()*2)*math.Pi)),
+		Engines: m.Engines,
 	}
 	if m.Kind.HasAir() {
 		b.Atmosphere = airOf(m.Kind, m.Knobs.Heat, m.Seed, id)
@@ -181,7 +182,7 @@ func designedMoon(m planetspec.Moon, cfg Config, id protocol.BodyID) *Body {
 
 // designedOrbit is where s says it circles, which is usual if it doesn't say.
 func designedOrbit(s *planetspec.Spec, usual protocol.BodyID, phase float64) *Orbit {
-	o := &Orbit{Parent: usual, Radius: s.Orbit, Phase: phase, Inclination: float64(s.Tilt * (math.Pi / 180))}
+	o := &Orbit{Parent: usual, Radius: s.Orbit, Phase: phase, Inclination: float64(s.Tilt * (math.Pi / 180)), Back: s.Back}
 	if s.Angle != 0 {
 		o.Phase = float64(s.Angle * (math.Pi / 180))
 	}
@@ -206,7 +207,7 @@ func PreviewMoon(cfg Config, id protocol.BodyID) (protocol.TerrainData, bool) {
 	}
 	b := newSatellite(cfg, id)
 	td := terrainData(b)
-	if m := cfg.moons(); len(m) > 0 {
+	if m := cfg.moons(); int(id)-2 < len(m) {
 		if n := roomOn(&m[id-2], cfg.Players); n > 0 { // as in placesFor, if all of them want to
 			teams := checkTeams(cfg.Teams, cfg.Players)
 			if teams == nil {
@@ -232,14 +233,17 @@ func newHome(cfg Config, rng *rand.Rand) *Body {
 		return b
 	}
 	s := cfg.Planet.Fit()
+	b.Engines = s.Engines
 	b.Name, b.Look, b.Atmosphere = s.Called, lookOf(&s), airOf(s.Kind, s.Knobs.Heat, airSeed, 1)
-	if s.Around > 0 && s.Around > cfg.bodies() { // nothing is there: the sun
+	if s.Around > 0 && s.Around > cfg.planets() { // nothing is there: the sun
 		s.Around = 0
 	}
 	if s.Around > 0 || cfg.Sun && s.Orbit != 0 {
 		b.Orbit = designedOrbit(&s, 0, HomeOrbitPhase)
-	} else if b.Orbit != nil && s.Angle != 0 { // the usual orbit
-		b.Orbit.Phase = float64(s.Angle * (math.Pi / 180))
+	} else if b.Orbit != nil { // the usual orbit
+		if b.Orbit.Back = s.Back; s.Angle != 0 {
+			b.Orbit.Phase = float64(s.Angle * (math.Pi / 180))
+		}
 	}
 	return b
 }

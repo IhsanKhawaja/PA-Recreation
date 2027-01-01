@@ -169,6 +169,13 @@ func TestGameOverByBreak(t *testing.T) {
 	if b, _ := gameOverFor(s, 1); b.sub != "Moon 2 broke apart with both commanders after 0:40" {
 		t.Error(b.sub)
 	}
+	two := s
+	two.Bodies = append([]protocol.BodyState{}, s.Bodies...)
+	if two.Bodies[0].Ends = 801; true {
+		if b, _ := gameOverFor(two, 1); !strings.Contains(b.sub, " and moon 2 broke apart with both commanders") {
+			t.Error(b.sub)
+		}
+	}
 	if s.Winner = 1; true {
 		if b, _ := gameOverFor(s, 1); b.sub != "Moon 2 broke apart with the enemy commander after 0:40" {
 			t.Error(b.sub)

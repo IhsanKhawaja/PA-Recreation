@@ -62,9 +62,10 @@ func TestStampInOtherParts(t *testing.T) {
 // the same ones as ever.
 func TestHashesStay(t *testing.T) {
 	want := []uint64{0x7ba0a9af96e7b672, 0x55df46132dc0881c, 0x1d92a5a14fcf828c, 0xf58311e69da4456c, 0xc4e54ce6a40d37a8, 0x4791dac0da6a9e23, 0xcef03876aa5513b6, 0xec79c3c94d62638d, 0xc8c781a231f51b1}
-	for i, s := range append(Premade(), Generate(7, 10, 1, 4)) {
+	for i, s := range append(Premade()[:8], Generate(7, 10, 1, 4)) {
 		h := s.Home.Hash()
 		for _, m := range s.All() {
+			m.Engines = 0 // those came later too
 			h = fold(h, m.HashMoon())
 		}
 		if h != want[i] {

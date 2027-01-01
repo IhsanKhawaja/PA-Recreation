@@ -63,7 +63,7 @@ func (p *Player) clear(o *outpost, dir mathx.Vec3) float64 {
 func (p *Player) noteDoom(o *outpost, u *protocol.UnitState, d *defs.Def) {
 	switch {
 	case u.Owner == p.id:
-		if buildsBreaker(d) && u.Built >= 1 {
+		if (buildsBreaker(d) || buildsEngines(d)) && u.Built >= 1 {
 			o.doom.crew++
 			o.doom.crewAt = u.Pos
 		}
@@ -71,7 +71,7 @@ func (p *Player) noteDoom(o *outpost, u *protocol.UnitState, d *defs.Def) {
 		o.doom.ally = true
 	case u.Def == defs.Commander:
 		r := p.rival(u.Owner)
-		r.known, r.abroad, r.there, r.thereAt = false, o.td.Body, u.Pos, p.tick
+		r.known, r.abroad, r.there, r.thereAt, r.guess = false, o.td.Body, u.Pos, p.tick, false
 	}
 }
 
@@ -88,11 +88,11 @@ func buildsBreaker(d *defs.Def) bool {
 	return d != nil && d.Speed > 0 && slices.Contains(d.Builds, defs.PlanetBreaker)
 }
 
-// breaker is the enemy Worldbreaker on the AI's own body, finished or not, that its
+// breaker is the enemy Worldbreaker or engine on the AI's own body, finished or not, that its
 // army has to stop. Everybody sees those.
 func (p *Player) breaker() (contact, bool) {
 	for _, e := range p.enemies {
-		if e.def == defs.PlanetBreaker {
+		if deadly(e.def) {
 			return e, true
 		}
 	}
@@ -126,6 +126,9 @@ func (p *Player) doomed() *outpost {
 			return o
 		}
 	}
+	if p.anvil() != nil { // one way is enough, and this one takes no landing on his planet
+		return nil
+	}
 	need := breakIncome
 	if p.tick >= breakLate {
 		need = breakLeast
@@ -158,7 +161,7 @@ func (p *Player) doomed() *outpost {
 
 // wantThrower reports whether the AI needs a unit cannon for a crew.
 func (p *Player) wantThrower() bool {
-	o := p.doomed()
+	o := p.crewFor()
 	return o != nil && o.doom.crew == 0 && o.breakerOn(p.own) == nil && p.count(defs.UnitCannon) < 1 && p.threats().atBase == 0
 }
 
@@ -178,22 +181,26 @@ func (p *Player) breakWorld(cmds []protocol.Command) []protocol.Command {
 	}
 	c := &p.throwers[0]
 	order := protocol.Command{Player: p.id, Units: []protocol.EntityID{c.ID}, Body: p.td.Body}
-	o := p.doomed()
+	o := p.crewFor()
+	crew, guard := breakCrew, breakGuard
+	if o != nil && p.anvil() == o { // nobody is there: fewer will do, and sooner
+		crew, guard = min(smashCrew*p.mover(o.td.Body).needs, smashMost), smashGuard
+	}
 	switch aimed := c.Rally != (mathx.Vec3{}); {
 	case aimed && c.Held == 0: // that was the last of them
 		order.Kind, p.thrownAt = protocol.CmdSetRally, p.tick
 		return append(cmds, order)
 	case aimed || o == nil:
-	case c.Held >= breakCrew+breakGuard:
+	case c.Held >= crew+guard:
 		if at, ok := p.dropSite(o); ok {
 			order.Kind, order.Body, order.Pos = protocol.CmdSetRally, o.td.Body, at
 			cmds = append(cmds, order)
 		}
 	case c.Held == 0 && len(c.Queue) == 0 && o.doom.crew == 0 && !p.energyStalled() && (p.thrownAt == 0 || p.tick >= p.thrownAt+breakTrip):
 		order.Kind, order.Append = protocol.CmdQueueUnit, true
-		order.Def, order.Count = defs.BotAssault, breakGuard
+		order.Def, order.Count = defs.BotAssault, guard
 		cmds = append(cmds, order)
-		order.Def, order.Count = defs.AdvBotFabricator, breakCrew
+		order.Def, order.Count = defs.AdvBotFabricator, crew
 		cmds = append(cmds, order)
 	}
 	return cmds
@@ -208,6 +215,7 @@ func (p *Player) breaking() bool {
 		b := p.others[i].breakerOn(p.own)
 		at = at || b != nil && b.built < 1
 	}
+	at = at || slices.ContainsFunc(p.engines, func(e engine) bool { return e.owner == p.id && e.built < 1 })
 	return at && p.threats().atBase == 0
 }
 
@@ -240,7 +248,10 @@ func (p *Player) breakGuardAt(o *outpost) (mathx.Vec3, bool) {
 	if b := o.breakerOn(p.own); b != nil {
 		return b.dir.Scale(o.td.Radius), true
 	}
-	return o.doom.crewAt, o.doom.crew > 0 && p.doomed() == o
+	if e := p.engineOn(o.td.Body, p.own); e != nil {
+		return e.pos, true
+	}
+	return o.doom.crewAt, o.doom.crew > 0 && p.crewFor() == o
 }
 
 // breakerJob is what idle builder b on o does for a Worldbreaker there, if anything.
@@ -278,10 +289,13 @@ func (p *Player) breakerJob(o *outpost, b *protocol.UnitState) (protocol.Command
 	return cmd, true
 }
 
-// enemyBreaker is where the enemy's Worldbreaker on o stands.
+// enemyBreaker is where the enemy's Worldbreaker on o stands, or an engine of his.
 func (p *Player) enemyBreaker(o *outpost) (mathx.Vec3, bool) {
 	if s := o.breakerOn(p.foe); s != nil {
 		return s.dir.Scale(o.td.Radius), true
+	}
+	if e := p.enemyEngine(o.td.Body); e != nil {
+		return e.pos, true
 	}
 	return mathx.Vec3{}, false
 }

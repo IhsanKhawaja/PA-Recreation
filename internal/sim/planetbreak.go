@@ -38,6 +38,9 @@ const bombTicks = 5 * TickRate
 // gone reports whether b has broken apart as of tick.
 func (b *Body) gone(tick uint64) bool { return b.Ends != 0 && tick >= b.Ends }
 
+// there reports whether b is a place at tick: it has come out of the belt and not broken apart.
+func (b *Body) there(tick uint64) bool { return !b.broken && tick >= b.Comes }
+
 // anyBody is Body, but finds those that are gone too: what circles them still does.
 func (w *World) anyBody(id protocol.BodyID) *Body {
 	for _, b := range w.Bodies {
@@ -60,11 +63,11 @@ func (w *World) breaksIn(u *Unit) int {
 	return max(0, chargeTicks(u.Def)-int(u.charged)) + bombTicks
 }
 
-// bodiesLeft is how many bodies haven't broken apart.
+// bodiesLeft is how many bodies there are to go to.
 func (w *World) bodiesLeft() int {
 	n := 0
 	for _, b := range w.Bodies {
-		if !b.broken {
+		if b.there(w.tick) {
 			n++
 		}
 	}
@@ -94,16 +97,22 @@ func (w *World) updateBreakers() {
 			b.Ends, b.endedBy = w.tick+1+bombTicks, u.Owner
 		}
 	}
+	some := false
 	for _, b := range w.Bodies {
 		if !b.broken && b.gone(w.tick+1) {
 			w.breakApart(b)
+			some = some || b.loose
 		}
+	}
+	if some {
+		w.newWays()
 	}
 }
 
 // breakApart ends b.
 func (w *World) breakApart(b *Body) {
 	b.broken = true
+	w.collide(b)
 	w.ahead = bodyForecast{} // ships no longer go around it
 	there := func(id protocol.BodyID) bool { return id == b.ID }
 
@@ -154,7 +163,7 @@ func (w *World) divert(u *Unit, b *Body) {
 	var at mathx.Vec3
 	near := math.Inf(1)
 	for _, to := range w.Bodies {
-		if to.broken || to.Terrain == nil {
+		if !to.there(w.tick) || to.Terrain == nil || to.ram != nil {
 			continue
 		}
 		d := to.Pos.Sub(u.Pos).Len()

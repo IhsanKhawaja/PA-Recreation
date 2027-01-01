@@ -108,6 +108,9 @@ func (w *World) updateThrows() {
 		if u.off || u.Built < 1 || u.Health <= 0 || u.Rally == (mathx.Vec3{}) || w.Body(u.rallyBody) == nil {
 			continue
 		}
+		if u.rallyBody != u.Body && w.Body(u.rallyBody).ram != nil { // ram.go
+			continue
+		}
 		if !w.lay(u) || len(u.stock) == 0 || u.reload > 0 {
 			continue
 		}

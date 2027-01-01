@@ -582,6 +582,18 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       checks who has lost. A ship on its way there goes to the parent, or to the closest body left. `World.Bodies` never
       shrinks: `World.Body(id)` is nil for a body that is gone, `anyBody` finds it all the same, since its moons go on around
       it. Everybody has `BodyState.Ends`, sees the structure through the fog, and reads `UnitState.Breaks`.
+    - **Bodies that run into each other (`ram.go`, `crossing.go`, `flight/ram.go`):** `CmdRam` for finished Planet Engines
+      (`Def.Engine`, only on bodies with `Body.Engines`) gives a body a `ram`. Its way is a closed form of the tick, of its old
+      orbit and of the target's (`flight.Ram`): out around its own planet (`Around`), around the sun, and down straight on the place that was picked, or as near to it as it gets from its side. `paced` measures the length of it once, so that it can get faster evenly
+      until it hits. `Facing` is how it is turned, with its engines behind it: units keep their places on it, `BodyState.Face` tells the client, and nothing else in the sim knows (`client/bodyturn.go` draws the system
+      as it is seen from a turned body, and each body in its own frame). So nothing adds up and ships on their way know where it will be (`posAt`). It
+      is stopped by `CmdStop` or by too few engines: `settleBody` gives it an orbit around the sun from there, and a `slip`
+      in which it loses the rest of its speed. Only bodies that have left their first orbit (`loose`) are looked at:
+      `foresee` finds what each will run into and when (`hit`, `hitAt`), again whenever a way changes and every 20 seconds.
+      Five seconds before, `Ends` is set for both, and the rest is `breakApart`. Two bodies on one path in opposite
+      directions (`Orbit.Back`) are found at the start (`findCrossings`), and stand still during the landing phase. Asteroids are made
+      with the world and aren't there before `Body.Comes`: `World.Body(id)` is nil until then, and `BodyState.Gone` is true.
+      The client works out the same ways from a snapshot alone (`client/ram.go`, `foresight`), also for a body that is only being aimed.
     - **Shockwaves (`shockwave.go`):** a missile that lands, and a unit with a `Def.Blast` that dies (`updateBlasts`,
       before the dead are removed), hurt nobody at once. They start a wave whose front runs out at `waveSpeed` (120 a
       second, faster than any unit) to the missile's `SplashRadius` or the `Blast.Radius`. `updateWaves`, first in
@@ -872,6 +884,15 @@ without the client importing the sim.
     friend is. Against an enemy's, on its own body, every wave goes at once and for it alone (`mustStop`), satellites take it
     first, and troops on another body too. In a long match it also no longer gives a planet up after three lost landers
     (`landersFor`), and lands the next ones as far from the enemy as it gets.
+  - *Planets pushed into planets (`halley.go`, `mover.go`):* only in a system with a body that engines can move. From minute 20 (15 for
+    Relentless and Absurd, more or less by style) and with the metal for all of a body's engines, the AI throws a crew at the cheapest one without
+    an enemy commander and builds them there. It sends the body at the planet where the enemies have most, commanders first, when nothing else is
+    in the way (`wayTo`), and never where a commander of its side is or where it loses more than they do. After minute 30, with all enemies on its own planet,
+    it may leave and do that to its own. Against an enemy's engines: at home like against a Worldbreaker, elsewhere a landing, half the army
+    through teleporters, laser satellites and missiles. An easy one does none of this.
+  - *Leaving a planet (`leave.go`):* when something is on its way to the AI's planet, the commander goes to the safest other one through a
+    teleporter or in an Orbital Transport, and the army after him. The AI goes on from there (`moveHome`) with what it knew. If two planets will meet on their orbits it has teleporters
+    out ten minutes before; with nowhere to go it lands at the enemy's early and throws everything at his commander in the last seven minutes.
   - *Defence:* an enemy silo in sight or remembered, or anybody else's missile in the air, sets `alarm` for good: then an advanced
     factory comes at 60 metal a second and an Aegis Battery is the first thing its fabricator builds. Satellites go for silos first.
   - *Advanced ships* (`ships.go`): at 110 metal a second the naval factory makes one Shipwright, which builds the advanced naval factory

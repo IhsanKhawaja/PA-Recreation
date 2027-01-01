@@ -29,7 +29,7 @@ func newSystem(cfg *sim.Config) error {
 	if *apartFlag {
 		if *startsFlag = "1,2"; len(cfg.Moons) == 0 {
 			s := planetspec.Generate(cfg.Seed, 2, *newSize, cfg.Players)
-			cfg.Planet, cfg.Moons = &s.Home, s.All()
+			cfg.SetSystem(&s)
 		}
 	}
 	return startOn(cfg)
@@ -91,6 +91,6 @@ func makeSystem(cfg *sim.Config) error {
 		return errors.New("-planet has its own")
 	}
 	s := planetspec.Generate(cfg.Seed, *newPlanets, *newSize, cfg.Players)
-	cfg.Planet, cfg.Moons = &s.Home, s.All()
+	cfg.SetSystem(&s)
 	return nil
 }
