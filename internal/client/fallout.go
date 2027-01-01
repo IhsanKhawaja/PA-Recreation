@@ -638,12 +638,12 @@ const (
 	airDepthLow = `vec3 m = at - middle; float mb = dot(m, d), mc = mb * mb - dot(m, m) + dot(middle, middle);
     if (mc > 0.0 && -mb - sqrt(mc) > 0.0) t1 = min(t1, -mb - sqrt(mc));`
 	airLightHigh = `float G = g * 46.0;
-    vec3 light = vec3(0.004, 0.085, 1.0) * G * 1.25 + vec3(0.015, 0.16, 0.34) * G * G * 0.20 / (1.0 + 0.10 * G) + vec3(0.02, 0.22, 1.0) * (rim + veil);
+    vec3 light = vec3(0.004, 0.085, 1.0) * G * 1.25 + vec3(0.004, 0.10, 0.34) * G * G * 0.20 / (1.0 + 0.10 * G) + vec3(0.02, 0.22, 1.0) * (rim + veil);
     finalColor = vec4(light, 1.0 - exp(-G * 0.75 - veil * 2.0));`
 	airLightLow = `float G = g * 46.0;
     vec3 light = 1.0 - exp(-(vec3(0.05, 0.27, 1.0) * G * 0.75 + vec3(0.9) * G * G * 0.045 + vec3(0.06, 0.34, 1.0) * (rim * 1.5 + veil)));
     finalColor = vec4(light, 1.0 - exp(-G * 0.50 - veil));`
-	sunLightHigh = `vec3 emit = mix(vec3(0.1, 1.2, 9.0), vec3(1.2, 3.6, 13.0), hot * hot) * (0.3 + 0.7 * shine);`
+	sunLightHigh = `vec3 emit = mix(vec3(0.02, 0.5, 7.0), vec3(0.15, 1.3, 9.0), hot * hot) * (0.3 + 0.7 * shine);`
 	sunLightLow  = `vec3 emit = mix(vec3(0.42, 0.74, 1.0), vec3(0.95, 0.98, 1.0), smoothstep(0.1, 0.7, hot));`
 )
 
