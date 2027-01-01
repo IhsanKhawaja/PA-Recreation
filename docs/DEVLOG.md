@@ -2677,3 +2677,18 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The first version drew the arrows before the panels as well, and the shade around the panels dimmed them.
 - **Not known:** the speed on a real graphics card; the shader reads the texture as often as before. The tutorial's marks over places on the ground can still lie over a panel: left alone, since there they are the instruction. From orbit the clouds use a pattern of their own, in which no mirror image could be seen, so it is unchanged.
 - **How I steered / corrected the agent:** Ihsan: "Fix both".
+
+## 2026-12-31 22:20 — A war across a galaxy
+- **Session/branch:** `war/galaxy`
+- **What was built:** A run after Titans' Galactic War (`internal/galaxy`, `warmatch/battle.go`, `client/galaxy*.go`). A map of 18 to 78 stars that is new for every war; free stars offer three technologies, held ones are
+  a battle first; four places to begin with, and more only from data banks; three sides with a leader each, and everything else a side holds goes with its leader; five levels; eight loadouts, seven of which the leaders carry.
+  A lost battle ends the war, or can be fought again if the player chose that. The war is kept in `galaxy.json`. Battles are usual matches with the landing at the start, can be saved, left and continued, and show the sides' colors.
+- **Decided:** The seven matches stay as they are, with their own file, behind a button of the new screen: they teach one thing at a time, which a random war can't. Everything a battle needs to be won is always there, since the enemy
+  starts on the same planet. Sides are a name and a color and prefer some ways to play; they have no units of their own (Ihsan: "We'll touch this later"). Nothing of Titans' pictures, sounds or words is in it.
+- **What worked:** Reading Titans' own screens and tables first: the loadouts, the places, the odds by distance and the two kinds of war come from there. Keeping everything a battle follows from in the battle itself, so that saved matches,
+  recordings and rejoining needed almost nothing new.
+- **What went wrong:** The first way to place leaders left one side with a single star. A taken star kept its commanders. Computers can't begin with vehicles, so an ally or a tester without bot factories stood still: `ai.firstFactory`.
+- **Checked:** Computers played 20 whole wars in the smallest galaxy on Normal, giving orders every 15 seconds: 16 won and 4 lost (Armor 3 of 4, Champion 3, General 4, Siege 4, Assault 2), 8 to 14 battles and two to three hours of match time for a
+  war that is won. Harder levels ended such slow hands early. A scripted mouse played a war in the real window, from the setup to the lost battle. Pictures: `docs/screenshots/galaxy-*.jpg`. The 40 usual matches of `simbench` are the same as on main.
+- **Not known:** how a war feels in a person's hands, and for how long it stays fun: nobody has played one. Speeds on a real graphics card; the screen doesn't draw the 3D scene behind it, so it should be light.
+- **How I steered / corrected the agent:** Ihsan: "making the war a galactic rogue like thing similar to PAT".
