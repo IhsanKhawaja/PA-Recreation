@@ -43,7 +43,7 @@ func UsualBelt(count int, seed uint64) Belt {
 // there was one.
 func (s *System) AddBelt(count int, seed uint64) bool {
 	b := UsualBelt(count, seed)
-	o, ok := s.freeBelt(1.6 * s.sunOrbitOf(1))
+	o, ok := s.freeBelt(float64(1.6 * s.sunOrbitOf(1)))
 	if !ok {
 		return false
 	}
@@ -75,7 +75,7 @@ func (s *System) freeBelt(o float64) (float64, bool) {
 	least := math.Max(SunOrbitRange.Min, float64(sunReach*s.Home.Radius)+BeltRoom)
 	for off := 0.0; off < SunOrbitRange.Max; off += 250 {
 		for _, at := range [2]float64{o + off, o - off} {
-			if at = math.Round(at/250) * 250; at >= least && at <= SunOrbitRange.Max && s.beltClash(at) == 0 {
+			if at = float64(math.Round(at/250) * 250); at >= least && at <= SunOrbitRange.Max && s.beltClash(at) == 0 {
 				return at, true
 			}
 		}
