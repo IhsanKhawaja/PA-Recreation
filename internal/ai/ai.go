@@ -378,6 +378,7 @@ type Player struct {
 	later        []protocol.TerrainData // the asteroids that haven't come out of the belt yet
 	aim          goal                   // what its crews are for, for this look
 	pushes       protocol.BodyID        // the last one that it wanted to move
+	crewAt       uint64                 // when it last sent builders there through a teleporter
 	hitAt        uint64                 // when its own is going to be hit, 0 = it isn't
 	enemyEngines int                    // all that enemies have, finished or not
 	ferryman     protocol.EntityID      // its Orbital Transport here, 0 = none
@@ -549,6 +550,7 @@ func (p *Player) Think(s protocol.Snapshot) []protocol.Command {
 	var cmds []protocol.Command
 	cmds = p.flee(cmds)
 	cmds = p.launchRams(cmds)
+	cmds = p.sendCrew(cmds)
 	cmds = p.breakWorld(cmds)
 	cmds = p.build(cmds)
 	cmds = p.shipwrights(cmds)
@@ -1537,7 +1539,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case ship != "" && p.wantTransport():
 			item = ship
 		case fd.Advanced && fab != "":
-			if p.advFabs < advFabs && (p.advFabs == 0 || p.produced%4 == 0) {
+			if p.advFabs < advFabs && (p.advFabs == 0 || p.produced%4 == 0) || p.wantCrew() {
 				item = fab
 				p.advFabs++
 				break

@@ -175,7 +175,10 @@ func (p *Player) doomed() *outpost {
 
 // wantThrower reports whether the AI needs a unit cannon for a crew.
 func (p *Player) wantThrower() bool {
-	o, _ := p.goal()
+	o, def := p.goal()
+	if o != nil && def == defs.PlanetEngine && !p.thrown(o) {
+		return false
+	}
 	return o != nil && o.doom.crew == 0 && o.breakerOn(p.own) == nil && p.count(defs.UnitCannon) < 1 && p.threats().atBase == 0
 }
 
@@ -204,7 +207,7 @@ func (p *Player) breakWorld(cmds []protocol.Command) []protocol.Command {
 	case aimed && (c.Held == 0 || p.rams && p.closes(p.thrownTo) != 0): // that was the last of them
 		order.Kind, p.thrownAt = protocol.CmdSetRally, p.tick
 		return append(cmds, order)
-	case aimed || o == nil:
+	case aimed || o == nil || def == defs.PlanetEngine && !p.thrown(o) && c.Held == 0:
 	case c.Held >= breakCrew+guards:
 		if at, ok := p.dropSite(o); ok {
 			order.Kind, order.Body, order.Pos = protocol.CmdSetRally, o.td.Body, at

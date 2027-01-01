@@ -149,6 +149,9 @@ func (o *outpost) landSpots() int {
 // landers on and that has a landing site away from the enemy, or nil. Bodies are sorted by ID, so the moon comes
 // first and the far ones after it (MP-1).
 func (p *Player) target() *outpost {
+	if o := p.stepping(); o != nil {
+		return o
+	}
 	alone := p.alone()
 	for i := range p.others {
 		if o := &p.others[i]; p.settles(o) && !(alone && p.ruled(o)) { // there it takes more than one (planets.go)

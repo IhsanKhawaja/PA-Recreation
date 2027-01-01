@@ -28,12 +28,16 @@ import (
 // a teleporter or, from Relentless on, in an Orbital Transport, both of which it gets ready from an enemy's
 // first engine on. It makes its new home where it arrives (rehome).
 const (
-	enginesFrom   = 11 * 1200 // no engines before this tick, where its level says nothing else
+	enginesFrom   = 10 * 1200 // no engines before this tick, where its level says nothing else
 	enginesIncome = 90.0      // metal per second to spend before the first
 	enginesRarely = 150.0     // ... for a Normal one
 	engineGuard   = 4         // those who guard the crew: nobody else is where it lands
 	crewPrice     = 14800.0   // what a unit cannon, and a crew to throw, cost
+	gatePrice     = 7600.0    // and a pair of teleporters with a crew that walks through
 	herePrice     = 500.0     // a body where it has somebody already counts as this much cheaper
+	crewWalks     = 3         // advanced fabricators that go that way
+	crewAgain     = 60 * 20   // ticks until more are sent after them
+	settleFrom    = 7 * 1200  // from this tick on it wants an outpost on a body that one engine moves before other ones
 	engineAgain   = 5 * 1200  // where one was destroyed it builds no other for this long (ticks)
 	engineWorth   = 90000.0   // what an enemy's engine is worth to a missile
 	engineSats    = 2         // laser satellites that go for one together, at least
@@ -230,7 +234,7 @@ func (p *Player) foesOn(o *outpost) bool {
 // worthHitting is what the AI gets for destroying the planet of o: an enemy commander is there, or the
 // largest base that it knows of when it knows of no commander. 0 = it leaves it alone.
 func (p *Player) worthHitting(o *outpost) float64 {
-	if o.closed || o.doom.ally || p.circled(o.td.Body) {
+	if o.closed || o.doom.ally {
 		return 0
 	}
 	worth := 0.0
@@ -285,10 +289,14 @@ func (p *Player) engineSite() *outpost {
 		}
 		price := float64(each * float64(o.td.Engines-o.doom.engines))
 		if o.doom.crew == 0 {
-			if p.barred(defs.UnitCannon) {
+			switch {
+			case !p.thrown(o):
+				price += gatePrice
+			case p.barred(defs.UnitCannon):
 				continue
+			default:
+				price += crewPrice
 			}
-			price += crewPrice
 		}
 		if o.fabs+o.extractors > 0 {
 			price -= herePrice
@@ -301,6 +309,86 @@ func (p *Player) engineSite() *outpost {
 		}
 	}
 	return best
+}
+
+// thrown reports whether a crew for engines on o has to come by the unit cannon: the AI has nobody there
+// who could build a teleporter, and can send nobody either.
+func (p *Player) thrown(o *outpost) bool {
+	return p.barred(defs.Teleporter) || o.fabs == 0 && (p.mine[launcher] == 0 || p.landers == 0 && !p.settles(o))
+}
+
+// gated reports whether the AI needs a pair of teleporters for a crew that is to build engines on o.
+func (p *Player) gated(o *outpost) bool {
+	at, def := p.goal()
+	return at == o && o != nil && def == defs.PlanetEngine && o.doom.crew < crewWalks && !p.thrown(o)
+}
+
+// stepping is the body that the AI settles before any other: one that an engine moves, if it has none yet.
+func (p *Player) stepping() *outpost {
+	if !p.rams || p.skill.stays || p.barred(defs.PlanetEngine) || p.tick < settleFrom {
+		return nil
+	}
+	if at, def := p.goal(); at != nil && def == defs.PlanetEngine {
+		if p.settles(at) {
+			return at
+		}
+		return nil
+	}
+	var first *outpost
+	for i := range p.others {
+		o := &p.others[(i+int(p.id))%len(p.others)]
+		if o.td.Engines != 1 || o.closed {
+			continue
+		}
+		if o.fabs > 0 {
+			return nil
+		}
+		if first == nil && !p.foesOn(o) && p.settles(o) {
+			first = o
+		}
+	}
+	return first
+}
+
+// wantCrew reports whether the advanced factories are to make another fabricator for engines.
+func (p *Player) wantCrew() bool {
+	if !p.rams {
+		return false
+	}
+	o, _ := p.goal()
+	return p.gated(o) && o.fabs > 0 && p.advFabs < advFabs+crewWalks-o.doom.crew
+}
+
+// sendCrew has advanced fabricators at home go through the teleporters to where engines are to be built.
+func (p *Player) sendCrew(cmds []protocol.Command) []protocol.Command {
+	if !p.rams {
+		return cmds
+	}
+	o, _ := p.goal()
+	if !p.gated(o) {
+		return cmds
+	}
+	near, far, ok := p.pair(o)
+	if !ok {
+		return cmds
+	}
+	if p.crewAt > 0 && p.tick < p.crewAt+crewAgain {
+		o.army.useAt = p.tick // some are on their way
+		return cmds
+	}
+	c := protocol.Command{Player: p.id, Kind: protocol.CmdMove, Body: o.td.Body, Pos: o.musterAt(far, far.pos)}
+	p.builders = slices.DeleteFunc(p.builders, func(b protocol.UnitState) bool {
+		goes := len(c.Units)+o.doom.crew < crewWalks && b.ID != p.commander && b.Layer == protocol.LayerLand && buildsBreaker(defs.Get(b.Def))
+		if goes {
+			c.Units = append(c.Units, b.ID)
+		}
+		return goes
+	})
+	if len(c.Units) == 0 {
+		return cmds
+	}
+	p.crewAt, o.army.useAt = p.tick, p.tick
+	return append(append(cmds, p.link(near, far)...), c)
 }
 
 // pushing reports whether the AI's metal is for engines now, and not for a silo.
@@ -365,24 +453,6 @@ func (p *Player) ownKing(id protocol.BodyID) bool {
 	}
 	o := p.outpost(id)
 	return o != nil && o.doom.king
-}
-
-// circled reports whether a planet where a commander of the AI's side is circles body id. Without that one
-// it would drift around the sun, and could run into something.
-func (p *Player) circled(id protocol.BodyID) bool {
-	for i := range p.bodies {
-		b := &p.bodies[i]
-		if b.Parent == 0 || !p.ownKing(b.ID) {
-			continue
-		}
-		for n := 0; b != nil && n < len(p.bodies); n++ {
-			if b.Parent == id {
-				return true
-			}
-			b = p.body(b.Parent)
-		}
-	}
-	return false
 }
 
 // hitPlace is where the AI has the body t hit: at the enemy commander, or what he has there.

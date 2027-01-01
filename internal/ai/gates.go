@@ -136,6 +136,9 @@ func (p *Player) wantGate(o *outpost) bool {
 	if p.atRisk() && p.gatesOn(o.td.Body) == 0 && p.refuge() == o { // the way out (ram.go)
 		return !slices.ContainsFunc(o.reserved, func(r reservation) bool { return r.def == defs.Teleporter })
 	}
+	if p.gated(o) {
+		return p.gatesOn(o.td.Body) == 0 && !slices.ContainsFunc(o.reserved, func(r reservation) bool { return r.def == defs.Teleporter })
+	}
 	stranded := len(o.army.troops) > 0 // the army there has lost its way home
 	return p.gatesOn(o.td.Body) == 0 && p.orbitReady() && !p.energyStalled() &&
 		(stranded || p.contested(o) && o.extractors >= outpostTurretAt && p.metal.Income >= float64(p.gateIncome()*float64(pairs))) &&
@@ -175,6 +178,9 @@ func (p *Player) wantHomeGate() bool {
 	}
 	if n == 0 && (p.doomed() != nil || p.invades() != nil || p.atRisk() && slices.ContainsFunc(p.gates, func(g gate) bool { return g.body != p.td.Body && p.outpost(g.body) == p.refuge() })) { // ready for the crew's (breaker.go)
 		n = 1
+	}
+	if o, _ := p.goal(); p.gated(o) && p.gatesOn(o.td.Body) > 0 {
+		n = max(n, 1)
 	}
 	have := p.count(defs.Teleporter)
 	if p.exiled != 0 {
