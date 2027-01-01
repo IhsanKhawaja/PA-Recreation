@@ -28,7 +28,7 @@ type Ram struct {
 func NewRam(start uint64, rate float64, from, to, dir mathx.Vec3, touch float64, sun bool) Ram {
 	r := Ram{Start: start, End: start, Dir: dir.Norm(), Touch: touch, Sun: sun}
 	r.Turn = wrap(azimuth(to) - azimuth(from))
-	came := r.across(from, to, 0.85).Sub(to).Norm()              // from the side that it will come from, around the sun
+	came := r.over(from, to, 0.85).Sub(to).Norm()              // from the side that it will come from, around the sun
 	if r.Via = came.Add(r.Dir).Norm(); came.Dot(r.Dir) < -0.95 { // right behind it: to one side or the other
 		if r.Via = came.ProjectOnPlane(r.Dir); r.Via.Len() < 1e-3 {
 			r.Via = r.Dir.AnyPerp()
@@ -120,10 +120,7 @@ func (r Ram) At(from, to mathx.Vec3, done float64) mathx.Vec3 {
 		return to.Add(r.Dir.Scale(r.Touch))
 	}
 	s := r.gone(all, done)
-	rel := r.across(from, to, s).Sub(to)
-	if r.Sun { // over what circles the sun on the way there
-		rel.Y += float64(math.Min(float64(0.07*r.way(from, to)), lift) * float64(16*float64(s*s)*float64((1-s)*(1-s))))
-	}
+	rel := r.over(from, to, s).Sub(to)
 	if r.Aside != (mathx.Vec3{}) {
 		rel = rel.Add(r.Aside.Scale(r.swing(float64(all * s))))
 	}
@@ -157,6 +154,15 @@ const lift = 2600
 
 // Clear is how far from its planet a moon that is sent off keeps, both measured from their skies.
 const Clear = 250
+
+// over is s of the way, above what circles the sun in between.
+func (r Ram) over(from, to mathx.Vec3, s float64) mathx.Vec3 {
+	p := r.across(from, to, s)
+	if r.Sun {
+		p.Y += float64(math.Min(float64(0.07*r.way(from, to)), lift) * float64(16*float64(s*s)*float64((1-s)*(1-s))))
+	}
+	return p
+}
 
 // across is s of the way from from to to, around the sun where there is one.
 func (r Ram) across(from, to mathx.Vec3, s float64) mathx.Vec3 {
