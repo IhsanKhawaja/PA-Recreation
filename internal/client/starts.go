@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"sync"
 
@@ -170,6 +171,17 @@ func (u *setupUI) updateStarts(st *GameSetup, in wInput) {
 
 var startMark = rl.NewColor(120, 235, 140, 255)
 
+// collideText says which planets of s hit each other first, and when, "" if none do.
+func collideText(s *planetspec.System) string {
+	text, first := "", math.MaxInt
+	for n := 1; n <= s.Bodies(); n++ {
+		if t, ok := s.Meets(n); ok && t < first {
+			first, text = t, fmt.Sprintf("Planets %d and %d collide after %s", n, s.Against(n), meetClock(t))
+		}
+	}
+	return text
+}
+
 // drawStartsMap draws the map of s, the planets to start on in green, and beside it how the
 // computers choose. fixed is for those who can't change it.
 func (u *setupUI) drawStartsMap(r wRect, s *planetspec.System, st *GameSetup, fixed bool) {
@@ -183,6 +195,9 @@ func (u *setupUI) drawStartsMap(r wRect, s *planetspec.System, st *GameSetup, fi
 		softRing(b.at, max(b.r, 3)+8, 1.5, rl.White)
 	}
 	drawText(s.Home.Name, int32(r.X)+12, int32(r.Y)+9, cardPx, lightText)
+	if text := collideText(s); text != "" {
+		drawText(text, int32(r.X)+12, int32(r.Y+r.H)-26, 17, designBad)
+	}
 	if s.Starts() < 2 {
 		return
 	}

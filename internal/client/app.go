@@ -214,6 +214,7 @@ type App struct {
 	planets    []*planetMesh
 	broken     []*brokenBody // planets that are breaking or have broken (planetbreak.go)
 	rough      *roughShader  // planetchunks.go
+	belts      beltDrawer    // beltdraw.go
 	jolt       mathx.Vec3    // how far the camera is shaken off its place this frame
 	podSky     mathx.Vec3    // the side of the sky the commanders' pods come from (drop.go)
 	podAt      uint64        // the tick the own one landed, 0 = it hasn't
@@ -950,6 +951,7 @@ func (a *App) draw(alpha float64) {
 		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
 	}
 	a.drawRubble(alpha) // planetchunks.go
+	a.drawBelts(alpha)  // beltdraw.go
 	a.perf.lap(perfGround)
 	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil && a.input.placing == "" && !a.mini.over && a.curr.Landing.Stage == protocol.LandingChoice { // a picked structure shows the spot itself
 		center := a.bodyPos(h.planet.body, alpha)
@@ -1012,6 +1014,7 @@ func (a *App) draw(alpha float64) {
 			a.look.drawClouds(a, alpha)
 		}
 	}
+	a.drawBeltDust(alpha) // beltdraw.go
 	a.drawBreaking(alpha) // planetchunks.go
 	if high {
 		rl.EndShaderMode()

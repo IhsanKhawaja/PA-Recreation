@@ -97,6 +97,7 @@ const (
 	slHeat       = 12
 	slOrbit      = 15
 	slAngle      = 16
+	slTilt       = 17
 	slBrushSize  = 18 // of what is placed next, or of what is picked (designplace.go)
 	slBrushLevel = 19
 	sunStep      = 500 // Distance's step around the sun
@@ -190,10 +191,12 @@ func (s *designSlider) change(sys planetspec.System, body int, v float64) planet
 	case s.is(slMetal):
 		b.Metal = int(math.Round(v))
 	case s.is(slOrbit):
-		if b.Orbit = v; body == 0 && sys.Parent(1) == 0 && v == planetspec.UsualSunOrbit {
+		if sys.SetOrbit(body+1, v); body == 0 && sys.Parent(1) == 0 && v == planetspec.UsualSunOrbit {
 			b.Orbit = 0 // as every planet had it before
 		}
 		return sys.Settle(body + 1)
+	case s.is(slTilt):
+		sys.SetTilt(body+1, v)
 	case s.is(slAngle):
 		if b.Angle = v; v <= 0 {
 			b.Angle = planetspec.AngleRange.Max // 0 would be wherever its seed says

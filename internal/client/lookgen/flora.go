@@ -557,6 +557,9 @@ func (s *Surface) Grow() []Plant {
 			switch s.kind {
 			case protocol.KindMoon:
 				list = []growth{{Boulder, 0.028 + 0.05*w[2], 0.8, 3.2}}
+				if s.pits != nil {
+					list = []growth{{Boulder, 0.05 + 0.10*w[2], 0.7, 4.6}}
+				}
 			case protocol.KindMetal:
 				list = nil
 			}

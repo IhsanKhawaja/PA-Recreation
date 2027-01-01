@@ -243,7 +243,7 @@ func (a *App) trackMap(dt float64) {
 	m.buttons, m.compass = mapButtons(m.box), compassAt(m.box)
 	m.look(a.focus)
 	if m.shown {
-		m.bodies = mapLayout(&a.curr, sunPosition(a.curr), a.homeOrbitRadius() > 0)
+		m.bodies = mapLayout(&a.curr, sunPosition(a.curr), a.homeOrbitRadius() > 0, a.beltRings()...)
 		if bodyGone(a.curr, m.body) {
 			m.globe = false
 		}
@@ -448,7 +448,15 @@ func (d *mapDraw) orbits() {
 		return
 	}
 	bs := d.mini.bodies
+	for i := range bs {
+		if bs[i].belt != nil {
+			d.belt(&bs[i], fade)
+		}
+	}
 	for _, b := range d.curr.Bodies {
+		if d.onBelt(&b) {
+			continue
+		}
 		on, ok := findMiniBody(bs, b.ID)
 		center := mathx.Vec3{}
 		if p, moon := findMiniBody(bs, b.Parent); moon {
@@ -478,6 +486,31 @@ func (d *mapDraw) orbits() {
 		fillCircle(c, r*0.8, rl.NewColor(255, 236, 190, 255))
 	}
 }
+
+// belt draws an asteroid belt: a band of small stones that goes around with its asteroids.
+func (d *mapDraw) belt(b *miniBody, fade float32) {
+	mid := b.r - mapBelt
+	turn := d.beltTurn(*b.belt, 1)
+	pts := d.mapPaint.points[:0]
+	for i := range 65 {
+		s, c := math.Sincos(2 * math.Pi * float64(i) / 64)
+		pts = append(pts, d.at(mathx.V3(mid*c, 0, mid*s)))
+	}
+	d.mapPaint.points = pts
+	wide := float32(2 * mapBelt * d.e.scale * mapSS)
+	softLine(pts, wide*1.5, rl.Fade(mapStone, 0.11*fade), nil)
+	n := int32(mathx.Clamp(70*mid, 120, 420))
+	for i := range n {
+		t := turn + 2*math.Pi*(float64(i)+0.8*hash1(i, 31))/float64(n)
+		off := hash1(i, 32) + hash1(i, 33) - 1 // most are in the middle
+		s, c := math.Sincos(t)
+		p := d.at(mathx.V3((mid+0.9*mapBelt*off)*c, 0, (mid+0.9*mapBelt*off)*s))
+		k := (0.9 + 1.6*float32(math.Pow(hash1(i, 34), 3))) * d.s
+		fillRect(rl.NewRectangle(p.X-k/2, p.Y-k/2, k, k), rl.Fade(mapStone, fade*float32(0.45+0.5*hash1(i, 35))))
+	}
+}
+
+var mapStone = rl.NewColor(190, 172, 150, 255)
 
 func (d *mapDraw) globes() {
 	pt := &d.mapPaint

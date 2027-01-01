@@ -28,6 +28,8 @@ type miniBody struct {
 	r  float64
 
 	gone bool // it has broken apart
+
+	belt *beltRing // not a body but the asteroid belt: r is as far as it reaches
 }
 
 const (
@@ -43,13 +45,14 @@ const (
 	mapTurn   = 11.0               // how fast the map turns to a new view, 1/s
 	mapMany   = 6                  // with more bodies than this the planets' orbits are only this far apart,
 	mapStep   = 1.6                // so that none gets too small: one makes room for another where they pass
+	mapBelt   = 0.5                // half of how wide an asteroid belt is
 )
 
 // mapLayout places s's bodies on the map. Seen from mapTilt none ever hides or
 // touches another, wherever they are in their orbits. In a system of many bodies
 // the planets' orbits are close together, and a planet is moved out a little while it
-// passes one on an orbit inside its own.
-func mapLayout(s *protocol.Snapshot, sun mathx.Vec3, hasSun bool) []miniBody {
+// passes one on an orbit inside its own. A belt is one orbit, with all of its asteroids on it.
+func mapLayout(s *protocol.Snapshot, sun mathx.Vec3, hasSun bool, belts ...beltRing) []miniBody {
 	size := func(r float64) float64 { return mathx.Clamp(math.Pow(r/mapUsualR, 0.6), 0.5, 1.3) }
 	kids := func(of protocol.BodyID, at mathx.Vec3) (out []protocol.BodyState) {
 		for _, b := range s.Bodies {
@@ -74,7 +77,42 @@ func mapLayout(s *protocol.Snapshot, sun mathx.Vec3, hasSun bool) []miniBody {
 	var place func(id protocol.BodyID, r float64, pos mathx.Vec3) (reach float64)
 	place = func(id protocol.BodyID, r float64, pos mathx.Vec3) float64 {
 		reach := r
+		least := 0.0 // in a tight system: the outer edge of the last belt
+		var ring struct {
+			at, d float64 // where the last belt is, and where that is on the map
+		}
+		belts := belts
+		if id != 0 {
+			belts = nil
+		}
+		ring.at = math.Inf(-1)
+		lay := func(upTo float64) { // the belts that are closer to the sun than that
+			for len(belts) > 0 && belts[0].orbit-beltCatch < upTo {
+				from := reach
+				if tight {
+					from = r
+					for _, f := range inner {
+						from = math.Max(from, f.d+f.reach)
+					}
+				}
+				b := belts[0]
+				ring.at, ring.d = b.orbit, (from+mapBelt)*mapGap/math.Sin(mapTilt)
+				least = ring.d + mapBelt
+				reach = math.Max(reach, least)
+				out = append(out, miniBody{r: least, belt: &b})
+				belts = belts[1:]
+			}
+		}
 		for _, k := range kids(id, pos) {
+			if id == 0 {
+				far := k.Pos.Dist(pos)
+				lay(far)
+				if math.Abs(far-ring.at) < beltCatch && k.Radius <= beltLargest {
+					dir := mathx.V3(k.Pos.X-pos.X, 0, k.Pos.Z-pos.Z).Norm()
+					out = append(out, miniBody{id: k.ID, at: dir.Scale(ring.d), r: 0.8 * size(k.Radius), gone: k.Gone(s.Tick)})
+					continue
+				}
+			}
 			from := len(out)
 			kr := size(k.Radius)
 			out = append(out, miniBody{id: k.ID, r: kr, gone: k.Gone(s.Tick)})
@@ -90,7 +128,7 @@ func mapLayout(s *protocol.Snapshot, sun mathx.Vec3, hasSun bool) []miniBody {
 				dir = mathx.V3(1, 0, 0)
 			}
 			if tight && id == 0 {
-				d = (r + own) * mapGap / math.Sin(mapTilt)
+				d = (math.Max(r, least) + own) * mapGap / math.Sin(mapTilt)
 				for _, f := range inner {
 					d = math.Max(d, f.d+mapStep)
 				}
@@ -104,6 +142,7 @@ func mapLayout(s *protocol.Snapshot, sun mathx.Vec3, hasSun bool) []miniBody {
 			}
 			reach = math.Max(reach, d+own)
 		}
+		lay(math.Inf(1))
 		return reach
 	}
 	if hasSun {
