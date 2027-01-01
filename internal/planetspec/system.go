@@ -262,7 +262,7 @@ func (s *System) StartOn(i int) bool {
 	s.Home.Orbit = s.OrbitOf(1)
 	s.Home, s.Moon[i] = s.Moon[i], s.Home
 	s.Home.Name, s.Moon[i].Name = s.Moon[i].Name, s.Home.Name
-	s.Home.Start = false // that goes without saying
+	s.Home.Start = false                                            // that goes without saying
 	s.Home.Moved, s.Moon[i].Moved = !s.Home.Moved, !s.Moon[i].Moved // and each keeps its ground
 	for b := 1; b <= s.Bodies(); b++ {
 		s.Body(b).Around = around(b, parents[b])

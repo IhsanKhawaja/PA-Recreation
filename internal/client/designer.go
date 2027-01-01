@@ -29,15 +29,20 @@ const (
 	dsRedo
 	dsName
 	dsBodies                                      // a button per body, then one that adds the next
-	dsKind   = dsBodies + 1 + planetspec.MaxMoons // the planet's type
+	dsCalled = dsBodies + 1 + planetspec.MaxMoons // the planet's own name
+	dsKind   = dsCalled + 1                       // and its type
 	dsStart  = dsKind + 1                         // players can start on it
 	dsFirst  = dsStart + 1                        // make it planet 1
-	dsRemove = dsFirst + 1
+	dsCopy   = dsFirst + 1                        // one more like it
+	dsKeep   = dsCopy + 1                         // into My planets
+	dsRemove = dsKeep + 1
 	dsTabs   = dsRemove + 1
 	dsSeed   = dsTabs + int(numDesignTabs)
 	dsRandom = dsSeed + 1
-	dsAround = dsRandom + 1
-	dsTools  = dsAround + 1         // one per brushTools
+	dsParts  = dsRandom + 1 // how many equal parts it has
+	dsAround = dsParts + 1
+	dsOther  = dsAround + 1         // another system, made up
+	dsTools  = dsOther + 1          // one per brushTools
 	dsStyles = dsTools + numBrushes // what the tool in hand can be, and how many copies it makes
 
 	dsSliders = dsStyles + numStyles // one per designSliders
@@ -59,6 +64,9 @@ type designer struct {
 	search   bool              // the first planet's seed is to be one that a match works on
 	grabbed  planetspec.System // sys when the slider in hand was taken
 	brush    brush             // designplace.go
+	map2     chart             // systemchart.go
+	gallery  planetGallery     // planetgallery.go
+	players  int               // for how many the starts are shown
 
 	last         planetspec.System // sys when remember last looked
 	past, future []planetspec.System
@@ -78,9 +86,14 @@ type designer struct {
 	undoB  Button
 	redoB  Button
 	bodies [1 + planetspec.MaxMoons]Button
+	called wRect
 	kind   Dropdown
 	start  Button // players can start on the planet that is shown, or not
 	first  Button // it is planet 1 from now on, where there is a place for everybody
+	copy   Button
+	keep   Button
+	parts  Dropdown
+	other  Button
 	remove Button // the planet that is shown
 	tabs   [numDesignTabs]Button
 	random Button
@@ -103,13 +116,15 @@ type designer struct {
 
 // open shows sys, to be saved in dir.
 func (d *designer) open(sys planetspec.System, dir string) {
-	keep, back, hand := d.preview, d.backdrop, d.brush
+	keep, back, hand, gallery, players := d.preview, d.backdrop, d.brush, d.gallery, max(d.players, 2)
 	if hand.tool == 0 {
 		hand = newBrush()
 	}
-	*d = designer{dir: dir, focus: newFocusRing(dsCount), preview: keep, backdrop: back, brush: hand, zoom: 1,
+	gallery.on, hand.picked = false, nil
+	*d = designer{dir: dir, focus: newFocusRing(dsCount), preview: keep, backdrop: back, brush: hand, gallery: gallery, players: players, zoom: 1,
+		copy: Button{Label: "Copy"}, other: Button{Label: "Random system"}, keep: Button{Label: "Save planet"},
 		undoB: Button{Label: "Undo"}, redoB: Button{Label: "Redo"}, random: Button{Label: "New landscape"}, start: Button{Label: "Can start here"}, first: Button{Label: "Make it 1"},
-		remove: Button{Label: "Remove"}, save: Button{Label: "Save"}, back: Button{Label: "Back"}, use: Button{Label: "Use it"}}
+		remove: Button{Label: "Remove"}, save: Button{Label: "Save system"}, back: Button{Label: "Back"}, use: Button{Label: "Use it"}}
 	for i := range d.tabs {
 		d.tabs[i].Label = designTab(i).String()
 	}
@@ -124,6 +139,7 @@ func (d *designer) open(sys planetspec.System, dir string) {
 func (d *designer) set(s planetspec.System, path string) {
 	d.sys, d.base, d.path = s, s, path
 	d.last, d.past, d.future = s, nil, nil
+	d.map2.zoom, d.map2.hand, d.map2.drag = 0, nil, 0
 	d.look(0)
 	d.changed()
 }
@@ -132,10 +148,12 @@ func (d *designer) set(s planetspec.System, path string) {
 func (d *designer) look(i int) {
 	if i != d.body {
 		d.still, d.zoom = false, 1
+		d.brush.picked = nil
 	}
 	d.body = min(max(i, 0), d.sys.Moons)
 	d.seedText = strconv.FormatUint(d.spec().Seed, 10)
 	d.entering = false
+	d.unpick()
 	for i := range d.slider {
 		d.slider[i].Dragging = false
 	}
@@ -157,18 +175,20 @@ func (d *designer) shown(i int) bool {
 		return d.body > 0 && !gas
 	case i == dsRemove:
 		return d.body > 0
+	case i == dsCopy:
+		return d.sys.Moons < planetspec.MaxMoons
 	case i >= dsTabs && i < dsSeed:
 		return d.tabShown(designTab(i - dsTabs))
-	case i == dsSeed, i == dsRandom:
+	case i == dsSeed, i == dsRandom, i == dsParts:
 		return d.tab == tabLand && !gas
-	case i == dsAround:
+	case i == dsAround, i == dsOther:
 		return d.tab == tabOrbit
 	case i >= dsTools && i < dsStyles:
 		return d.tab == tabPlace
 	case i >= dsStyles && i < dsSliders:
 		return d.tab == tabPlace && d.styleTitle(i-dsStyles) != ""
 	case i == dsSliders+slBrushSize, i == dsSliders+slBrushLevel:
-		return d.tab == tabPlace && d.brush.has(i-dsSliders)
+		return d.tab == tabPlace && d.has(i-dsSliders)
 	case i >= dsSliders && i < dsSave:
 		s := &designSliders[i-dsSliders]
 		return s.tab == d.tab && s.on(d.spec().Kind)
@@ -176,15 +196,12 @@ func (d *designer) shown(i int) bool {
 	return true
 }
 
-// press is a click on one of the bodies' buttons.
+// press is a click on one of the bodies' buttons, or on the one that adds another.
 func (d *designer) press(i int) {
 	if i > d.sys.Moons {
-		d.sys.Add(d.sys.NewMoon(rand.Uint64N(1_000_000)))
-		if d.sys.Check() != nil { // no orbit is free as things are
-			d.sys = d.sys.Settle(d.sys.Bodies())
-		}
-		i = d.sys.Moons
-		d.changed()
+		d.map2.hand = nil
+		d.gallery.open(d.dir)
+		return
 	}
 	d.look(i)
 }
@@ -203,10 +220,10 @@ func (d *designer) remember() {
 			return
 		}
 	}
-	if d.brush.down { // one stroke is one change
+	if d.brush.down || d.brush.busy || d.map2.drag > 0 { // one stroke is one change, and so is a planet on its way
 		return
 	}
-	typing := d.focus.Cur == dsName || d.focus.Cur == dsSeed
+	typing := d.focus.Cur == dsName || d.focus.Cur == dsSeed || d.focus.Cur == dsCalled
 	if !typing || d.typedIn != d.focus.Cur || time.Since(d.typedAt) > 2*time.Second || len(d.past) == 0 {
 		d.past = append(d.past, d.last)
 		if len(d.past) > undoSteps {
@@ -225,7 +242,7 @@ func (d *designer) undo() { d.step(&d.past, &d.future) }
 func (d *designer) redo() { d.step(&d.future, &d.past) }
 
 func (d *designer) step(from, to *[]planetspec.System) {
-	if d.ask != nil || d.kind.Open || d.around.Open {
+	if d.ask != nil || d.openList() != nil || d.brush.down || d.map2.drag > 0 {
 		return
 	}
 	d.remember()
@@ -361,6 +378,13 @@ func (d *designer) show() {
 			d.around.Sel = len(d.orbits) - 1
 		}
 	}
+	d.parts.Options = d.parts.Options[:0]
+	for i, n := range planetspec.Parts {
+		d.parts.Options = append(d.parts.Options, partsTitle(n))
+		if n == d.spec().Parts {
+			d.parts.Sel = i
+		}
+	}
 	for i := range designSliders {
 		if !d.shown(dsSliders + i) {
 			continue
@@ -387,9 +411,22 @@ func (d *designer) kinds() []planetspec.Kind {
 	return designKinds
 }
 
+// partsTitle is a number of equal parts for a list.
+func partsTitle(n int) string {
+	if n == 0 {
+		return "None"
+	}
+	return fmt.Sprintf("%d equal parts", n)
+}
+
 // bodyTitle is body n for a list.
-func (d *designer) bodyTitle(n int) string {
-	return fmt.Sprintf("%d: %s", n, kindTitles[d.sys.Body(n).Kind])
+func (d *designer) bodyTitle(n int) string { return d.bodyTitleIn(&d.sys, n) }
+
+func (d *designer) bodyTitleIn(s *planetspec.System, n int) string {
+	if name := s.Body(n).Called; name != "" {
+		return fmt.Sprintf("%d: %s", n, name)
+	}
+	return fmt.Sprintf("%d: %s", n, kindTitles[s.Body(n).Kind])
 }
 
 // newPlanet is the usual planet and moon with random seeds.
@@ -429,6 +466,8 @@ func (d *designer) update(in wInput) menuAction {
 			switch {
 			case d.name.contains(in.MouseX, in.MouseY):
 				d.focus.Cur = dsName
+			case d.called.contains(in.MouseX, in.MouseY):
+				d.focus.Cur = dsCalled
 			case d.seed.contains(in.MouseX, in.MouseY):
 				if d.shown(dsSeed) {
 					d.focus.Cur = dsSeed
@@ -459,7 +498,7 @@ func (d *designer) update(in wInput) menuAction {
 	for i := range d.bodies {
 		if d.shown(dsBodies+i) && d.bodies[i].Update(rest, d.focus.Cur == dsBodies+i).Fired {
 			d.press(i)
-			d.focus.Cur = dsBodies + d.body
+			d.focus.Cur = dsBodies + i
 			d.show()
 			return act // what is under the mouse now is something else
 		}
@@ -487,6 +526,20 @@ func (d *designer) update(in wInput) menuAction {
 		d.show()
 		return act
 	}
+	if d.shown(dsCopy) && d.copy.Update(rest, d.focus.Cur == dsCopy).Fired {
+		if d.focus.Cur == dsCopy && in.key(wkEnter) { // the keys have no place on the map to give it
+			d.addAnywhere(d.sys.Alone(d.body + 1))
+		} else {
+			d.take(d.sys.Alone(d.body + 1))
+		}
+		d.focus.Cur = -1
+		d.show()
+		return act
+	}
+	if d.shown(dsKeep) && d.keep.Update(rest, d.focus.Cur == dsKeep).Fired {
+		d.focus.Cur = dsKeep
+		d.note, d.bad = keepPlanet(d.sys, d.body+1, d.dir)
+	}
 	if d.shown(dsRemove) && d.remove.Update(rest, d.focus.Cur == dsRemove).Fired {
 		at := d.body
 		d.sys.Remove(at - 1)
@@ -509,6 +562,16 @@ func (d *designer) update(in wInput) menuAction {
 		d.focus.Cur, d.search = dsRandom, d.body == 0
 		d.changed()
 	}
+	if d.shown(dsParts) {
+		if r := d.parts.Update(listIn(&d.parts), d.focus.Cur == dsParts); r.Changed {
+			d.spec().Parts, d.search = planetspec.Parts[d.parts.Sel], d.body == 0
+			d.changed()
+			d.show()
+			return act
+		} else if r.Clicked {
+			d.focus.Cur = dsParts
+		}
+	}
 	if d.shown(dsAround) {
 		if r := d.around.Update(listIn(&d.around), d.focus.Cur == dsAround); r.Changed {
 			if !d.sys.SetParent(d.body+1, d.orbits[d.around.Sel]) {
@@ -522,9 +585,16 @@ func (d *designer) update(in wInput) menuAction {
 			d.focus.Cur = dsAround
 		}
 	}
+	if d.shown(dsOther) && d.other.Update(rest, d.focus.Cur == dsOther).Fired {
+		d.focus.Cur = dsOther
+		d.madeUp()
+		d.show()
+		return act
+	}
 	for i := range d.tools {
 		if d.shown(dsTools+i) && d.tools[i].Update(rest, d.focus.Cur == dsTools+i).Fired {
 			d.brush.tool, d.focus.Cur = brushTools[i].tool, dsTools+i
+			d.unpick()
 			d.changed()
 			d.show()
 			return act
@@ -580,9 +650,20 @@ func (d *designer) update(in wInput) menuAction {
 	return act
 }
 
+// madeUp is another system with as many planets, as a match on a random one has them. The name
+// stays.
+func (d *designer) madeUp() {
+	name := d.sys.Home.Name
+	d.sys = planetspec.Generate(rand.Uint64N(1<<40), d.sys.Bodies(), rand.IntN(3), d.players)
+	d.sys.Home.Name, d.search = name, true
+	d.look(0)
+	d.map2.zoom = min(d.map2.zoom, 1)
+	d.changed()
+}
+
 // openList is the list that is open, or nil.
 func (d *designer) openList() *Dropdown {
-	for _, l := range []*Dropdown{&d.kind, &d.around} {
+	for _, l := range []*Dropdown{&d.kind, &d.around, &d.parts} {
 		if l.Open {
 			return l
 		}
@@ -620,9 +701,11 @@ func (d *designer) enter() {
 func (d *designer) slide(i int, from planetspec.System, v float64) {
 	switch i {
 	case slBrushSize:
-		d.brush.size = math.Round(v)
+		d.setBrushSize(v)
 	case slBrushLevel:
-		d.brush.setLevel(v)
+		d.setBrushLevel(v)
+	case slPlayers:
+		d.players = int(math.Round(v))
 	default:
 		d.sys = designSliders[i].change(from, d.body, v)
 	}
@@ -658,6 +741,12 @@ func (d *designer) typing(change func(s string, most int, ok func(rune) bool) st
 	case dsName:
 		if s := change(d.sys.Home.Name, planetspec.MaxName, nameRune); s != d.sys.Home.Name {
 			d.sys.Home.Name = d.given.change(d.sys.Home.Name, s)
+			d.changed()
+		}
+	case dsCalled:
+		b := d.spec()
+		if s := change(b.Called, planetspec.MaxName, nameRune); s != b.Called {
+			b.Called = s
 			d.changed()
 		}
 	case dsSeed:

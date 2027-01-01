@@ -21,8 +21,8 @@ const (
 	designPanelW     = 560
 	designPanelRight = designPanelX + designPanelW
 	designRowH       = 42
-	designRowStep    = designRowH + 8
-	designSliderStep = 58  // a slider with its label above it
+	designRowStep    = designRowH + 5
+	designSliderStep = 54  // a slider with its label above it
 	designMap        = 250 // the map of the orbits, each way
 	designTop        = 58  // of the first row, from the panel's top
 	designPage       = 5 * designSliderStep
@@ -48,8 +48,9 @@ func kindDot(s *planetspec.Spec) rl.Color {
 	return kindDots[s.Kind]
 }
 
-// designRows are the rows over the pages: name, bodies, type, pages.
-const designRows = 4
+// designRows are the rows over the pages: the system's name, its bodies, the name and the type
+// of the one that is shown, what can be done with it, and the pages.
+const designRows = 5
 
 // designLayout is where the parts of the designer go.
 type designLayout struct {
@@ -58,7 +59,7 @@ type designLayout struct {
 	rowY   [designRows]float32
 	page   float32 // the top of the page
 	status float32
-	orbits wRect // the map, at the bottom right of the screen; empty on the Place page
+	orbits wRect // the small map, at the bottom right of the screen; empty on the Place page and where the large one is
 }
 
 // layout places the widgets for a screen sh high.
@@ -67,7 +68,7 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	h := float32(designTop + designRows*designRowStep + 4 + designPage + 58 + setupRowH + 18)
 	l := designLayout{panel: wRect{designPanelX, float32(math.Floor(float64(float32(sh)-h) / 2)), designPanelW, h}}
 	l.left = l.panel.X + 24
-	if d.tab != tabPlace { // there the planet needs the room
+	if d.tab != tabPlace && !d.chartOn() { // there the planet needs the room
 		l.orbits = wRect{float32(sw) - 30 - designMap, float32(sh) - 30 - designMap, designMap, designMap}
 	}
 	for i := range l.rowY {
@@ -85,10 +86,19 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	for i := range d.bodies {
 		d.bodies[i].R = row(l.rowY[1], len(d.bodies), i)
 	}
-	d.kind.R = wRect{l.left, l.rowY[2], 176, designRowH}
-	d.start.R = wRect{l.left + 184, l.rowY[2], 142, designRowH}
-	d.first.R = wRect{l.left + 334, l.rowY[2], 98, designRowH}
-	d.remove.R = wRect{l.left + 440, l.rowY[2], inner - 440, designRowH}
+	d.called = wRect{l.left + label, l.rowY[2], inner - label - 184, designRowH}
+	d.kind.R = wRect{l.left + inner - 176, l.rowY[2], 176, designRowH}
+	x := l.left
+	for _, b := range []struct {
+		r    *wRect
+		w    float32
+		here bool
+	}{{&d.start.R, 138, d.shown(dsStart)}, {&d.first.R, 86, d.shown(dsFirst)}, {&d.copy.R, 66, true}, {&d.keep.R, 112, true}, {&d.remove.R, 78, true}} {
+		if b.here {
+			*b.r = wRect{x, l.rowY[3], b.w, designRowH}
+			x += b.w + 8
+		}
+	}
 	shown, at := 0, 0
 	for i := range d.tabs {
 		if d.tabShown(designTab(i)) {
@@ -97,33 +107,41 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	}
 	for i := range d.tabs {
 		if d.tabShown(designTab(i)) {
-			d.tabs[i].R = row(l.rowY[3], shown, at)
+			d.tabs[i].R = row(l.rowY[4], shown, at)
 			at++
 		}
 	}
-	l.page = l.rowY[3] + designRowStep + 4
+	l.page = l.rowY[4] + designRowStep + 4
 	d.seed = wRect{l.left + label, l.page, 190, designRowH}
 	d.random.R = wRect{l.left + label + 198, l.page, inner - label - 198, designRowH}
-	d.around.R = wRect{l.left + label, l.page, inner - label, designRowH - 2} // its list of up to ten just fits the smallest window
+	d.parts.R = wRect{l.left + label, l.page + designRowStep, inner - label, designRowH}
+	d.other.R = wRect{l.left, l.page + designPage - designRowH + 2, inner, designRowH - 4}
+	d.around.R = wRect{l.left + label, l.page, inner - label, designRowH - 6} // its list of up to ten just fits the smallest window
 	y := l.page
 	if d.tab == tabOrbit || d.tab == tabLand && !d.spec().Kind.Gas() { // a row of its own over the sliders
-		y += designRowStep + 2
+		y += designRowStep
+	}
+	if d.shown(dsParts) {
+		y += designRowStep
 	}
 	if d.tab == tabPlace {
 		for i := range d.tools {
-			r := row(y+float32(i/4)*38, 4, i%4)
+			r := row(y+float32(i/brushCols)*37, brushCols, i%brushCols)
 			r.H = 32
 			d.tools[i].R = r
 		}
-		y += 3*38 + 2
+		y += 3*37 + 1
 		for i := range d.styles {
 			d.styles[i].R = row(l.page+designPage-designRowH+2, numStyles, i)
 		}
 	}
 	for i := range d.slider {
 		if d.shown(dsSliders + i) {
-			d.value[i] = wRect{l.left + inner - 96, y, 96, 26}
-			d.slider[i].R = wRect{l.left + sliderInset, y + 26, inner - 2*sliderInset, 32}
+			d.value[i] = wRect{l.left + inner - 96, y, 96, 24}
+			if i == slPlayers {
+				d.value[i] = wRect{l.left + inner - 130, y, 130, 24}
+			}
+			d.slider[i].R = wRect{l.left + sliderInset, y + 24, inner - 2*sliderInset, 30}
 			y += designSliderStep
 		}
 	}
@@ -135,6 +153,9 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	}
 	return l
 }
+
+// brushCols is how many of the Place page's tools stand beside each other.
+const brushCols = 5
 
 // sliderInset keeps the knob of a slider at either end inside the panel.
 const sliderInset = 12
@@ -200,19 +221,35 @@ func (a *App) drawDesigner(sw, sh int32) {
 	d := &a.menu.design
 	l := d.layout(sw, sh)
 	in := readWInput()
+	mouse := in
 	if n := d.mapHit(l.orbits, in); n > 0 {
 		d.look(n - 1)
 		in = in.noMouse()
+	}
+	if d.gallery.on { // it has the mouse and the keys
+		in = in.noMouse()
+		in.Keys = nil
 	}
 	if act := d.update(in); act != maNone {
 		a.menu.action = act
 	}
 	l = d.layout(sw, sh) // another page has other sliders
-	a.designCamera(l, in)
-	if d.backdrop {
-		a.drawDesignMetal(l.panel)
+	if d.chartOn() {
+		a.findAngles(&d.map2, &d.sys)
+		a.drawChartBack(sw, sh)
+		if !d.gallery.on {
+			a.drawSystemMap(l, in)
+			d.chartInput(a.chartMouse(l, in))
+			d.show()
+			d.remember()
+		}
+	} else {
+		a.designCamera(l, in)
+		if d.backdrop {
+			a.drawDesignMetal(l.panel)
+		}
+		a.designPlace(l, in)
 	}
-	a.designPlace(l, in)
 
 	uiPanel(l.panel.screen())
 	text := func(s string, x, y float32, col rl.Color) { drawText(s, int32(x), int32(y), wFontPx, col) }
@@ -223,7 +260,7 @@ func (a *App) drawDesigner(sw, sh int32) {
 	key(&d.undoB, dsUndo, false, len(d.past) == 0 && d.sys == d.last)
 	key(&d.redoB, dsRedo, false, len(d.future) == 0)
 	const down = (designRowH - 22) / 2
-	text("Name", l.left, l.rowY[0]+down, lightDim)
+	text("System", l.left, l.rowY[0]+down, lightDim)
 	drawField(d.name, d.sys.Home.Name, "", d.focus.Cur == dsName, a.frameNo)
 	if d.given.fresh && d.focus.Cur == dsName {
 		drawPicked(d.name, d.sys.Home.Name)
@@ -251,6 +288,10 @@ func (a *App) drawDesigner(sw, sh int32) {
 			softLine([]rl.Vector2{{X: r.X + 10, Y: r.Y + r.H - 5}, {X: r.X + r.W - 10, Y: r.Y + r.H - 5}}, 3, lightCol, nil)
 		}
 	}
+	text(fmt.Sprintf("Planet %d", d.body+1), l.left, l.rowY[2]+down, lightDim)
+	drawField(d.called, d.spec().Called, "No name", d.focus.Cur == dsCalled, a.frameNo)
+	key(&d.copy, dsCopy, false, !d.shown(dsCopy))
+	key(&d.keep, dsKeep, false, false)
 	if d.shown(dsStart) {
 		key(&d.start, dsStart, d.sys.CanStart(d.body+1), false)
 		key(&d.first, dsFirst, false, false)
@@ -268,6 +309,9 @@ func (a *App) drawDesigner(sw, sh int32) {
 		drawField(d.seed, d.seedText, "", d.focus.Cur == dsSeed, a.frameNo)
 		key(&d.random, dsRandom, false, false)
 	}
+	if d.shown(dsParts) {
+		text("Symmetry", l.left, d.parts.R.Y+down, lightDim)
+	}
 	for i := range d.tools {
 		if d.shown(dsTools + i) {
 			key(&d.tools[i], dsTools+i, brushTools[i].tool == d.brush.tool, false)
@@ -277,6 +321,9 @@ func (a *App) drawDesigner(sw, sh int32) {
 		if d.shown(dsStyles + i) {
 			key(&d.styles[i], dsStyles+i, false, false)
 		}
+	}
+	if d.shown(dsOther) {
+		key(&d.other, dsOther, false, false)
 	}
 	if d.shown(dsAround) {
 		text("Circles", l.left, d.around.R.Y+down, lightDim)
@@ -288,6 +335,9 @@ func (a *App) drawDesigner(sw, sh int32) {
 	}
 	if d.shown(dsAround) {
 		drawDropdown(&d.around, d.focus.Cur == dsAround)
+	}
+	if d.shown(dsParts) {
+		drawDropdown(&d.parts, d.focus.Cur == dsParts)
 	}
 	d.drawOrbits(l.orbits)
 	s, bad := d.status()
@@ -315,8 +365,11 @@ func (a *App) drawDesigner(sw, sh int32) {
 		top := l.panel.Y + 50
 		fillRect(rl.NewRectangle(l.panel.X+1, top, l.panel.W-2, l.status-top), rl.NewColor(3, 19, 24, 170))
 	}
-	for _, list := range []*Dropdown{&d.around, &d.kind} {
+	for _, list := range []*Dropdown{&d.around, &d.parts, &d.kind} {
 		drawDropdownList(list)
+	}
+	if d.gallery.on {
+		a.drawGallery(l, mouse, sw, sh)
 	}
 }
 

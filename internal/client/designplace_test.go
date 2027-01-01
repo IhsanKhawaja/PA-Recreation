@@ -129,8 +129,7 @@ func TestDesignerPlaces(t *testing.T) {
 		t.Error(err)
 	}
 
-	d.press(1) // a second planet, turned into a gas giant: nothing to place on
-	d.look(1)
+	d.addAnywhere(typePlanet(planetspec.Lush, 1)) // a second planet, turned into a gas giant: nothing to place on
 	d.tab = tabPlace
 	d.setKind(planetspec.Gas)
 	if d.tab == tabPlace || d.shown(dsTools) {
@@ -153,11 +152,11 @@ func TestBrushTools(t *testing.T) {
 		}
 	}
 	d := openTestDesigner("")
-	for _, b := range brushTools[:numBrushes-1] {
+	for _, b := range brushTools[1 : numBrushes-1] { // without Select and Erase
 		d.brush.tool = b.tool
-		for _, v := range []float64{d.brush.levels().Min, 1} {
-			if d.brush.levelTitle() != "" {
-				d.brush.setLevel(v)
+		for _, v := range []float64{sliderRange(b.tool).Min, 1} {
+			if d.levelTitle() != "" {
+				d.setBrushLevel(v)
 			}
 			var e planetspec.Stamps
 			s := d.sys

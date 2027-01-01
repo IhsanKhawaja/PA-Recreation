@@ -154,6 +154,10 @@ func (a *App) designSetup() GameSetup {
 	s := a.menu.design.sys
 	s.Home.Name = "Preview" // a missing name says nothing about the planet
 	st.Design, st.Designed, st.Starts = &s, true, 0
+	if n := a.menu.design.players; n > 0 && n != st.Players() {
+		st = st.withPlayers(n)
+		st.Teams = [MaxSlots]uint8{}
+	}
 	return st.chosen()
 }
 
@@ -169,6 +173,16 @@ func (a *App) designFrame() {
 		case rl.IsKeyPressed(rl.KeyZ):
 			d.undo()
 		}
+	}
+	if d.tab == tabPlace && !a.textFocus() && d.openList() == nil && d.ask == nil && !d.gallery.on && a.cfg.ScreenshotPath == "" {
+		mod := rl.IsKeyDown(rl.KeyLeftControl) || rl.IsKeyDown(rl.KeyRightControl) || rl.IsKeyDown(rl.KeyLeftSuper) || rl.IsKeyDown(rl.KeyRightSuper)
+		d.keysOnPlanet(readPlaceKeys(float64(rl.GetFrameTime()), mod))
+	}
+	if d.chartOn() && !a.textFocus() && d.body > 0 && d.ask == nil && !d.gallery.on && d.map2.hand == nil && rl.IsKeyPressed(rl.KeyDelete) {
+		d.sys.Remove(d.body - 1)
+		d.look(d.body - 1)
+		d.changed()
+		d.remember()
 	}
 	if a.cfg.PreviewPlanet == nil {
 		return
@@ -186,9 +200,9 @@ func (a *App) designKey() designKey {
 	return key
 }
 
-// nowhere is s without its orbit: another orbit is no other planet.
+// nowhere is s without its orbit and its own name: with others it is no other planet.
 func nowhere(s planetspec.Spec) planetspec.Spec {
-	s.Around, s.Orbit, s.Tilt = 0, 0, 0
+	s.Around, s.Orbit, s.Tilt, s.Angle, s.Called = 0, 0, 0, 0, ""
 	return s
 }
 
@@ -339,6 +353,7 @@ func (a *App) openDesigner() {
 		s = a.freshSystem()
 		base = s
 	}
+	d.players = max(a.menu.setup.Players(), 2)
 	d.open(s, a.planetDir())
 	d.base, d.path = base, path
 	if a.matchScreen() < 0 {
@@ -370,7 +385,7 @@ func (a *App) textFocus() bool {
 	switch a.menu.top() {
 	case mmDesign:
 		at := a.menu.design.focus.Cur
-		return at == dsName || at == dsSeed || at >= dsSliders && at < dsSave
+		return at == dsName || at == dsCalled || at == dsSeed || at >= dsSliders && at < dsSave
 	case mmSetup, mmLobby:
 		return a.menu.seedFocus
 	case mmOnline:
@@ -393,8 +408,21 @@ func (m *mainMenu) demoDesign(demo string) {
 	s.Add(planetspec.Moon{Kind: planetspec.Barren, Seed: 5, Radius: 250, Water: 0.2, Relief: 0.08, Metal: 12, Orbit: 2000, Tilt: 15})
 	s.Add(planetspec.Moon{Kind: planetspec.Barren, Seed: 8, Radius: 350, Water: 0.4, Relief: 0.05, Metal: 18, Orbit: 4000, Tilt: -10})
 	body := 0
+	m.design.tab = tabLand
 	switch demo {
 	case "designer", "designer-unsaved":
+	case "designer-map", "designer-gallery", "designer-hand", "designer-map-ten":
+		s, m.design.tab = planetspec.Premade()[6], tabOrbit
+		if demo == "designer-map-ten" {
+			s = planetspec.Generate(3, planetspec.MaxBodies, 1, 2)
+		}
+		s.Home.Called, s.Moon[1].Called = "Dustfall", "Deepwater"
+		s.SetStart(3, true)
+	case "designer-parts", "designer-metal":
+		s.Home.Parts, s.Home.Called = 4, "Evenwood"
+		if demo == "designer-metal" {
+			m.design.tab, m.design.players = tabMetal, 4
+		}
 	case "designer-moon":
 		body = 2
 	case "designer-close":
@@ -449,6 +477,12 @@ func (m *mainMenu) demoDesign(demo string) {
 	m.design.open(s, "")
 	m.design.tab = tab
 	m.design.look(body)
+	switch demo {
+	case "designer-gallery":
+		m.design.gallery.open("")
+	case "designer-hand":
+		m.design.take(typePlanet(planetspec.Lush, 5))
+	}
 	if demo == "designer-ten-around" {
 		m.design.around.Open = true
 	}

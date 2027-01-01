@@ -380,6 +380,7 @@ func main() {
 			return func() (protocol.TerrainData, error) { return sim.Preview(cfg) }
 		},
 	}
+	cfg.PlanetPicture = sim.Picture
 	setupOnline(&cfg) // online.go
 	setupLook(&cfg)   // demolook.go
 	lookAtTight(&cfg) // demotight.go

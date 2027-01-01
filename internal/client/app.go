@@ -12,6 +12,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -165,7 +166,11 @@ type Config struct {
 	// planet, with why a match on it wouldn't work, and the others are its moons
 	// (planet designer, PD-2). It only prepares the work; what it returns does
 	// it, on any goroutine.
-	PreviewPlanet  func(GameSetup, protocol.BodyID) func() (protocol.TerrainData, error)
+	PreviewPlanet func(GameSetup, protocol.BodyID) func() (protocol.TerrainData, error)
+	// PlanetPicture is a planet as it looks from far away, body 1 of its system if home, and
+	// where on its orbit a match finds it, in degrees, for the system creator's map. Any
+	// goroutine can call it. nil = the map shows plain dots.
+	PlanetPicture  func(s planetspec.Spec, home bool) (protocol.TerrainData, float64)
 	MenuBackground func() (Sim, []protocol.TerrainData)
 
 	// Lesson makes the match of a tutorial lesson (tutorial.go), by its ID.
@@ -302,6 +307,7 @@ type App struct {
 	decals     markWork     // what is painted on the ground for the selection (marks.go)
 	mini       miniMap      // the map in the corner (minimap.go)
 	mapPaint   mapPainter   // and its picture (minimapdraw.go)
+	pics       planetPics   // of designed planets (planetpics.go)
 	orderPics  orderPainter // the order buttons' pictures (commandpaneldraw.go)
 	kept       keptHeight   // bookmarks.go
 	north      northTurn    // the view on its way to north up (north.go)
@@ -857,6 +863,9 @@ func (a *App) updateHover(alpha float64) {
 // everything solid and before smoke, fire and the marks, which stand between
 // them and the camera. Only what flies above the clouds comes first.
 func (a *App) drawSky(alpha float64) {
+	if a.planetHidden() {
+		return
+	}
 	a.drawAtmospheres(alpha) // atmospheredraw.go (AT1): back faces only
 	if a.lookOn() {
 		if !a.skips("effects") {
@@ -907,6 +916,9 @@ func (a *App) draw(alpha float64) {
 		a.drawOrbitRings(alpha) // CAM1: always drawn in system view
 	}
 	for _, pm := range a.planets {
+		if a.planetHidden() { // systemchart.go
+			break
+		}
 		if a.lookOn() {
 			a.look.drawGround(a, pm, a.bodyPos(pm.body, alpha))
 			continue

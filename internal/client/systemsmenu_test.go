@@ -83,7 +83,7 @@ func TestSystemCreator(t *testing.T) {
 	if a.menu.top() != mmDesign || d.path != "" || d.unsaved() || d.use.Label != "Play" {
 		t.Fatalf("New system: screen %d, %q", a.menu.top(), d.path)
 	}
-	d.press(d.sys.Moons + 1)
+	d.addAnywhere(typePlanet(planetspec.Barren, 3))
 	d.sys.SetStart(2, true)
 	d.sys.SetStart(3, true)
 	d.sys.Home.Name = "Mine"
@@ -352,7 +352,7 @@ func TestSystemsLayout(t *testing.T) {
 			}
 			u.own = []systemRow{{sys: s, path: "a.json"}}
 			l := u.layout(size[0], size[1])
-			parts := map[string]wRect{"yours": u.tabs[0].R, "premade": u.tabs[1].R, "list": u.list, "back": u.back.R, "new": u.fresh.R, "rename": u.rename.R, "delete": u.remove.R,
+			parts := map[string]wRect{"yours": u.tabs[0].R, "premade": u.tabs[1].R, "list": u.list, "back": u.back.R, "new": u.fresh.R, "rename": u.rename.R, "delete": u.remove.R, "paste": u.paste.R, "copy": u.copy.R,
 				"edit": u.edit.R, "use": u.use.R, "name": u.field, "map": l.orbits, "facts": l.facts}
 			for n, r := range parts {
 				if r.X < l.panel.X || r.Y < l.panel.Y || r.X+r.W > l.panel.X+l.panel.W || r.Y+r.H > l.panel.Y+l.panel.H || r.W < 80 || r.H < 28 {

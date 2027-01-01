@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -15,8 +16,12 @@ import (
 // itself. What is placed is a planetspec.Stamp on the end of Spec.Stamps, so
 // undo, saving and the other players' copies need nothing of their own.
 
-// toolErase takes placed things away again. It is no planetspec.Tool.
-const toolErase planetspec.Tool = 200
+// toolErase takes placed things away again, and toolSelect picks one to change it
+// (designselect.go). They are no planetspec.Tools.
+const (
+	toolErase  planetspec.Tool = 200
+	toolSelect planetspec.Tool = 201
+)
 
 // brushTool is one of the buttons.
 type brushTool struct {
@@ -27,9 +32,10 @@ type brushTool struct {
 	tip   string  // for the line under the page
 }
 
-const numBrushes = 12
+const numBrushes = 13
 
 var brushTools = [numBrushes]brushTool{
+	{toolSelect, "Select", "", 0, "Click something you placed, then drag it or change it"},
 	{planetspec.Hill, "Hill", "Height", -1, "Armies can cross it"},
 	{planetspec.Plateau, "Plateau", "Height", -1, "A flat top with cliffs"},
 	{planetspec.Crater, "Crater", "Depth", 0, ""},
@@ -62,7 +68,8 @@ type brush struct {
 	round  bool
 	ramps  uint8 // planetspec's bits
 	tree   uint8
-	copies int // evenly around the planet's axis: 1, 2 or 4
+	copies int  // evenly around the planet's axis: 1, 2 or 4
+	single bool // on a planet of equal parts: in one of them only, instead of in all
 
 	down bool // the button is held
 	over bool // the cursor is on the planet, at at
@@ -70,6 +77,8 @@ type brush struct {
 	from screenPt // where it went down, for turning
 	turn float64
 	last mathx.Vec3 // where the last one of a stroke went
+
+	selecting // designselect.go
 }
 
 func newBrush() brush {
@@ -82,45 +91,66 @@ func newBrush() brush {
 	return b
 }
 
-func (b *brush) index() int {
+// toolIndex is where tool is in brushTools.
+func toolIndex(tool planetspec.Tool) int {
 	for i, t := range brushTools {
-		if t.tool == b.tool {
+		if t.tool == tool {
 			return i
 		}
 	}
 	return 0
 }
 
-// has reports whether the tool uses that slider.
-func (b *brush) has(slider int) bool {
+func (b *brush) index() int { return toolIndex(b.tool) }
+
+// has reports whether the tool, or what is picked, uses that slider.
+func (d *designer) has(slider int) bool {
+	t := d.held()
 	if slider == slBrushLevel {
-		return b.levelTitle() != ""
+		return d.levelTitle() != ""
 	}
-	return b.tool != planetspec.Deposit && b.tool != planetspec.Landing && b.tool != toolErase
+	return t != planetspec.Deposit && t != planetspec.Landing && t != toolErase && t != toolSelect
 }
 
-func (b *brush) levelTitle() string { return brushTools[b.index()].level }
-func (b *brush) level() float64     { return b.power[b.index()] }
-func (b *brush) setLevel(v float64) { b.power[b.index()] = math.Round(v*100) / 100 }
-func (b *brush) levels() planetspec.Range {
-	return planetspec.Range{Min: brushTools[b.index()].least, Max: 1}
+func (d *designer) levelTitle() string { return brushTools[toolIndex(d.held())].level }
+func (b *brush) level() float64        { return b.power[b.index()] }
+
+// sliderRange is what the second slider can be for a tool.
+func sliderRange(tool planetspec.Tool) planetspec.Range {
+	return planetspec.Range{Min: brushTools[toolIndex(tool)].least, Max: 1}
 }
 
-// styleTitle is what stands on button i, "" if the tool has no use for it.
+// fromNone reports whether a tool's second slider runs from none to all of what its stamp has
+// as -1 to 1.
+func fromNone(tool planetspec.Tool) bool {
+	return tool == planetspec.Platform || tool == planetspec.Trees || tool == planetspec.Rocks
+}
+
+// styleTitle is what stands on button i, "" if the tool, or what is picked, has no use for it.
 func (d *designer) styleTitle(i int) string {
 	b := &d.brush
-	switch {
-	case i == styleCopies && b.tool != toolErase:
+	style := b.stamp(b.at).Style
+	if s, ok := d.pickedStamp(); ok {
+		style = s.Style
+	}
+	switch t := d.held(); {
+	case i == styleCopies && b.tool != toolErase && b.tool != toolSelect:
+		if d.spec().Parts > 0 {
+			if b.single {
+				return "One part"
+			}
+			return "All parts"
+		}
 		return [...]string{1: "One place", 2: "2 places", 4: "4 places"}[b.copies]
-	case i == styleShape && b.tool == planetspec.Platform:
-		if b.round {
+	case i == styleShape && t == planetspec.Platform:
+		if style&planetspec.PlateRound != 0 {
 			return "Round"
 		}
 		return "Square"
-	case i == styleRamps && b.tool == planetspec.Platform:
-		return [...]string{0: "No ramps", 1: "1 ramp", 2: "2 ramps", 4: "4 ramps"}[planetspec.Ramps(b.ramps)]
-	case i == styleShape && b.tool == planetspec.Trees:
-		return treeTitles[b.tree]
+	case i == styleRamps && t == planetspec.Platform:
+		return [...]string{0: "No ramps", 1: "1 ramp", 2: "2 ramps", 4: "4 ramps"}[planetspec.Ramps(style)]
+	case i == styleShape && t == planetspec.Trees:
+		return treeTitles[style]
 	}
 	return ""
 }
@@ -128,7 +158,21 @@ func (d *designer) styleTitle(i int) string {
 // nextStyle is a click on button i.
 func (d *designer) nextStyle(i int) {
 	b := &d.brush
+	if s, ok := d.pickedStamp(); ok {
+		switch {
+		case s.Tool == planetspec.Trees:
+			s.Style = (s.Style + 1) % uint8(len(treeTitles))
+		case i == styleRamps:
+			s.Style = s.Style&planetspec.PlateRound | (s.Style&^planetspec.PlateRound+2)%(planetspec.Ramps4+2)
+		default:
+			s.Style ^= planetspec.PlateRound
+		}
+		d.change(s)
+		return
+	}
 	switch {
+	case i == styleCopies && d.spec().Parts > 0:
+		b.single = !b.single
 	case i == styleCopies:
 		if b.copies *= 2; b.copies > 4 {
 			b.copies = 1
@@ -145,8 +189,7 @@ func (d *designer) nextStyle(i int) {
 // stamp is what the tool would place at at.
 func (b *brush) stamp(at mathx.Vec3) planetspec.Stamp {
 	s := planetspec.Stamp{Tool: b.tool, At: at, Size: b.tool.Sizes().Clamp(b.size), Level: b.level(), Turn: b.turn}
-	switch b.tool {
-	case planetspec.Platform, planetspec.Trees, planetspec.Rocks: // none to all of -1 to 1
+	if fromNone(b.tool) {
 		s.Level = 2*b.level() - 1
 	}
 	switch b.tool {
@@ -164,16 +207,43 @@ func (b *brush) stamp(at mathx.Vec3) planetspec.Stamp {
 
 // put places what is in hand at at, with its copies.
 func (d *designer) put(at mathx.Vec3) {
-	b := d.spec()
-	if b.Stamps.Len()+d.brush.copies > planetspec.MaxStamps || d.sys.Placed()+d.brush.copies > planetspec.MaxAllStamps {
+	if d.lay(d.brush.stamp(at)) {
+		d.brush.last = at
+	}
+}
+
+// lay places s and its copies, and reports whether there was room.
+func (d *designer) lay(s planetspec.Stamp) bool {
+	b, all := d.spec(), d.copies(s)
+	if b.Stamps.Len()+len(all) > planetspec.MaxStamps || d.sys.Placed()+len(all) > planetspec.MaxAllStamps {
 		d.note, d.bad = "Full. Erase something first", true
-		return
+		return false
 	}
-	for _, p := range planetspec.Around(at, d.brush.copies) {
-		b.Stamps = b.Stamps.With(d.brush.stamp(p))
+	for _, s := range all {
+		b.Stamps = b.Stamps.With(s)
 	}
-	d.brush.last = at
 	d.changed()
+	return true
+}
+
+// copies is s with those that go with it: one in each of the planet's equal parts, or around
+// its axis.
+func (d *designer) copies(s planetspec.Stamp) (out []planetspec.Stamp) {
+	if n := d.spec().Parts; n > 0 && !d.brush.single {
+		for _, t := range planetspec.Turns(n) {
+			out = append(out, s.In(t))
+		}
+		return out
+	}
+	n := d.brush.copies
+	if d.spec().Parts > 0 {
+		n = 1
+	}
+	for _, p := range planetspec.Around(s.At, n) {
+		s.At = p
+		out = append(out, s)
+	}
+	return out
 }
 
 // nearest is the placed thing that Erase would take at at, or -1: the one whose
@@ -195,7 +265,7 @@ const strokeStep = 0.7
 // paints reports whether dragging goes on placing.
 func (b *brush) paints() bool {
 	switch b.tool {
-	case planetspec.Platform, planetspec.Deposit, planetspec.Landing, toolErase:
+	case planetspec.Platform, planetspec.Deposit, planetspec.Landing, toolErase, toolSelect:
 		return false
 	}
 	return true
@@ -206,6 +276,11 @@ func (b *brush) paints() bool {
 func (d *designer) place(over bool, at mathx.Vec3, mouse screenPt, pressed, held bool) {
 	b := &d.brush
 	b.over = over
+	if b.tool == toolSelect {
+		b.at = at
+		d.selectAt(over, at, pressed, held)
+		return
+	}
 	turning := b.down && b.tool == planetspec.Platform
 	if over && !turning {
 		b.at = at
@@ -215,15 +290,14 @@ func (d *designer) place(over bool, at mathx.Vec3, mouse screenPt, pressed, held
 		b.down, b.from, b.last = true, mouse, mathx.Vec3{}
 		if b.tool == toolErase {
 			if i := d.nearest(at); i >= 0 {
-				d.spec().Stamps = d.spec().Stamps.Without(i)
-				d.changed()
+				d.erase(i)
 			}
 		} else if b.tool != planetspec.Platform {
 			d.put(at)
 		}
 	case held && b.down:
 		if turning && over && at.Dist(b.at)*d.spec().Radius > 0.25*b.stamp(b.at).Size {
-			b.turn = turnToward(b.at, at)
+			b.turn = planetspec.TurnTo(b.at, at)
 		}
 		if b.paints() && over && at.Dist(b.last)*d.spec().Radius > strokeStep*b.stamp(at).Size {
 			d.put(at)
@@ -233,17 +307,6 @@ func (d *designer) place(over bool, at mathx.Vec3, mouse screenPt, pressed, held
 			d.put(b.at)
 		}
 	}
-}
-
-// turnToward is which way to lies from at, clockwise from north.
-func turnToward(at, to mathx.Vec3) float64 {
-	north := mathx.V3(0, 1, 0).ProjectOnPlane(at)
-	if north.Len() < 1e-6 {
-		north = at.AnyPerp()
-	}
-	north = north.Norm()
-	t := to.ProjectOnPlane(at)
-	return math.Atan2(t.Dot(north.Cross(at)), t.Dot(north))
 }
 
 // placeAbout is the line under the page while nothing is wrong.
@@ -263,6 +326,9 @@ func (d *designer) placeAbout() string {
 		}
 		return fmt.Sprintf("%d placed, for matches of up to %d players", n, n)
 	}
+	if _, ok := d.pickedStamp(); ok {
+		return "Drag moves it. Q E turn, A D size, W S height, Delete"
+	}
 	return brushTools[d.brush.index()].tip
 }
 
@@ -271,6 +337,9 @@ func (d *designer) placeAbout() string {
 // designPlace runs the Place page's mouse on the planet and draws the marks.
 func (a *App) designPlace(l designLayout, in wInput) {
 	d := &a.menu.design
+	if d.tab == tabMetal && d.backdrop && len(a.planets) > 0 && a.planets[0].body == a.focus {
+		a.drawStarts(l.panel)
+	}
 	if d.tab != tabPlace || len(a.planets) == 0 || a.planets[0].body != a.focus || !d.backdrop {
 		d.brush.over, d.brush.down = false, false
 		return
@@ -297,29 +366,33 @@ func (a *App) designPlace(l designLayout, in wInput) {
 		shown = s.Len()
 	}
 	near := -1
-	if d.brush.tool == toolErase && d.brush.over {
+	if (d.brush.tool == toolErase || d.brush.tool == toolSelect && !d.brush.down) && d.brush.over {
 		near = d.nearest(d.brush.at)
 	}
 	for i := range b.Stamps.Len() {
 		s := b.Stamps.At(i)
 		switch {
+		case slices.Contains(d.brush.picked, i):
+			mark.outline(pm, s, designSpot)
+		case i == near && d.brush.tool == toolSelect:
+			mark.outline(pm, s, rl.White)
 		case i == near:
 			mark.outline(pm, s, designBad)
 		case i >= shown:
 			mark.outline(pm, s, rl.Fade(lightCol, 0.5))
 		case s.Tool == planetspec.Landing:
 			mark.outline(pm, s, designGood)
-		case d.brush.tool == toolErase:
+		case d.brush.tool == toolErase || d.brush.tool == toolSelect:
 			mark.dot(pm, s.At, rl.Fade(lightCol, 0.8))
 		}
 	}
-	if d.brush.over && d.brush.tool != toolErase && (!d.brush.down || d.brush.tool == planetspec.Platform) {
-		for i, p := range planetspec.Around(d.brush.at, d.brush.copies) {
+	if d.brush.over && d.brush.tool != toolErase && d.brush.tool != toolSelect && (!d.brush.down || d.brush.tool == planetspec.Platform) {
+		for i, s := range d.copies(d.brush.stamp(d.brush.at)) {
 			col := rl.White
 			if i > 0 {
 				col = rl.Fade(rl.White, 0.45)
 			}
-			mark.outline(pm, d.brush.stamp(p), col)
+			mark.outline(pm, s, col)
 		}
 	}
 }
