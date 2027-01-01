@@ -20,6 +20,26 @@ Nothing else has to be installed: Go, the Xcode command line tools and ffmpeg. W
 A window of 1280x800 opens and plays by itself. Nobody should move the mouse over it. Look at the 8 pictures: a grey moon with
 **six** engines on it, then the view of the system with the sun, and a yellow line from the moon around the sun to a planet.
 
+## Third round (Jan 1, morning): nine new takes
+
+The user's notes on the last clip: the engines must always push from behind, and nothing may slow down near the target. Both are
+done: the moon turns, and a close flight takes 12 seconds now, one across the sun 52. So please build again (`rm -f film/orbitfall-film`
+first) and make these nine with `CRF=19 film/take.sh NAME`:
+
+| take | what | about |
+|---|---|---|
+| near1 | the player aims and sends the close moon off | 380 frames |
+| near2, near3 | all of its flight from the side | 290 and 360 |
+| near4 | the hit | 260 |
+| far1 | aim and send the far moon off | 480 |
+| far2 | it turns its engines behind it, from the side | 420 |
+| far3 | around the sun, six times as fast | 440 |
+| far4 | the last seconds, over its shoulder | 360 |
+| far5 | the hit | 440 |
+
+Put them into the same private artifact in place of the old ones (take the old far6, far7 and near5 away), **each under 4,000,000
+bytes** (a higher CRF where one is over). No need to wait for running matches. Three stills, too: far2 at 5 s, near3 at 3 s, far5 at 3 s.
+
 ## Second round (Jan 1, 5:55am Chicago): all twelve once more
 
 The first round looks great. Since then the flights changed a little (a close moon now takes 25 seconds, and asteroids reach each other),
