@@ -6,18 +6,14 @@ This branch is for filming only and is never merged. It is `units/drone-burner` 
 A film is a script that plays real mouse and key input into the game at exactly 60 frames a second, however fast the
 machine draws. So a take is never jerky, and a slow one only takes longer.
 
-## NEW (Jan 1, about 13:50 UTC): the white sun, film all takes again
+## NEW (Jan 1, about 14:00 UTC): three takes once more
 
-The ground no longer glows. What the bomb leaves is a solid white ball of light with a blue edge, and a wide white beam. The player said yes
-to this look. Do this before the speed job on mac/drone-burner, or after it if that is running already, never at the same time.
+Thank you, the eight takes are good. Only how the light opens has changed a little, so film these three again, now:
 
     git pull && go build -o film/orbitfall-film ./cmd/game
-    for t in burn7 burn2 burn1 burn3 burn4 burn6 burn5a burn5b; do film/burner.sh $t || break; done
+    for t in burn7 burn2 burn4; do film/burner.sh $t || break; done
 
-burn7 is new: 6 s from behind the own army, the light comes up before it. **Every mp4 has to come back under 4,000,000 bytes**, or it can't be
-fetched: where one is bigger, `ffmpeg -y -i film/out/X.mp4 -c:v libx264 -preset slow -crf 22 -pix_fmt yuv420p -c:a aac -b:a 160k film/out/X-s.mp4`,
-with a higher crf until it fits (burn2 may be split into burn2-a and burn2-b at 8 s instead). Publish them as new files of the same private
-artifact as before ("Orbitfall Drone Burner takes"), in a folder `sun/`, each as soon as it is there.
+Under 4,000,000 bytes each as before, and into the folder `sun2/` of the same private artifact.
 
 ## Build
 
