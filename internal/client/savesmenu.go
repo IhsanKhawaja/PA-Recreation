@@ -164,14 +164,14 @@ func (a *App) savesFrame() {
 		l.busy = nil
 		if err != nil {
 			l.note = sentence(err)
-			if c.setup.War != nil {
+			if c.setup.ofWar() {
 				a.warMatchOff(l.file)
 			}
 			return
 		}
 		a.loadGame(c.sim, c.terrain)
 		noteKinds(c.setup, nil)
-		if c.setup.War == nil {
+		if !c.setup.ofWar() {
 			a.menu.setup = c.setup.forMenu()
 		}
 		a.menu.reset(mmOff)
@@ -331,7 +331,10 @@ func (m *savedMatch) words(now time.Time) (title, about, result string) {
 	}
 	st, _ := m.setup()
 	if w := st.War; w != nil {
-		about = fmt.Sprintf("The war, match %d: %s", w.Mission+1, w.Match().Title)
+		about = fmt.Sprintf("Seven matches, %d: %s", w.Mission+1, w.Match().Title)
+	}
+	if b := st.Battle; b != nil {
+		about = "The war: " + b.Name
 	}
 	place := SizeNames[st.Size]
 	if s := st.System(); s != nil {

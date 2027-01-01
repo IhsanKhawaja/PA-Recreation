@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/galaxy"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/war"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/warmatch"
@@ -32,7 +33,7 @@ func (g warGame) Stands(i int) bool { return g.match.Stands(i) }
 
 // War is what the client shows of the mission.
 func (g warGame) War() client.WarInfo {
-	info := client.WarInfo{Plan: g.match.Plan, Catalog: g.match.CatalogFor(localPlayer)}
+	info := client.WarInfo{Plan: g.match.Plan, Battle: g.match.Battle, Catalog: g.match.CatalogFor(localPlayer)}
 	for _, t := range g.match.Targets {
 		info.Targets = append(info.Targets, client.WarTarget(t))
 	}
@@ -46,6 +47,28 @@ func warMatch(p war.Plan, fog bool) (client.Sim, []protocol.TerrainData) {
 		panic(err) // a plan is checked before it gets here, and a test makes every match
 	}
 	return warGame{playerView(d, fog), g}, g.Terrains()
+}
+
+// warBattle makes the battle b of the galactic war.
+func warBattle(b galaxy.Battle, fog bool) (client.Sim, []protocol.TerrainData) {
+	g, d, err := warmatch.NewBattle(b)
+	if err != nil {
+		panic(err) // the same
+	}
+	return warGame{playerView(d, fog), g}, g.Terrains()
+}
+
+// ofWar makes the match of st if it is one of a war. ok is false for any other.
+func ofWar(st client.GameSetup, fog bool) (s client.Sim, td []protocol.TerrainData, ok bool) {
+	switch {
+	case st.War != nil:
+		s, td = warMatch(*st.War, fog)
+	case st.Battle != nil:
+		s, td = warBattle(*st.Battle, fog)
+	default:
+		return nil, nil, false
+	}
+	return s, td, true
 }
 
 // demoWarMatch is the one of -demo-war.

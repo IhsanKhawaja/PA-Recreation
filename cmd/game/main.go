@@ -15,7 +15,6 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/war"
 )
 
 func init() {
@@ -290,7 +289,7 @@ func main() {
 	// G11: a plain `go run ./cmd/game` starts on the main menu, over an
 	// AI-vs-AI battle; demo and screenshot runs skip it.
 	match, spectate := gameConfig(*seed, *moon, *sun), false
-	var warPlan *war.Plan // the match is one of the war's
+	var warOne client.GameSetup // the match, if it is one of a war (ofWar)
 	menuBattle := func() (client.Sim, []protocol.TerrainData) {
 		w, _, td := newGame(*seed, false, *moon, *sun)
 		return bothAI(w, td), td
@@ -343,8 +342,7 @@ func main() {
 		DemoAnim:       *demoAnim,
 		// Enter on the game-over screen: a fresh world with the same setup.
 		Restart: func() client.Sim {
-			if warPlan != nil {
-				s, _ := warMatch(*warPlan, *fog) // war.go
+			if s, _, ok := ofWar(warOne, *fog); ok { // war.go
 				return s
 			}
 			w, g, td := newMatch(match, *useAI)
@@ -356,8 +354,9 @@ func main() {
 		MainMenu: menu,
 		DemoMenu: *demoMenu,
 		NewGame: func(st client.GameSetup) (client.Sim, []protocol.TerrainData) {
-			if warPlan = st.War; warPlan != nil {
-				return warMatch(*warPlan, *fog)
+			warOne = st
+			if s, td, ok := ofWar(st, *fog); ok {
+				return s, td
 			}
 			match, spectate = setupConfig(st, *sun), st.Spectate()
 			*seed, *moon, *bodies = match.Seed, match.Moon, match.Bodies // the menu battle after this match uses the same world

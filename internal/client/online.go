@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/connect"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/galaxy"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/meet"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
@@ -72,12 +73,13 @@ type matchSettings struct {
 	System  json.RawMessage `json:",omitempty"` // planetspec's own format
 	Land    uint8           `json:",omitempty"` // where the computers land (starts.go); System says on what planets anybody can
 	War     *war.Plan       `json:",omitempty"` // the match of the war it is, never in one with others
+	Battle  *galaxy.Battle  `json:",omitempty"` // the same for a battle of the galactic war
 }
 
 // encodeMatch is st for the other players.
 func encodeMatch(st GameSetup) (json.RawMessage, error) {
 	st = st.parsed()
-	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, New: st.New && !st.Designed, Teams: st.Teams, Cards: st.TeamCount, Levels: st.Levels, Styles: st.Styles, Rates: st.Rates, Quiet: st.Attack, Rules: st.Rules, Limit: st.Limit, Land: st.Land, War: st.War}
+	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, New: st.New && !st.Designed, Teams: st.Teams, Cards: st.TeamCount, Levels: st.Levels, Styles: st.Styles, Rates: st.Rates, Quiet: st.Attack, Rules: st.Rules, Limit: st.Limit, Land: st.Land, War: st.War, Battle: st.Battle}
 	if s := st.System(); s != nil {
 		b, err := s.Encode()
 		if err != nil {
@@ -106,6 +108,12 @@ func decodeMatch(b json.RawMessage) (GameSetup, error) {
 		}
 		return warSetup(*m.War), nil
 	}
+	if m.Battle != nil {
+		if err := m.Battle.Check(); err != nil {
+			return GameSetup{}, err
+		}
+		return battleSetup(*m.Battle), nil
+	}
 	st := GameSetup{Seed: m.Seed, Size: m.Size, Planets: m.Planets, Metal: m.Metal, New: m.New, Teams: m.Teams, TeamCount: m.Cards, Levels: m.Levels, Styles: m.Styles, Rates: m.Rates, Attack: m.Quiet, Rules: m.Rules, Limit: m.Limit, Land: m.Land, seedText: fmt.Sprint(m.Seed)}
 	if len(m.System) > 0 {
 		s, err := planetspec.Decode(m.System)
@@ -124,7 +132,7 @@ func decodeMatch(b json.RawMessage) (GameSetup, error) {
 // hostedMatch is decodeMatch for one with other people, which the war has none of.
 func hostedMatch(b json.RawMessage) (GameSetup, error) {
 	st, err := decodeMatch(b)
-	if err == nil && st.War != nil {
+	if err == nil && st.ofWar() {
 		return GameSetup{}, errors.New("a match that can't be")
 	}
 	return st, err

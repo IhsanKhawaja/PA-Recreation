@@ -10,6 +10,7 @@ import (
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/galaxy"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -71,8 +72,12 @@ type GameSetup struct {
 	Metal    int // index into StartMetals
 	seedText string
 
-	War *war.Plan // a match of the war (war.go), which everything else here follows from; nil = none
+	War    *war.Plan      // a match of the seven (war.go), which everything else here follows from; nil = none
+	Battle *galaxy.Battle // the same for a battle of the galactic war (galaxy.go)
 }
+
+// ofWar reports whether st is a match of a war, which has no setup of its own.
+func (st GameSetup) ofWar() bool { return st.War != nil || st.Battle != nil }
 
 // StartMetal is one choice of starting metal, the same for every player.
 type StartMetal struct {
