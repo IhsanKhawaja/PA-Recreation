@@ -214,8 +214,9 @@ func gone(done float64) float64 {
 }
 
 // Facing is how it is turned once done of its time has gone: from how it was to where its engines are behind it,
-// and then along with every bend of its way.
-func (r Ram) Facing(from, to mathx.Vec3, done float64) mathx.Quat {
+// and then along with every bend of its way. moves is how it moves just now, seen from the other one: what is left of its
+// old orbit is in that too.
+func (r Ram) Facing(from, to mathx.Vec3, done float64, moves mathx.Vec3) mathx.Quat {
 	if r.Push == (mathx.Vec3{}) || from.Dist(to) <= r.Touch {
 		return r.Face
 	}
@@ -230,7 +231,11 @@ func (r Ram) Facing(from, to mathx.Vec3, done float64) mathx.Quat {
 		now := ahead(float64(k) / bends)
 		face, was = mathx.Arc(was, now).Mul(face), now
 	}
-	face = mathx.Arc(was, ahead(s)).Mul(face)
+	now := ahead(s)
+	face, was = mathx.Arc(was, now).Mul(face), now
+	if moves.Len() > 1e-6 {
+		face = mathx.Arc(was, moves.Norm()).Mul(face)
+	}
 	// It swings around first.
 	all := float64(r.End - r.Start)
 	x := mathx.Clamp(done/math.Max(turnPart, turnLeast/math.Max(all, 1)), 0, 1)

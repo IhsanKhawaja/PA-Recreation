@@ -176,7 +176,12 @@ func (w *World) facing(i int) mathx.Quat {
 	b := w.Bodies[i]
 	if r := b.ram; r != nil {
 		from, to := w.ends(i, w.tick)
-		return r.Facing(from, to, r.Done(float64(w.tick)))
+		j, before := w.bodyIndex(r.to), max(w.tick, 1)-1
+		moves := w.posAt(i, w.tick+1).Sub(w.posAt(j, w.tick+1)).Sub(w.posAt(i, before).Sub(w.posAt(j, before)))
+		if w.tick >= r.End {
+			moves = mathx.Vec3{}
+		}
+		return r.Facing(from, to, r.Done(float64(w.tick)), moves)
 	}
 	return b.faceSince(w.tick)
 }
