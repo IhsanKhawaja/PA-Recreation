@@ -21,6 +21,12 @@ func anyBody(home bool) Spec {
 	}
 	radius, metal := b.limits(home)
 	b.Radius, b.Metal = anyIn(radius), int(anyIn(metal))
+	if rand.IntN(2) == 0 {
+		b.Called, b.Angle = "Vega IV", anyIn(AngleRange)
+	}
+	if !b.Kind.Gas() {
+		b.Parts = Parts[rand.IntN(len(Parts))]
+	}
 	for _, k := range b.Knobs.each() {
 		if rand.IntN(2) == 0 {
 			*k.v = anyIn(k.r)
@@ -201,8 +207,23 @@ func TestNewestFiles(t *testing.T) {
 	if got := version(starts); got != `"version": 6,` {
 		t.Errorf("two planets to start on: %s", got)
 	}
+	for name, change := range map[string]func(*Spec){
+		"a name":        func(s *Spec) { s.Called = "Vega" },
+		"another place": func(s *Spec) { s.Moved = true },
+		"equal parts":   func(s *Spec) { s.Parts = 4 },
+		"an angle":      func(s *Spec) { s.Angle = 90 },
+		"deep water":    func(s *Spec) { s.Knobs.Depth = 0.5 },
+	} {
+		for n := 1; n <= 2; n++ {
+			s := Premade()[1]
+			change(s.Body(n))
+			if got := version(s); got != `"version": 7,` {
+				t.Errorf("planet %d with %s: %s", n, name, got)
+			}
+		}
+	}
 	b, _ := s.Encode()
-	if _, err := Decode([]byte(strings.Replace(string(b), `"version": 5`, `"version": 7`, 1))); err == nil || !strings.Contains(err.Error(), "newer version") {
+	if _, err := Decode([]byte(strings.Replace(string(b), `"version": 5`, `"version": 8`, 1))); err == nil || !strings.Contains(err.Error(), "newer version") {
 		t.Errorf("a file from a newer game: %v", err)
 	}
 }

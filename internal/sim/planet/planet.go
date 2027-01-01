@@ -31,6 +31,9 @@ type Params struct {
 	Shape Shape
 
 	Stamps []planetspec.Stamp // PD-5: placed by hand (stamps.go)
+
+	Parts int     // how many equal parts it has (symmetry.go); 0 = none
+	Depth float64 // planetspec.Knobs has what it means
 }
 
 // Shape is how a landscape differs from the usual one (planetspec.Knobs has
@@ -63,6 +66,8 @@ type Planet struct {
 	Growth   []protocol.Growth // for the client
 	Landings []int32           // where players start, if there are enough of them
 
+	parts *parts // symmetry.go; nil = none
+
 	loc *geo.Locator // spatial queries; built once in Generate
 }
 
@@ -93,6 +98,8 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 		return pl.gas()
 	}
 
+	pl.parts = newParts(p.Parts, ico)
+
 	// Two noise fields: low-frequency continents plus higher-frequency detail,
 	// with a random offset so different seeds sample different regions.
 	cont, detail := NewNoise(rng), NewNoise(rng)
@@ -105,15 +112,21 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 	}
 	raw := make([]float64, len(pl.Cells))
 	k, fine := p.Shape.scale(), float64(0.25*(1+p.Shape.Rough))
-	for i, d := range pl.Cells {
+	rawAt := func(d mathx.Vec3) float64 {
 		if p.Kind == protocol.KindMetal {
 			d = deck(d, p.Radius)
 		}
 		q := d.Add(off)
 		c := cont.FBM(float64(float64(q.X*1.2)*k), float64(float64(q.Y*1.2)*k), float64(float64(q.Z*1.2)*k), 4, 2.0, 0.5)
 		f := detail.FBM(float64(float64(q.X*4)*k), float64(float64(q.Y*4)*k), float64(float64(q.Z*4)*k), 4, 2.1, 0.5)
-		raw[i] = float64(c*(1-fine)) + float64(f*fine)
+		return float64(c*(1-fine)) + float64(f*fine)
 	}
+	for i, d := range pl.Cells {
+		if pl.parts == nil || pl.parts.first[i] == int32(i) {
+			raw[i] = pl.parts.field(d, rawAt)
+		}
+	}
+	pl.parts.even(raw)
 	lo, hi := slices.Min(raw), slices.Max(raw)
 	span := hi - lo
 	if span == 0 {
@@ -143,6 +156,10 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 		pl.Water[i] = h < pl.SeaLevel
 	}
 
+	if p.Depth != 0 {
+		pl.shapeDepth(p.Depth)
+	}
+
 	if p.Cliffs {
 		addCliffs(pl, featureSeed(cont, detail, off), p.Shape)
 	}
@@ -158,7 +175,11 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 	if spots > 0 {
 		spots = max(spots, size*p.MinClusters)
 	}
-	pl.MetalSpots, pl.MetalClusters = placeMetal(rng, pl, spots, size)
+	if pl.parts != nil {
+		pl.MetalSpots, pl.MetalClusters = placeEven(rng, pl, spots, size)
+	} else {
+		pl.MetalSpots, pl.MetalClusters = placeMetal(rng, pl, spots, size)
+	}
 	addStamps(pl, p.Stamps)
 	pl.loc = geo.NewLocator(pl.Cells, pl.Neighbors, pl.Triangles)
 	return pl
