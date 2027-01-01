@@ -200,46 +200,48 @@ type Config struct {
 
 // App owns the window, camera and render state.
 type App struct {
-	sky        skybox // skyboxdraw.go (SK1)
-	cfg        Config
-	menu       mainMenu    // mainmenu.go (G11)
-	tut        tutorial    // tutorialrun.go
-	sand       sandState   // sandbox.go
-	follow     camFollow   // camfollow.go
-	war        warState    // war.go
-	galaxy     galaxyState // galaxy.go
-	net        *session    // a match with other people, or on the way into one (online.go); nil = none
-	tip        *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
-	sim        Sim
-	terrain    []protocol.TerrainData
-	planets    []*planetMesh
-	broken     []*brokenBody // planets that are breaking or have broken (planetbreak.go)
-	rough      *roughShader  // planetchunks.go
-	belts      beltDrawer    // beltdraw.go
-	burn       burnFX        // engineburn.go
-	ram        ramAim        // ramdraw.go
-	jolt       mathx.Vec3    // how far the camera is shaken off its place this frame
-	podSky     mathx.Vec3    // the side of the sky the commanders' pods come from (drop.go)
-	podAt      uint64        // the tick the own one landed, 0 = it hasn't
-	cam        OrbitCamera
-	sys        systemCam // free system camera (CAM1, systemcam.go)
-	glide      camGlide  // what the camera still has to do (camglide.go)
-	flight     camFlight
-	wheel      wheelSense
-	zoomOn     planetGrab      // the ground that zooming in goes to
-	zoomAt     screenPt        // and where the mouse was then
-	slide      float64         // middle-drag in the system view: how far away what it holds is; 0 = nothing yet
-	focus      protocol.BodyID // body the camera orbits; picking and selection see only it (focus.go)
-	prev       protocol.Snapshot
-	curr       protocol.Snapshot
-	acc        float64 // seconds of sim time not yet stepped
-	pending    []protocol.Command
-	step       stepper // runs the sim's ticks (stepper.go)
-	cellInfo   string
-	hudIn      float64 // how far the match screen's top plate has come in, 0..1
-	hudLow     float64 // the plates at the bottom, which come once the commander has landed; to 1.2
-	demoPicked bool    // demoSetup has chosen what is selected
-	hover      hoverInfo
+	sky         skybox // skyboxdraw.go (SK1)
+	cfg         Config
+	menu        mainMenu    // mainmenu.go (G11)
+	tut         tutorial    // tutorialrun.go
+	sand        sandState   // sandbox.go
+	follow      camFollow   // camfollow.go
+	war         warState    // war.go
+	galaxy      galaxyState // galaxy.go
+	net         *session    // a match with other people, or on the way into one (online.go); nil = none
+	tip         *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
+	sim         Sim
+	terrain     []protocol.TerrainData
+	planets     []*planetMesh
+	broken      []*brokenBody // planets that are breaking or have broken (planetbreak.go)
+	rough       *roughShader  // planetchunks.go
+	belts       beltDrawer    // beltdraw.go
+	burn        burnFX        // engineburn.go
+	ram         ramAim        // ramdraw.go
+	home, frame bodyFrame     // bodyturn.go: that of what the camera is over, and the one that is drawn in right now
+	frameAlpha  float64
+	jolt        mathx.Vec3 // how far the camera is shaken off its place this frame
+	podSky      mathx.Vec3 // the side of the sky the commanders' pods come from (drop.go)
+	podAt       uint64     // the tick the own one landed, 0 = it hasn't
+	cam         OrbitCamera
+	sys         systemCam // free system camera (CAM1, systemcam.go)
+	glide       camGlide  // what the camera still has to do (camglide.go)
+	flight      camFlight
+	wheel       wheelSense
+	zoomOn      planetGrab      // the ground that zooming in goes to
+	zoomAt      screenPt        // and where the mouse was then
+	slide       float64         // middle-drag in the system view: how far away what it holds is; 0 = nothing yet
+	focus       protocol.BodyID // body the camera orbits; picking and selection see only it (focus.go)
+	prev        protocol.Snapshot
+	curr        protocol.Snapshot
+	acc         float64 // seconds of sim time not yet stepped
+	pending     []protocol.Command
+	step        stepper // runs the sim's ticks (stepper.go)
+	cellInfo    string
+	hudIn       float64 // how far the match screen's top plate has come in, 0..1
+	hudLow      float64 // the plates at the bottom, which come once the commander has landed; to 1.2
+	demoPicked  bool    // demoSetup has chosen what is selected
+	hover       hoverInfo
 
 	catalog    map[protocol.DefID]protocol.DefInfo // static, from the sim at startup
 	usual      map[protocol.DefID]protocol.DefInfo // in a match of the war: what everybody else's units are like (war.go)
@@ -422,6 +424,7 @@ func (a *App) terrainOf(id protocol.BodyID) (protocol.TerrainData, bool) {
 func (a *App) setFocus(id protocol.BodyID) {
 	old := a.bodyRadius(a.focus)
 	a.focus = id
+	a.setFrame(a.frameAlpha)
 	a.cam.Reframe(old, a.bodyRadius(id))
 	a.cellInfo = bodyLabel(id, a.curr)
 	if td, ok := a.terrainOf(id); ok {
@@ -627,6 +630,7 @@ func (a *App) Run() error {
 			a.noteWar() // war.go
 		}
 
+		a.setFrame(alpha)            // bodyturn.go
 		a.followBreaks(frame, alpha) // planetbreak.go
 		a.trackMap(frame)            // minimapdraw.go: before anything reads the mouse
 		if a.menuOn() {
@@ -813,8 +817,8 @@ func (a *App) begin(s Sim) {
 	}
 }
 
-// bodyPos interpolates body id's position between the last two snapshots.
-func (a *App) bodyPos(id protocol.BodyID, alpha float64) mathx.Vec3 {
+// systemPos is where body id is in the system, between the last two snapshots.
+func (a *App) systemPos(id protocol.BodyID, alpha float64) mathx.Vec3 {
 	cur, ok := findBody(a.curr, id)
 	if !ok {
 		return mathx.Vec3{}
@@ -957,9 +961,9 @@ func (a *App) draw(alpha float64) {
 	if high { // raylib's own shapes write light too
 		rl.BeginShaderMode(a.look.overlay)
 	}
-	a.drawSkybox(cam)      // SK1
-	a.beginScene(alpha)    // sundraw.go (S1): sun position and shadow casters
-	if !a.planetHidden() { // the creator's map has a sun of its own
+	a.within(0, alpha, func() { a.drawSkybox(a.camera3D()) }) // SK1
+	a.beginScene(alpha)                                       // sundraw.go (S1): sun position and shadow casters
+	if !a.planetHidden() {                                    // the creator's map has a sun of its own
 		a.drawSun(cam)
 	}
 	if a.sys.mix > 0 {
@@ -972,14 +976,16 @@ func (a *App) draw(alpha float64) {
 		if a.inBelt(pm.body, alpha) { // arrive.go
 			continue
 		}
-		if a.lookOn() {
-			a.look.drawGround(a, pm, a.bodyPos(pm.body, alpha))
-			continue
-		}
-		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
+		a.within(pm.body, alpha, func() {
+			if a.lookOn() {
+				a.look.drawGround(a, pm, a.bodyPos(pm.body, alpha))
+			} else {
+				pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
+			}
+		})
 	}
-	a.drawRubble(alpha) // planetchunks.go
-	a.drawBelts(alpha)  // beltdraw.go
+	a.drawRubble(alpha)                               // planetchunks.go
+	a.within(0, alpha, func() { a.drawBelts(alpha) }) // beltdraw.go
 	a.perf.lap(perfGround)
 	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil && a.input.placing == "" && !a.mini.over && a.curr.Landing.Stage == protocol.LandingChoice { // a picked structure shows the spot itself
 		center := a.bodyPos(h.planet.body, alpha)
@@ -988,7 +994,8 @@ func (a *App) draw(alpha float64) {
 		rl.DrawCylinderEx(vec(base), vec(base.Add(up.Scale(1.5))), 7, 7, 16, rl.NewColor(255, 255, 255, 140))
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
-	if a.sys.mix < 0.3 { // CAM1: units are hidden in system view; I1 icons overlay the models (AT1), they no longer replace them
+	near := a.unitsShown(a.frame)
+	if near {                                                       // CAM1: units are hidden in system view; I1 icons overlay the models (AT1), they no longer replace them
 		if high {
 			a.look.setGain(lightPoolGain)
 		}
@@ -1033,7 +1040,10 @@ func (a *App) draw(alpha float64) {
 			a.perf.lap(perfShadow)
 		} // shadows.go (S3): after everything else, its depth pass would hide ground decals
 	}
-	if a.sys.mix >= 0.3 { // from space: the same seas, air and clouds
+	if !near {
+		a.unitR.draw(a.units) // engines at work
+	}
+	if !near { // from space: the same seas, air and clouds
 		if a.lookOn() {
 			a.look.drawWater(a, alpha)
 		}
@@ -1042,9 +1052,9 @@ func (a *App) draw(alpha float64) {
 			a.look.drawClouds(a, alpha)
 		}
 	}
-	a.drawBeltDust(alpha)   // beltdraw.go
-	a.drawBreaking(alpha)   // planetchunks.go
-	a.drawEngineBurn(alpha) // engineburn.go
+	a.within(0, alpha, func() { a.drawBeltDust(alpha) }) // beltdraw.go
+	a.drawBreaking(alpha)                                // planetchunks.go
+	a.drawEngineBurn(alpha)                              // engineburn.go
 	if high {
 		rl.EndShaderMode()
 	}
@@ -1080,15 +1090,15 @@ func (a *App) draw(alpha float64) {
 		return
 	}
 
-	a.drawRams(alpha)          // ramdraw.go: bodies on their way into others
-	a.drawTrips(alpha)         // tripsdraw.go: what flies between the planets
-	panels2D.begin()           // panelbatch.go
-	a.drawLandingTimes(alpha)  // nuke.go; this and the next two belong to places on the ground, so the panels lie over them
-	a.drawPoints(alpha, false) // ping.go
-	a.drawWarMarks()           // warhud.go
-	a.drawInfo()               // hudraw.go
-	a.drawPlayers()            // playerlist.go
-	a.drawBodyMarkers(alpha)   // bodymarkerdraw.go: arrows to off-screen bodies
+	a.seenFrom(0, alpha, func() { a.drawRams(alpha) }) // ramdraw.go: bodies on their way into others
+	a.drawTrips(alpha)                                 // tripsdraw.go: what flies between the planets
+	panels2D.begin()                                   // panelbatch.go
+	a.drawLandingTimes(alpha)                          // nuke.go; this and the next two belong to places on the ground, so the panels lie over them
+	a.drawPoints(alpha, false)                         // ping.go
+	a.drawWarMarks()                                   // warhud.go
+	a.drawInfo()                                       // hudraw.go
+	a.drawPlayers()                                    // playerlist.go
+	a.drawBodyMarkers(alpha)                           // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawSelectionOverlay()
 	a.drawHUD()
 	a.drawArrival()             // hudraw.go: the menu's light fades

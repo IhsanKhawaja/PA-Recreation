@@ -50,7 +50,7 @@ func (a *App) orbitOf(id protocol.BodyID, alpha float64) flight.Sphere {
 	if td, ok := a.terrainOf(id); ok && td.OrbitAltitude > 0 {
 		r += td.OrbitAltitude
 	}
-	return flight.Sphere{At: a.bodyPos(id, alpha), R: r}
+	return flight.Sphere{At: a.systemPos(id, alpha), R: r}
 }
 
 // tripPaint is what drawTrips keeps from frame to frame.
@@ -135,10 +135,10 @@ func (a *App) drawTrips(alpha float64) {
 		col := tripInk(t.owner)
 		// One line where they are one spot on the screen, more for those that are apart.
 		most, strong := tripLines, float32(1)
-		mid, _ := spot(a.units[t.ships[0]].center)
+		mid, _ := spot(a.home.out(a.units[t.ships[0]].center))
 		apart := 0.0
 		for k := 0; k < len(t.ships); k += max(1, len(t.ships)/tripProbe) {
-			p, _ := spot(a.units[t.ships[k]].center)
+			p, _ := spot(a.home.out(a.units[t.ships[k]].center))
 			apart = math.Max(apart, float64(rl.Vector2Distance(p, mid)))
 		}
 		if most = min(most, 1+int(apart/px(tripApart))); len(t.ships) > most {
@@ -147,7 +147,7 @@ func (a *App) drawTrips(alpha float64) {
 		for k, j := range t.ships {
 			v := &a.units[j]
 			if lined(k, len(t.ships), most) {
-				ahead(v.center, v.state.Forward, v.state.BoundAt, t.to, col, strong)
+				ahead(a.home.out(v.center), v.state.Forward, v.state.BoundAt, t.to, col, strong)
 			}
 		}
 	}
@@ -190,10 +190,10 @@ func (a *App) drawTrips(alpha float64) {
 		for _, j := range t.ships {
 			v := &a.units[j]
 			hover := j == a.hoverUnit
-			if !far && (!v.iconic() && !modelTooSmall(modelPx(v.radius, v.center.Dist(cam.Pos), tall, float64(camera.Fovy)), float64(size))) && !hover {
+			if !far && (!v.iconic() && !modelTooSmall(modelPx(v.radius, a.home.out(v.center).Dist(cam.Pos), tall, float64(camera.Fovy)), float64(size))) && !hover {
 				continue
 			}
-			if p, _ := spot(v.center); !hover { // one of those that would cover each other
+			if p, _ := spot(a.home.out(v.center)); !hover { // one of those that would cover each other
 				at := [2]int32{int32(math.Floor(float64(p.X / size * 1.6))), int32(math.Floor(float64(p.Y / size * 1.6)))}
 				if drawn[at] {
 					continue
@@ -202,10 +202,10 @@ func (a *App) drawTrips(alpha float64) {
 			}
 			if far { // near by, its engines are drawn (voyage)
 				tail := v.speed * tripStreak
-				line([]mathx.Vec3{v.center, v.center.Sub(v.state.Forward.Scale(tail / 2)), v.center.Sub(v.state.Forward.Scale(tail))}, float32(px(3)), rl.White,
+				line([]mathx.Vec3{a.home.out(v.center), a.home.out(v.center).Sub(v.state.Forward.Scale(tail / 2)), a.home.out(v.center).Sub(v.state.Forward.Scale(tail))}, float32(px(3)), rl.White,
 					func(i int) float32 { return 0.6 * (1 - float32(i)/2) })
 			}
-			icon(v.state.Def, t.owner, v.center, size, hover || (far || v.iconic()) && a.selected(v.state.ID))
+			icon(v.state.Def, t.owner, a.home.out(v.center), size, hover || (far || v.iconic()) && a.selected(v.state.ID))
 		}
 	}
 	for i := range a.curr.Projectiles {
@@ -264,7 +264,7 @@ func (a *App) drawTripTexts(all []trip, alpha float64, spot func(mathx.Vec3) (rl
 					lead, near = j, d
 				}
 			}
-			p, ok := spot(a.units[lead].center)
+			p, ok := spot(a.home.out(a.units[lead].center))
 			if ok == 0 {
 				continue
 			}
@@ -272,7 +272,7 @@ func (a *App) drawTripTexts(all []trip, alpha float64, spot func(mathx.Vec3) (rl
 			wide := float64(measureText(text, size))
 			lo, hi := p, p // of the ships close to that one, whose lines run beside each other
 			for k := 0; k < len(t.ships); k += max(1, len(t.ships)/tripProbe) {
-				if q, ok := spot(a.units[t.ships[k]].center); ok > 0 && float64(rl.Vector2Distance(p, q)) < px(60) {
+				if q, ok := spot(a.home.out(a.units[t.ships[k]].center)); ok > 0 && float64(rl.Vector2Distance(p, q)) < px(60) {
 					lo = rl.Vector2{X: min(lo.X, q.X), Y: min(lo.Y, q.Y)}
 					hi = rl.Vector2{X: max(hi.X, q.X), Y: max(hi.Y, q.Y)}
 				}
@@ -280,7 +280,7 @@ func (a *App) drawTripTexts(all []trip, alpha float64, spot func(mathx.Vec3) (rl
 			x, y := float64(p.X)-wide/2, float64(hi.Y)+px(14)
 			goal := a.bodyPos(t.to, alpha)
 			if iconBehind(a.camView(), goal) {
-				goal = a.units[lead].center.Add(a.units[lead].state.Forward.Scale(20))
+				goal = a.home.out(a.units[lead].center).Add(a.units[lead].state.Forward.Scale(20))
 			}
 			switch q, _ := spot(goal); { // off its line
 			case math.Abs(float64(q.Y-p.Y)) > math.Abs(float64(q.X-p.X)):

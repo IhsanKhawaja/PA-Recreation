@@ -10,8 +10,9 @@ import (
 // set off and from where its old orbit and the other body are, and from nothing that happened
 // on the way, so that everybody who knows those can tell where it is at any time.
 //
-// It leaves its orbit slowly, goes around the sun the way a comet does, never through
-// it, and comes down straight on the place that it is to hit.
+// It sets off slowly and gets faster all the way, goes around the sun the way a comet does, never
+// through it, and comes down straight on the place that it is to hit, or as near to that as it gets. It turns until its engines are
+// behind it, and keeps them there.
 type Ram struct {
 	Start, End uint64     // ticks
 	Dir        mathx.Vec3 // from the other one's middle to where it hits it
@@ -21,24 +22,89 @@ type Ram struct {
 	Via        mathx.Vec3 // the direction, from the other one, that it passes on the way around to Dir
 	Aside      mathx.Vec3 // how far it swings out at first, around the planet that it circled ...
 	Over       float64    // ... over so much of its way
+	Pace       []float64  // what of its course is behind it once every 1/paces of the length is; nobody writes to it
+
+	// Which way the engines push it, a direction on it that looks away from them, and how it was turned when
+	// they were lit. None: it doesn't turn.
+	Push mathx.Vec3
+	Face mathx.Quat
 }
+
+// paces is into how many pieces a way is cut to measure how long it is.
+const paces = 128
+
+// reach is how far around the other body it can come down, from the side that it comes from, radians. To
+// hit it farther behind it would have to turn around when it is the fastest.
+const reach = 1.1
 
 // NewRam is the way from a body at from to one at to, from tick start on, at rate ticks a second. rate 0:
 // it is there already.
 func NewRam(start uint64, rate float64, from, to, dir mathx.Vec3, touch float64, sun bool) Ram {
 	r := Ram{Start: start, End: start, Dir: dir.Norm(), Touch: touch, Sun: sun}
 	r.Turn = wrap(azimuth(to) - azimuth(from))
-	came := r.over(from, to, 0.85).Sub(to).Norm()                // from the side that it will come from, around the sun
-	if r.Via = came.Add(r.Dir).Norm(); came.Dot(r.Dir) < -0.95 { // right behind it: to one side or the other
-		if r.Via = came.ProjectOnPlane(r.Dir); r.Via.Len() < 1e-3 {
-			r.Via = r.Dir.AnyPerp()
+	came := r.over(from, to, 0.85).Sub(to).Norm() // from the side that it will come from, around the sun
+	if a := came.AngleTo(r.Dir); a > reach {
+		if came.Dot(r.Dir) < -0.999 { // right behind it
+			r.Dir = came.AnyPerp()
 		}
-		r.Via = r.Via.Norm()
+		r.Dir = came.Slerp(r.Dir, reach/came.AngleTo(r.Dir)).Norm()
 	}
+	r.Via = came.Add(r.Dir).Norm()
 	if rate > 0 {
 		r.End += ramTicks(r.way(from, to), rate)
+		r = r.paced(from, to)
 	}
 	return r
+}
+
+// paced is r with the length of its course measured, so that it can go along it at the speed that it is to have.
+func (r Ram) paced(from, to mathx.Vec3) Ram {
+	const fine = 4 * paces
+	var far [fine + 1]float64
+	last := r.at(from, to, 0)
+	for k := 1; k <= fine; k++ {
+		p := r.at(from, to, float64(k)/fine)
+		far[k] = far[k-1] + p.Dist(last)
+		last = p
+	}
+	r.Pace = make([]float64, paces-1)
+	k := 1
+	for i := range r.Pace {
+		want := float64(far[fine] * float64(i+1) / paces)
+		for k < fine && far[k] < want {
+			k++
+		}
+		step := far[k] - far[k-1]
+		r.Pace[i] = (float64(k-1) + float64((want-far[k-1])/math.Max(step, 1e-9))) / fine
+	}
+	return r
+}
+
+// along is what of its course is behind it once that much of its length is, both 0..1.
+func (r Ram) along(far float64) float64 {
+	if len(r.Pace) != paces-1 {
+		return far
+	}
+	point := func(i int) float64 {
+		switch {
+		case i < 0:
+			return -r.Pace[0]
+		case i == 0:
+			return 0
+		case i == paces:
+			return 1
+		case i > paces:
+			return 2 - r.Pace[paces-2]
+		}
+		return r.Pace[i-1]
+	}
+	x := float64(mathx.Clamp(far, 0, 1) * paces)
+	i := min(int(x), paces-1)
+	u := x - float64(i)
+	a, b, c, d := point(i-1), point(i), point(i+1), point(i+2)
+	u2 := float64(u * u)
+	u3 := float64(u2 * u)
+	return float64((float64(2*b) + float64((c-a)*u) + float64((float64(2*a)-float64(5*b)+float64(4*c)-d)*u2) + float64((float64(3*b)-a-float64(3*c)+d)*u3)) * 0.5)
 }
 
 // Around is r for a moon whose planet is at planet: if that is in the way, r swings out so far that
@@ -54,7 +120,8 @@ func (r Ram) Around(from, to, planet mathx.Vec3, room float64) Ram {
 	for range 6 {
 		least, at, out := math.Inf(1), from, 0.0
 		for k := 1; k <= looks; k++ {
-			p, h := r.out(from, to, float64(k)/looks)
+			s := float64(k) / looks
+			p, h := r.at(from, to, s), r.swing(float64(all*s))
 			if h == 0 && p.Dist(from) > r.Over {
 				break
 			}
@@ -72,12 +139,7 @@ func (r Ram) Around(from, to, planet mathx.Vec3, room float64) Ram {
 		}
 		r.Aside = r.Aside.Add(side.Norm().Scale(float64(1.05*(room-least)) / out))
 	}
-	return r
-}
-
-// out is where r is once done of its time has gone, and how much of Aside is in that, 0..1.
-func (r Ram) out(from, to mathx.Vec3, done float64) (mathx.Vec3, float64) {
-	return r.At(from, to, done), r.swing(float64(from.Dist(to) * r.gone(from.Dist(to), done)))
+	return r.paced(from, to)
 }
 
 // swing is how much of Aside there is after that much way: none at the start, and none in the end.
@@ -89,10 +151,10 @@ func (r Ram) swing(way float64) float64 {
 	return float64(16 * float64(u*u) * float64((1-u)*(1-u)))
 }
 
-// ramTicks is how long a body takes for that much way: 25 seconds for a moon that falls
-// on its own planet, one to two and a half around the sun.
+// ramTicks is how long a body takes for that much way. Flights in Titans were measured at 9 seconds from
+// one body to the next and 25 across a system, and players say that none takes longer than a minute.
 func ramTicks(way, rate float64) uint64 {
-	return uint64(math.Round(float64(mathx.Clamp(20+way/380, 25, 160) * rate)))
+	return uint64(math.Round(float64(mathx.Clamp(10+way/1200, 12, 55) * rate)))
 }
 
 // way is about how far it is from from to to, around the sun.
@@ -115,18 +177,22 @@ func (r Ram) Done(tick float64) float64 {
 // At is where it is once done of its time has gone, when its old orbit would have it at from and
 // the other body is at to.
 func (r Ram) At(from, to mathx.Vec3, done float64) mathx.Vec3 {
+	return r.at(from, to, r.along(gone(done)))
+}
+
+// at is where it is once s of its course is behind it.
+func (r Ram) at(from, to mathx.Vec3, s float64) mathx.Vec3 {
 	all := from.Dist(to)
 	if all <= r.Touch {
 		return to.Add(r.Dir.Scale(r.Touch))
 	}
-	s := r.gone(all, done)
 	rel := r.over(from, to, s).Sub(to)
 	if r.Aside != (mathx.Vec3{}) {
 		rel = rel.Add(r.Aside.Scale(r.swing(float64(all * s))))
 	}
 	// In the last part of it it turns into a straight line that comes down on Dir, past the other body where
 	// it is to hit the far side.
-	last := float64(0.8*all) / (all + float64(10*r.Touch))
+	last := float64(0.8*all) / (all + float64(20*r.Touch))
 	if x := (s - last) / (1 - last); x > 0 {
 		w := float64(float64(float64(x*x)*x) * (10 - float64(x*(15-float64(6*x)))))
 		c := r.Via.Dot(r.Dir)
@@ -141,13 +207,44 @@ func (r Ram) At(from, to mathx.Vec3, done float64) mathx.Vec3 {
 	return to.Add(dir.Scale(r.Touch + float64(d*(1-r.Touch/all))))
 }
 
-// gone is how much of its way is behind it once done of its time has gone. It takes a while to get going,
-// and then a moon falls faster and faster, nearly three times as fast in the end as on average. What comes from
-// far away is fast enough before.
-func (r Ram) gone(all, done float64) float64 {
-	even := 0.25 + 0.85*all/(all+float64(20*r.Touch))
-	return float64(float64(done*done) * (even + float64((1-even)*done)))
+// gone is how much of its way is behind it once done of its time has gone: the engines push harder and harder, and
+// it is two and a half times as fast in the end as on average.
+func gone(done float64) float64 {
+	return float64(float64(done*done) * (0.5 + float64(0.5*done)))
 }
+
+// Facing is how it is turned once done of its time has gone: from how it was to where its engines are behind it,
+// and then along with every bend of its way.
+func (r Ram) Facing(from, to mathx.Vec3, done float64) mathx.Quat {
+	if r.Push == (mathx.Vec3{}) || from.Dist(to) <= r.Touch {
+		return r.Face
+	}
+	const eps = 1.0 / 2048
+	ahead := func(s float64) mathx.Vec3 {
+		s = mathx.Clamp(s, eps, 1-eps)
+		return r.at(from, to, s+eps).Sub(r.at(from, to, s-eps)).Norm()
+	}
+	s, was := r.along(gone(done)), ahead(0)
+	face := mathx.Arc(r.Face.Turn(r.Push), was).Mul(r.Face)
+	for k := 1; k < bends && float64(k)/bends < s; k++ {
+		now := ahead(float64(k) / bends)
+		face, was = mathx.Arc(was, now).Mul(face), now
+	}
+	face = mathx.Arc(was, ahead(s)).Mul(face)
+	// It swings around first.
+	all := float64(r.End - r.Start)
+	x := mathx.Clamp(done/math.Max(turnPart, turnLeast/math.Max(all, 1)), 0, 1)
+	return r.Face.To(face, float64(float64(x*x)*(3-float64(2*x))))
+}
+
+// bends is how often its way is looked at to follow how it bends.
+const bends = 32
+
+// The part of its time that a body takes to turn its engines behind it, and the fewest ticks.
+const (
+	turnPart  = 0.12
+	turnLeast = 50
+)
 
 // lift is how high above the other orbits it goes, at most.
 const lift = 2600
@@ -186,7 +283,7 @@ func wrap(a float64) float64 { return a - float64(2*math.Pi*math.Round(a/(2*math
 // first as it did, and then it comes to a stop, for the body has left it.
 func Ease(sec float64) float64 { return sec / (1 + sec/easeFor) }
 
-const easeFor = 15
+const easeFor = 4
 
 // Circle is the orbit of something that moves at vel around center, from where it is now: what a
 // snapshot tells of an orbit is enough to go on with it.
