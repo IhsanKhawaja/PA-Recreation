@@ -123,3 +123,12 @@ func (s *System) settleBelt() {
 		}
 	}
 }
+
+// MoveBelt is s with the belt as near to orbit as the planets let it.
+func (s System) MoveBelt(orbit float64) System {
+	if s.Belt.Count > 0 {
+		s.Belt.Orbit = orbit
+		s.settleBelt()
+	}
+	return s
+}

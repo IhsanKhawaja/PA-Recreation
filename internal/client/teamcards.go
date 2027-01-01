@@ -285,7 +285,7 @@ func (u *teamUI) show(st *GameSetup) {
 func (u *setupUI) has(st *GameSetup, f int) bool {
 	c, online := &u.teams, u.lobby != nil
 	switch {
-	case f == suPlanets, f == suSize:
+	case f == suPlanets, f == suBelt, f == suSize:
 		return st.New && !st.Designed
 	case f == suStarts:
 		s := st.System()

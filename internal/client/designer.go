@@ -113,6 +113,7 @@ type designer struct {
 	back   Button
 	use    Button
 
+	band     float32 // how far from the sun orbitMap put the belt, 0 = there is none
 	preview  designPreview
 	backdrop bool    // the designed planet is what the menu shows, instead of a battle
 	zoom     float64 // how close the camera is, 1 as usual
@@ -197,6 +198,9 @@ func (d *designer) shown(i int) bool {
 		return d.tab == tabPlace && d.has(i-dsSliders)
 	case i >= dsSliders && i < dsSave:
 		s := &designSliders[i-dsSliders]
+		if s.isBelt() && i != dsSliders+slBeltCount && d.sys.Belt.Count == 0 {
+			return false
+		}
 		return s.tab == d.tab && s.on(d.spec().Kind)
 	}
 	return true
@@ -226,7 +230,7 @@ func (d *designer) remember() {
 			return
 		}
 	}
-	if d.brush.down || d.brush.busy || d.map2.drag > 0 { // one stroke is one change, and so is a planet on its way
+	if d.brush.down || d.brush.busy || (d.map2.drag > 0 || d.map2.belt) { // one stroke is one change, and so is a planet on its way
 		return
 	}
 	typing := d.focus.Cur == dsName || d.focus.Cur == dsSeed || d.focus.Cur == dsCalled
@@ -248,7 +252,7 @@ func (d *designer) undo() { d.step(&d.past, &d.future) }
 func (d *designer) redo() { d.step(&d.future, &d.past) }
 
 func (d *designer) step(from, to *[]planetspec.System) {
-	if d.ask != nil || d.openList() != nil || d.brush.down || d.map2.drag > 0 {
+	if d.ask != nil || d.openList() != nil || d.brush.down || (d.map2.drag > 0 || d.map2.belt) {
 		return
 	}
 	d.remember()
