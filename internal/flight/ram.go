@@ -26,7 +26,7 @@ type Ram struct {
 func NewRam(start uint64, rate float64, from, to, dir mathx.Vec3, touch float64, sun bool) Ram {
 	r := Ram{Start: start, End: start, Dir: dir.Norm(), Touch: touch, Sun: sun}
 	r.Turn = wrap(azimuth(to) - azimuth(from))
-	came := from.Sub(to).Norm()
+	came := r.across(from, to, 0.85).Sub(to).Norm() // from the side that it will come from, around the sun
 	if r.Via = came.Add(r.Dir).Norm(); came.Dot(r.Dir) < -0.95 { // right behind it: to one side or the other
 		if r.Via = came.ProjectOnPlane(r.Dir); r.Via.Len() < 1e-3 {
 			r.Via = r.Dir.AnyPerp()
