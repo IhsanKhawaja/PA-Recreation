@@ -40,6 +40,13 @@ type skill struct {
 	stays    bool    // no armies to other planets, and no planet broken
 	gentle   bool    // nothing goes straight for a commander before gentleUntil (surprise)
 
+	// The first tick with Planet Engines (ram.go), and metal per second before it starts one;
+	// 0 = enginesFrom and enginesIncome.
+	enginesFrom   uint64
+	enginesIncome float64
+
+	walks bool // its commander leaves a planet that is going to be hit only through a teleporter
+
 	// The easy enemies of the war (ForIncomes) have more limits, which Titans has not. A
 	// wave is this much of the usual for its income, worth at most waveMost, waveMore more
 	// with each, and waveRest lies between two. The army stops growing at that size, more
@@ -61,9 +68,10 @@ const (
 )
 
 var skills = [NumLevels]skill{
-	Easy:       {looks: 15 * second, restLeast: 60 * second, restMore: 120 * second, expandEvery: 900 * second, advanced: 3, careless: true, stays: true, gentle: true},
-	Normal:     {looks: 10 * second, restLeast: 10 * second, restMore: 5 * second, expandEvery: 120 * second, gentle: true},
-	Hard:       {looks: 10 * second, restMore: 3 * second, expandEvery: 110 * second},
+	Easy: {looks: 15 * second, restLeast: 60 * second, restMore: 120 * second, expandEvery: 900 * second, advanced: 3, careless: true, stays: true, gentle: true},
+	Normal: {looks: 10 * second, restLeast: 10 * second, restMore: 5 * second, expandEvery: 120 * second, gentle: true,
+		enginesFrom: 25 * 1200, enginesIncome: enginesRarely, walks: true},
+	Hard:       {looks: 10 * second, restMore: 3 * second, expandEvery: 110 * second, walks: true},
 	Relentless: {looks: 8 * second, expandEvery: 90 * second},
 }
 

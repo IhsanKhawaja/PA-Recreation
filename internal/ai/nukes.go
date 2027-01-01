@@ -72,7 +72,7 @@ func (p *Player) arsenal() protocol.DefID {
 		return defs.AntiNuke
 	case p.wantThrower(): // breaker.go
 		return defs.UnitCannon
-	case p.count(defs.NukeLauncher) < 1 && p.tick >= siloAfter && p.threats().atBase == 0 && p.budget() >= p.siloFrom():
+	case p.count(defs.NukeLauncher) < 1 && p.tick >= siloAfter && p.threats().atBase == 0 && p.budget() >= p.siloFrom() && !p.pushing():
 		return defs.NukeLauncher
 	}
 	return ""
@@ -117,10 +117,16 @@ func (p *Player) bestStrike(from mathx.Vec3, across bool) (best strikeSpot, ok b
 	if across {
 		for i := range p.others {
 			o := &p.others[i]
+			if o.closed { // no missile can be sent to a body that moves, and the others go without one
+				continue
+			}
 			var marks, own []known
 			for _, s := range o.structs {
 				k := known{def: s.def, pos: s.dir.Scale(o.td.Radius), worth: defs.Get(s.def).Cost.Metal}
 				if p.foe(s.owner) {
+					if s.def == defs.PlanetEngine { // before it is the end of one of its own planets
+						k.worth = engineWorth
+					}
 					marks = append(marks, k)
 				} else if s.owner != 0 {
 					own = append(own, k)

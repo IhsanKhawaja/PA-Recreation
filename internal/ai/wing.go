@@ -148,6 +148,8 @@ func (p *Player) bombTarget(from mathx.Vec3, stake, blow float64) (best contact,
 			return 900 // a fabricator: a few bombs, and nothing gets built
 		case !structure:
 			return 0
+		case def == defs.PlanetEngine:
+			return 5000
 		case isExtractor(def):
 			return 700
 		case p.myStrike > 0 && p.tick >= strikeCommanderAfter && canHit(def, protocol.LayerOrbital):

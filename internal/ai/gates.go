@@ -133,6 +133,9 @@ func (p *Player) wantGate(o *outpost) bool {
 			pairs++
 		}
 	}
+	if p.atRisk() && p.gatesOn(o.td.Body) == 0 && p.refuge() == o { // the way out (ram.go)
+		return !slices.ContainsFunc(o.reserved, func(r reservation) bool { return r.def == defs.Teleporter })
+	}
 	stranded := len(o.army.troops) > 0 // the army there has lost its way home
 	return p.gatesOn(o.td.Body) == 0 && p.orbitReady() && !p.energyStalled() &&
 		(stranded || p.contested(o) && o.extractors >= outpostTurretAt && p.metal.Income >= float64(p.gateIncome()*float64(pairs))) &&
@@ -170,7 +173,7 @@ func (p *Player) wantHomeGate() bool {
 			n++
 		}
 	}
-	if n == 0 && (p.doomed() != nil || p.invades() != nil) { // ready for the crew's (breaker.go)
+	if n == 0 && (p.doomed() != nil || p.invades() != nil || p.atRisk() && slices.ContainsFunc(p.gates, func(g gate) bool { return g.body != p.td.Body && p.outpost(g.body) == p.refuge() })) { // ready for the crew's (breaker.go)
 		n = 1
 	}
 	have := p.count(defs.Teleporter)
@@ -324,7 +327,11 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 		}
 		target, threat, found := p.quarry(o, from, power)
 		guard := p.strengthOn(o, target, raidGuard)
-		if linked && found && (threat || !p.quiet()) && 8*p.crossing(o) <= len(a.troops) && p.tick >= a.restTo {
+		if o.closed && linked && o.engineOn(p.foe) == nil {
+			cmds = p.allHome(cmds, o, near, far)
+			continue
+		}
+		if linked && found && !o.closed && (threat || !p.quiet()) && 8*p.crossing(o) <= len(a.troops) && p.tick >= a.restTo {
 			cmds = p.sendTroops(cmds, o, near, far, target, power, guard)
 		}
 		crossing := p.crossing(o)
@@ -506,6 +513,27 @@ func (p *Player) callBack(cmds []protocol.Command, o *outpost) []protocol.Comman
 			ids = append(ids, s.id)
 		}
 	}
+	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdMove, Units: ids, Body: p.td.Body, Pos: to})
+}
+
+// allHome sends everybody on o back through the teleporters: it is about to be destroyed.
+func (p *Player) allHome(cmds []protocol.Command, o *outpost, near, far gate) []protocol.Command {
+	to := p.rally()
+	var ids []protocol.EntityID
+	for i := range o.army.troops {
+		if s := &o.army.troops[i]; s.orders == 0 || s.aim != to {
+			s.order(roleAway, to, 0)
+			ids = append(ids, s.id)
+		}
+	}
+	for _, b := range o.builders {
+		ids = append(ids, b.ID)
+	}
+	o.army.useAt = p.tick
+	if len(ids) == 0 {
+		return cmds
+	}
+	cmds = append(cmds, p.link(near, far)...)
 	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdMove, Units: ids, Body: p.td.Body, Pos: to})
 }
 

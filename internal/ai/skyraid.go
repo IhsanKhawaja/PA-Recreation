@@ -24,7 +24,7 @@ const (
 // raids reports whether the AI makes satellites for that.
 func (p *Player) raids() bool {
 	return p.alone() && !p.finds() && !p.skill.stays && !p.simple() &&
-		(p.how().snipes || p.tick >= raidAfter || p.tick >= siloAfter && p.barred(defs.NukeLauncher))
+		(p.engineAbroad() != nil || p.how().snipes || p.tick >= raidAfter || p.tick >= siloAfter && p.barred(defs.NukeLauncher))
 }
 
 // raidSize is how many it takes this time.
@@ -42,21 +42,25 @@ func (p *Player) skyRaid(cmds []protocol.Command) []protocol.Command {
 		o := &p.others[i]
 		cmds = p.raidOn(cmds, o)
 	}
-	if !p.raids() || p.quiet() || p.tick < p.surprise() {
-		return cmds
-	}
 	var ids []protocol.EntityID
 	for i := range p.army {
 		if s := &p.army[i]; s.role == roleStrike {
 			ids = append(ids, s.id)
 		}
 	}
+	if o := p.engineAbroad(); o != nil && len(ids) >= engineSats { // that can't wait (ram.go)
+		at, _ := p.enemyBreaker(o)
+		return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdTransfer, Units: ids, Body: o.td.Body, Pos: at})
+	}
+	if !p.raids() || p.quiet() || p.tick < p.surprise() {
+		return cmds
+	}
 	if len(ids) < p.raidSize() {
 		return cmds
 	}
 	var to *outpost
 	for i := range p.others {
-		if o := &p.others[i]; p.ruled(o) && (to == nil || o.raidAt < to.raidAt) { // in turn
+		if o := &p.others[i]; p.ruled(o) && !o.closed && (to == nil || o.raidAt < to.raidAt) { // in turn
 			to = o
 		}
 	}
@@ -81,11 +85,17 @@ func (p *Player) skyRaid(cmds []protocol.Command) []protocol.Command {
 
 // raidOn is what the satellites on o do.
 func (p *Player) raidOn(cmds []protocol.Command, o *outpost) []protocol.Command {
-	if len(o.raiders) == 0 || !p.ruled(o) {
+	engine := o.engineOn(p.foe)
+	if len(o.raiders) == 0 || !p.ruled(o) && engine == nil {
 		return cmds
 	}
 	c := protocol.Command{Player: p.id, Body: o.td.Body}
-	if i := slices.IndexFunc(o.army.foes, func(f contact) bool { return f.def == defs.Commander }); i >= 0 {
+	if engine != nil {
+		c.Kind, c.Target = protocol.CmdAttack, engine.id
+		if o.raidOn == c.Target {
+			o.raiders = slices.DeleteFunc(o.raiders, func(s soldier) bool { return s.orders > 0 })
+		}
+	} else if i := slices.IndexFunc(o.army.foes, func(f contact) bool { return f.def == defs.Commander }); i >= 0 {
 		c.Kind, c.Target = protocol.CmdAttack, o.army.foes[i].id
 		if o.raidOn == c.Target { // those who are at it already go on
 			o.raiders = slices.DeleteFunc(o.raiders, func(s soldier) bool { return s.orders > 0 })

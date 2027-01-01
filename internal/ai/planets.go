@@ -351,21 +351,22 @@ func (p *Player) armed() bool {
 
 // siloFrom is the metal per second to spend before a silo.
 func (p *Player) siloFrom() float64 {
-	if p.alone() {
+	if p.alone() || p.engineAbroad() != nil {
 		return min(aloneSilo, p.how().silo)
 	}
 	return p.how().silo
 }
 
 // invades is the outpost whose planet the AI is to land on next: the first where an enemy
-// commander is, if it has none at home and army enough; nil if there is none.
+// commander is, or a Planet Engine of his, if it has none at home and army enough; nil if there is none.
 func (p *Player) invades() *outpost {
 	if p.skill.stays || p.quiet() || !p.alone() || p.threats().atBase > 0 || p.barred(defs.Teleporter) {
 		return nil
 	}
 	var o *outpost
 	for i := range p.others {
-		if q := &p.others[i]; p.ruled(q) && !p.beachHeld(q) && (o == nil || q.partyAt < o.partyAt) { // in turn
+		if q := &p.others[i]; !q.closed && (p.ruled(q) || q.engineOn(p.foe) != nil) && !p.beachHeld(q) &&
+			(o == nil || q.engineOn(p.foe) != nil && o.engineOn(p.foe) == nil || (q.engineOn(p.foe) != nil || o.engineOn(p.foe) == nil) && q.partyAt < o.partyAt) { // in turn, where engines stand first
 			o = q
 		}
 	}
@@ -429,7 +430,7 @@ func (p *Player) beachSite(o *outpost) (mathx.Vec3, bool) {
 // beach is what the idle builders on an enemy's planet o do, all of them together: the
 // teleporter, before anything else. ok is false when it stands.
 func (p *Player) beach(cmds []protocol.Command, o *outpost) (out []protocol.Command, ok bool) {
-	if !p.alone() || !p.ruled(o) || p.skill.stays {
+	if !p.alone() || !p.ruled(o) && o.engineOn(p.foe) == nil || p.skill.stays {
 		return cmds, false
 	}
 	cmd := protocol.Command{Player: p.id, Body: o.td.Body}

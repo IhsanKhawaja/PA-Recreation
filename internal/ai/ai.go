@@ -367,9 +367,21 @@ type Player struct {
 	lastEscort uint64               // tick of the last escort order pass
 	others     []outpost            // the other bodies (AddTerrain), by body ID
 	throwers   []protocol.UnitState // its unit cannons (breaker.go)
+	thrownTo   protocol.BodyID      // and where
 	thrownAt   uint64               // when the last crew left (0 = none has)
 	gates      []gate               // the AI's own teleporters on every body, by ID (gates.go)
 	hold       bool                 // non-urgent factory production is held for an urgent build (T19)
+
+	// Bodies that engines can move (ram.go).
+	rams         bool                   // there are some
+	bodies       []protocol.BodyState   // all of them, for this look
+	later        []protocol.TerrainData // the asteroids that haven't come out of the belt yet
+	aim          goal                   // what its crews are for, for this look
+	pushes       protocol.BodyID        // the last one that it wanted to move
+	hitAt        uint64                 // when its own is going to be hit, 0 = it isn't
+	enemyEngines int                    // all that enemies have, finished or not
+	ferryman     protocol.EntityID      // its Orbital Transport here, 0 = none
+	leaving      bool                   // its commander is on the way out
 
 	// Separate land (landing.go).
 	lands     []int32              // per cell: the land it is on, 0 = none
@@ -535,6 +547,8 @@ func (p *Player) Think(s protocol.Snapshot) []protocol.Command {
 		return nil
 	}
 	var cmds []protocol.Command
+	cmds = p.flee(cmds)
+	cmds = p.launchRams(cmds)
 	cmds = p.breakWorld(cmds)
 	cmds = p.build(cmds)
 	cmds = p.shipwrights(cmds)
@@ -544,7 +558,9 @@ func (p *Player) Think(s protocol.Snapshot) []protocol.Command {
 	cmds = p.produce(cmds)
 	cmds = p.attack(cmds)
 	cmds = p.expand(cmds)
-	cmds = p.cannon(cmds, &s)
+	if !p.leaving {
+		cmds = p.cannon(cmds, &s)
+	}
 	cmds = p.scout(cmds)
 
 	return cmds
@@ -573,8 +589,8 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.scouts, p.shipyard = p.scouts[:0], p.shipyard[:0]
 	p.healers, p.healersMade = p.healers[:0], 0
 	p.orbit = orbitWork{fabs: p.orbit.fabs[:0]}
-	p.dropGone(&s)
-	p.pads = 0
+	p.noteBodies(&s)
+	p.pads, p.enemyEngines, p.ferryman, p.leaving = 0, 0, 0, false
 	for i := range p.others {
 		p.others[i].reset(p.tick)
 	}
@@ -713,6 +729,10 @@ func (p *Player) observe(s protocol.Snapshot) {
 			if u.Built >= 1 && u.Orders == 0 {
 				p.idleLanders = append(p.idleLanders, u.ID)
 			}
+		case u.Def == defs.OrbitalTransport:
+			if u.Built >= 1 {
+				p.ferryman = u.ID
+			}
 		case isScout(d):
 			p.scouts = append(p.scouts, *u)
 		case d.Weapon.Range > 0 && d.Speed > 0:
@@ -748,6 +768,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 			}
 		}
 	}
+	p.noteLost()
 	p.openEyes(s)
 	p.setAside(&s)
 	if p.enemyAir > 0 {
@@ -985,6 +1006,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.OrbitTurret, p.count(defs.OrbitTurret) < p.wantSkylances(), 0},
 		{launcher, noLauncher && p.wantAO(), 0},                        // counter enemy orbit first
 		{launcher, noLauncher && p.alone() && p.orbitReady(), 0},       // the way to the others
+		{launcher, noLauncher && p.wantTransport(), 0},                 // the way out (ram.go)
 		{launcher, p.wantPad(), 0},                                     // skyraid.go
 		{defs.AATurret, p.count(defs.AATurret) < p.wantAATurrets(), 0}, // enemy air seen
 		{defs.MetalStorage, factories >= maxFactories && p.nearCap() && p.count(defs.MetalStorage) < maxStorage, 0},
@@ -1174,7 +1196,7 @@ func (p *Player) canPlace(def protocol.DefID, dir mathx.Vec3) (mathx.Vec3, bool)
 		return dir, false
 	}
 	pd := placement.Def{ID: d.ID, Structure: d.Kind == protocol.DefStructure, Radius: d.Radius,
-		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades}
+		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot, Engine: d.Engine, Upgrades: d.Upgrades}
 	r := placement.Check(p.placeTerrain(), pd, p.id, dir.Norm(), p.placeStructs)
 	return r.Dir, r.OK
 }
@@ -1182,7 +1204,7 @@ func (p *Player) canPlace(def protocol.DefID, dir mathx.Vec3) (mathx.Vec3, bool)
 // placeTerrain is the AI's body as placement sees it.
 func (p *Player) placeTerrain() placement.Terrain {
 	return placement.Terrain{Radius: p.td.Radius, Cells: p.td.Cells, Water: p.td.Water,
-		MetalSpots: p.td.MetalSpots, Cliff: p.td.Cliff, Loc: p.loc, Lava: !p.td.Look.Kind.Sails()}
+		MetalSpots: p.td.MetalSpots, Cliff: p.td.Cliff, Loc: p.loc, Lava: !p.td.Look.Kind.Sails(), Moves: p.td.Engines > 0}
 }
 
 // placeStructs yields p.structs (by ID) as placement structures.
@@ -1455,7 +1477,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			continue
 		}
 		fd := defs.Get(f.Def)
-		var fab, aa, ao, lander, scout, wright, healer, orbiter protocol.DefID
+		var fab, aa, ao, lander, ship, scout, wright, healer, orbiter protocol.DefID
 		var combat []protocol.DefID
 		for _, id := range fd.Builds {
 			d := defs.Get(id)
@@ -1471,6 +1493,8 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				// a carrier: see pickShip
 			case id == defs.OrbitalFab:
 				orbiter = id // only for a Corona
+			case id == defs.OrbitalTransport:
+				ship = id // only for the commander (ram.go)
 			case isLander(d):
 				lander = id // only for moon expansion (T16)
 			case d != nil && isScout(d):
@@ -1510,6 +1534,8 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		switch {
 		case p.hold && (ao == "" || !p.wantAO()):
 			continue // the urgent build needs the metal (T19)
+		case ship != "" && p.wantTransport():
+			item = ship
 		case fd.Advanced && fab != "":
 			if p.advFabs < advFabs && (p.advFabs == 0 || p.produced%4 == 0) {
 				item = fab
@@ -2276,11 +2302,11 @@ func (p *Player) strikeCandidates(s *soldier) []contact {
 	var cands []cand
 	for _, e := range p.enemies { // by ID
 		d := defs.Get(e.def)
-		if !e.structure || d == nil || dpsOf(d) <= 0 && len(d.Builds) == 0 && d.Breaks == 0 {
+		if !e.structure || d == nil || dpsOf(d) <= 0 && len(d.Builds) == 0 && d.Breaks == 0 && !d.Engine {
 			continue
 		}
 		dir := e.pos.Norm()
-		if e.def == defs.NukeLauncher || e.def == defs.PlanetBreaker { // before anything else, wherever it stands
+		if e.def == defs.NukeLauncher || endsPlanets(e.def) { // before anything else, wherever it stands
 			cands = append(cands, cand{e, -1})
 			continue
 		}

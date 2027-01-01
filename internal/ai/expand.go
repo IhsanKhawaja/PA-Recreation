@@ -30,6 +30,7 @@ type outpost struct {
 	sent     []protocol.EntityID // landers sent here, by ID
 	army     sortie              // the AI's army here (gates.go)
 	doom     doom                // breaking the planet apart (breaker.go)
+	closed   bool                // it moves, or is about to be hit: nobody goes there (ram.go)
 	partyAt  uint64              // when the last landing party was sent (planets.go)
 	beaches  []mathx.Vec3        // and where they all came down
 	raiders  []soldier           // the AI's laser satellites here (skyraid.go)
@@ -56,6 +57,7 @@ func (p *Player) AddTerrain(td protocol.TerrainData) {
 	if found {
 		return
 	}
+	p.rams = p.rams || td.Engines > 0 || p.td.Engines > 0
 	p.others = slices.Insert(p.others, i, outpost{td: td, loc: locatorOf(&td), walkFrom: -1})
 }
 
@@ -65,7 +67,7 @@ func (o *outpost) reset(tick uint64) {
 	o.fabs, o.extractors, o.turrets, o.anchor = 0, 0, 0, mathx.Vec3{}
 	o.army.old, o.army.troops = o.army.troops, o.army.old[:0]
 	o.army.foes = o.army.foes[:0]
-	o.doom.ally, o.doom.crew = false, 0
+	o.doom = doom{crewAt: o.doom.crewAt, push: o.doom.push[:0], had: o.doom.own, lostAt: o.doom.lostAt}
 	o.reserved = slices.DeleteFunc(o.reserved, func(r reservation) bool { return r.until <= tick })
 }
 
@@ -158,7 +160,7 @@ func (p *Player) target() *outpost {
 
 // settles reports whether the AI wants an outpost on o, and has none.
 func (p *Player) settles(o *outpost) bool {
-	if o.fabs > 0 || len(o.sent) >= p.landersFor() || o.extractors >= o.landSpots() {
+	if o.closed || o.fabs > 0 || len(o.sent) >= p.landersFor() || o.extractors >= o.landSpots() {
 		return false
 	}
 	_, ok := p.landingSite(o)
@@ -182,7 +184,7 @@ func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
 	if len(p.idleLanders) > 0 && !invade {
 		o := p.target()
 		for i := 0; o == nil && i < len(p.others); i++ { // none needs one: better there than idle
-			if _, ok := p.landingSite(&p.others[i]); ok {
+			if _, ok := p.landingSite(&p.others[i]); ok && !p.others[i].closed {
 				o = &p.others[i]
 			}
 		}
@@ -192,6 +194,9 @@ func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
 	}
 	for i := range p.others {
 		o := &p.others[i]
+		if o.closed {
+			continue
+		}
 		if out, ok := p.beach(cmds, o); ok {
 			cmds = out
 			continue

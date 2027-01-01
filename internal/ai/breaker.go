@@ -36,6 +36,15 @@ type doom struct {
 	ally   bool       // somebody of its own team is there: rebuilt by every observe
 	crew   int        // its advanced fabricators there: likewise
 	crewAt mathx.Vec3 // where one of them is
+
+	// Likewise, for ram.go.
+	king    bool // a commander of its team is there
+	engines int  // its side's Planet Engines there, and how many of them are finished
+	ready   int
+	push    []protocol.EntityID // its own among those
+	had     int                 // how many it had itself at the last look, finished or not
+	own     int                 // and has now
+	lostAt  uint64              // when it last lost one
 }
 
 // landersFor is how many landers the AI sends to one body in all. In a long match it
@@ -62,6 +71,8 @@ func (p *Player) clear(o *outpost, dir mathx.Vec3) float64 {
 // noteDoom takes in unit u on another body, after observeOther has.
 func (p *Player) noteDoom(o *outpost, u *protocol.UnitState, d *defs.Def) {
 	switch {
+	case u.Def == defs.PlanetEngine:
+		p.noteEngine(o, u)
 	case u.Owner == p.id:
 		if buildsBreaker(d) && u.Built >= 1 {
 			o.doom.crew++
@@ -69,6 +80,7 @@ func (p *Player) noteDoom(o *outpost, u *protocol.UnitState, d *defs.Def) {
 		}
 	case u.Owner != 0 && !p.foe(u.Owner):
 		o.doom.ally = true
+		o.doom.king = o.doom.king || u.Def == defs.Commander
 	case u.Def == defs.Commander:
 		r := p.rival(u.Owner)
 		r.known, r.abroad, r.there, r.thereAt = false, o.td.Body, u.Pos, p.tick
@@ -88,15 +100,20 @@ func buildsBreaker(d *defs.Def) bool {
 	return d != nil && d.Speed > 0 && slices.Contains(d.Builds, defs.PlanetBreaker)
 }
 
-// breaker is the enemy Worldbreaker on the AI's own body, finished or not, that its
-// army has to stop. Everybody sees those.
+// breaker is the enemy Worldbreaker or Planet Engine on the AI's own body, finished or not,
+// that its army has to stop. Everybody sees those.
 func (p *Player) breaker() (contact, bool) {
 	for _, e := range p.enemies {
-		if e.def == defs.PlanetBreaker {
+		if endsPlanets(e.def) {
 			return e, true
 		}
 	}
 	return contact{}, false
+}
+
+// endsPlanets reports whether def is a building that can be the end of a planet.
+func endsPlanets(def protocol.DefID) bool {
+	return def == defs.PlanetBreaker || def == defs.PlanetEngine
 }
 
 // mustStop reports whether there is one that can be reached on foot: then no wave waits.
@@ -122,7 +139,7 @@ func (p *Player) own(id protocol.PlayerID) bool { return id == p.id }
 // commander to walk to at home.
 func (p *Player) doomed() *outpost {
 	for i := range p.others { // one that is begun is finished
-		if o := &p.others[i]; o.breakerOn(p.own) != nil {
+		if o := &p.others[i]; !o.closed && o.breakerOn(p.own) != nil {
 			return o
 		}
 	}
@@ -137,7 +154,7 @@ func (p *Player) doomed() *outpost {
 	most := 0.0
 	for i := range p.others {
 		o := &p.others[i]
-		if o.doom.ally {
+		if o.doom.ally || o.closed {
 			continue
 		}
 		worth := 0.0
@@ -158,7 +175,7 @@ func (p *Player) doomed() *outpost {
 
 // wantThrower reports whether the AI needs a unit cannon for a crew.
 func (p *Player) wantThrower() bool {
-	o := p.doomed()
+	o, _ := p.goal()
 	return o != nil && o.doom.crew == 0 && o.breakerOn(p.own) == nil && p.count(defs.UnitCannon) < 1 && p.threats().atBase == 0
 }
 
@@ -178,20 +195,25 @@ func (p *Player) breakWorld(cmds []protocol.Command) []protocol.Command {
 	}
 	c := &p.throwers[0]
 	order := protocol.Command{Player: p.id, Units: []protocol.EntityID{c.ID}, Body: p.td.Body}
-	o := p.doomed()
+	o, def := p.goal()
+	guards := breakGuard
+	if def == defs.PlanetEngine {
+		guards = engineGuard
+	}
 	switch aimed := c.Rally != (mathx.Vec3{}); {
-	case aimed && c.Held == 0: // that was the last of them
+	case aimed && (c.Held == 0 || p.rams && p.closes(p.thrownTo) != 0): // that was the last of them
 		order.Kind, p.thrownAt = protocol.CmdSetRally, p.tick
 		return append(cmds, order)
 	case aimed || o == nil:
-	case c.Held >= breakCrew+breakGuard:
+	case c.Held >= breakCrew+guards:
 		if at, ok := p.dropSite(o); ok {
 			order.Kind, order.Body, order.Pos = protocol.CmdSetRally, o.td.Body, at
+			p.thrownTo = o.td.Body
 			cmds = append(cmds, order)
 		}
 	case c.Held == 0 && len(c.Queue) == 0 && o.doom.crew == 0 && !p.energyStalled() && (p.thrownAt == 0 || p.tick >= p.thrownAt+breakTrip):
 		order.Kind, order.Append = protocol.CmdQueueUnit, true
-		order.Def, order.Count = defs.BotAssault, breakGuard
+		order.Def, order.Count = defs.BotAssault, guards
 		cmds = append(cmds, order)
 		order.Def, order.Count = defs.AdvBotFabricator, breakCrew
 		cmds = append(cmds, order)
@@ -199,14 +221,15 @@ func (p *Player) breakWorld(cmds []protocol.Command) []protocol.Command {
 	return cmds
 }
 
-// breaking reports whether the AI is at work on a Worldbreaker or its crew, and nobody is at
+// breaking reports whether the AI is at work on a Worldbreaker, Planet Engines or a crew for either, and nobody is at
 // its base: the armies at home have nothing to do meanwhile, so the metal goes there first
 // (updateHold).
 func (p *Player) breaking() bool {
 	at := len(p.throwers) > 0 && len(p.throwers[0].Queue) > 0
 	for i := range p.others {
-		b := p.others[i].breakerOn(p.own)
-		at = at || b != nil && b.built < 1
+		o := &p.others[i]
+		b := o.breakerOn(p.own)
+		at = at || b != nil && b.built < 1 || o.doom.engines > o.doom.ready && !o.closed
 	}
 	return at && p.threats().atBase == 0
 }
@@ -240,17 +263,28 @@ func (p *Player) breakGuardAt(o *outpost) (mathx.Vec3, bool) {
 	if b := o.breakerOn(p.own); b != nil {
 		return b.dir.Scale(o.td.Radius), true
 	}
-	return o.doom.crewAt, o.doom.crew > 0 && p.doomed() == o
+	if e := o.engineOn(p.own); e != nil {
+		return e.dir.Scale(o.td.Radius), true
+	}
+	at, _ := p.goal()
+	return o.doom.crewAt, o.doom.crew > 0 && at == o
 }
 
-// breakerJob is what idle builder b on o does for a Worldbreaker there, if anything.
+// breakerJob is what idle builder b on o does for a Worldbreaker or Planet Engines there, if anything.
 func (p *Player) breakerJob(o *outpost, b *protocol.UnitState) (protocol.Command, bool) {
 	cmd := protocol.Command{Player: p.id, Units: []protocol.EntityID{b.ID}, Body: o.td.Body}
 	if s := o.breakerOn(p.own); s != nil {
 		cmd.Kind, cmd.Target = protocol.CmdAssist, s.id
 		return cmd, s.built < 1 && p.budget() >= breakGoOn
 	}
-	if p.doomed() == o && p.homeClear() { // the way for the army first: a crew alone doesn't last
+	for i := range o.structs {
+		if s := &o.structs[i]; s.def == defs.PlanetEngine && s.built < 1 && !p.foe(s.owner) {
+			cmd.Kind, cmd.Target = protocol.CmdAssist, s.id
+			return cmd, p.budget() >= breakGoOn
+		}
+	}
+	at, def := p.goal()
+	if at == o && def == defs.PlanetBreaker && p.homeClear() { // the way for the army first: a crew alone doesn't last
 		for _, g := range p.gates {
 			if g.body == o.td.Body && !g.built {
 				cmd.Kind, cmd.Target = protocol.CmdAssist, g.id
@@ -261,27 +295,37 @@ func (p *Player) breakerJob(o *outpost, b *protocol.UnitState) (protocol.Command
 			return cmd, false // expand has it built
 		}
 	}
-	if !buildsBreaker(defs.Get(b.Def)) || p.doomed() != o ||
-		slices.ContainsFunc(o.reserved, func(r reservation) bool { return r.def == defs.PlanetBreaker }) {
+	if !buildsBreaker(defs.Get(b.Def)) || at != o ||
+		slices.ContainsFunc(o.reserved, func(r reservation) bool { return r.def == def && !o.stands(r) }) {
 		return cmd, false
 	}
 	v := p.view(o, b.Pos.Norm())
 	v.near = slices.DeleteFunc(v.cellsNear(b.Pos.Norm(), gateSpread), func(c int32) bool {
 		return math.IsInf(v.walk[c], 1) || p.guarded(o, o.td.Cells[c], true)
 	})
-	dir, ok := v.baseSite(defs.PlanetBreaker)
+	dir, ok := v.baseSite(def)
 	if !ok {
 		return cmd, false
 	}
-	o.reserved = append(o.reserved, reservation{defs.PlanetBreaker, dir, p.tick + reserveTicks})
-	cmd.Kind, cmd.Pos, cmd.Def = protocol.CmdBuild, dir.Scale(o.td.Radius), defs.PlanetBreaker
+	o.reserved = append(o.reserved, reservation{def, dir, p.tick + reserveTicks})
+	cmd.Kind, cmd.Pos, cmd.Def = protocol.CmdBuild, dir.Scale(o.td.Radius), def
 	return cmd, true
 }
 
-// enemyBreaker is where the enemy's Worldbreaker on o stands.
+// enemyBreaker is where the enemy's Worldbreaker on o stands, or a Planet Engine of his.
 func (p *Player) enemyBreaker(o *outpost) (mathx.Vec3, bool) {
 	if s := o.breakerOn(p.foe); s != nil {
 		return s.dir.Scale(o.td.Radius), true
 	}
+	if s := o.engineOn(p.foe); s != nil {
+		return s.dir.Scale(o.td.Radius), true
+	}
 	return mathx.Vec3{}, false
+}
+
+// stands reports whether what r was for has been started, or finished.
+func (o *outpost) stands(r reservation) bool {
+	return r.def == defs.PlanetEngine && slices.ContainsFunc(o.structs, func(s structure) bool {
+		return s.def == r.def && float64(s.dir.AngleTo(r.dir)*o.td.Radius) < assistDist
+	})
 }
