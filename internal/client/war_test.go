@@ -132,7 +132,7 @@ func TestWarMatchGoesOn(t *testing.T) {
 	if err != nil || st.War == nil || st.War.Mission != 0 || st.Players() != 2 || st.System().Home.Name != war.Missions[0].World.Home.Name {
 		t.Fatalf("it came back as %+v, %v", st, err)
 	}
-	if _, about, _ := m.words(time.Now()); about != "The war, match 1: First ground" {
+	if _, about, _ := m.words(time.Now()); about != "Seven matches, 1: First ground" {
 		t.Errorf("listed as %q", about)
 	}
 	r, err := readMatch(m.file)

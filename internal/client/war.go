@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/galaxy"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/war"
@@ -27,6 +28,7 @@ type WarTarget struct {
 // WarInfo is what a match of the war says about itself.
 type WarInfo struct {
 	Plan    war.Plan
+	Battle  *galaxy.Battle // it is a battle of the galactic war (galaxy.go), and there is no Plan
 	Targets []WarTarget
 	Catalog []protocol.DefInfo // the player's own units and buildings: what can be built, and what is better
 }
@@ -124,6 +126,7 @@ func warSetup(p war.Plan) GameSetup {
 func (a *App) takeWar(s Sim) {
 	w := &a.war
 	w.sim, w.match, w.ended, w.won, w.hud = warOf(s), nil, false, false, warHUD{}
+	defer a.takeBattle() // galaxy.go
 	a.usual = nil
 	list := a.defOrder
 	if w.sim != nil {
@@ -165,6 +168,10 @@ func (a *App) noteWar() {
 	}
 	b, _ := gameOverFor(a.curr, localPlayer)
 	w.ended, w.won = true, b.title == "VICTORY"
+	if w.match.Battle != nil {
+		a.noteBattle() // galaxy.go
+		return
+	}
 	a.readWar()
 	if w.progress.End(w.match.Plan, w.won, a.curr.Tick) {
 		a.saveWar()
@@ -230,6 +237,11 @@ func (a *App) warMatchOff(file string) {
 		a.openWar()
 		w.note = "That match is from another version of the game. Start it again."
 	}
+	if n := len(a.menu.stack); n > 1 && a.menu.stack[n-2] == mmGalaxy {
+		a.menu.pop()
+		a.openGalaxy()
+		a.galaxy.note = "That battle is from another version of the game. Fight it again."
+	}
 }
 
 func samePlan(p, q war.Plan) bool {
@@ -251,7 +263,7 @@ func (a *App) newWar() {
 // warVerdict is what the panel at the end says instead of that a commander fell.
 func (a *App) warVerdict(b gameOverBanner, tick uint64) gameOverBanner {
 	w := &a.war
-	if w.match == nil {
+	if w.match == nil || w.match.Battle != nil {
 		return b
 	}
 	m := w.match.Plan.Match()

@@ -17,6 +17,14 @@ func (p *Player) Without(locked []protocol.DefID) *Player {
 // barred reports whether def is one of these.
 func (p *Player) barred(def protocol.DefID) bool { return slices.Contains(p.locked, def) }
 
+// firstFactory is the kind of land factory to begin with.
+func (p *Player) firstFactory() protocol.DefID {
+	if p.barred(defs.BotFactory) {
+		return defs.VehicleFactory
+	}
+	return defs.BotFactory
+}
+
 // secondFactory is the kind of land factory to add beside a bot factory.
 func (p *Player) secondFactory() protocol.DefID {
 	if p.barred(defs.VehicleFactory) {

@@ -83,6 +83,11 @@ delete the row. Agents: add a row whenever you guess a number.
 | What an army of several begins with | the starting metal and storage once for each commander | Nothing found about the metal; that each player brings a commander, and with it its storage and income, is in Titans' own text | https://planetaryannihilation.com/?p=1531 |
 | When everybody who is left is allied | the match is over and they have all won | Titans' guide says only that alliances are for free-for-alls, that ending one ends it for both, and that nobody sees the others' | https://planetaryannihilation.com/?p=1531 |
 | What allies by an alliance share | what a team does: sight, radar, teleporters, helping and healing, chat and pings; no metal or energy | The guide doesn't say | In game |
+| The galactic war: whether a lost battle ends it | yes, unless the player chooses otherwise before it begins | Titans has both, and its gentler one is chosen at first. Ihsan asked for a roguelike, so here it is the other way round | In game |
+| The galactic war: incomes of the enemies | 0.4, 0.5, 0.5, 0.7 and 0.8 of the player's, 0.005 to 0.02 more with each star; leaders 15% more; each commander beside the first 70% of it | The first two are Titans' (`gw_balance.js` and its guide); leaders have more there too, by other means | In game |
+| The galactic war: how often each technology is offered | basic factories near the start, complete ones far out, another place mostly when all are taken; the rest as in `galaxy.Techs` | The pattern is Titans' (its cards' `chance`), the numbers are mine | In game |
+| The galactic war: what technologies do | 50% more health, 30% more damage, 30% faster, 25% cheaper; heavy guns 75% and towers 50% cheaper | Titans: 50%, 25%, 50% (aircraft 25%), 25%; 75% and 50%. Faster by less, since our armies stay together | In game |
+| The galactic war: neutral stars, several planets, more than one commander | nobody next to the start, and one star in ten; 20 to 50% of systems with more planets; another commander in 10 to 60% of stars from the third on | Mine | In game |
 
 ## The camera (2026-12-31)
 

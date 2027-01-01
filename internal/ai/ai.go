@@ -973,14 +973,14 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		when  bool
 		reach float64 // extractors: max distance from the builder
 	}{
-		{defs.BotFactory, h.rush > 0 && factories < 1, 0},
+		{p.firstFactory(), h.rush > 0 && factories < 1, 0},
 		{defs.MetalExtractor, extractors < 2, openingReach},
-		{defs.BotFactory, factories < min(h.rush, 2), 0},
+		{p.firstFactory(), factories < min(h.rush, 2), 0},
 		{defs.EnergyPlant, p.count(defs.EnergyPlant) < 1, 0},
-		{defs.BotFactory, factories < 1, 0},
+		{p.firstFactory(), factories < 1, 0},
 		{defs.EnergyPlant, energyTight, 0},
 		{defs.AirFactory, h.airEarly && wantAir, 0},
-		{defs.BotFactory, factories < h.rush && extractors >= rushExtractors, 0},
+		{p.firstFactory(), factories < h.rush && extractors >= rushExtractors, 0},
 		{defs.DefenseTurret, p.count(defs.DefenseTurret) < h.earlyTurrets(extractors), 0},
 		{defs.OrbitTurret, p.count(defs.OrbitTurret) < p.wantSkylances(), 0},
 		{launcher, noLauncher && p.wantAO(), 0},                        // counter enemy orbit first
@@ -1296,7 +1296,7 @@ func (p *Player) nextFactory() protocol.DefID {
 		return h.nextFactory(p)
 	}
 	if p.count(defs.BotFactory) < p.count(defs.VehicleFactory) {
-		return defs.BotFactory
+		return p.firstFactory()
 	}
 	return p.secondFactory()
 }
