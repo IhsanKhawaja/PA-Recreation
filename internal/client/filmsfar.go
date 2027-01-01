@@ -1,8 +1,6 @@
 package client
 
 import (
-	"math"
-
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -84,7 +82,7 @@ func (f *film) beside(from, target protocol.BodyID, far float64) {
 	side = side.Norm()
 	r := f.a.bodyRadius(target)
 	f.shoot(func(t float64) (at, to, u mathx.Vec3, fovy float64) {
-		return site.Scale(1.2 * r).Add(side.Scale((far + 0.04*t) * r)), site.Scale(0.9 * r), mathx.V3(0, 1, 0), 48
+		return site.Scale(1.2 * r).Add(side.Scale((far + 0.04*t) * r)), site.Scale(1.15 * r), mathx.V3(0, 1, 0), 48
 	})
 }
 
@@ -93,7 +91,7 @@ func filmFar(part int) func(f *film) {
 		const from, target = protocol.BodyID(3), protocol.BodyID(1)
 		f.part, f.now = part, 1
 		f.pointer = true
-		f.aimAt(target, 7)
+		f.aimAt(target, 16)
 		if f.scene(2) {
 			return
 		}
@@ -130,7 +128,7 @@ func filmFar(part int) func(f *film) {
 		f.hitAt(from, 4*20)
 		f.a.setFocus(target)
 		f.skip(14)
-		f.beside(from, target, 4.2)
+		f.beside(from, target, 5)
 		f.wait(200)
 		if f.scene(7) {
 			return
@@ -167,7 +165,6 @@ func filmNear(part int) func(f *film) {
 		if f.scene(5) {
 			return
 		}
-		f.wait(160)
-		_ = math.Pi
+		f.wait(260)
 	}
 }

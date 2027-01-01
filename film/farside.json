@@ -1,0 +1,42 @@
+{
+ "version": 8,
+ "name": "Far Side",
+ "type": "earth",
+ "seed": 9,
+ "radius": 520,
+ "water": 0.15,
+ "relief": 0.06,
+ "metal": 36,
+ "orbit": 14000,
+ "tilt": 0,
+ "angle": 90,
+ "moons": [
+  {
+   "type": "desert",
+   "seed": 102,
+   "radius": 430,
+   "water": 0.04,
+   "relief": 0.07,
+   "metal": 24,
+   "orbit": 20000,
+   "tilt": 3,
+   "around": "sun",
+   "angle": 270
+  },
+  {
+   "type": "moon",
+   "seed": 101,
+   "radius": 210,
+   "water": 0,
+   "relief": 0.07,
+   "metal": 8,
+   "orbit": 1900,
+   "tilt": 10,
+   "around": "2",
+   "knobs": {
+    "craters": 0.7
+   },
+   "engines": 6
+  }
+ ]
+}

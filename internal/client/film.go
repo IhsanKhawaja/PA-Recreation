@@ -4,9 +4,12 @@ import (
 	"bufio"
 	"encoding/binary"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"iter"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 	"unsafe"
 
@@ -45,6 +48,7 @@ type film struct {
 	counted   int // frames that are in the film, drawn or not
 	out       *bufio.Writer
 	file      *os.File
+	dir       bool // Out is a folder, and every frame a JPEG in it
 	sound     *filmSound
 	cam       func(t float64) (at, to, up mathx.Vec3, fovy float64) // body-local, of the focused body
 	camFrom   int
@@ -76,7 +80,11 @@ func (a *App) startFilm() {
 	f := &film{a: a, cfg: *c, hud: !a.cfg.Clean, lapse: 1, at: rl.NewVector2(float32(rl.GetScreenWidth())*0.55, float32(rl.GetScreenHeight())*0.6)}
 	a.film = f
 	a.cfg.Perf = nil // its camera
-	if c.Out != "" {
+	if f.dir = strings.HasSuffix(c.Out, "/"); f.dir {
+		if err := os.MkdirAll(c.Out, 0o755); err != nil {
+			panic(err)
+		}
+	} else if c.Out != "" {
 		file, err := os.OpenFile(c.Out, os.O_WRONLY|os.O_CREATE, 0o644)
 		if err != nil {
 			panic(err)
@@ -133,10 +141,30 @@ func (f *film) save() {
 		return
 	}
 	f.saved++
-	if f.out == nil {
+	if f.out == nil && !f.dir {
 		return
 	}
 	img := rl.LoadImageFromScreen()
+	if f.dir {
+		n := int(img.Width * img.Height * 4)
+		pic := &image.NRGBA{Pix: unsafe.Slice((*byte)(img.Data), n), Stride: int(img.Width) * 4, Rect: image.Rect(0, 0, int(img.Width), int(img.Height))}
+		for i := 3; i < n; i += 4 {
+			pic.Pix[i] = 255
+		}
+		w, err := os.Create(filepath.Join(f.cfg.Out, fmt.Sprintf("%05d.jpg", f.saved)))
+		if err == nil {
+			b := bufio.NewWriterSize(w, 1<<20)
+			if err = jpeg.Encode(b, pic, &jpeg.Options{Quality: 94}); err == nil {
+				err = b.Flush()
+			}
+			w.Close()
+		}
+		if err != nil {
+			panic(err)
+		}
+		rl.UnloadImage(img)
+		return
+	}
 	f.out.Write(unsafe.Slice((*byte)(img.Data), int(img.Width*img.Height*4)))
 	rl.UnloadImage(img)
 	f.out.Flush()
