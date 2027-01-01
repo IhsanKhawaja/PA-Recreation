@@ -814,7 +814,7 @@ void main() {
         float l = dot(albedo, vec3(0.3, 0.59, 0.11));
         albedo = vec3(1.05, 1.0, 0.95) * mix(0.12, 0.30, clamp(l * 2.2, 0.0, 1.0));
         if (fragClime.w > 0.5) { // an asteroid (lookgen.IsAsteroid): gravel, dark rock and pale dust
-            albedo = vec3(0.118, 0.102, 0.089) * w[1] + vec3(0.056, 0.052, 0.050) * w[2] + vec3(0.190, 0.160, 0.130) * w[3];
+            albedo = vec3(0.205, 0.168, 0.130) * w[1] + vec3(0.105, 0.088, 0.071) * w[2] + vec3(0.315, 0.256, 0.192) * w[3];
             albedo *= (0.45 + 2.6 * clamp(l, 0.0, 0.5)) * (0.75 + 0.5 * patchy) / max(w[1] + w[2] + w[3], 0.01);
             bn *= 1.8; rough = 1.0; bare = 1.0;
         }
@@ -1083,7 +1083,7 @@ void main() {
         n = normalize(n + (vec3(0.0, x.y, x.x) * b.x + vec3(y.x, 0.0, y.y) * b.y + vec3(z, 0.0) * b.z) * 0.9);
         albedo = toLinear(t.rgb) * 0.95 * stoneTint(fragClime) * (0.80 + 0.4 * fragHue);
         if (moon > 0.5) albedo = vec3(1.05, 1.0, 0.95) * dot(albedo, vec3(0.30, 0.30, 0.25));
-        if (moon > 0.5 && fragClime.w > 0.5) { albedo *= vec3(0.56, 0.50, 0.45); rough = 1.0; } // an asteroid's
+        if (moon > 0.5 && fragClime.w > 0.5) { albedo *= vec3(0.90, 0.77, 0.63); rough = 1.0; } // an asteroid's
         // Moss, dust or snow on top.
         float cap = smoothstep(0.55, 0.95, dot(n, up)) * smoothstep(0.3, 0.7, t.a);
         float cold = 1.0 - smoothstep(0.22, 0.30, fragClime.x);

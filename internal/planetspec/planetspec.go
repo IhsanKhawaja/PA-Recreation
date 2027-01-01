@@ -90,6 +90,7 @@ type Spec struct {
 	Tilt   float64 // of the orbit against the equator, degrees
 	Angle  float64 // where on its orbit a match finds it, degrees, more than 0; 0 = its seed says
 	Back   bool    // it goes around the other way (against.go)
+
 }
 
 // Moon is any body but the first planet.

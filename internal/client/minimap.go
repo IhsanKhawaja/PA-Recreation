@@ -56,7 +56,7 @@ func mapLayout(s *protocol.Snapshot, sun mathx.Vec3, hasSun bool, belts ...beltR
 	size := func(r float64) float64 { return mathx.Clamp(math.Pow(r/mapUsualR, 0.6), 0.5, 1.3) }
 	kids := func(of protocol.BodyID, at mathx.Vec3) (out []protocol.BodyState) {
 		for _, b := range s.Bodies {
-			if b.Parent == of {
+			if b.Parent == of && s.Tick >= b.Comes { // an asteroid that hasn't come yet is one of the belt's stones
 				out = append(out, b)
 			}
 		}

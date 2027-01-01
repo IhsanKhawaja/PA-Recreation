@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"sync"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -347,8 +348,18 @@ func legsOn(l *lookgen.Walk, s *stride, st *stance, body affine, out *[2][3]affi
 	}
 }
 
-// botStrides are the strides of the two-legged models, by def.
-var botStrides = map[protocol.DefID]*stride{}
+// botStrides are the strides of the two-legged models, by def. Several cores ask for them at a time
+// when there are many units (sideBySide).
+var botStrides sync.Map // protocol.DefID to *stride
+
+// strideFor is the stride of def, whose legs are l.
+func strideFor(def protocol.DefID, l *lookgen.Walk) *stride {
+	s, ok := botStrides.Load(def)
+	if !ok {
+		s, _ = botStrides.LoadOrStore(def, botStride(l))
+	}
+	return s.(*stride)
+}
 
 // strideOf is how the legs of v's model work: nil if it has none that step.
 func strideOf(v *unitView) (*stride, *lookgen.Walk) {
@@ -363,12 +374,7 @@ func strideOf(v *unitView) (*stride, *lookgen.Walk) {
 	if u == nil || u.walk == nil {
 		return nil, nil
 	}
-	s := botStrides[u.def]
-	if s == nil {
-		s = botStride(u.walk)
-		botStrides[u.def] = s
-	}
-	return s, u.walk
+	return strideFor(u.def, u.walk), u.walk
 }
 
 // closePx is how large a unit is on screen, in pixels, from which the ground is

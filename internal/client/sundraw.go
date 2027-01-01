@@ -70,7 +70,7 @@ func (a *App) drawSun(cam rl.Camera3D) {
 func (a *App) drawOrbitRings(alpha float64) {
 	sun := sunPosition(a.curr)
 	for _, b := range a.curr.Bodies {
-		if a.onBelt(&b) { // the belt shows it
+		if a.onBelt(&b) || b.Moving() || b.Gone(a.curr.Tick) { // the belt shows it, or there is nothing to show
 			continue
 		}
 		center, vel := sun, b.Vel

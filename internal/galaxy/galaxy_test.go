@@ -261,3 +261,25 @@ func TestTables(t *testing.T) {
 		}
 	}
 }
+
+// Some of a war's systems have asteroid belts, none of them near the start.
+func TestBelts(t *testing.T) {
+	with, all := 0, 0
+	for seed := range uint64(20) {
+		for i, s := range chart(seed, len(Sizes)-1, len(Levels)-1, 0) {
+			if all++; s.World.Belt.Count == 0 {
+				continue
+			}
+			with++
+			if s.Far < 3 || s.World.Bodies() < 2 {
+				t.Errorf("seed %d: star %d, %d steps out with %d planets, has a belt", seed, i, s.Far, s.World.Bodies())
+			}
+			if err := s.World.Check(); err != nil {
+				t.Errorf("seed %d, star %d: %v", seed, i, err)
+			}
+		}
+	}
+	if with*20 < all || with*3 > all {
+		t.Errorf("%d of %d systems have belts", with, all)
+	}
+}

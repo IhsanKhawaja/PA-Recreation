@@ -792,6 +792,7 @@ func (a *App) begin(s Sim) {
 	a.combat.shots = a.combat.shots[:0]
 	a.leavers, a.loadings, a.rockets = a.leavers[:0], a.loadings[:0], liftoffs{}
 	a.podAt = 0
+	a.belts.ring = beltRing{}
 	a.mendPlanets() // planetbreak.go
 	a.resetAlerts()
 	a.updateFog(true)
@@ -807,10 +808,14 @@ func (a *App) bodyPos(id protocol.BodyID, alpha float64) mathx.Vec3 {
 		return mathx.Vec3{}
 	}
 	prev, ok := findBody(a.prev, id)
-	if !ok {
-		return cur.Pos
+	at := cur.Pos
+	if ok {
+		at = prev.Pos.Lerp(cur.Pos, alpha)
 	}
-	return prev.Pos.Lerp(cur.Pos, alpha)
+	if a.comesIn(&cur, alpha) > 0 { // arrive.go
+		at = at.Add(a.drift(&cur, at, alpha))
+	}
+	return at
 }
 
 func (a *App) bodyRadius(id protocol.BodyID) float64 {
@@ -895,6 +900,7 @@ func (a *App) drawSky(alpha float64) {
 }
 
 func (a *App) draw(alpha float64) {
+	a.findBelt() // belt.go
 	rl.BeginDrawing()
 	ui.frame++
 	a.perf.lap(perfRest)
@@ -936,15 +942,20 @@ func (a *App) draw(alpha float64) {
 	if high { // raylib's own shapes write light too
 		rl.BeginShaderMode(a.look.overlay)
 	}
-	a.drawSkybox(cam)   // SK1
-	a.beginScene(alpha) // sundraw.go (S1): sun position and shadow casters
-	a.drawSun(cam)
+	a.drawSkybox(cam)      // SK1
+	a.beginScene(alpha)    // sundraw.go (S1): sun position and shadow casters
+	if !a.planetHidden() { // the creator's map has a sun of its own
+		a.drawSun(cam)
+	}
 	if a.sys.mix > 0 {
 		a.drawOrbitRings(alpha) // CAM1: always drawn in system view
 	}
 	for _, pm := range a.planets {
 		if a.planetHidden() { // systemchart.go
 			break
+		}
+		if a.inBelt(pm.body, alpha) { // arrive.go
+			continue
 		}
 		if a.lookOn() {
 			a.look.drawGround(a, pm, a.bodyPos(pm.body, alpha))

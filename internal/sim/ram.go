@@ -311,17 +311,19 @@ const golden = 2.399963229728653
 func newAsteroid(cfg Config, i int) *Body {
 	belt := cfg.Belt.Fit()
 	m := planetspec.Moon{Kind: planetspec.Barren, Seed: belt.Seed + uint64(i)*0x9E3779B97F4A7C15, Radius: belt.Radius,
-		Relief: 0.12, Metal: belt.Metal, Knobs: planetspec.Knobs{Rough: 0.2, Scale: -0.3, Plateaus: -0.6, Ravines: -0.4, Craters: 0.85, Clumps: -0.5},
+		Relief: 0.12, Metal: belt.Metal, Knobs: planetspec.Knobs{Rough: 0.8, Scale: -0.4, Plateaus: -1, Ravines: -1, Craters: 0.9, Clumps: -0.5},
 		Around: planetspec.AroundSun, Orbit: belt.Orbit}
 	rng := rand.New(rand.NewPCG(m.Seed^asteroidSalt, belt.Seed))
 	t := planet.Generate(rng, groundOf(&m, cfg.Cliffs))
+	look := lookOf(&m)
+	look.Asteroid = true
 	return &Body{
 		ID:      protocol.BodyID(cfg.planets() + 1 + i),
 		Name:    fmt.Sprintf("Asteroid %d", i+1),
 		Radius:  m.Radius,
 		Terrain: t,
 		Nav:     nav.FromPlanet(t),
-		Look:    lookOf(&m),
+		Look:    look,
 		Orbit:   designedOrbit(&m, 0, float64(belt.Seed%360)+float64(float64(i)*golden)),
 		Engines: belt.Engines,
 		Comes:   uint64(belt.Comes(i)*TickRate) + 1,

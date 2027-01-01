@@ -420,6 +420,13 @@ func (m *mainMenu) demoDesign(demo string) {
 		}
 		s.Home.Called, s.Moon[1].Called = "Dustfall", "Deepwater"
 		s.SetStart(3, true)
+	case "designer-belt", "setup-belt": // five asteroids
+		if s, m.design.tab = planetspec.Generate(12, 5, 1, 2), tabBelt; demo == "setup-belt" {
+			m.push(mmSetup)
+			m.setup.Planets, m.setup.Belt, m.setup.seedText = 5, 2, "12"
+			return
+		}
+		s.AddBelt(5, 12)
 	case "designer-path", "setup-path": // two planets that will hit each other
 		all := planetspec.Premade()
 		if s, m.design.tab = all[len(all)-1], tabOrbit; demo == "setup-path" {

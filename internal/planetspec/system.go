@@ -324,7 +324,10 @@ func (s System) Check() error {
 			return fmt.Errorf("%s: orbit is %v, want %v to %v", s.called(n), o, r.Min, r.Max)
 		}
 	}
-	return s.checkOrbits()
+	if err := s.checkOrbits(); err != nil {
+		return err
+	}
+	return s.checkBelt()
 }
 
 // called is body n in a sentence: the number it has in a match.
@@ -383,10 +386,11 @@ const orbitStep = 50
 // farther out where that is the choice. Body keep (0 = none) stays where it is, if there is room for it
 // there. A belt goes where the planets leave room for it. When everything doesn't fit, Check still says so.
 func (s System) Settle(keep int) System {
-	if t := s.settle(keep); keep == 0 || t.checkOrbits() == nil {
-		return t
+	t := s.settle(keep)
+	if keep != 0 && t.checkOrbits() != nil {
+		t = s.settle(0)
 	}
-	return s.settle(0)
+	return t
 }
 
 // Beside is s with body n on the free orbit nearest to the one that it has, in steps of step
