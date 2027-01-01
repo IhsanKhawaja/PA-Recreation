@@ -1379,6 +1379,9 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   - It goes into a texture (`mapPainter`), new every second frame on High, every fourth on Low, and every frame with the mouse on it.
     The speed test times it as "map".
   - The compass in its corner (`drawCompass`) is drawn over the texture every frame, and the clicks on it aren't the map's.
+- **Assist, Load and Unload** (`areahelp.go`) are order modes of their own, for a click or a circle. The simulation takes them for one target only, so the client
+  shares a circle out: `assistArea` gives each builder the thing with the fewest helpers, then the other building sites, and a factory last;
+  `loadArea` each empty transport the closest unit left, fighters before builders; `unloadArea` spreads the set-down spots over dry land.
 - **Order buttons** (`commandpanel.go`, `commandpaneldraw.go`, `ordericons.go`): two columns of five beside the map, drawn from lines and
   shapes. Their names and keys are in the tooltip, and the line under the selection names keys as well.
 - **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, Ctrl + Shift adds to it, the number alone selects it, twice within 0.4 s goes to its biggest crowd, `thickOf`) and camera spots (Shift

@@ -42,6 +42,10 @@ const (
 	actPatrol        // the next ground press-and-drag is a patrol (G14)
 	actReclaim       // the next ground press-and-drag is a circle to reclaim (R6)
 	actRepair        // the next ground press-and-drag is a circle to repair
+	actAssist        // the next one a circle to help in (areahelp.go)
+	actLoad          // ... to pick units up in
+	actUnload        // ... to set them down in
+	actLoadKey       // whichever of the two the transports selected can do, and then the other
 	actSpecial       // the next click fires the special weapon there (R3)
 	actFire          // the selected units' next fire mode
 	actPower         // the selection off, or on again
@@ -62,7 +66,7 @@ type action struct {
 // first), so the structure menu avoids P and Q (G14).
 var keymap = map[inputCtx]map[Action]actionKind{
 	ctxUnits: {ActStop: actStop, ActHold: actHold, ActAttackMove: actAttackMove, ActDelete: actDelete, ActDeleteAlt: actDelete,
-		ActMove: actMove, ActPatrol: actPatrol, ActReclaim: actReclaim, ActRepair: actRepair, ActSpecial: actSpecial, ActRepeat: actRepeat, ActFire: actFire, ActPower: actPower},
+		ActMove: actMove, ActPatrol: actPatrol, ActReclaim: actReclaim, ActRepair: actRepair, ActAssist: actAssist, ActLoad: actLoadKey, ActSpecial: actSpecial, ActRepeat: actRepeat, ActFire: actFire, ActPower: actPower},
 }
 
 // contextStack lists the active contexts, most specific first.

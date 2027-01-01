@@ -1007,6 +1007,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Jumping in a match one watches**: `client/replayjump.go`. `-demo-menu watch`.
     - [ ] Follow-up: a state every few minutes, so that going far back in a long match takes no time.
   - [x] 👁 **Extractors on all the metal in a circle**, or on the whole planet: `buildArea` (`client/buildline.go`). `-demo-stage extractor-area`.
+  - [x] 👁 **Assist, Load and Unload for everything in a circle** (`client/areahelp.go`), with buttons, `[` and `]`. `-demo-area assist`, `load`, `unload`.
 - **Pathfinding in bases** (Ihsan, 2026-12-31: "Pathfinding in bases is really bad and in tight spaces. fix that").
   - [x] **Streets** (`sim/nav/streets.go`): ways between buildings by the size of the unit, one search for an army, passing on the right, pushing by weight.
   - [x] **Factory doors** stay free in computers' bases, and a blocked factory lets its units out at the side.

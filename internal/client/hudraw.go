@@ -611,6 +611,7 @@ func (a *App) demoSetup() {
 		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
 	}
 	a.demoPatrolSetup() // G14, commandpaneldraw.go
+	a.demoAreaSetup()
 	a.demoGestureSetup()
 }
 

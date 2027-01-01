@@ -2706,6 +2706,16 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/shared-army-lobby.jpg` (`-demo-menu lobby-shared`), `shared-army-landing.jpg`, `shared-army-base.jpg` (two copies: `-online-demo "Ann host 1 share 2"` and `"Bo join 127.0.0.1"`, both with `-online-autoplay`)
 - **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] Adding support for more players and ai / removing limits maybe, etc."
 
+## 2026-12-31 22:20 — Helping, loading and unloading over an area
+- **Session/branch:** `client/area-orders` (cloud thread)
+- **How Titans has it:** Assist, Load and Unload are buttons of their own, and any order can be dragged into a circle, past the edge for the whole planet.
+- **What was built:** The three buttons, each for a click or a circle. Builders share out what is in it, go on to the other building sites, and stay with a factory at the end. Each transport takes the closest unit that is left, fighting units before builders and the commander last. Loads come down spread over the circle, never on water. Right clicks do what they did.
+- **Mine, not Titans':** how the work is shared out, since nothing says how Titans does it. The keys `[` (Assist) and `]` (Load or Unload, again for the other): every letter belongs to some build menu. With the commander selected there is one button too many, so Hold position has only its key there.
+- **What worked:** The simulation needed nothing new, so no match is different.
+- **Not known:** how it feels by hand; tested by script and pictures only.
+- **Pictures:** `docs/screenshots/area-assist.jpg`, `area-load.jpg`, `area-unload.jpg` (`-demo-area assist`, `assist-given` and so on, with `-ai=false`)
+- **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] etc."
+
 ## 2026-12-31 22:30 — Up to 32 players, 16 planets and 5 spectators
 - **Session/branch:** `match/more-players`
 - **What was built:** The limits of a match are now the most that Titans allows: 32 players and teams (were 8), 16 planets and moons (10), 5 spectators (3), people and computers mixed, offline and online.
