@@ -60,26 +60,40 @@ type Orbit struct {
 	PeriodTicks uint64
 	Phase       float64 // angle at tick 0, radians
 	Inclination float64 // tilt of the orbit plane about the X axis, radians
+	Back        bool    // it goes around the other way
+	still       bool    // it stands where it is at tick 0 (crossing.go)
 	Node        float64 // and then turned this far about the Y axis, radians: only for bodies that came out of their first orbit (ram.go)
 }
 
 // At returns the position and velocity relative to the parent at tick.
 // In the orbit plane the body is at angle θ = Phase + 2π·(tick mod period)/period;
-// the plane is the XZ plane tilted by Inclination about X.
+// the plane is the XZ plane tilted by Inclination about X. With Back it is Phase minus that.
 func (o Orbit) At(tick uint64) (pos, vel mathx.Vec3) {
+	if o.still {
+		pos, _ = o.atAngle(o.Phase)
+		return pos, mathx.Vec3{}
+	}
 	period := max(o.PeriodTicks, 1)
-	return o.atAngle(o.Phase + 2*math.Pi*float64(tick%period)/float64(period))
+	return o.atAngle(o.Phase + o.way(2*math.Pi*float64(tick%period)/float64(period)))
 }
 
 // at is At for a time between two ticks.
 func (o Orbit) at(tick float64) (pos, vel mathx.Vec3) {
 	period := float64(max(o.PeriodTicks, 1))
-	return o.atAngle(o.Phase + float64(2*math.Pi*math.Mod(tick, period))/period)
+	return o.atAngle(o.Phase + o.way(float64(2*math.Pi*math.Mod(tick, period))/period))
+}
+
+// way is v, or against it if o goes around the other way.
+func (o Orbit) way(v float64) float64 {
+	if o.Back {
+		return -v
+	}
+	return v
 }
 
 func (o Orbit) atAngle(theta float64) (pos, vel mathx.Vec3) {
 	period := max(o.PeriodTicks, 1)
-	omega := 2 * math.Pi / (float64(period) * TickDT) // rad/s
+	omega := o.way(2 * math.Pi / (float64(period) * TickDT)) // rad/s
 	c, s := mathx.Cos(theta), mathx.Sin(theta)
 	ci, si := mathx.Cos(o.Inclination), mathx.Sin(o.Inclination)
 	pos = mathx.V3(float64(o.Radius*c), float64(o.Radius*s*si), float64(o.Radius*s*ci))

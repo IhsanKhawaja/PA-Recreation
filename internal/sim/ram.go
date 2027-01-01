@@ -189,7 +189,10 @@ func (w *World) foresee() {
 	over := make([]bool, len(w.Bodies)) // they have met something, or aren't there
 	for i, b := range w.Bodies {
 		b.hit, b.hitAt = 0, 0
-		if over[i] = b.broken; b.loose && !b.broken {
+		if over[i] = b.broken; w.crossing(b) {
+			b.hit, b.hitAt = b.cross, b.crossAt
+		}
+		if b.loose && !b.broken {
 			last = max(last, w.tick+seeAhead)
 			if b.ram != nil {
 				last = max(last, b.ram.End+seeTicks)
@@ -198,6 +201,9 @@ func (w *World) foresee() {
 	}
 	meet := func(i, j int, p []bodyPlace, tick uint64) bool {
 		a, b := w.Bodies[i], w.Bodies[j]
+		if b.cross != 0 && !b.loose && b.hit == b.cross && tick >= b.crossAt {
+			return false // it isn't there any more
+		}
 		return i != j && !over[j] && tick >= b.Comes && p[i].pos.Dist(p[j].pos) < a.Radius+b.Radius
 	}
 	var now, near []bodyPlace
@@ -219,7 +225,13 @@ func (w *World) foresee() {
 					}
 				}
 				b.hit, b.hitAt, over[i], over[j] = o.ID, at, true, true
-				if o.loose {
+				if w.crossing(o) { // that one it won't meet
+					if p := w.Body(o.cross); p.hit == o.ID {
+						p.hit, p.hitAt = 0, 0
+					}
+					o.hit = 0
+				}
+				if o.loose || o.hit == 0 && o.cross != 0 {
 					o.hit, o.hitAt = b.ID, at
 				}
 				break
@@ -233,7 +245,7 @@ func (w *World) foresee() {
 func (w *World) updateRams() {
 	some, changed := false, false
 	for _, b := range w.Bodies {
-		if !b.loose || b.broken {
+		if b.broken || !b.loose && !w.crossing(b) {
 			continue
 		}
 		some = true
@@ -330,6 +342,10 @@ func (b *Body) hashRam(u64 func(uint64), f64 func(float64)) {
 	if b.Engines != 0 || b.Comes != 0 {
 		u64(uint64(b.Engines) | 1<<36)
 		u64(b.Comes)
+	}
+	if b.cross != 0 {
+		u64(uint64(b.cross)<<8 | 2)
+		u64(b.crossAt)
 	}
 	if !b.loose {
 		return

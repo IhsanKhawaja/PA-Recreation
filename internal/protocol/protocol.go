@@ -495,10 +495,13 @@ type BodyState struct {
 	Engines int      // how many Planet Engines it takes to move it, 0 = nothing does
 	Ram     RamState // on its way into another body
 
-	// Hit is the body that this one, out of its orbit, is going to run into the way things are, and HitAt
-	// about when. That is where it was sent, or what gets in the way. 0 = none, or none for a while.
-	Hit   BodyID
-	HitAt uint64
+	// Hit is the body that this one is going to run into the way things are, and HitAt about when. For one out
+	// of its orbit that is where it was sent, or what gets in the way. 0 = none, or none for a while.
+	// With Crossing they meet on their own orbits, and have said so since the start of the match:
+	// nothing prevents that but to push one of them away.
+	Hit      BodyID
+	HitAt    uint64
+	Crossing bool
 }
 
 // RamState is a body on its way into another one (CmdRam), as flight.Ram has it. Nobody can be
