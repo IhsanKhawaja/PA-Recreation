@@ -46,6 +46,11 @@ type rival struct {
 	there   mathx.Vec3
 	thereAt uint64
 
+	fled    protocol.BodyID // where a transport of his was last seen flying to (leave.go)
+	fledAt  uint64
+	guess   bool // abroad is only where he may be, since guessAt
+	guessAt uint64
+
 	grudge float64 // health of its units seen near the AI's base lately
 }
 

@@ -51,6 +51,7 @@ type habits struct {
 
 	advExtractors, advFactories int     // before the first advanced factory (advance.go)
 	advIncome, titan, silo      float64 // metal per second to spend before it, a titan, missiles
+	smash                       int64   // it thinks of engines so many ticks later than others, below 0 = sooner (halley.go)
 
 	harass      int                            // metal spots near the enemy a wave looks at before it goes for the commander (rush.go)
 	patience    uint64                         // it attacks nobody before this tick, whatever the match says
@@ -118,6 +119,10 @@ func init() {
 	}
 	// These begin with the habits of others.
 	styles[Orbiter], styles[Striker], styles[Creeper], styles[Expander] = orbiterHabits(), strikerHabits(), creeperHabits(), expanderHabits()
+	// Who lives in orbit, or sits at home and saves, thinks of engines sooner than who fights all the time.
+	for style, minutes := range map[Style]int64{Orbiter: -3, Turtle: -2, Builder: -2, Expander: -2, Artillery: 2, Rusher: 5, Swarm: 5, Creeper: 5} {
+		styles[style].smash = minutes * 1200
+	}
 }
 
 // how are p's habits.

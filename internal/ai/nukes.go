@@ -72,7 +72,7 @@ func (p *Player) arsenal() protocol.DefID {
 		return defs.AntiNuke
 	case p.wantThrower(): // breaker.go
 		return defs.UnitCannon
-	case p.count(defs.NukeLauncher) < 1 && p.tick >= siloAfter && p.threats().atBase == 0 && p.budget() >= p.siloFrom():
+	case p.count(defs.NukeLauncher) < 1 && p.anvil() == nil && p.tick >= siloAfter && p.threats().atBase == 0 && p.budget() >= p.siloFrom():
 		return defs.NukeLauncher
 	}
 	return ""
@@ -117,6 +117,9 @@ func (p *Player) bestStrike(from mathx.Vec3, across bool) (best strikeSpot, ok b
 	if across {
 		for i := range p.others {
 			o := &p.others[i]
+			if p.ends(o.td.Body) { // nothing gets there any more, or there is no need
+				continue
+			}
 			var marks, own []known
 			for _, s := range o.structs {
 				k := known{def: s.def, pos: s.dir.Scale(o.td.Radius), worth: defs.Get(s.def).Cost.Metal}
