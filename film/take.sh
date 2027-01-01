@@ -12,7 +12,7 @@ r=$?; grep "^film " $out/$name.log; n=$(ls "$out/$name" | wc -l | tr -d ' ')
 echo "$name: exit $r, $n frames, $(($(date +%s)-start)) s"; [ $r = 0 ] || { tail -5 $out/$name.log; exit $r; }
 [ $every = 1 ] || exit 0
 if command -v ffmpeg >/dev/null; then
-  ffmpeg -y -loglevel error -framerate 60 -i "$out/$name/%05d.jpg" -vf "scale='min(1920,iw)':-2" -c:v libx264 -preset medium -crf 14 -pix_fmt yuv420p "$out/$name.mp4"
+  ffmpeg -y -loglevel error -framerate 60 -i "$out/$name/%05d.jpg" -vf "scale='min(1920,iw)':-2" -c:v libx264 -preset medium -crf 17 -pix_fmt yuv420p "$out/$name.mp4"
 else
   swift film/encode.swift "$out/$name" "$out/$name.mp4"
 fi && ls -lh "$out/$name.mp4"
