@@ -13,7 +13,7 @@ import (
 func init() {
 	for name, run := range map[string]func(*film){
 		"burn1": filmBurnWalk, "burn2": filmBurnButton, "burn3": filmBurnEdge, "burn4": filmBurnFar,
-		"burn5": filmBurnRadar, "burn6": filmBurnEnd,
+		"burn5": filmBurnRadar, "burn6": filmBurnEnd, "burn7": filmBurnArmy,
 	} {
 		films[name] = run
 	}
@@ -140,4 +140,31 @@ func filmBurnEnd(f *film) {
 	f.skip(7*60 + 30)
 	f.shoot(still(p(150, 120, -230), p(0, 30, 0), up, 46))
 	f.wait(360)
+}
+
+// From behind the own army: the light comes up before it, 6 s.
+func filmBurnArmy(f *film) {
+	f.skip(5)
+	id, p := f.bomb()
+	up := p(0, 0, 0).Norm()
+	var mid mathx.Vec3
+	n := 0.0
+	for _, u := range f.unitsOf(localPlayer, "") {
+		if u.ID != id && u.Def != "commander" {
+			mid, n = mid.Add(u.Pos), n+1
+		}
+	}
+	mid = mid.Scale(1 / n)
+	f.give(protocol.CmdMove, p(0, 0, 12), id)
+	f.skip(60)
+	out := mid.Sub(p(0, 0, 12))
+	out = out.Sub(up.Scale(out.Dot(up))).Norm()
+	side := out.Cross(up)
+	own := mid.Norm()
+	f.shoot(func(t float64) (at, to, u mathx.Vec3, fovy float64) {
+		return mid.Add(out.Scale(62)).Add(side.Scale(-34 + 7*t)).Add(own.Scale(15)), p(0, 52, 12), own, 50
+	})
+	f.wait(35)
+	f.give(protocol.CmdDetonate, mathx.Vec3{}, id)
+	f.wait(325)
 }
