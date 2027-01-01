@@ -435,7 +435,7 @@ type WaveState struct {
 	Force float64    // the share of its damage it still does at Front, 1 to 0
 }
 
-// FalloutState is the radiation an explosion left: a column over a circle on the ground that
+// FalloutState is the small sun an explosion left: a sphere of light that
 // hurts everybody in it, its owner's side too. Everybody sees it. It opens with the explosion's wave, whose ID it
 // has, and hurts from Opens ticks on until it ends. One missing from the next snapshot is over.
 type FalloutState struct {
@@ -444,7 +444,7 @@ type FalloutState struct {
 	Owner  PlayerID
 	Body   BodyID
 	Pos    mathx.Vec3 // planet-local: where it blew up
-	Radius float64    // along the ground
+	Radius float64    // in every direction
 	Damage float64    // per second
 	Age    int        // ticks since the explosion
 	Opens  int        // ticks until the wave has run over all of it

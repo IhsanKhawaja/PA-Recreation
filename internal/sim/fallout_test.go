@@ -12,7 +12,8 @@ func detonate(w *World, u *Unit) {
 }
 
 // On orders the Drone Burner goes off where it stands: the blast takes what is around, friends too,
-// and the ground radiates for ten seconds, hurting who walks in and nobody beside it.
+// and a small sun burns for ten seconds, hurting who comes in, on the ground or in the air, and nobody
+// beside or above it.
 func TestDroneBurner(t *testing.T) {
 	w, base := combatWorld()
 	d := defs.Get(defs.BotBurner)
@@ -41,6 +42,8 @@ func TestDroneBurner(t *testing.T) {
 	edge := d.Fallout.Radius
 	in := spawn(t, w, defs.AdvTurret, 1, at(w, base, edge-5, 0))
 	over := spawn(t, w, defs.AirTransport, 2, at(w, base, 0, 50))
+	above := spawn(t, w, defs.AirTransport, 2, at(w, base, 0, -50))
+	above.Alt, above.Pos = 400, above.Pos.Add(above.Pos.Norm().Scale(edge+80))
 	r := defs.Get(defs.AdvTurret).Radius
 	out := spawn(t, w, defs.AdvTurret, 2, at(w, base, 0, -edge-r-2))
 	full, high := in.Health, over.Health
@@ -51,7 +54,10 @@ func TestDroneBurner(t *testing.T) {
 		t.Errorf("a second at the edge costs %v, want %v", got, d.Fallout.Damage)
 	}
 	if over.Health >= high {
-		t.Error("the sky over it is safe")
+		t.Error("the air in it is safe")
+	}
+	if above.Health != above.Def.MaxHealth {
+		t.Error("it reaches up through the sky")
 	}
 	if out.Health != out.Def.MaxHealth {
 		t.Error("it reaches beyond its edge")
