@@ -145,7 +145,7 @@ func placeBoxes(boxes []playerBox, screenW float64) screenRect {
 		}
 	}
 	x, y, side := px(boxLeft), px(boxTop), px(boxSide)
-	room := resourceBarRects(screenW)[0].Min.X - px(34) - x
+	room := resourceBarRects(screenW)[0].Min.X - px(70) - x // clear of the shade around the gauges
 	between, k := (n-1)*px(boxApart)+gaps*px(teamGap), 1.0
 	if between > 0 && n*side+between > room {
 		k = mathx.Clamp((room-n*side)/between, 0.25, 1)
@@ -172,7 +172,7 @@ const (
 // team that is as long as a row in one of its own.
 func placeRows(boxes []playerBox, screenW float64) screenRect {
 	x, y := px(boxLeft), px(boxTop)
-	room := resourceBarRects(screenW)[0].Min.X - px(34) - x
+	room := resourceBarRects(screenW)[0].Min.X - px(70) - x // clear of the shade around the gauges
 	flow := func(side, between float64, place bool) (rows int, all screenRect) {
 		at, row := 0.0, 0
 		all = screenRect{Min: screenPt{x, y}, Max: screenPt{x, y}}
@@ -182,7 +182,7 @@ func placeRows(boxes []playerBox, screenW float64) screenRect {
 				for left < len(boxes)-i && !boxes[i+left].gap {
 					left++
 				}
-				if need := float64(left)*(side+between) - between; at+2*between+need > room && need > room/2 {
+				if need := float64(left)*(side+between) - between; at+2*between+need > room && need > room/2 && (need <= room || at > room/4) {
 					at, row = 0, row+1
 				} else {
 					at += 2 * between
