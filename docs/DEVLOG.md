@@ -2682,7 +2682,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Session/branch:** `client/metal-marks` (cloud thread)
 - **How Titans has it:** its settings say when units' icons, the marks on metal and the previews of planned buildings show. Icons and bars had that here already.
 - **What was built:** Two settings under Gameplay. "Metal marks": always, with a builder selected, or never. From far away the marks now keep a size on the screen, where they shrank to a few pixels. "Build previews": all builders', the selected ones' (as it was; Shift still shows all), or never.
+- **Who has the metal:** deposits of the player and of allies have no mark. An enemy's that was seen keeps a small one, 55% of the size, also when it is only remembered. It lies beside the extractor: in the first pictures the extractor and its icon covered it. What an enemy took unseen keeps the full mark, so the marks tell nothing that the fog hides.
 - **Mine, not Titans':** the size of a mark (19 pixels on a window 1200 high, times the icon size), and that they stay gold, not green.
 - **Not known:** whether Titans begins with the previews of all builders or of the selected ones only.
-- **Pictures:** `docs/screenshots/metal-marks-before-after.jpg` (`-ai=false -dist 4.2`), `metal-marks-settings.jpg` (`-demo-pause gameplay`)
-- **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] etc."
+- **Pictures:** `docs/screenshots/metal-marks-before-after.jpg` (`-ai=false -dist 4.2`), `metal-marks-settings.jpg` (`-demo-pause gameplay`), `metal-marks-enemy.jpg` (`-ai=false -demo-players 3 -teams 112 -demo-stage metal-marks -dist 3`)
+- **How I steered / corrected the agent:** Ihsan: "Aim to try and replicate more of PAT [...] etc." Then, about deposits that are taken: "Make the dots just become smaller. Say the player forgets that a metal spot was their and it’s unguarded by an enemy. [...] Make the dot dissapear on their own and allied built extractors though."

@@ -2,7 +2,6 @@ package client
 
 import (
 	"math"
-	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -20,9 +19,12 @@ type planetMesh struct {
 	meshes   []rl.Mesh // one per chunk
 	colors   [][]uint8 // per chunk: Go-owned vertex colors the mesh points to
 	material borrowedMaterial
-	metal    []affine // metal spot markers, planet-local cylinder transforms
-	grow     float64  // how many times their size the markers are, to be seen from far away (metalmarks.go); 0 = once
-	taken    []bool   // which of them have something on them (noteTaken)
+	metal    []affine   // metal spot markers, planet-local cylinder transforms
+	grow     float64    // how many times their size the markers are, to be seen from far away (metalmarks.go); 0 = once
+	holds    []spotHold // who has something on them (noteHolds)
+	mine     float64    // the radius of the largest an enemy has there
+	icon     float64    // half the side of its icon, in world units; 0 without icons
+	right    mathx.Vec3 // the camera's
 
 	terrain   protocol.TerrainData
 	loc       *geo.Locator
@@ -134,41 +136,18 @@ func (pm *planetMesh) draw(center mathx.Vec3, ur *unitRenderer) {
 	pm.drawMetal(center, ur)
 }
 
-// noteTaken remembers which of the body's metal spots have something on them, as far as
-// s shows: the markers are for the free ones.
-func (pm *planetMesh) noteTaken(s *protocol.Snapshot, catalog map[protocol.DefID]protocol.DefInfo) {
-	spots := pm.terrain.MetalSpots
-	pm.taken = slices.Grow(pm.taken[:0], len(spots))[:len(spots)]
-	clear(pm.taken)
-	mark := func(body protocol.BodyID, def protocol.DefID, pos mathx.Vec3) {
-		if body != pm.body || !catalog[def].NeedsMetalSpot {
-			return
-		}
-		near := math.Cos(catalog[def].Radius / pm.terrain.Radius)
-		for i, c := range spots {
-			if pm.terrain.Cells[c].Dot(pos.Norm()) > near {
-				pm.taken[i] = true
-			}
-		}
-	}
-	for i := range s.Units {
-		mark(s.Units[i].Body, s.Units[i].Def, s.Units[i].Pos)
-	}
-	for i := range s.Ghosts {
-		mark(s.Ghosts[i].Body, s.Ghosts[i].Def, s.Ghosts[i].Pos)
-	}
-}
-
 // drawMetal draws the metal spot markers.
 func (pm *planetMesh) drawMetal(center mathx.Vec3, ur *unitRenderer) {
 	mats := ur.scratch[:0]
 	for i, m := range pm.metal {
-		if i < len(pm.taken) && pm.taken[i] {
+		size := pm.markSize(i)
+		if size == 0 {
 			continue
 		}
-		if pm.grow > 1 {
-			m.X, m.Z = m.X.Scale(pm.grow), m.Z.Scale(pm.grow)
+		if by := pm.markAside(i, m.T.Norm(), size); by != (mathx.Vec3{}) {
+			m.T, _, _ = pm.tiles.at(m.T.Add(by).Norm(), pm.terrain.MetalSpots[i])
 		}
+		m.X, m.Z = m.X.Scale(size), m.Z.Scale(size)
 		m.T = m.T.Add(center)
 		mats = append(mats, toMatrix(m))
 	}

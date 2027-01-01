@@ -1288,8 +1288,10 @@ V2 order markers and V3 holograms are meant to reuse them.
   aimed at (`iconPick`). The size (`iconSide`, `unitView.iconPx`) depends on the kind of unit, the window and Settings > Gameplay > Icon size, never on the camera. A model up to
   a fifth larger than its icon isn't drawn (`modelTooSmall`). While the model stands out more, the unit keeps the bar over it; after
   that it is the icon's (`iconAlone`). `projectShown` finds the units' places on the screen, also for those who only watch.
-- **Marks on free metal (`metalmarks.go`).** The gold pads on deposits come from 420 units away on, or while something is placed on metal. `growMetal` keeps them
+- **Marks on metal (`metalmarks.go`).** The gold pads on deposits come from 420 units away on, or while something is placed on metal. `growMetal` keeps them
   at least `metalMarkPx` wide on the screen, at most five times their size. Settings > Gameplay > Metal marks: always, with a builder selected, never.
+  `noteHolds` learns from the snapshot and its ghosts who has each deposit: the player's and allies' have no mark (`hostile` in `teams.go`), an enemy's a small one
+  beside the extractor and its icon (`markAside`), all others the full one.
 
 **Order lines (`orderlines.go`, V2).** Where own units are going, drawn through the surface decals.
 - `orderChain` turns a unit's `OrderQueue` into legs (pure, tested): unit → first destination → second …,
