@@ -1036,3 +1036,4 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 Clouds on High without a mirror image, and pings and the war's target names under the panels (DEVLOG, 2026-12-31 20:10). Approved Dec 31.
   - [x] The game ends with a message when it can't open its window, in place of a crash (DEVLOG, 2026-12-31 22:00).
     - [ ] Follow-up: look at the dialog once on Windows and once on a Mac.
+  - [x] 👁 Snow stays white, and trees, boulders and grass out of sight are as dark as the ground (DEVLOG, 2026-12-31 22:00). Approved Jan 1.
