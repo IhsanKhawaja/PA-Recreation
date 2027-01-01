@@ -11,7 +11,7 @@ import (
 // on the way, so that everybody who knows those can tell where it is at any time.
 //
 // It leaves its orbit slowly, goes around the sun the way a comet does, never through
-// it, and near the other body swings around to the side that it is to hit.
+// it, and comes down straight on the place that it is to hit.
 type Ram struct {
 	Start, End uint64     // ticks
 	Dir        mathx.Vec3 // from the other one's middle to where it hits it
@@ -124,14 +124,19 @@ func (r Ram) At(from, to mathx.Vec3, done float64) mathx.Vec3 {
 	if r.Aside != (mathx.Vec3{}) {
 		rel = rel.Add(r.Aside.Scale(r.swing(float64(all * s))))
 	}
+	// In the last part of it it turns into a straight line that comes down on Dir, past the other body where
+	// it is to hit the far side.
+	last := float64(0.8*all) / (all + float64(10*r.Touch))
+	if x := (s - last) / (1 - last); x > 0 {
+		w := float64(float64(float64(x*x)*x) * (10 - float64(x*(15-float64(6*x)))))
+		c := r.Via.Dot(r.Dir)
+		past := float64(float64(8*r.Touch) * (1 - float64(c*c)))
+		rel = rel.Scale(1 - w).Add(r.Dir.Scale(float64(float64(1.2*all) * (1 - s) * w))).Add(r.Via.Scale(float64(past * w * (1 - w))))
+	}
 	d := rel.Len()
 	dir := r.Dir
 	if d > 1e-6 {
-		near := float64(nearBy*r.Touch) + float64(0.3*all)
-		near = float64(all*near) / (all + near)
-		w := mathx.Clamp(1-d/near, 0, 1)
-		w = float64(float64(w*w) * (3 - float64(2*w)))
-		dir = rel.Norm().Slerp(r.Via, w).Slerp(r.Via.Slerp(r.Dir, w), w)
+		dir = rel.Norm()
 	}
 	return to.Add(dir.Scale(r.Touch + float64(d*(1-r.Touch/all))))
 }
@@ -146,9 +151,6 @@ func (r Ram) gone(all, done float64) float64 {
 
 // Clear is how far from its planet a moon that is sent off keeps, both measured from their skies.
 const Clear = 250
-
-// nearBy is from how far away it swings around the other body, in Touch, and more from far away.
-const nearBy = 7
 
 // across is s of the way from from to to, around the sun where there is one.
 func (r Ram) across(from, to mathx.Vec3, s float64) mathx.Vec3 {

@@ -490,3 +490,48 @@ func TestTheLastBodies(t *testing.T) {
 		t.Errorf("over %v, won by %d", w.gameOver, w.winner)
 	}
 }
+
+// A moon of one planet is sent at another one on the far side of the sun, from wherever it is on its orbit: it goes
+// around its own planet and around the sun, hits nothing else, and lands where it was aimed, though the planet has
+// gone on meanwhile. The time that everybody reads is right from the start.
+func TestAcrossTheSun(t *testing.T) {
+	s := planetspec.System{Home: planetspec.Spec{Name: "Far Side", Seed: 9, Radius: 520, Water: 0.15, Relief: 0.06, Metal: 36, Orbit: 14000, Angle: 90}}
+	s.Add(planetspec.Moon{Kind: planetspec.Desert, Seed: 102, Radius: 430, Water: 0.04, Relief: 0.07, Metal: 24, Around: planetspec.AroundSun, Orbit: 20000, Tilt: 3, Angle: 270})
+	m := planetspec.Moon{Kind: planetspec.Barren, Seed: 101, Radius: 210, Relief: 0.07, Metal: 8, Around: 2, Orbit: 1900, Tilt: 10, Engines: planetspec.MoonEngines(210)}
+	s.Add(m)
+	s = s.Settle(0)
+	if err := s.Check(); err != nil {
+		t.Fatal(err)
+	}
+	cfg := DefaultConfig()
+	cfg.Sun = true
+	cfg.SetSystem(&s)
+	for part := range uint64(8) {
+		w := New(cfg)
+		for w.tick < 5+part*w.Body(3).Orbit.PeriodTicks/8 {
+			w.Step(nil)
+		}
+		at := mathx.V3(0.3, 0.8, -0.5).Norm()
+		w.Step(ramTo(1, engines(w, 1, 3, 6), 1, at))
+		b, home := w.Body(3), w.Body(1)
+		if b.hit != 1 || b.hitAt+20 < b.ram.End || b.hitAt > b.ram.End {
+			t.Fatalf("part %d: it is to hit %d at %d, and planet 1 at %d", part, b.hit, b.hitAt, b.ram.End)
+		}
+		said, start, sun, own, fast, turned := b.hitAt, w.tick, math.Inf(1), math.Inf(1), 0.0, home.Pos
+		rideOut(t, w, 4000, func() bool {
+			sun = math.Min(sun, b.Pos.Len())
+			own = math.Min(own, b.Pos.Dist(w.Body(2).Pos)-b.Radius-w.Body(2).Radius)
+			fast = math.Max(fast, b.Vel.Len())
+			return w.Body(1) == nil
+		})
+		hit := b.Pos.Sub(home.Pos)
+		t.Logf("part %d: %.0f s, %.0f from the sun, %.0f above its own planet, at most %.0f a second, hit %.2f beside its aim, the planet moved %.0f",
+			part, float64(said-start)/TickRate, sun, own, fast, hit.AngleTo(at), home.Pos.Dist(turned))
+		if w.tick < said || w.tick > said+2 || w.Body(3) != nil || w.Body(2) == nil {
+			t.Errorf("part %d: it was to hit at %d, and it is %d", part, said, w.tick)
+		}
+		if sun < 9000 || own < 50 || hit.AngleTo(at) > 0.1 {
+			t.Errorf("part %d: %.0f from the sun, %.0f above its own planet, %.2f beside its aim", part, sun, own, hit.AngleTo(at))
+		}
+	}
+}
