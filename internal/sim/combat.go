@@ -225,6 +225,9 @@ func (w *World) relaxFacing(u *Unit) {
 // for tools such as simbench's health checks.
 func (u *Unit) WeaponTarget() protocol.EntityID { return u.combat.target }
 
+// sides is a set of players, those of nobody too: bit 1 << owner.
+type sides uint64
+
 // combatEntry is one unit in the target-search grid. What a search looks at
 // first is copied here, so that whoever is too far away or on the same side
 // costs no look at the unit itself.
@@ -232,7 +235,7 @@ type combatEntry struct {
 	u    *Unit
 	pos  mathx.Vec3 // its rangePos when the grid was built
 	r    float64    // its radius
-	side uint16     // 1 << its owner
+	side sides      // 1 << its owner
 }
 
 // combatRun is one grid cell with somebody in it: entries from..to-1.
@@ -240,7 +243,7 @@ type combatRun struct {
 	key      uint64 // gridKey(body, layer, cell)
 	x, y, z  int32
 	from, to int32
-	sides    uint16 // of everybody in it
+	sides    sides // of everybody in it
 }
 
 // combatGrid is reusable scratch for target search: every live unit, sorted
@@ -253,7 +256,7 @@ type combatGrid struct {
 	maxAlt    float64                            // highest Unit.Alt: air units are indexed at the ground point under them
 	alert     [protocol.LayerOrbital + 1]float64 // farthest a mobile unit joins a fight from (alertNear)
 	guards    []*Unit                            // fighters on guard, in ID order (callFighters)
-	friends   [MaxPlayers + 1]uint16             // per player: the sides it doesn't fight
+	friends   [MaxPlayers + 1]sides              // per player: the sides it doesn't fight
 
 	sort  sorter
 	found []combatEntry // scratch: in ID order

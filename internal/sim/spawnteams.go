@@ -40,7 +40,7 @@ func teamStarts(rng *rand.Rand, pl *planet.Planet, cand, places []int32, players
 	}
 	near := nearClusters(pl, cand)
 	for _, from := range [][]int32{
-		withMetal(pl, comp, near, planet.ClusterSizeFor(len(pl.Cells))),
+		withMetal(pl, comp, near, pl.ClusterSize()),
 		withMetal(pl, comp, near, checkNear), // where a designer has spread it thin
 		cand,
 	} {
