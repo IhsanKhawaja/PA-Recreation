@@ -2669,3 +2669,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Nothing in the build. The agent can start the run but not put the text on the draft, so Ihsan pasted it before publishing.
 - **Not known:** whether this download opens on a Mac with Apple silicon; GitHub tried it on Intel. Nobody had played a full match on it by hand when it came out.
 - **How I steered / corrected the agent:** Ihsan: "Get it ready to publish once everything is merged". Ihsan published the release.
+
+## 2026-12-31 20:10 — Clouds without a mirror image, pings under the panels
+- **Session/branch:** `fix/clouds-and-pings`
+- **What was built:** Two faults that showed up while filming the feature videos. (1) High's clouds lie on a sphere from three sides, and all three read the same part of the same texture, so the sky was a mirror image wherever two sides meet. Each side now has its own part, as the snow and lava patterns already had (`wide` in `client/lookshaders.go`). (2) A ping's pin was drawn after the panels and so over the build menu, the map and the gauges. Pins now come before the panels; arrows to places out of view still come after them, because they keep clear of them. The names of the targets in the war had the same fault and the same fix, and a landing missile's time now goes under the lines at the top left too.
+- **What worked:** The same views before and after: nine on the home planet, from 12 and 70 units up, and three each on a desert and a volcano world. A view full of sky takes 295 ms a frame against 303 on a computer without a graphics card, and a battle of 1,000 small units 841 and 862 against 831 and 864, so no difference beyond the noise.
+- **What went wrong:** The first version drew the arrows before the panels as well, and the shade around the panels dimmed them.
+- **Not known:** the speed on a real graphics card; the shader reads the texture as often as before. The tutorial's marks over places on the ground can still lie over a panel: left alone, since there they are the instruction. From orbit the clouds use a pattern of their own, in which no mirror image could be seen, so it is unchanged.
+- **How I steered / corrected the agent:** Ihsan: "Fix both".
