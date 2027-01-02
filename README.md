@@ -1,7 +1,7 @@
 # Orbitfall
 
 A 3D real-time strategy game where armies fight over small round planets, inspired by *Planetary Annihilation*. Build up
-from one commander on bots, tanks, aircraft, ships and satellites to titans and nuclear missiles, against up to seven
+from one commander on bots, tanks, aircraft, ships and satellites to titans and nuclear missiles, against up to 31
 computer opponents or your friends over the internet. It is written in Go with
 [raylib-go](https://github.com/gen2brain/raylib-go), and runs on Mac, Windows and Linux.
 
@@ -85,7 +85,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Your commander** builds, fights, and fires the Uber Cannon. If it dies you are out, in an explosion that takes
   everything near it along.
 - **Fog of war and radar.** You see what your units see. Radar shows what is beyond that as blips.
-- **Match setup:** 2 to 32 players on as many teams as you like, each a person or the computer, a new solar system of 1 to 16 planets, one of eight
+- **Match setup:** 2 to 32 players on as many teams as you like, each a person or the computer, a new solar system of 1 to 16 planets, one of ten
   premade solar systems or your own, and how much metal everybody starts with. Two rules from Titans can be added: a bounty (whoever destroys
   a commander makes 25% more for the rest of the match) and sudden death (a team is out with its first commander). A sandbox match is for trying things out: while nothing is selected, the menu puts any unit or
   building on the ground, for any side and for nothing. A match can also do without titans, missiles, aircraft or everything in orbit. Then you have 30 seconds to choose where your commander
