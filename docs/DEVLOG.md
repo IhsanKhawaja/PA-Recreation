@@ -2921,3 +2921,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Every key was read from the code, not from the release text. That showed two things the text has too simple: one selected Planet Engine is enough, as long as enough of them stand there, and ] unloads first when a transport carries something.
 - **Not known:** nobody has tried these keys by hand on a Mac or Windows keyboard.
 - **How I steered / corrected the agent:** Ihsan: "Add the new keys".
+
+## 2027-01-02 07:15 — Two old numbers in the README
+- **Session/branch:** docs/opponents (cloud thread)
+- **What was built:** The README said "up to seven computer opponents" and "one of eight premade solar systems". It is 31 (`netplay.MaxPlayers` is 32, one of them you) and ten (`planetspec.Premade`).
+- **How I steered / corrected the agent:** Ihsan: "Yes, correct it", about the first; the agent found the second while looking for more.
